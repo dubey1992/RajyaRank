@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
-import { Shell, visibleNavItems, type NavItem } from '@/components/Shell';
+import { Shell } from '@/components/Shell';
+import { visibleNavItems, type NavItem } from '@/lib/nav';
 
 export const dynamic = 'force-dynamic';
 

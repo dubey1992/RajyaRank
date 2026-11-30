@@ -7,6 +7,12 @@ export interface SidebarItemProps {
   count?: number;
   active?: boolean;
   onClick?: () => void;
+  /** Active-state treatment: 'orange' (default) is the gradient pill used by
+   *  the grouped-sections sidebars; 'white' is a solid white pill with dark
+   *  text, for a rail+panel layout where the rail's active item is already
+   *  the orange-adjacent accent and the panel's active item needs its own,
+   *  calmer treatment. */
+  tone?: 'orange' | 'white';
   /** The link component to render as — pass the host app's router Link
    *  (e.g. next/link) for client-side navigation; defaults to a plain <a>
    *  since this package deliberately has no framework/router dependency.
@@ -23,17 +29,19 @@ export interface SidebarItemProps {
  *  active-state accent). Shared by the admin and student shells so both
  *  look and behave the same way instead of maintaining two hand-rolled
  *  implementations. */
-export function SidebarItem({ href, label, icon, count, active, onClick, as }: SidebarItemProps) {
+export function SidebarItem({ href, label, icon, count, active, onClick, as, tone = 'orange' }: SidebarItemProps) {
   const Comp = as ?? 'a';
+  const activeClass =
+    tone === 'white'
+      ? 'bg-white text-navy-950'
+      : 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-[0_10px_22px_rgba(232,90,12,0.24)]';
   return (
     <Comp
       href={href}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-bold transition ${
-        active
-          ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-[0_10px_22px_rgba(232,90,12,0.24)]'
-          : 'text-[#bfd2de] hover:bg-white/10 hover:text-white'
+        active ? activeClass : 'text-[#bfd2de] hover:bg-white/10 hover:text-white'
       }`}
     >
       {icon ? <span className="grid h-[19px] w-[19px] flex-none place-items-center">{icon}</span> : null}
