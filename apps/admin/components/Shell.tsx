@@ -101,6 +101,7 @@ const NAV: NavItem[] = [
   { href: '/admin/manage-students', label: { hi: 'छात्र प्रबंधन', en: 'Manage Students' }, category: 'students', description: { hi: 'अपने छात्रों की सूची देखें, जोखिम में छात्र खोजें और रेफ़रल ट्रैक करें।', en: 'View your student roster, spot at-risk students, and track referrals — all in one place.' }, show: showsMergedStudents },
   { href: '/admin/at-risk-students', label: { hi: 'इंटरवेंशन रडार', en: 'Intervention Radar' }, category: 'students', description: { hi: 'जो छात्र पिछड़ रहे हैं उन्हें पहले से पहचानें, इससे पहले कि वे छोड़ दें।', en: 'Spot students falling behind before they drop off, so staff can step in early.' }, show: (me) => can(me, 'user.manage') && !!me.orgId },
   { href: '/admin/reports', label: { hi: 'रिपोर्ट व एनालिटिक्स', en: 'Reports & Analytics' }, category: 'students', description: { hi: 'विषयवार प्रदर्शन, रुझान और लीडरबोर्ड के साथ गहरी रिपोर्ट।', en: 'Deep performance reports by subject, trend over time, and leaderboards.' }, show: (me) => can(me, 'reports.view') },
+  { href: '/admin/reports/test-records', label: { hi: 'टेस्ट रिकॉर्ड', en: 'Test Records' }, category: 'tests', description: { hi: 'हर छात्र द्वारा दिए गए हर टेस्ट का पूरा, फ़िल्टर करने योग्य रिकॉर्ड।', en: 'A full, filterable record of every test every student has taken.' }, show: (me) => can(me, 'reports.view') },
   // These three are financial/institution-billing screens — deliberately
   // role-checked (ACADEMIC_HEAD, covers a co-Head too — they carry the same
   // role key) rather than permission-checked on course.manage, which Content
@@ -158,6 +159,7 @@ const NAV: NavItem[] = [
 const SUPER_ADMIN_NAV = new Set([
   '/admin/dashboard',
   '/admin/reports',
+  '/admin/reports/test-records',
   '/admin/organizations',
   '/admin/billing/plans',
   '/admin/roles',

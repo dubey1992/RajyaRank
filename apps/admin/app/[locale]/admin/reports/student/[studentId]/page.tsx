@@ -53,7 +53,12 @@ export default async function StudentPerformancePage({ params }: { params: { loc
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <h3 className="mb-3 text-sm font-extrabold text-navy-900">{hi ? 'हाल के प्रयास' : 'Recent attempts'}</h3>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-extrabold text-navy-900">{hi ? 'हाल के प्रयास' : 'Recent attempts'}</h3>
+            <Link href={`/${locale}/admin/reports/test-records?studentId=${params.studentId}`} className="text-xs font-extrabold text-orange-600 hover:underline">
+              {hi ? 'टेस्ट रिकॉर्ड में सभी देखें →' : 'View all in Test Records →'}
+            </Link>
+          </div>
           {detail.recentAttempts.length === 0 ? (
             <p className="text-xs text-muted">{hi ? 'अभी कोई प्रयास नहीं।' : 'No attempts yet.'}</p>
           ) : (

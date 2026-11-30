@@ -1,5 +1,7 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import type { Principal } from '@rajyarank/auth';
+import type { TestTypeValue } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { RequirePermission } from '../authz/decorators';
 import { AnalyticsService } from './analytics.service';
@@ -97,5 +99,56 @@ export class AnalyticsController {
   @RequirePermission('reports.view')
   liveClassEngagement(@CurrentPrincipal() principal: Principal) {
     return this.analytics.liveClassEngagement(principal);
+  }
+
+  // ── Test Records — "all students' test/mock-test attempt records" ──────
+
+  @Get('attempt-records')
+  @RequirePermission('reports.view')
+  attemptRecords(
+    @CurrentPrincipal() principal: Principal,
+    @Query('testType') testType?: TestTypeValue,
+    @Query('studentId') studentId?: string,
+    @Query('q') q?: string,
+    @Query('orgId') orgId?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.analytics.attemptRecords(principal, {
+      testType,
+      studentId,
+      q,
+      orgId,
+      from,
+      to,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
+    });
+  }
+
+  @Get('attempt-records/export')
+  @RequirePermission('reports.view')
+  async exportAttemptRecords(
+    @CurrentPrincipal() principal: Principal,
+    @Res() res: Response,
+    @Query('testType') testType?: TestTypeValue,
+    @Query('studentId') studentId?: string,
+    @Query('q') q?: string,
+    @Query('orgId') orgId?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const csv = await this.analytics.attemptRecordsCsv(principal, { testType, studentId, q, orgId, from, to });
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="test-records.csv"');
+    res.send(csv);
+  }
+
+  @Get('test-roster/:testVersionId')
+  @RequirePermission('reports.view')
+  testRoster(@CurrentPrincipal() principal: Principal, @Param('testVersionId') testVersionId: string) {
+    return this.analytics.testRoster(principal, testVersionId);
   }
 }

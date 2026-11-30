@@ -69,3 +69,64 @@ export interface StudentPerformanceDetail {
   subjects: SubjectPerformanceRow[];
   weakConcepts: { conceptId: string; conceptNameEn: string; accuracyPercent: number | null; attemptsCount: number }[];
 }
+
+/** Mirrors apps/api/prisma/schema.prisma's TestType enum — kept as a plain
+ *  tuple here (same duplication style as packages/contracts/src/test.ts's
+ *  own inline z.enum of the same values) rather than a new shared export. */
+export const TEST_TYPES = ['DAILY_QUIZ', 'CHAPTER', 'TOPIC', 'SUBJECT', 'SECTIONAL', 'PREVIOUS_YEAR', 'FULL_MOCK', 'CUSTOM'] as const;
+export type TestTypeValue = (typeof TEST_TYPES)[number];
+
+/** One row of the "Test Records" admin report — every attempt by every
+ *  student in scope, across all test types (see TEST_TYPES), not just Full
+ *  Mock. Org-scoped for Academic Head, platform-wide (optionally filtered by
+ *  org) for Super Admin. */
+export interface AttemptRecordRow {
+  attemptId: string;
+  studentId: string;
+  studentName: string;
+  testVersionId: string;
+  testTitleEn: string;
+  testType: TestTypeValue;
+  score: number;
+  maxScore: number;
+  scorePercent: number | null;
+  /** null when the test has no configured passingScore — "not applicable",
+   *  not "failed". */
+  passed: boolean | null;
+  submittedAt: string | null;
+}
+
+export interface AttemptRecordsPage {
+  items: AttemptRecordRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AttemptRecordFilters {
+  testType?: TestTypeValue;
+  /** Exact student id — used by the "View all in Test Records" deep-link
+   *  from the per-student page. */
+  studentId?: string;
+  /** Free-text, case-insensitive match against the student's name — for
+   *  manually searching the table (independent of studentId above). */
+  q?: string;
+  orgId?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+/** One test's full roster — every in-scope student's attempt on that single
+ *  test version, WITH rank/percentile (cheap here: one grouped computation
+ *  over a single test's attempts, unlike the main table above). rank/
+ *  percentile are computed against ALL attempts on this test version
+ *  platform-wide (not just the viewer's institute), matching exactly what a
+ *  student sees on their own result page — see
+ *  apps/api/src/student-tests/student-tests.service.ts#result(). */
+export interface TestRosterRow extends AttemptRecordRow {
+  rank: number;
+  percentile: number | null;
+  totalAttempts: number;
+}

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import type {
   AtRiskStudentView,
@@ -10,11 +11,17 @@ import type {
   StudentLeaderboardRow,
   StudentPerformanceDetail,
   LiveClassEngagementRow,
+  AttemptRecordRow,
+  AttemptRecordsPage,
+  AttemptRecordFilters,
+  TestRosterRow,
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { EntitlementService } from '../payments/entitlement.service';
 import { AppError } from '../common/errors/app-error';
+
+const SCORED_STATUSES = ['SUBMITTED', 'AUTO_SUBMITTED', 'EVALUATED'] as const;
 
 const RISK_RANK: Record<RiskLevel, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
@@ -494,10 +501,13 @@ export class AnalyticsService {
     const [snapshot, subjects, recentAttempts, weakConcepts] = await Promise.all([
       this.prisma.studentPerformanceSnapshot.findUnique({ where: { studentId } }),
       this.performanceBySubjectForStudent(studentId),
+      // A short, recent-first sample — the full, filterable/paginated history
+      // lives in the Test Records report (attemptRecords below), linked from
+      // this page rather than duplicated here.
       this.prisma.attempt.findMany({
-        where: { studentId, status: { in: ['SUBMITTED', 'AUTO_SUBMITTED', 'EVALUATED'] } },
+        where: { studentId, status: { in: [...SCORED_STATUSES] } },
         orderBy: { submittedAt: 'desc' },
-        take: 10,
+        take: 25,
         select: { id: true, score: true, maxScore: true, submittedAt: true, testVersion: { select: { test: { select: { titleEn: true } } } } },
       }),
       this.prisma.studentConceptMastery.findMany({
@@ -593,5 +603,187 @@ export class AnalyticsService {
         avgDurationMinutes,
       };
     });
+  }
+
+  // ── Test Records — "all students' mock/test attempt records" ───────────
+  // Org-scoped for Academic Head (forced to their own org, filters.orgId is
+  // ignored for them), optionally org-filtered for Super Admin. Covers every
+  // TestType, not just FULL_MOCK — an institute asked specifically about
+  // mock tests, but the underlying Attempt data and this query are identical
+  // for every type, so there's no reason to hard-code one kind.
+
+  private attemptRecordsWhere(principal: Principal, filters: AttemptRecordFilters): Prisma.AttemptWhereInput {
+    const orgId = principal.orgId ?? filters.orgId;
+    // Merged into ONE `student` relation filter, never two separate spreads
+    // of a `student` key — object-spreading two of those would silently let
+    // the later one clobber the earlier (e.g. a name search erasing the org
+    // scope entirely, leaking every institute's matching students).
+    const studentWhere: Prisma.UserWhereInput = {
+      ...(orgId ? { orgId } : {}),
+      ...(filters.q
+        ? {
+            OR: [
+              { displayName: { contains: filters.q, mode: 'insensitive' as const } },
+              { studentProfile: { fullName: { contains: filters.q, mode: 'insensitive' as const } } },
+            ],
+          }
+        : {}),
+    };
+    return {
+      status: { in: [...SCORED_STATUSES] },
+      ...(filters.studentId ? { studentId: filters.studentId } : {}),
+      ...(Object.keys(studentWhere).length > 0 ? { student: studentWhere } : {}),
+      ...(filters.testType ? { testVersion: { test: { type: filters.testType } } } : {}),
+      ...(filters.from || filters.to
+        ? {
+            submittedAt: {
+              ...(filters.from ? { gte: new Date(filters.from) } : {}),
+              ...(filters.to ? { lte: new Date(filters.to) } : {}),
+            },
+          }
+        : {}),
+    };
+  }
+
+  private toAttemptRecordRow(a: {
+    id: string;
+    studentId: string;
+    score: number | null;
+    maxScore: number;
+    submittedAt: Date | null;
+    student: { displayName: string | null; studentProfile: { fullName: string | null } | null };
+    testVersion: { id: string; passingScore: number | null; test: { titleEn: string; type: string } };
+  }): AttemptRecordRow {
+    return {
+      attemptId: a.id,
+      studentId: a.studentId,
+      studentName: a.student.studentProfile?.fullName ?? a.student.displayName ?? '—',
+      testVersionId: a.testVersion.id,
+      testTitleEn: a.testVersion.test.titleEn,
+      testType: a.testVersion.test.type as AttemptRecordRow['testType'],
+      score: a.score ?? 0,
+      maxScore: a.maxScore,
+      scorePercent: a.score !== null ? this.pct(a.score, a.maxScore) : null,
+      passed:
+        a.testVersion.passingScore != null && a.maxScore > 0 && a.score !== null
+          ? (a.score / a.maxScore) * 100 >= a.testVersion.passingScore
+          : null,
+      submittedAt: a.submittedAt?.toISOString() ?? null,
+    };
+  }
+
+  async attemptRecords(principal: Principal, filters: AttemptRecordFilters): Promise<AttemptRecordsPage> {
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 25));
+    const where = this.attemptRecordsWhere(principal, filters);
+    const select = {
+      id: true,
+      studentId: true,
+      score: true,
+      maxScore: true,
+      submittedAt: true,
+      student: { select: { displayName: true, studentProfile: { select: { fullName: true } } } },
+      testVersion: { select: { id: true, passingScore: true, test: { select: { titleEn: true, type: true } } } },
+    } satisfies Prisma.AttemptSelect;
+
+    const [rows, total] = await Promise.all([
+      this.prisma.attempt.findMany({ where, orderBy: { submittedAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, select }),
+      this.prisma.attempt.count({ where }),
+    ]);
+
+    return { items: rows.map((r) => this.toAttemptRecordRow(r)), total, page, pageSize };
+  }
+
+  /** Same filters as attemptRecords, unpaginated (capped at 5000 rows — an
+   *  institute's full export, not a platform-wide dump) for CSV export. */
+  async attemptRecordsCsv(principal: Principal, filters: AttemptRecordFilters): Promise<string> {
+    const where = this.attemptRecordsWhere(principal, filters);
+    const rows = await this.prisma.attempt.findMany({
+      where,
+      orderBy: { submittedAt: 'desc' },
+      take: 5000,
+      select: {
+        id: true,
+        studentId: true,
+        score: true,
+        maxScore: true,
+        submittedAt: true,
+        student: { select: { displayName: true, studentProfile: { select: { fullName: true } } } },
+        testVersion: { select: { id: true, passingScore: true, test: { select: { titleEn: true, type: true } } } },
+      },
+    });
+    const records = rows.map((r) => this.toAttemptRecordRow(r));
+    const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const header = ['Student', 'Test', 'Type', 'Score', 'Max Score', 'Score %', 'Passed', 'Submitted At'];
+    const lines = records.map((r) =>
+      [
+        escape(r.studentName),
+        escape(r.testTitleEn),
+        r.testType,
+        r.score,
+        r.maxScore,
+        r.scorePercent ?? '',
+        r.passed === null ? '' : r.passed ? 'Yes' : 'No',
+        r.submittedAt ?? '',
+      ].join(','),
+    );
+    return [header.join(','), ...lines].join('\n');
+  }
+
+  /** One test's full roster, with rank/percentile computed against ALL
+   *  platform-wide attempts on this test version (not just the viewer's
+   *  institute) — see TestRosterRow's doc comment for why that scope must
+   *  match the student's own result page exactly. */
+  async testRoster(principal: Principal, testVersionId: string): Promise<TestRosterRow[]> {
+    const tv = await this.prisma.testVersion.findUnique({
+      where: { id: testVersionId },
+      select: { passingScore: true, test: { select: { orgId: true, titleEn: true, type: true } } },
+    });
+    if (!tv) throw AppError.notFound('Test not found.');
+    if (principal.orgId && tv.test.orgId !== principal.orgId) {
+      throw AppError.permissionDenied('This test is not in your institution.');
+    }
+
+    const peers = await this.prisma.attempt.findMany({
+      where: { testVersionId, status: { in: [...SCORED_STATUSES] } },
+      select: {
+        id: true,
+        studentId: true,
+        score: true,
+        maxScore: true,
+        submittedAt: true,
+        student: { select: { orgId: true, displayName: true, studentProfile: { select: { fullName: true } } } },
+      },
+    });
+
+    const scores = peers.map((p) => p.score ?? 0);
+    const totalAttempts = peers.length;
+    const inScope = principal.orgId ? peers.filter((p) => p.student.orgId === principal.orgId) : peers;
+
+    return inScope
+      .map((p) => {
+        const myScore = p.score ?? 0;
+        const higher = scores.filter((s) => s > myScore).length;
+        const lower = scores.filter((s) => s < myScore).length;
+        const passed =
+          tv.passingScore != null && p.maxScore > 0 ? (myScore / p.maxScore) * 100 >= tv.passingScore : null;
+        return {
+          attemptId: p.id,
+          studentId: p.studentId,
+          studentName: p.student.studentProfile?.fullName ?? p.student.displayName ?? '—',
+          testVersionId,
+          testTitleEn: tv.test.titleEn,
+          testType: tv.test.type as TestRosterRow['testType'],
+          score: myScore,
+          maxScore: p.maxScore,
+          scorePercent: this.pct(myScore, p.maxScore),
+          passed,
+          submittedAt: p.submittedAt?.toISOString() ?? null,
+          rank: higher + 1,
+          percentile: totalAttempts > 1 ? Math.round((lower / totalAttempts) * 100) : null,
+          totalAttempts,
+        };
+      })
+      .sort((a, b) => a.rank - b.rank);
   }
 }
