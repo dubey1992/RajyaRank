@@ -55,9 +55,12 @@ export function SideNav({
   // but only on an actual navigation (pathname change), so clicking a
   // different rail icon to browse another category (without navigating)
   // isn't immediately overridden.
+  // Deliberately keyed on pathname alone, not activeCategoryKey (which would
+  // re-run this and discard a same-page rail click) — see the comment above.
+  // The react-hooks ESLint plugin isn't enabled in this project, so there's
+  // no exhaustive-deps warning to suppress here.
   useEffect(() => {
     setSelectedKey(activeCategoryKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
   const selected = sections.find((s) => s.key === selectedKey) ?? sections[0];

@@ -48,13 +48,15 @@ export function TestRecordsManager({ locale, initialStudentId }: { locale: 'hi' 
     return params.toString();
   }
 
+  // buildQuery is intentionally left out of the deps — it's a plain closure
+  // over the same state values already listed below, not independent state;
+  // including it would just re-run this identically on every render.
   useEffect(() => {
     let cancelled = false;
     apiFetch<AttemptRecordsPage>(`/admin/analytics/attempt-records?${buildQuery()}`)
       .then((res) => { if (!cancelled) { setData(res); setError(null); } })
       .catch((e) => { if (!cancelled) setError((e as ApiError).message ?? L('रिकॉर्ड लोड नहीं हो सके।', 'Could not load records.')); });
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, testType, from, to, studentId, page]);
 
   // Any filter change resets to page 1 — otherwise a narrower filter can

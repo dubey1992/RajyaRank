@@ -20,7 +20,6 @@ export interface SidebarItemProps {
    *  router's Link component has its own incompatible `href` typing
    *  (string vs. UrlObject | string, etc.) — this is a standard, accepted
    *  escape hatch for a polymorphic "render as" component. */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   as?: ComponentType<any>;
 }
 
