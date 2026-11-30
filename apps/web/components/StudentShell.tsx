@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogoMark, formatDate } from '@rajyarank/ui';
+import { LogoMark, SidebarItem, SidebarSection, formatDate } from '@rajyarank/ui';
 import { apiFetch } from '@/lib/api';
 
 type IconName = 'home' | 'book' | 'clipboard' | 'bookmark' | 'heart' | 'newspaper' | 'help' | 'bell' | 'user' | 'headphones' | 'search' | 'menu' | 'video';
@@ -70,6 +70,14 @@ export function StudentShell({
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Set<'learn' | 'connect'>>(new Set());
+  const toggleSection = (key: 'learn' | 'connect') =>
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const p = (path: string) => `/${locale}${path}`;
   const active = (path: string) => pathname === p(path) || pathname.startsWith(p(path) + '/');
@@ -128,17 +136,15 @@ export function StudentShell({
   }
 
   const NavLink = ({ item }: { item: NavItem }) => (
-    <Link
+    <SidebarItem
+      as={Link}
       href={p(item.href)}
       onClick={() => setSidebarOpen(false)}
-      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-bold transition ${
-        active(item.href) ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-[0_10px_22px_rgba(232,90,12,0.24)]' : 'text-[#bfd2de] hover:bg-white/10 hover:text-white'
-      }`}
-    >
-      <Icon name={item.icon} />
-      <span className="flex-1">{item.label}</span>
-      {item.count ? <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px]">{item.count}</span> : null}
-    </Link>
+      label={item.label}
+      icon={<Icon name={item.icon} />}
+      count={item.count}
+      active={active(item.href)}
+    />
   );
 
   return (
@@ -163,10 +169,20 @@ export function StudentShell({
           </div>
         </div>
 
-        <div className="px-3 pb-1.5 pt-2 text-[9.5px] font-black uppercase tracking-[0.14em] text-[#7898ad]">{L('पढ़ाई', 'Learn')}</div>
-        <nav className="grid gap-1">{learn.map((it) => <NavLink key={it.href} item={it} />)}</nav>
-        <div className="px-3 pb-1.5 pt-4 text-[9.5px] font-black uppercase tracking-[0.14em] text-[#7898ad]">{L('सहायता', 'Connect')}</div>
-        <nav className="grid gap-1">{connect.map((it) => <NavLink key={it.href} item={it} />)}</nav>
+        <SidebarSection
+          label={L('पढ़ाई', 'Learn')}
+          expanded={!collapsedSections.has('learn') || learn.some((it) => active(it.href))}
+          onToggle={() => toggleSection('learn')}
+        >
+          {learn.map((it) => <NavLink key={it.href} item={it} />)}
+        </SidebarSection>
+        <SidebarSection
+          label={L('सहायता', 'Connect')}
+          expanded={!collapsedSections.has('connect') || connect.some((it) => active(it.href))}
+          onToggle={() => toggleSection('connect')}
+        >
+          {connect.map((it) => <NavLink key={it.href} item={it} />)}
+        </SidebarSection>
 
         {hasActivePlan !== undefined ? (
           <div className="mt-auto pt-5">

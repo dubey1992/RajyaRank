@@ -6,8 +6,19 @@ import type { Locale } from '@/lib/i18n';
 import { can } from '@/lib/permissions';
 import { AdminLangSwitch } from './AdminLangSwitch';
 import { ProfileMenu } from './ProfileMenu';
-import { SideNav } from './SideNav';
+import { SideNav, type NavLink, type NavSection } from './SideNav';
 import { SuspendedBanner } from './SuspendedBanner';
+
+/** Tiny stroke-icon helper matching the hand-rolled SVG convention used
+ *  across the codebase (e.g. apps/web/components/StudentShell.tsx's ICONS
+ *  map) — no icon library dependency. */
+function CatIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="h-full w-full" aria-hidden>
+      {children}
+    </svg>
+  );
+}
 
 /** Shown to an org-scoped staff member (any role, not just the Head — the
  *  whole team should see the runway) once 7 or fewer trial days remain. Only
@@ -192,6 +203,100 @@ export function visibleNavItems(me: MeResponse) {
     .filter((n) => !MERGE_GROUPS.some((g) => g.applies(me) && g.standaloneHrefs.includes(n.href)));
 }
 
+const CATEGORY_LABEL: Record<NavItem['category'], { hi: string; en: string }> = {
+  core: { hi: 'मुख्य', en: 'Core' },
+  students: { hi: 'छात्र', en: 'Students' },
+  content: { hi: 'कंटेंट', en: 'Content' },
+  tests: { hi: 'टेस्ट', en: 'Tests' },
+  finance: { hi: 'वित्त', en: 'Finance' },
+  marketing: { hi: 'मार्केटिंग', en: 'Marketing' },
+  support: { hi: 'सहायता', en: 'Support' },
+  platform: { hi: 'प्लेटफ़ॉर्म', en: 'Platform' },
+};
+
+// One icon per category only — admin's ~39 links have no per-item icon set,
+// mirroring Slack's grouped sections where the section (not each channel)
+// carries the distinct icon.
+const CATEGORY_ICON: Record<NavItem['category'], ReactNode> = {
+  core: (
+    <CatIcon>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </CatIcon>
+  ),
+  students: (
+    <CatIcon>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 20a6 6 0 0 1 12 0" />
+      <circle cx="17" cy="9" r="2.3" />
+      <path d="M15.3 13.3A5 5 0 0 1 21 20" />
+    </CatIcon>
+  ),
+  content: (
+    <CatIcon>
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+    </CatIcon>
+  ),
+  tests: (
+    <CatIcon>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4V2h6v2" />
+      <path d="m9 13 2 2 4-4" />
+    </CatIcon>
+  ),
+  finance: (
+    <CatIcon>
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M3 10h18" />
+      <circle cx="16" cy="14" r="1" />
+    </CatIcon>
+  ),
+  marketing: (
+    <CatIcon>
+      <path d="M11 5 4 9v6l7 4V5Z" />
+      <path d="M15 9a3 3 0 0 1 0 6" />
+      <path d="M6 15v4a1 1 0 0 0 1 1h1" />
+    </CatIcon>
+  ),
+  support: (
+    <CatIcon>
+      <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+      <path d="M4 14h4v7H6a2 2 0 0 1-2-2v-5ZM20 14h-4v7h2a2 2 0 0 0 2-2v-5Z" />
+    </CatIcon>
+  ),
+  platform: (
+    <CatIcon>
+      <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 13 9 5 9-5" />
+    </CatIcon>
+  ),
+};
+
+/** Groups visibleNavItems(me)'s flat, permission-filtered output into the
+ *  Slack-style collapsible sections the sidebar renders — category order
+ *  follows first-appearance in NAV, never alphabetical, so it stays stable
+ *  and matches the intentional ordering already in the NAV array above. */
+function groupedNavSections(me: MeResponse, locale: Locale): NavSection[] {
+  const order: NavItem['category'][] = [];
+  const buckets = new Map<NavItem['category'], NavLink[]>();
+  for (const n of visibleNavItems(me)) {
+    if (!buckets.has(n.category)) {
+      buckets.set(n.category, []);
+      order.push(n.category);
+    }
+    buckets.get(n.category)!.push({ href: n.href, label: locale === 'hi' ? n.label.hi : n.label.en });
+  }
+  return order.map((category) => ({
+    key: category,
+    label: locale === 'hi' ? CATEGORY_LABEL[category].hi : CATEGORY_LABEL[category].en,
+    icon: CATEGORY_ICON[category],
+    items: buckets.get(category)!,
+  }));
+}
+
 export function Shell({
   me,
   locale,
@@ -203,22 +308,18 @@ export function Shell({
   title: string;
   children: ReactNode;
 }) {
-  const items = visibleNavItems(me)
-    .map((n) => ({
-      href: n.href,
-      label: locale === 'hi' ? n.label.hi : n.label.en,
-    }))
-    .concat([{ href: '/admin/explore', label: locale === 'hi' ? 'सुविधाएँ खोजें' : 'Explore features' }]);
+  const sections = groupedNavSections(me, locale);
+  const exploreItem = { href: '/admin/explore', label: locale === 'hi' ? 'सुविधाएँ खोजें' : 'Explore features' };
   return (
-    <div className="grid min-h-screen grid-cols-1 md:grid-cols-[240px_1fr]">
-      <aside className="bg-navy-950 p-4 text-white">
+    <div className="grid min-h-screen grid-cols-1 md:grid-cols-[264px_1fr]">
+      <aside className="flex flex-col overflow-y-auto bg-navy-950 p-4 text-white">
         <div className="mb-6 flex items-center gap-2">
           <LogoMark size={32} />
           <span className="text-lg font-black">
             Rajya<span className="text-orange-500">Rank</span>
           </span>
         </div>
-        <SideNav items={items} locale={locale} />
+        <SideNav sections={sections} locale={locale} footerItem={exploreItem} />
       </aside>
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between gap-3 border-b border-line bg-white px-6 py-3">
