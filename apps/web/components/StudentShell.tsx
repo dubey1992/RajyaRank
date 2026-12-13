@@ -1,5 +1,5 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogoMark, SidebarItem, SidebarSection, formatDate } from '@rajyarank/ui';
@@ -78,6 +78,17 @@ export function StudentShell({
       else next.add(key);
       return next;
     });
+
+  // Escape dismisses the mobile drawer, matching the backdrop-click dismissal
+  // it already has.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setSidebarOpen(false);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen]);
 
   const p = (path: string) => `/${locale}${path}`;
   const active = (path: string) => pathname === p(path) || pathname.startsWith(p(path) + '/');
@@ -207,7 +218,7 @@ export function StudentShell({
           </div>
         ) : null}
       </aside>
-      {sidebarOpen ? <div className="fixed inset-0 z-[80] bg-navy-950/50 md:hidden" onClick={() => setSidebarOpen(false)} /> : null}
+      {sidebarOpen ? <div aria-hidden className="fixed inset-0 z-[80] bg-navy-950/50 md:hidden" onClick={() => setSidebarOpen(false)} /> : null}
 
       {/* Main */}
       <div className="min-h-screen md:ml-[272px]">

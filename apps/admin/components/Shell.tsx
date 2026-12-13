@@ -1,6 +1,7 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import type { MeResponse } from '@rajyarank/contracts';
 import type { Locale } from '@/lib/i18n';
 import { groupedNavSections } from '@/lib/nav';
@@ -10,6 +11,11 @@ import { SideNav } from './SideNav';
 import { SuspendedBanner } from './SuspendedBanner';
 
 const PANEL_COLLAPSE_KEY = 'rr-admin-sidenav-panel-collapsed';
+// Tablet: wide enough for the inline rail+panel (the mobile/desktop
+// breakpoint itself is handled purely via Tailwind's `md:` classes below, no
+// JS needed for that one), narrow enough that the panel should default to
+// collapsed on first visit — user can still expand it manually.
+const TABLET_QUERY = '(min-width: 768px) and (max-width: 1023px)';
 
 /** Shown to an org-scoped staff member (any role, not just the Head — the
  *  whole team should see the runway) once 7 or fewer trial days remain. Only
@@ -70,14 +76,38 @@ export function Shell({
   const sections = groupedNavSections(me, locale);
   const exploreItem = { href: '/admin/explore', label: locale === 'hi' ? 'खोजें' : 'Explore' };
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+  const hamburgerRef = useRef<HTMLButtonElement | null>(null);
 
+  // Desktop/tablet collapse preference: an explicit stored choice always
+  // wins; with no stored choice yet, default to collapsed on tablet widths
+  // (narrow enough that the panel competes with content) and expanded on
+  // desktop.
   useEffect(() => {
     try {
-      setCollapsed(localStorage.getItem(PANEL_COLLAPSE_KEY) === '1');
+      const stored = localStorage.getItem(PANEL_COLLAPSE_KEY);
+      if (stored !== null) setCollapsed(stored === '1');
+      else setCollapsed(window.matchMedia(TABLET_QUERY).matches);
     } catch {
       /* ignore — default to expanded */
     }
   }, []);
+
+  // Mobile drawer: close on navigation, and on Escape (returning focus to
+  // the hamburger button that opened it).
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        hamburgerRef.current?.focus();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   function toggleCollapsed() {
     setCollapsed((prev) => {
@@ -93,9 +123,21 @@ export function Shell({
 
   return (
     <div className="flex min-h-screen">
-      <aside className="flex-none">
+      <aside className="hidden flex-none md:block">
         <SideNav sections={sections} locale={locale} footerItem={exploreItem} collapsed={collapsed} />
       </aside>
+
+      {/* Mobile slide-out drawer — same translate-x + backdrop pattern as
+       *  apps/web/components/StudentShell.tsx's drawer. Always rendered
+       *  expanded (collapsed=false) since there's no reason to show the
+       *  collapsed rail-only state inside an already-overlay drawer. */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-[90] md:hidden ${mobileOpen ? 'translate-x-0' : 'pointer-events-none -translate-x-full'} transition-transform duration-200 ease-out motion-reduce:transition-none`}
+      >
+        <SideNav sections={sections} locale={locale} footerItem={exploreItem} collapsed={false} />
+      </aside>
+      {mobileOpen ? <div aria-hidden className="fixed inset-0 z-[80] bg-navy-950/50 md:hidden" onClick={() => setMobileOpen(false)} /> : null}
+
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-3 border-b border-line bg-white px-6 py-3">
           <div className="flex items-center gap-3">
@@ -103,9 +145,20 @@ export function Shell({
               type="button"
               onClick={toggleCollapsed}
               aria-label={collapsed ? (locale === 'hi' ? 'साइडबार खोलें' : 'Expand sidebar') : locale === 'hi' ? 'साइडबार समेटें' : 'Collapse sidebar'}
-              className="grid h-7 w-7 flex-none place-items-center rounded-md border border-line text-navy-900 hover:border-orange-500 hover:text-orange-600"
+              className="hidden h-7 w-7 flex-none place-items-center rounded-md border border-line text-navy-900 hover:border-orange-500 hover:text-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 md:grid"
             >
               {collapsed ? '»' : '«'}
+            </button>
+            <button
+              ref={hamburgerRef}
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label={locale === 'hi' ? 'मेन्यू खोलें' : 'Open navigation menu'}
+              className="grid h-7 w-7 flex-none place-items-center rounded-md border border-line text-navy-900 hover:border-orange-500 hover:text-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 md:hidden"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden>
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
             </button>
             <h1 className="text-xl font-black text-navy-950">{title}</h1>
           </div>
