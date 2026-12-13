@@ -11,6 +11,28 @@ function slugify(s: string) {
   return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+// Mirrors packages/contracts/src/blog.ts's upsertBlogPostSchema limits — kept
+// as plain constants here (not imported) since zod doesn't expose a schema's
+// numeric literal for easy reuse, and these two numbers are only needed in
+// this one form.
+const SEO_TITLE_MAX = 70;
+const SEO_DESCRIPTION_MAX = 160;
+
+/** Length counter shown under an SEO field — JS string length (what the
+ *  backend's zod max() actually checks) is NOT the same as visible character
+ *  count for Hindi: matras and conjuncts each add extra UTF-16 units, so a
+ *  Hindi string that looks short can still be well over the limit. Surfacing
+ *  the real count here (instead of only finding out from a submit-time API
+ *  error) is the whole point of this component. */
+function LengthCounter({ value, max }: { value: string; max: number }) {
+  const over = value.length > max;
+  return (
+    <span className={`text-[11px] font-bold ${over ? 'text-danger' : 'text-muted'}`}>
+      {value.length} / {max}
+    </span>
+  );
+}
+
 const emptyForm = {
   slug: '',
   titleHi: '',
@@ -108,6 +130,10 @@ export function BlogManager({ initial, locale }: { initial: BlogPostSummary[]; l
     if (!form.bodyHi.trim()) errs.bodyHi = L('हिन्दी सामग्री दर्ज करें।', 'Enter the Hindi body.');
     if (!form.bodyEn.trim()) errs.bodyEn = L('English सामग्री दर्ज करें।', 'Enter the English body.');
     if (!form.category.trim()) errs.category = L('श्रेणी दर्ज करें।', 'Enter a category.');
+    if (form.seoTitleHi.length > SEO_TITLE_MAX) errs.seoTitleHi = L(`${SEO_TITLE_MAX} अक्षरों से कम रखें।`, `Keep it under ${SEO_TITLE_MAX} characters.`);
+    if (form.seoTitleEn.length > SEO_TITLE_MAX) errs.seoTitleEn = L(`${SEO_TITLE_MAX} अक्षरों से कम रखें।`, `Keep it under ${SEO_TITLE_MAX} characters.`);
+    if (form.seoDescriptionHi.length > SEO_DESCRIPTION_MAX) errs.seoDescriptionHi = L(`${SEO_DESCRIPTION_MAX} अक्षरों से कम रखें।`, `Keep it under ${SEO_DESCRIPTION_MAX} characters.`);
+    if (form.seoDescriptionEn.length > SEO_DESCRIPTION_MAX) errs.seoDescriptionEn = L(`${SEO_DESCRIPTION_MAX} अक्षरों से कम रखें।`, `Keep it under ${SEO_DESCRIPTION_MAX} characters.`);
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }
@@ -318,15 +344,37 @@ export function BlogManager({ initial, locale }: { initial: BlogPostSummary[]; l
           </div>
           {showSeo ? (
             <>
-              <Field label={L('SEO शीर्षक (हिन्दी)', 'SEO title (Hindi)')} name="seoTitleHi" value={form.seoTitleHi} onChange={(e) => set('seoTitleHi', e.target.value)} placeholder={L('डिफ़ॉल्ट: लेख शीर्षक', 'Default: post title')} />
-              <Field label={L('SEO शीर्षक (English)', 'SEO title (English)')} name="seoTitleEn" value={form.seoTitleEn} onChange={(e) => set('seoTitleEn', e.target.value)} placeholder={L('डिफ़ॉल्ट: लेख शीर्षक', 'Default: post title')} />
               <div>
-                <label className="mb-1 block text-xs font-bold text-muted">{L('SEO विवरण (हिन्दी)', 'SEO description (Hindi)')}</label>
-                <textarea value={form.seoDescriptionHi} onChange={(e) => set('seoDescriptionHi', e.target.value)} className="min-h-[50px] w-full rounded-md border border-line px-3 py-2 text-sm" placeholder={L('डिफ़ॉल्ट: सारांश', 'Default: excerpt')} />
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-bold text-muted">{L('SEO शीर्षक (हिन्दी)', 'SEO title (Hindi)')}</label>
+                  <LengthCounter value={form.seoTitleHi} max={SEO_TITLE_MAX} />
+                </div>
+                <input value={form.seoTitleHi} onChange={(e) => set('seoTitleHi', e.target.value)} className="w-full rounded-md border border-line px-3 py-2 text-sm" placeholder={L('डिफ़ॉल्ट: लेख शीर्षक', 'Default: post title')} />
+                {errors.seoTitleHi ? <p className="mt-1 text-sm text-danger">{errors.seoTitleHi}</p> : null}
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-muted">{L('SEO विवरण (English)', 'SEO description (English)')}</label>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-bold text-muted">{L('SEO शीर्षक (English)', 'SEO title (English)')}</label>
+                  <LengthCounter value={form.seoTitleEn} max={SEO_TITLE_MAX} />
+                </div>
+                <input value={form.seoTitleEn} onChange={(e) => set('seoTitleEn', e.target.value)} className="w-full rounded-md border border-line px-3 py-2 text-sm" placeholder={L('डिफ़ॉल्ट: लेख शीर्षक', 'Default: post title')} />
+                {errors.seoTitleEn ? <p className="mt-1 text-sm text-danger">{errors.seoTitleEn}</p> : null}
+              </div>
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-bold text-muted">{L('SEO विवरण (हिन्दी)', 'SEO description (Hindi)')}</label>
+                  <LengthCounter value={form.seoDescriptionHi} max={SEO_DESCRIPTION_MAX} />
+                </div>
+                <textarea value={form.seoDescriptionHi} onChange={(e) => set('seoDescriptionHi', e.target.value)} className="min-h-[50px] w-full rounded-md border border-line px-3 py-2 text-sm" placeholder={L('डिफ़ॉल्ट: सारांश', 'Default: excerpt')} />
+                {errors.seoDescriptionHi ? <p className="mt-1 text-sm text-danger">{errors.seoDescriptionHi}</p> : null}
+              </div>
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-bold text-muted">{L('SEO विवरण (English)', 'SEO description (English)')}</label>
+                  <LengthCounter value={form.seoDescriptionEn} max={SEO_DESCRIPTION_MAX} />
+                </div>
                 <textarea value={form.seoDescriptionEn} onChange={(e) => set('seoDescriptionEn', e.target.value)} className="min-h-[50px] w-full rounded-md border border-line px-3 py-2 text-sm" placeholder={L('डिफ़ॉल्ट: सारांश', 'Default: excerpt')} />
+                {errors.seoDescriptionEn ? <p className="mt-1 text-sm text-danger">{errors.seoDescriptionEn}</p> : null}
               </div>
             </>
           ) : null}
