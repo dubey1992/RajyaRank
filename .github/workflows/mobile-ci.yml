@@ -81,5 +81,17 @@ jobs:
       # This still catches every real build-breaking change; producing an
       # actual signed release artifact stays a manual `flutter build apk
       # --release` step on a machine that has the key.
+      # Retries: Gradle auto-downloads the Android NDK (~1-2GB, pulled in by
+      # firebase_crashlytics) on every run since it isn't preinstalled on the
+      # runner — a plain transient network blip here ("Premature EOF" mid-
+      # download) has failed the whole job even though nothing was actually
+      # wrong with the build itself. One retry is enough for a one-off drop;
+      # a real build-breaking change still fails after 3 attempts.
       - name: Build (debug)
-        run: flutter build apk --debug
+        run: |
+          for attempt in 1 2 3; do
+            flutter build apk --debug && exit 0
+            echo "::warning::Build attempt $attempt failed — retrying" >&2
+            sleep 10
+          done
+          exit 1
