@@ -49,7 +49,7 @@ export class OrganizationsService {
     // Not-yet-accepted head invites, one query for every org at once rather
     // than N+1 per row.
     const pendingInvites = await this.prisma.staffInvitation.findMany({
-      where: { roleKey: 'ACADEMIC_HEAD', orgId: { in: orgs.map((o) => o.id) }, status: { in: ['PENDING', 'EXPIRED'] } },
+      where: { roleKeys: { has: 'ACADEMIC_HEAD' }, orgId: { in: orgs.map((o) => o.id) }, status: { in: ['PENDING', 'EXPIRED'] } },
       select: { id: true, orgId: true, email: true, fullName: true },
     });
     return orgs.map((o) => {
@@ -78,7 +78,7 @@ export class OrganizationsService {
     if (!org) throw AppError.notFound('Institution not found.');
     const invite = await this.invitations.create(
       actor,
-      { fullName: dto.fullName, email: dto.email, phone: dto.phone, roleKey: 'ACADEMIC_HEAD', assignments: [], orgId },
+      { fullName: dto.fullName, email: dto.email, phone: dto.phone, roleKeys: ['ACADEMIC_HEAD'], assignments: [], orgId },
       ctx,
     );
     await this.audit.record({
@@ -100,7 +100,7 @@ export class OrganizationsService {
     const org = await this.prisma.organization.findUnique({ where: { id: orgId } });
     if (!org) throw AppError.notFound('Institution not found.');
     const invite = await this.prisma.staffInvitation.findUnique({ where: { id: invitationId } });
-    if (!invite || invite.orgId !== orgId || invite.roleKey !== 'ACADEMIC_HEAD') {
+    if (!invite || invite.orgId !== orgId || !invite.roleKeys.includes('ACADEMIC_HEAD')) {
       throw AppError.notFound('Invitation not found.');
     }
     const result = await this.invitations.resend(actor, invitationId);
@@ -122,7 +122,7 @@ export class OrganizationsService {
     const org = await this.prisma.organization.findUnique({ where: { id: orgId } });
     if (!org) throw AppError.notFound('Institution not found.');
     const invite = await this.prisma.staffInvitation.findUnique({ where: { id: invitationId } });
-    if (!invite || invite.orgId !== orgId || invite.roleKey !== 'ACADEMIC_HEAD') {
+    if (!invite || invite.orgId !== orgId || !invite.roleKeys.includes('ACADEMIC_HEAD')) {
       throw AppError.notFound('Invitation not found.');
     }
     const result = await this.invitations.adminSetPasswordAndAccept(actor, invitationId, password);
@@ -344,7 +344,7 @@ export class OrganizationsService {
     try {
       invite = await this.invitations.create(
         actor,
-        { fullName: dto.headFullName, email: dto.headEmail, phone: dto.headPhone, roleKey: 'ACADEMIC_HEAD', assignments: [], orgId: org.id },
+        { fullName: dto.headFullName, email: dto.headEmail, phone: dto.headPhone, roleKeys: ['ACADEMIC_HEAD'], assignments: [], orgId: org.id },
         ctx,
       );
     } catch (e) {

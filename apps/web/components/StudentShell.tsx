@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { LogoMark, SidebarItem, SidebarSection, formatDate } from '@rajyarank/ui';
 import { apiFetch } from '@/lib/api';
 
-type IconName = 'home' | 'book' | 'clipboard' | 'bookmark' | 'heart' | 'newspaper' | 'help' | 'bell' | 'user' | 'headphones' | 'search' | 'menu' | 'video';
+type IconName = 'home' | 'book' | 'clipboard' | 'bookmark' | 'heart' | 'newspaper' | 'help' | 'bell' | 'user' | 'headphones' | 'search' | 'menu' | 'video' | 'users';
 
 const ICONS: Record<IconName, ReactNode> = {
   home: <><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>,
@@ -21,6 +21,7 @@ const ICONS: Record<IconName, ReactNode> = {
   headphones: <><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><path d="M4 14h4v7H6a2 2 0 0 1-2-2v-5ZM20 14h-4v7h2a2 2 0 0 0 2-2v-5Z" /></>,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  users: <><circle cx="9" cy="8" r="3.2" /><path d="M3.3 20a5.7 5.7 0 0 1 11.4 0" /><circle cx="17.5" cy="9" r="2.6" /><path d="M15 13.2a4.7 4.7 0 0 1 6 4.5" /></>,
 };
 
 function Icon({ name, className }: { name: IconName; className?: string }) {
@@ -96,6 +97,7 @@ export function StudentShell({
   const learn: NavItem[] = [
     { href: '/dashboard', label: L('डैशबोर्ड', 'Dashboard'), icon: 'home' },
     { href: '/live-classes', label: L('लाइव क्लासेस', 'Live Classes'), icon: 'video' },
+    { href: '/my-batch', label: L('मेरा बैच', 'My Batch'), icon: 'users' },
     { href: '/study-plan', label: L('स्टडी प्लान', 'Study Plan'), icon: 'clipboard' },
     // These two had no nav entry at all until now — only reachable via a
     // link buried on a topic card or the PYQ page, which a live-browser

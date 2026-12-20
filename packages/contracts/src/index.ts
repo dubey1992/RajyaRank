@@ -32,3 +32,5 @@ export * from './live-classes';
 export * from './content-products';
 export * from './personal-quizzes';
 export * from './student-papers';
+export * from './batches';
+export * from './attendance';

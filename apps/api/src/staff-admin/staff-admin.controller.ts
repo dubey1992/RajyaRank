@@ -37,7 +37,7 @@ export class StaffAdminController {
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateStaffSchema)) body: UpdateStaff,
   ) {
-    return this.staff.updateStaff(principal, id, body.fullName, body.roleKey);
+    return this.staff.updateStaff(principal, id, body.fullName, body.roleKeys);
   }
 
   @Patch('staff/:id/status')

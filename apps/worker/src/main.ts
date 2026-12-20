@@ -773,6 +773,48 @@ async function sweepInstituteRisk() {
   if (newlyHigh) console.log(`[worker] institute-risk: ${newlyHigh} student(s) newly flagged HIGH`);
 }
 
+/** Ensures BatchSession rows exist 14 days out for every active weekly
+ *  BatchSchedule slot. Check-then-create (no unique constraint spans
+ *  batchId+scheduleId+startsAt) keeps this idempotent, so no Redis dedup is
+ *  needed — same reasoning as sweepStudyPlans running safely every hour.
+ *  Deliberately duplicates apps/api/src/batches/batches.service.ts's own
+ *  generateUpcomingSessions rather than sharing it — this repo doesn't share
+ *  code across the api/worker process boundary (see e.g. the duplicated
+ *  MSG91 env vars above). */
+const SESSION_GENERATION_DAYS = 14;
+async function sweepBatchSessionGeneration() {
+  const schedules = await prisma.batchSchedule.findMany({
+    where: { deletedAt: null, batch: { deletedAt: null, status: { not: 'ARCHIVED' } } },
+    select: { id: true, batchId: true, dayOfWeek: true, startMinute: true, endMinute: true, subjectId: true, teacherId: true },
+  });
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  let created = 0;
+  for (const schedule of schedules) {
+    for (let d = 0; d < SESSION_GENERATION_DAYS; d++) {
+      const day = new Date(today);
+      day.setDate(day.getDate() + d);
+      if (day.getDay() !== schedule.dayOfWeek) continue;
+
+      const startsAt = new Date(day);
+      startsAt.setHours(Math.floor(schedule.startMinute / 60), schedule.startMinute % 60, 0, 0);
+      const endsAt = new Date(day);
+      endsAt.setHours(Math.floor(schedule.endMinute / 60), schedule.endMinute % 60, 0, 0);
+
+      const existing = await prisma.batchSession.findFirst({ where: { scheduleId: schedule.id, startsAt } });
+      if (existing) continue;
+
+      await prisma.batchSession.create({
+        data: { batchId: schedule.batchId, scheduleId: schedule.id, subjectId: schedule.subjectId, teacherId: schedule.teacherId, startsAt, endsAt },
+      });
+      created++;
+    }
+  }
+  if (created) console.log(`[worker] batch-session-generation: ${created} session(s) created`);
+}
+
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -787,6 +829,7 @@ async function main() {
   const trialDeactivateTimer = setInterval(() => void sweepTrialAutoDeactivation(), 3_600_000);
   const planTimer = setInterval(() => void sweepStudyPlans(), 3_600_000);
   const riskTimer = setInterval(() => void sweepInstituteRisk(), 3_600_000);
+  const batchSessionTimer = setInterval(() => void sweepBatchSessionGeneration(), 3_600_000);
   void sweepEntitlementExpiry();
   void sweepSubscriptionExpiry();
   void sweepTrialReminders();
@@ -794,6 +837,7 @@ async function main() {
   void sweepTrialAutoDeactivation();
   void sweepStudyPlans();
   void sweepInstituteRisk();
+  void sweepBatchSessionGeneration();
   const shutdown = async () => {
     running = false;
     clearInterval(sweepTimer);
@@ -804,6 +848,7 @@ async function main() {
     clearInterval(trialDeactivateTimer);
     clearInterval(planTimer);
     clearInterval(riskTimer);
+    clearInterval(batchSessionTimer);
     // Let an in-progress delivery (including its retry backoff) finish rather
     // than losing the job to the deploy. Bounded well inside ECS's 30s grace.
     if (inFlight) {

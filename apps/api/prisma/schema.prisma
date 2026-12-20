@@ -131,6 +131,54 @@ enum ContentLanguage {
   BILINGUAL
 }
 
+// ── Batch, schedule, membership, attendance (batch/attendance/teacher-
+// management initiative) ────────────────────────────────────────────────────
+
+enum BatchMode {
+  OFFLINE
+  ONLINE
+  HYBRID
+}
+
+enum BatchStatus {
+  DRAFT
+  ADMISSIONS_OPEN
+  RUNNING
+  COMPLETED
+  ARCHIVED
+}
+
+enum BatchMembershipStatus {
+  ACTIVE
+  WAITLISTED
+  REMOVED
+}
+
+enum BatchMembershipMethod {
+  MANUAL
+  CSV
+  CODE
+  SMART_RULE
+  MOVED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+}
+
+/// MANUAL and LIVE_CLASS/TEST are both written going forward; the automatic
+/// paths (deriving LIVE_CLASS from live-class watch time, TEST from a linked
+/// test attempt) are Phase 2 wiring — Phase 1 only ever writes MANUAL, but the
+/// enum carries all three now so that wiring doesn't need a later migration.
+enum AttendanceSource {
+  MANUAL
+  LIVE_CLASS
+  TEST
+}
+
 /// Content lifecycle. Phase 2 creates versions as DRAFT; Phase 3 drives the
 /// transitions (submit → review → correction/approve → schedule → publish → …).
 enum ContentStatus {
@@ -234,11 +282,23 @@ model Course {
 }
 
 model Batch {
-  id        String    @id @default(uuid())
-  courseId  String    @map("course_id")
-  code      String
-  nameHi    String    @map("name_hi")
-  nameEn    String    @map("name_en")
+  id       String @id @default(uuid())
+  courseId String @map("course_id")
+  // Denormalized from Course.orgId, same no-FK convention as LiveClass.orgId
+  // — lets batch list/rollup queries filter by institution without joining
+  // through Course.
+  orgId    String? @map("org_id")
+  code     String
+  nameHi   String  @map("name_hi")
+  nameEn   String  @map("name_en")
+  mode     BatchMode   @default(OFFLINE)
+  capacity Int?
+  language ContentLanguage?
+  room     String?
+  status   BatchStatus @default(DRAFT)
+  // Shared code students use to join this specific batch (distinct from
+  // Organization.accessCode, which unlocks institute pricing platform-wide).
+  joinCode String?     @unique @map("join_code")
   startsAt  DateTime? @map("starts_at")
   endsAt    DateTime? @map("ends_at")
   isActive  Boolean   @default(true) @map("is_active")
@@ -250,10 +310,117 @@ model Batch {
   lessons     Lesson[]
   assigns     StaffAssignment[]
   liveClasses LiveClass[]
+  schedules   BatchSchedule[]
+  memberships BatchMembership[]
+  sessions    BatchSession[]
 
   @@unique([courseId, code])
   @@index([courseId])
+  @@index([orgId, status])
   @@map("batches")
+}
+
+// Weekly recurring slot for a batch — BatchSession rows are generated 14 days
+// ahead from these (see the worker's session-generation sweep), the same
+// "derive forward, never let it go stale" reasoning as LiveClass's status.
+model BatchSchedule {
+  id        String @id @default(uuid())
+  batchId   String @map("batch_id")
+  // 0=Sunday..6=Saturday, matches JS Date#getDay() so the admin/web clients
+  // need no day-numbering conversion.
+  dayOfWeek Int    @map("day_of_week")
+  // Minutes since midnight, not a DateTime/Time column — this schema has no
+  // existing time-of-day column to follow, and plain ints make the
+  // clash-check (overlapping ranges per teacher/room) a simple int compare.
+  startMinute Int @map("start_minute")
+  endMinute   Int @map("end_minute")
+  subjectId String? @map("subject_id")
+  teacherId String? @map("teacher_id")
+  room      String?
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  batch   Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id])
+  teacher User?    @relation("BatchScheduleTeacher", fields: [teacherId], references: [id])
+  sessions BatchSession[]
+
+  @@index([batchId])
+  @@index([teacherId, dayOfWeek])
+  @@map("batch_schedules")
+}
+
+model BatchMembership {
+  id        String                 @id @default(uuid())
+  batchId   String                 @map("batch_id")
+  studentId String                 @map("student_id")
+  status    BatchMembershipStatus  @default(ACTIVE)
+  method    BatchMembershipMethod  @default(MANUAL)
+  note      String?
+  addedBy   String?                @map("added_by")
+  joinedAt  DateTime               @default(now()) @map("joined_at")
+  removedAt DateTime?              @map("removed_at")
+
+  batch   Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student User  @relation("BatchMembershipStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, studentId])
+  @@index([studentId])
+  @@index([batchId, status])
+  @@map("batch_memberships")
+}
+
+// One calendar occurrence of a batch's class, generated from BatchSchedule
+// (or created ad hoc). Deliberately no stored "not marked / locked" status —
+// same reasoning as LiveClassStatus: whether it's scheduled, awaiting a mark,
+// or past the lock window is always derived from now()/cancelled/whether an
+// AttendanceRecord exists, so it can never go stale.
+model BatchSession {
+  id         String    @id @default(uuid())
+  batchId    String    @map("batch_id")
+  scheduleId String?   @map("schedule_id")
+  subjectId  String?   @map("subject_id")
+  teacherId  String?   @map("teacher_id")
+  startsAt   DateTime  @map("starts_at")
+  endsAt     DateTime  @map("ends_at")
+  cancelled      Boolean @default(false)
+  cancelReason   String? @map("cancel_reason")
+  topicCoveredHi String? @map("topic_covered_hi")
+  topicCoveredEn String? @map("topic_covered_en")
+  homeworkHi     String? @map("homework_hi")
+  homeworkEn     String? @map("homework_en")
+  noteFileId     String? @map("note_file_id")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  batch      Batch          @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  schedule   BatchSchedule? @relation(fields: [scheduleId], references: [id])
+  subject    Subject?       @relation(fields: [subjectId], references: [id])
+  teacher    User?          @relation("BatchSessionTeacher", fields: [teacherId], references: [id])
+  attendance AttendanceRecord[]
+
+  @@index([batchId, startsAt])
+  @@index([teacherId, startsAt])
+  @@map("batch_sessions")
+}
+
+model AttendanceRecord {
+  id        String           @id @default(uuid())
+  sessionId String           @map("session_id")
+  studentId String           @map("student_id")
+  status    AttendanceStatus
+  source    AttendanceSource @default(MANUAL)
+  note      String?
+  markedBy  String?          @map("marked_by")
+  markedAt  DateTime         @default(now()) @map("marked_at")
+
+  session BatchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student User         @relation("AttendanceRecordStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId])
+  @@index([studentId])
+  @@map("attendance_records")
 }
 
 model Subject {
@@ -271,6 +438,8 @@ model Subject {
   assigns            StaffAssignment[]
   questions          Question[]
   studentPerformance StudentSubjectPerformance[]
+  batchSchedules     BatchSchedule[]
+  batchSessions      BatchSession[]
 
   @@index([courseId])
   @@map("subjects")
@@ -519,6 +688,10 @@ model User {
   hostedLiveClasses   LiveClass[] @relation("LiveClassHost")
   coHostedLiveClasses LiveClass[] @relation("LiveClassCoHost")
   liveClassAttendance LiveClassAttendance[]
+  batchMemberships      BatchMembership[]    @relation("BatchMembershipStudent")
+  taughtBatchSchedules  BatchSchedule[]      @relation("BatchScheduleTeacher")
+  taughtBatchSessions   BatchSession[]       @relation("BatchSessionTeacher")
+  attendanceRecords     AttendanceRecord[]   @relation("AttendanceRecordStudent")
 
   orgId     String?       @map("org_id")
   org       Organization? @relation("OrgMembers", fields: [orgId], references: [id])
@@ -2441,7 +2614,7 @@ model StaffInvitation {
   // contract (createInvitationSchema) requires it for every new invitation.
   phone          String?
   fullName       String           @map("full_name")
-  roleKey        RoleKey          @map("role_key")
+  roleKeys       RoleKey[]        @map("role_keys")
   orgId          String?          @map("org_id")
   assignments    Json
   tokenHash      String           @unique @map("token_hash")

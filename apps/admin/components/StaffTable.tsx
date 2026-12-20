@@ -35,7 +35,7 @@ interface Pending {
 
 // Same restricted set InviteStaff.tsx offers — never SUPER_ADMIN/STUDENT,
 // matching the backend's STAFF_ASSIGNABLE_ROLES guard on the edit endpoint.
-const EDITABLE_ROLES = ['CONTENT_ADMIN', 'ACADEMIC_REVIEWER', 'ACADEMIC_HEAD'] as const;
+const EDITABLE_ROLES = ['CONTENT_ADMIN', 'ACADEMIC_REVIEWER', 'ACADEMIC_HEAD', 'TEACHER'] as const;
 
 export function StaffTable({
   initial,
@@ -64,11 +64,15 @@ export function StaffTable({
   const [pwFor, setPwFor] = useState<StaffListItem | null>(null);
   const [pwValue, setPwValue] = useState('');
   const [pwErrors, setPwErrors] = useState<Record<string, string>>({});
-  // Edit-profile modal state — name + role only (see updateStaffSchema).
+  // Edit-profile modal state — name + roles only (see updateStaffSchema).
   const [editFor, setEditFor] = useState<StaffListItem | null>(null);
   const [editName, setEditName] = useState('');
-  const [editRole, setEditRole] = useState<(typeof EDITABLE_ROLES)[number]>('CONTENT_ADMIN');
+  const [editRoles, setEditRoles] = useState<Array<(typeof EDITABLE_ROLES)[number]>>(['CONTENT_ADMIN']);
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
+
+  function toggleEditRole(r: (typeof EDITABLE_ROLES)[number]) {
+    setEditRoles((keys) => (keys.includes(r) ? keys.filter((k) => k !== r) : [...keys, r]));
+  }
 
   function report(e: unknown) {
     const err = e as ApiError;
@@ -174,15 +178,17 @@ export function StaffTable({
     if (!editFor) return;
     const errs: Record<string, string> = {};
     if (editName.trim().length < 2) errs.fullName = L('कृपया पूरा नाम दर्ज करें।', 'Please enter the full name.');
+    if (!editFor.isPrimaryHead && editRoles.length === 0) errs.roleKeys = L('कम से कम एक भूमिका चुनें।', 'Select at least one role.');
     setEditErrors(errs);
     if (Object.keys(errs).length) return;
     setBusyId(editFor.id);
     try {
+      const roleKeys: StaffListItem['roleKeys'] = editFor.isPrimaryHead ? ['ACADEMIC_HEAD'] : editRoles;
       await apiFetch(`/admin/staff/${editFor.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ fullName: editName.trim(), roleKey: editRole }),
+        body: JSON.stringify({ fullName: editName.trim(), roleKeys }),
       });
-      setRows((r) => r.map((row) => (row.id === editFor.id ? { ...row, fullName: editName.trim(), roleKeys: [editRole] } : row)));
+      setRows((r) => r.map((row) => (row.id === editFor.id ? { ...row, fullName: editName.trim(), roleKeys } : row)));
       setToast(L('विवरण अपडेट हो गया।', 'Details updated.'));
       setEditFor(null);
     } catch (e) {
@@ -263,7 +269,7 @@ export function StaffTable({
                                 onClick: () => {
                                   setEditFor(s);
                                   setEditName(s.fullName);
-                                  setEditRole((s.roleKeys[0] as (typeof EDITABLE_ROLES)[number]) ?? 'CONTENT_ADMIN');
+                                  setEditRoles(s.roleKeys.filter((k): k is (typeof EDITABLE_ROLES)[number] => (EDITABLE_ROLES as readonly string[]).includes(k)));
                                   setEditErrors({});
                                 },
                               },
@@ -354,7 +360,7 @@ export function StaffTable({
             {editErrors._form ? <div className="mb-3"><Alert tone="error">{editErrors._form}</Alert></div> : null}
             <form noValidate onSubmit={(e) => { e.preventDefault(); void submitEdit(); }}>
               <Field label={L('पूरा नाम', 'Full name')} name="fullName" value={editName} error={editErrors.fullName} onChange={(e) => setEditName(e.target.value)} />
-              <label className="mb-1 block text-sm font-extrabold text-ink" htmlFor="editRole">{L('भूमिका', 'Role')}</label>
+              <span className="mb-1 block text-sm font-extrabold text-ink">{L('भूमिकाएँ', 'Roles')}</span>
               {editFor.isPrimaryHead ? (
                 <p className="mb-4 rounded-md border border-line bg-surface-soft px-3 py-2 text-xs text-muted">
                   {L(
@@ -363,16 +369,17 @@ export function StaffTable({
                   )}
                 </p>
               ) : (
-                <select
-                  id="editRole"
-                  className="mb-4 w-full rounded-md border border-line bg-white px-3 py-3"
-                  value={editRole}
-                  onChange={(e) => setEditRole(e.target.value as (typeof EDITABLE_ROLES)[number])}
-                >
-                  {EDITABLE_ROLES.map((r) => (
-                    <option key={r} value={r}>{roleLabel(r, locale)}</option>
-                  ))}
-                </select>
+                <fieldset className="mb-4">
+                  <div className="grid gap-1.5">
+                    {EDITABLE_ROLES.map((r) => (
+                      <label key={r} className="flex items-center gap-2 rounded-md border border-line p-2 text-sm">
+                        <input type="checkbox" checked={editRoles.includes(r)} onChange={() => toggleEditRole(r)} />
+                        {roleLabel(r, locale)}
+                      </label>
+                    ))}
+                  </div>
+                  {editErrors.roleKeys ? <p className="mt-1 text-xs text-danger">{editErrors.roleKeys}</p> : null}
+                </fieldset>
               )}
               <div className="mt-2 flex justify-end gap-2">
                 <button type="button" className="rounded-md border border-line px-3 py-2 text-sm font-bold" onClick={() => setEditFor(null)}>{L('रद्द करें', 'Cancel')}</button>

@@ -16,6 +16,7 @@ import '../../features/explore/presentation/explore_screen.dart';
 import '../../features/lesson/presentation/lesson_player_screen.dart';
 import '../../features/live_classes/presentation/live_class_join_screen.dart';
 import '../../features/live_classes/presentation/live_classes_screen.dart';
+import '../../features/my_batch/presentation/my_batch_screen.dart';
 import '../../features/my_papers/presentation/my_paper_detail_screen.dart';
 import '../../features/my_papers/presentation/my_papers_screen.dart';
 import '../../features/my_quizzes/presentation/my_quiz_detail_screen.dart';
@@ -101,6 +102,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/live-classes/:id/join',
         builder: (context, state) =>
             LiveClassJoinScreen(liveClassId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/my-batch',
+        builder: (context, state) => const MyBatchScreen(),
       ),
       GoRoute(
         path: '/content',

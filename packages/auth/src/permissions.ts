@@ -34,6 +34,10 @@ export const PERMISSION_CODES = [
   'marketing.manage',
   'app.manage',
   'reports.view',
+  'batch.manage',
+  'attendance.mark',
+  'attendance.view',
+  'attendance.override',
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
@@ -66,6 +70,10 @@ export const PERMISSION_CATEGORY: Record<PermissionCode, string> = {
   'marketing.manage': 'marketing',
   'app.manage': 'app',
   'reports.view': 'reports',
+  'batch.manage': 'batch',
+  'attendance.mark': 'attendance',
+  'attendance.view': 'attendance',
+  'attendance.override': 'attendance',
 };
 
 /**
@@ -84,6 +92,7 @@ export const HIGH_RISK_PERMISSIONS: ReadonlySet<PermissionCode> = new Set<Permis
   'payment.manage',
   'org.manage',
   'app.manage',
+  'attendance.override',
 ]);
 
 /**
@@ -100,6 +109,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionCode[]> = {
     'question.create',
     'test.create',
     'doubt.respond',
+    'attendance.mark',
+    'attendance.view',
   ],
   QUESTION_SETTER: ['question.create', 'question.import', 'content.edit_own', 'test.create'],
   // Reviews AND publishes — same terminal authority as Academic Head over the
@@ -125,6 +136,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionCode[]> = {
     'assignment.manage',
     'user.invite',
     'doubt.respond',
+    'batch.manage',
+    'attendance.view',
   ],
   SUPPORT_AGENT: ['support.manage', 'payment.status_view', 'doubt.respond'],
   // Per-institution admin: manages their org's staff, courses, and content
@@ -151,6 +164,10 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionCode[]> = {
     'support.manage',
     'doubt.respond',
     'reports.view',
+    'batch.manage',
+    'attendance.mark',
+    'attendance.view',
+    'attendance.override',
   ],
   // Super Admin is deliberately restricted to platform oversight only —
   // the sections its nav shows (Dashboard/Manage Institutions/

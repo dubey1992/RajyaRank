@@ -67,7 +67,7 @@ export class InvitationsService {
     let orgId = actor.isSuperAdmin ? dto.orgId : actor.orgId;
     if (!actor.isSuperAdmin) {
       if (!actor.orgId) throw AppError.permissionDenied('You are not attached to an institution.');
-      if (dto.roleKey === 'SUPER_ADMIN') {
+      if (dto.roleKeys.includes('SUPER_ADMIN')) {
         throw AppError.permissionDenied('You cannot invite that role.');
       }
       orgId = actor.orgId;
@@ -98,7 +98,7 @@ export class InvitationsService {
       ]);
       const isVeryFirstInvite = !subscription && !org?.headUserId;
       if (isVeryFirstInvite) {
-        if (dto.roleKey !== 'ACADEMIC_HEAD') {
+        if (!dto.roleKeys.includes('ACADEMIC_HEAD')) {
           throw AppError.conflict('This institution has no accepted Academic Head yet — invite one first.');
         }
       } else {
@@ -125,7 +125,7 @@ export class InvitationsService {
         email,
         phone: dto.phone,
         fullName: dto.fullName,
-        roleKey: dto.roleKey,
+        roleKeys: dto.roleKeys,
         orgId: orgId ?? null,
         assignments: dto.assignments as unknown as object,
         tokenHash: sha256(rawToken),
@@ -134,7 +134,7 @@ export class InvitationsService {
       },
     });
 
-    await this.sendInviteEmail(email, dto.fullName, dto.roleKey, rawToken, false);
+    await this.sendInviteEmail(email, dto.fullName, dto.roleKeys, rawToken, false);
     await this.audit.record({
       actorUserId: actor.userId,
       actorRole: actor.roleKeys.join(','),
@@ -142,7 +142,7 @@ export class InvitationsService {
       targetType: 'StaffInvitation',
       targetId: invitation.id,
       result: 'SUCCESS',
-      after: { email, roleKey: dto.roleKey },
+      after: { email, roleKeys: dto.roleKeys },
       ip: ctx.ip,
       userAgent: ctx.ua,
     });
@@ -154,7 +154,7 @@ export class InvitationsService {
     return {
       fullName: inv.fullName,
       email: inv.email,
-      roleKey: inv.roleKey as InvitationPreview['roleKey'],
+      roleKeys: inv.roleKeys as InvitationPreview['roleKeys'],
       expiresAt: inv.expiresAt.toISOString(),
     };
   }
@@ -180,7 +180,7 @@ export class InvitationsService {
     // invite someone into. Without this, any user.invite holder (e.g. a
     // Content Admin) could claim ANY pending invitation by id, including a
     // co-Head's in their own org or a still-pending Super Admin invite.
-    if (!actor.isSuperAdmin && (inv.orgId !== actor.orgId || inv.roleKey === 'SUPER_ADMIN')) {
+    if (!actor.isSuperAdmin && (inv.orgId !== actor.orgId || inv.roleKeys.includes('SUPER_ADMIN'))) {
       throw AppError.notFound('Invitation not found.');
     }
     const result = await this.createFromInvitation(inv, password);
@@ -243,7 +243,7 @@ export class InvitationsService {
 
   private async createFromInvitation(inv: StaffInvitation, password: string): Promise<{ userId: string; mfaSetupRequired: boolean }> {
     const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-    const role = await this.prisma.role.findUniqueOrThrow({ where: { key: inv.roleKey } });
+    const roles = await this.prisma.role.findMany({ where: { key: { in: inv.roleKeys } } });
     const rawAssignments = (inv.assignments as unknown as AssignmentPayload[]) ?? [];
     const assignments = await Promise.all(
       rawAssignments.map(async (a) => ({
@@ -253,7 +253,7 @@ export class InvitationsService {
         batchId: a.batchId ? await this.resolveBatchId(a.batchId) : undefined,
       })),
     );
-    const highRiskRole = inv.roleKey === 'SUPER_ADMIN' || inv.roleKey === 'CONTENT_ADMIN' || inv.roleKey === 'ACADEMIC_HEAD';
+    const highRiskRole = inv.roleKeys.some((k) => k === 'SUPER_ADMIN' || k === 'CONTENT_ADMIN' || k === 'ACADEMIC_HEAD');
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
@@ -267,7 +267,7 @@ export class InvitationsService {
           displayName: inv.fullName,
           orgId: inv.orgId ?? null,
           staffProfile: { create: { fullName: inv.fullName, workEmail: inv.email, invitedBy: inv.invitedBy } },
-          roles: { create: { roleId: role.id, createdBy: inv.invitedBy } },
+          roles: { create: roles.map((role) => ({ roleId: role.id, createdBy: inv.invitedBy })) },
         },
       });
       // Bind the user to their institution via an ORG-scope assignment (+ any
@@ -291,7 +291,7 @@ export class InvitationsService {
       // Academic Head; only fill this in if nobody holds it yet, so inviting
       // a co-Head doesn't silently reassign the primary contact away from
       // whoever's already there.
-      if (inv.roleKey === 'ACADEMIC_HEAD' && inv.orgId) {
+      if (inv.roleKeys.includes('ACADEMIC_HEAD') && inv.orgId) {
         await tx.organization.updateMany({ where: { id: inv.orgId, headUserId: null }, data: { headUserId: created.id } });
         // First-ever Head accepting starts this institution's one-time free
         // trial — real, capped access (20 students / 3 staff seats, via the
@@ -321,7 +321,7 @@ export class InvitationsService {
       targetType: 'User',
       targetId: user.id,
       result: 'SUCCESS',
-      after: { roleKey: inv.roleKey, assignments: assignments.length },
+      after: { roleKeys: inv.roleKeys, assignments: assignments.length },
     });
     await this.notifications.emit({
       userId: user.id,
@@ -351,7 +351,7 @@ export class InvitationsService {
         expiresAt: new Date(Date.now() + this.env.INVITATION_TTL_HOURS * 3_600_000),
       },
     });
-    await this.sendInviteEmail(inv.email, inv.fullName, inv.roleKey as RoleKey, rawToken, true);
+    await this.sendInviteEmail(inv.email, inv.fullName, inv.roleKeys as RoleKey[], rawToken, true);
     await this.audit.record({ actorUserId: actor.userId, action: 'staff.invite.resend', targetType: 'StaffInvitation', targetId: id, result: 'SUCCESS' });
     return { id };
   }
@@ -378,9 +378,9 @@ export class InvitationsService {
     return inv;
   }
 
-  private async sendInviteEmail(email: string, name: string, roleKey: string, rawToken: string, isResend: boolean) {
+  private async sendInviteEmail(email: string, name: string, roleKeys: string[], rawToken: string, isResend: boolean) {
     const link = `${this.env.ADMIN_PUBLIC_URL}/invitations/${rawToken}`;
-    const { subject, html } = isResend ? staffInviteResentEmail('en', name, roleKey, link) : staffInvitedEmail('en', name, roleKey, link);
+    const { subject, html } = isResend ? staffInviteResentEmail('en', name, roleKeys, link) : staffInvitedEmail('en', name, roleKeys, link);
     await this.notifier.sendEmail({ to: email, subject, html, locale: 'en' });
   }
 }

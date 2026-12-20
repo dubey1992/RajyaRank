@@ -1,0 +1,319 @@
+import { Injectable } from '@nestjs/common';
+import type { Principal } from '@rajyarank/auth';
+import type {
+  AttendanceRecordRow,
+  AttendanceReportRow,
+  AttendanceStatusValue,
+  AttendanceTodayRow,
+  BatchSessionView,
+  MarkAttendanceInput,
+  StudentBatchAttendanceView,
+} from '@rajyarank/contracts';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuthorizationService } from '../authz/authorization.service';
+import { AuditService } from '../audit/audit.service';
+import { AppError } from '../common/errors/app-error';
+import { BatchesService, sessionDerivedStatus } from './batches.service';
+
+/** Trailing window for the student "My batch" heatmap — comfortably covers
+ *  the worker's 14-day-ahead rolling session generation plus a full term's
+ *  worth of history for the grid. */
+const STUDENT_ATTENDANCE_WINDOW_DAYS = 98;
+
+/**
+ * Roll call / attendance — reads and writes AttendanceRecord against a
+ * BatchSession. Reuses BatchesService's scope-check + session view mapping
+ * rather than duplicating them (both live in BatchesModule).
+ */
+@Injectable()
+export class AttendanceService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly authz: AuthorizationService,
+    private readonly audit: AuditService,
+    private readonly batches: BatchesService,
+  ) {}
+
+  private async loadSessionForStaff(sessionId: string) {
+    const session = await this.prisma.batchSession.findFirst({ where: { id: sessionId }, include: { batch: true } });
+    if (!session) throw AppError.notFound('Session not found.');
+    return session;
+  }
+
+  async today(principal: Principal): Promise<AttendanceTodayRow[]> {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+
+    const sessions = await this.prisma.batchSession.findMany({
+      where: { startsAt: { gte: start, lt: end } },
+      orderBy: { startsAt: 'asc' },
+      include: {
+        batch: { select: { id: true, nameHi: true, nameEn: true, courseId: true, course: { select: { orgId: true, stateId: true, examId: true } } } },
+        subject: { select: { nameHi: true, nameEn: true } },
+        teacher: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
+      },
+    });
+
+    const allowedCourseIds = new Set<string>();
+    const checked = new Map<string, boolean>();
+    for (const s of sessions) {
+      if (checked.has(s.batch.courseId)) continue;
+      const scope = { orgId: s.batch.course.orgId ?? undefined, stateId: s.batch.course.stateId, examId: s.batch.course.examId, courseId: s.batch.courseId };
+      const decision = this.authz.check(principal, 'attendance.view', { type: 'batch', scope });
+      checked.set(s.batch.courseId, decision.allow);
+      if (decision.allow) allowedCourseIds.add(s.batch.courseId);
+    }
+
+    const visible = sessions.filter((s) => allowedCourseIds.has(s.batch.courseId));
+    const rows: AttendanceTodayRow[] = [];
+    for (const s of visible) {
+      const [attendanceCounts, activeTotal] = await Promise.all([
+        this.prisma.attendanceRecord.groupBy({ by: ['status'], where: { sessionId: s.id }, _count: true }),
+        this.prisma.batchMembership.count({ where: { batchId: s.batchId, status: 'ACTIVE' } }),
+      ]);
+      const summary = { present: 0, absent: 0, late: 0, leave: 0, total: activeTotal };
+      for (const c of attendanceCounts) {
+        if (c.status === 'PRESENT') summary.present = c._count;
+        else if (c.status === 'ABSENT') summary.absent = c._count;
+        else if (c.status === 'LATE') summary.late = c._count;
+        else if (c.status === 'LEAVE') summary.leave = c._count;
+      }
+      rows.push({
+        sessionId: s.id,
+        batchId: s.batchId,
+        batchNameHi: s.batch.nameHi,
+        batchNameEn: s.batch.nameEn,
+        subjectNameHi: s.subject?.nameHi ?? null,
+        subjectNameEn: s.subject?.nameEn ?? null,
+        teacherName: s.teacher ? (s.teacher.staffProfile?.fullName ?? s.teacher.displayName ?? null) : null,
+        startsAt: s.startsAt.toISOString(),
+        endsAt: s.endsAt.toISOString(),
+        derivedStatus: sessionDerivedStatus(s.cancelled, s.endsAt),
+        attendanceSummary: summary,
+      });
+    }
+    return rows;
+  }
+
+  /** This teacher's own sessions today — no scope check needed, it's always
+   *  their own data (TeacherHome / Teacher.dc.html "Today" screen). */
+  async myToday(principal: Principal): Promise<AttendanceTodayRow[]> {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    const sessions = await this.prisma.batchSession.findMany({
+      where: { teacherId: principal.userId, startsAt: { gte: start, lt: end } },
+      orderBy: { startsAt: 'asc' },
+      include: {
+        batch: { select: { nameHi: true, nameEn: true } },
+        subject: { select: { nameHi: true, nameEn: true } },
+        teacher: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
+      },
+    });
+    const rows: AttendanceTodayRow[] = [];
+    for (const s of sessions) {
+      const [attendanceCounts, activeTotal] = await Promise.all([
+        this.prisma.attendanceRecord.groupBy({ by: ['status'], where: { sessionId: s.id }, _count: true }),
+        this.prisma.batchMembership.count({ where: { batchId: s.batchId, status: 'ACTIVE' } }),
+      ]);
+      const summary = { present: 0, absent: 0, late: 0, leave: 0, total: activeTotal };
+      for (const c of attendanceCounts) {
+        if (c.status === 'PRESENT') summary.present = c._count;
+        else if (c.status === 'ABSENT') summary.absent = c._count;
+        else if (c.status === 'LATE') summary.late = c._count;
+        else if (c.status === 'LEAVE') summary.leave = c._count;
+      }
+      rows.push({
+        sessionId: s.id,
+        batchId: s.batchId,
+        batchNameHi: s.batch.nameHi,
+        batchNameEn: s.batch.nameEn,
+        subjectNameHi: s.subject?.nameHi ?? null,
+        subjectNameEn: s.subject?.nameEn ?? null,
+        teacherName: s.teacher ? (s.teacher.staffProfile?.fullName ?? s.teacher.displayName ?? null) : null,
+        startsAt: s.startsAt.toISOString(),
+        endsAt: s.endsAt.toISOString(),
+        derivedStatus: sessionDerivedStatus(s.cancelled, s.endsAt),
+        attendanceSummary: summary,
+      });
+    }
+    return rows;
+  }
+
+  async sessionDetail(principal: Principal, sessionId: string): Promise<{ session: BatchSessionView; roster: AttendanceRecordRow[] }> {
+    const session = await this.loadSessionForStaff(sessionId);
+    this.batches.assertScope(principal, await this.batches.courseScope(session.batch.courseId), 'attendance.view');
+    const full = await this.prisma.batchSession.findUniqueOrThrow({ where: { id: sessionId }, include: BatchesService.SESSION_INCLUDE });
+    const sessionView = await this.batches.toSessionView(full);
+
+    const members = await this.prisma.batchMembership.findMany({
+      where: { batchId: session.batchId, status: 'ACTIVE' },
+      include: { student: { select: { displayName: true, studentProfile: { select: { fullName: true } } } } },
+    });
+    const records = await this.prisma.attendanceRecord.findMany({ where: { sessionId } });
+    // AttendanceRecord.markedBy is a plain id column, not a Prisma relation
+    // (see schema) — resolve the marker's display name with a separate lookup.
+    const markerIds = [...new Set(records.map((r) => r.markedBy).filter((id): id is string => !!id))];
+    const markers = markerIds.length
+      ? await this.prisma.user.findMany({ where: { id: { in: markerIds } }, select: { id: true, displayName: true, staffProfile: { select: { fullName: true } } } })
+      : [];
+    const markerNameById = new Map(markers.map((u) => [u.id, u.staffProfile?.fullName ?? u.displayName ?? null]));
+
+    const byStudent = new Map(records.map((r) => [r.studentId, r]));
+    const roster: AttendanceRecordRow[] = members.map((m) => {
+      const record = byStudent.get(m.studentId);
+      return {
+        studentId: m.studentId,
+        studentName: m.student.studentProfile?.fullName ?? m.student.displayName ?? '—',
+        status: (record?.status as AttendanceRecordRow['status']) ?? null,
+        source: (record?.source as AttendanceRecordRow['source']) ?? null,
+        note: record?.note ?? null,
+        markedBy: record?.markedBy ? (markerNameById.get(record.markedBy) ?? null) : null,
+        markedAt: record?.markedAt.toISOString() ?? null,
+      };
+    });
+    return { session: sessionView, roster };
+  }
+
+  async mark(principal: Principal, sessionId: string, dto: MarkAttendanceInput): Promise<{ session: BatchSessionView }> {
+    const session = await this.loadSessionForStaff(sessionId);
+    this.batches.assertScope(principal, await this.batches.courseScope(session.batch.courseId), 'attendance.mark');
+
+    const locked = !session.cancelled && Date.now() > session.endsAt.getTime() + 24 * 3600_000;
+    if (locked) {
+      const decision = this.authz.check(principal, 'attendance.override', { type: 'batch', scope: await this.batches.courseScope(session.batch.courseId) });
+      if (!decision.allow) throw AppError.permissionDenied('This session is locked (more than 24h past its end) — you need the attendance override permission to edit it.');
+      if (!dto.overrideReason?.trim()) throw AppError.permissionDenied('A reason is required to override a locked attendance session.');
+    }
+
+    const existing = await this.prisma.attendanceRecord.findMany({ where: { sessionId, studentId: { in: dto.records.map((r) => r.studentId) } } });
+    const before = Object.fromEntries(existing.map((e) => [e.studentId, e.status]));
+
+    for (const r of dto.records) {
+      await this.prisma.attendanceRecord.upsert({
+        where: { sessionId_studentId: { sessionId, studentId: r.studentId } },
+        update: { status: r.status, note: r.note, markedBy: principal.userId, markedAt: new Date(), source: 'MANUAL' },
+        create: { sessionId, studentId: r.studentId, status: r.status, note: r.note, markedBy: principal.userId, source: 'MANUAL' },
+      });
+    }
+    const after = Object.fromEntries(dto.records.map((r) => [r.studentId, r.status]));
+
+    await this.audit.record({
+      actorUserId: principal.userId,
+      action: locked ? 'attendance.mark_override' : 'attendance.mark',
+      targetType: 'BatchSession',
+      targetId: sessionId,
+      result: 'SUCCESS',
+      before,
+      after: { ...after, overridden: locked, overrideReason: locked ? dto.overrideReason : undefined },
+    });
+
+    const full = await this.prisma.batchSession.findUniqueOrThrow({ where: { id: sessionId }, include: BatchesService.SESSION_INCLUDE });
+    return { session: await this.batches.toSessionView(full) };
+  }
+
+  async register(principal: Principal, batchId: string, weekStart: string): Promise<BatchSessionView[]> {
+    const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
+    if (!batch) throw AppError.notFound('Batch not found.');
+    this.batches.assertScope(principal, await this.batches.courseScope(batch.courseId), 'attendance.view');
+
+    const start = new Date(weekStart);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+
+    const sessions = await this.prisma.batchSession.findMany({
+      where: { batchId, startsAt: { gte: start, lt: end } },
+      orderBy: { startsAt: 'asc' },
+      include: BatchesService.SESSION_INCLUDE,
+    });
+    return Promise.all(sessions.map((s) => this.batches.toSessionView(s)));
+  }
+
+  /** Basic report only — percentPresent per student across all non-cancelled
+   *  past sessions for this batch. Deliberately NOT linked to the Intervention
+   *  Radar (that extension is explicitly Phase 2 per the plan). */
+  async report(principal: Principal, batchId: string): Promise<AttendanceReportRow[]> {
+    const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
+    if (!batch) throw AppError.notFound('Batch not found.');
+    this.batches.assertScope(principal, await this.batches.courseScope(batch.courseId), 'attendance.view');
+
+    const pastSessions = await this.prisma.batchSession.findMany({ where: { batchId, cancelled: false, endsAt: { lt: new Date() } }, select: { id: true } });
+    const totalSessions = pastSessions.length;
+    const sessionIds = pastSessions.map((s) => s.id);
+
+    const members = await this.prisma.batchMembership.findMany({
+      where: { batchId, status: 'ACTIVE' },
+      include: { student: { select: { displayName: true, studentProfile: { select: { fullName: true } } } } },
+    });
+    if (!totalSessions) {
+      return members.map((m) => ({ studentId: m.studentId, studentName: m.student.studentProfile?.fullName ?? m.student.displayName ?? '—', presentCount: 0, totalSessions: 0, percentPresent: 0 }));
+    }
+    const presentCounts = await this.prisma.attendanceRecord.groupBy({
+      by: ['studentId'],
+      where: { sessionId: { in: sessionIds }, status: 'PRESENT' },
+      _count: true,
+    });
+    const presentByStudent = new Map(presentCounts.map((p) => [p.studentId, p._count]));
+    return members.map((m) => {
+      const presentCount = presentByStudent.get(m.studentId) ?? 0;
+      return {
+        studentId: m.studentId,
+        studentName: m.student.studentProfile?.fullName ?? m.student.displayName ?? '—',
+        presentCount,
+        totalSessions,
+        percentPresent: Math.round((presentCount / totalSessions) * 100),
+      };
+    });
+  }
+
+  // ── Student-facing ───────────────────────────────────────────────────
+
+  /** "My batch" screen's heatmap — this student's own status per session
+   *  over a trailing window, plus their overall percentPresent. Gated by
+   *  real membership (not just "is a student") so one student can't read
+   *  another's batch by guessing a batchId. */
+  async myAttendance(principal: Principal, batchId: string): Promise<StudentBatchAttendanceView> {
+    const studentId = this.batches.studentId(principal);
+    const membership = await this.prisma.batchMembership.findUnique({ where: { batchId_studentId: { batchId, studentId } } });
+    if (!membership || membership.status === 'REMOVED') throw AppError.notFound('Batch not found.');
+
+    const windowStart = new Date();
+    windowStart.setDate(windowStart.getDate() - STUDENT_ATTENDANCE_WINDOW_DAYS);
+    windowStart.setHours(0, 0, 0, 0);
+
+    const sessions = await this.prisma.batchSession.findMany({
+      where: { batchId, startsAt: { gte: windowStart } },
+      orderBy: { startsAt: 'asc' },
+      select: { id: true, startsAt: true, endsAt: true, cancelled: true },
+    });
+
+    const records = await this.prisma.attendanceRecord.findMany({
+      where: { studentId, sessionId: { in: sessions.map((s) => s.id) } },
+      select: { sessionId: true, status: true },
+    });
+    const statusBySession = new Map(records.map((r) => [r.sessionId, r.status as AttendanceStatusValue]));
+
+    const days = sessions.map((s) => ({
+      sessionId: s.id,
+      startsAt: s.startsAt.toISOString(),
+      status: statusBySession.get(s.id) ?? null,
+      derivedStatus: sessionDerivedStatus(s.cancelled, s.endsAt),
+    }));
+
+    const past = sessions.filter((s) => !s.cancelled && s.endsAt.getTime() < Date.now());
+    const totalSessions = past.length;
+    const presentCount = past.filter((s) => statusBySession.get(s.id) === 'PRESENT').length;
+
+    return {
+      batchId,
+      presentCount,
+      totalSessions,
+      percentPresent: totalSessions ? Math.round((presentCount / totalSessions) * 100) : 0,
+      days,
+    };
+  }
+}

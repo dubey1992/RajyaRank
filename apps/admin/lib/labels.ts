@@ -54,6 +54,10 @@ const PERMISSION_LABELS: Record<string, { label: Bi; desc: Bi }> = {
   'doubt.respond': { label: { hi: 'शंका उत्तर', en: 'Answer doubts' }, desc: { hi: 'छात्रों की शंकाओं का उत्तर', en: 'Respond to student doubts' } },
   'org.manage': { label: { hi: 'संस्थान प्रबंधन', en: 'Manage institutions' }, desc: { hi: 'संस्थान, योजनाएँ व निपटान', en: 'Institutions, plans & settlements' } },
   'marketing.manage': { label: { hi: 'मार्केटिंग सामग्री', en: 'Manage marketing content' }, desc: { hi: 'टेस्टिमोनियल, FAQ व अध्ययन सामग्री टीज़र', en: 'Testimonials, FAQs & study-content teasers' } },
+  'batch.manage': { label: { hi: 'बैच प्रबंधन', en: 'Manage batches' }, desc: { hi: 'बैच, टाइमटेबल व छात्र जोड़ना', en: 'Batches, timetables & adding students' } },
+  'attendance.mark': { label: { hi: 'उपस्थिति दर्ज करें', en: 'Mark attendance' }, desc: { hi: 'कक्षा की उपस्थिति दर्ज करना', en: "Take a class's roll call" } },
+  'attendance.view': { label: { hi: 'उपस्थिति देखें', en: 'View attendance' }, desc: { hi: 'उपस्थिति रिकॉर्ड व रिपोर्ट देखना', en: 'View attendance records & reports' } },
+  'attendance.override': { label: { hi: 'लॉक्ड उपस्थिति बदलें', en: 'Override locked attendance' }, desc: { hi: 'लॉक होने के बाद भी, कारण सहित, उपस्थिति बदलना', en: 'Change a locked attendance mark, with a reason' } },
 };
 export function permissionLabel(code: string, locale: Locale): string {
   const p = PERMISSION_LABELS[code];

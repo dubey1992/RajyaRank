@@ -27,6 +27,7 @@ class AllFeaturesScreen extends ConsumerWidget {
         [
           _Feature('🗺', 'Study Plan', 'Type your own topics or pick a course for a day-by-day schedule — mark tasks done or reschedule anytime.', onTap: () => openTab(3)),
           _Feature('📹', 'Live Classes', "Join your institute's scheduled live sessions.", onTap: () => context.push('/live-classes')),
+          _Feature('🏫', 'My Batch', 'Your enrolled batch, attendance, and join-by-code.', onTap: () => context.push('/my-batch')),
         ],
       ),
       (

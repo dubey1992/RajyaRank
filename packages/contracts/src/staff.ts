@@ -70,14 +70,14 @@ export const patchStaffStatusSchema = z.object({
   reason: z.string().max(500).optional(),
 });
 
-// Name + role only — deliberately not email/phone (those are login
+// Name + roles only — deliberately not email/phone (those are login
 // credentials with their own verification/notification implications, out of
-// scope for a simple profile edit). Server-side also restricts roleKey to
+// scope for a simple profile edit). Server-side also restricts each role to
 // STAFF_ASSIGNABLE_ROLES (never SUPER_ADMIN/STUDENT) — see
 // StaffAdminService.updateStaff.
 export const updateStaffSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
-  roleKey: roleKeySchema,
+  roleKeys: z.array(roleKeySchema).min(1).max(7),
 });
 export type UpdateStaff = z.infer<typeof updateStaffSchema>;
 
@@ -146,6 +146,10 @@ export const permissionCodeSchema = z.enum([
   'audit.view',
   'org.manage',
   'marketing.manage',
+  'batch.manage',
+  'attendance.mark',
+  'attendance.view',
+  'attendance.override',
 ]);
 
 export const updateRolePermissionsSchema = z.object({

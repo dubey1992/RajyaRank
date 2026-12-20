@@ -25,6 +25,7 @@ export const ACTIVE_ROLE_KEYS: readonly RoleKey[] = [
   'ACADEMIC_HEAD',
   'CONTENT_ADMIN',
   'ACADEMIC_REVIEWER',
+  'TEACHER',
   'STUDENT',
 ] as const;
 
@@ -33,6 +34,7 @@ export const STAFF_ASSIGNABLE_ROLES: readonly RoleKey[] = [
   'ACADEMIC_HEAD',
   'CONTENT_ADMIN',
   'ACADEMIC_REVIEWER',
+  'TEACHER',
 ] as const;
 
 /** Role → the admin landing route the backend redirects to after login.
@@ -42,7 +44,7 @@ export const STAFF_ASSIGNABLE_ROLES: readonly RoleKey[] = [
  *  since they have no dashboard section built for them yet. */
 export const ROLE_HOME_ROUTE: Record<RoleKey, string> = {
   STUDENT: '/dashboard',
-  TEACHER: '/admin/my-content',
+  TEACHER: '/admin/teacher/today',
   QUESTION_SETTER: '/admin/question-bank',
   ACADEMIC_REVIEWER: '/admin/dashboard',
   CONTENT_ADMIN: '/admin/dashboard',

@@ -16,10 +16,14 @@ function roleLabel(roleKey: string, locale: EmailLocale): string {
   return b ? L(locale, b.hi, b.en) : roleKey;
 }
 
-export function staffInvitedEmail(locale: EmailLocale, fullName: string, roleKey: string, link: string) {
+function roleLabels(roleKeys: string[], locale: EmailLocale): string {
+  return roleKeys.map((k) => roleLabel(k, locale)).join(', ');
+}
+
+export function staffInvitedEmail(locale: EmailLocale, fullName: string, roleKeys: string[], link: string) {
   const heading = L(locale, 'आपको RajyaRank में आमंत्रित किया गया है', 'You have been invited to RajyaRank');
   const subject = L(locale, 'RajyaRank में शामिल होने का आमंत्रण', 'You have been invited to RajyaRank');
-  const role = roleLabel(roleKey, locale);
+  const role = roleLabels(roleKeys, locale);
   const bodyHtml = `
     <p style="margin:0 0 12px;">${L(locale, `नमस्ते ${fullName},`, `Hello ${fullName},`)}</p>
     <p style="margin:0;">${L(locale, `आपको <strong>${role}</strong> के रूप में आमंत्रित किया गया है। नीचे दिए बटन से अपना खाता सेट करें।`, `You have been invited as <strong>${role}</strong>. Set up your account using the button below.`)}</p>
@@ -29,10 +33,10 @@ export function staffInvitedEmail(locale: EmailLocale, fullName: string, roleKey
   return { subject, html };
 }
 
-export function staffInviteResentEmail(locale: EmailLocale, fullName: string, roleKey: string, link: string) {
+export function staffInviteResentEmail(locale: EmailLocale, fullName: string, roleKeys: string[], link: string) {
   const heading = L(locale, 'आपका आमंत्रण फिर से भेजा गया', 'Your invitation was resent');
   const subject = L(locale, 'RajyaRank आमंत्रण — नया लिंक', 'Your RajyaRank invitation — new link');
-  const role = roleLabel(roleKey, locale);
+  const role = roleLabels(roleKeys, locale);
   const bodyHtml = `
     <p style="margin:0 0 12px;">${L(locale, `नमस्ते ${fullName},`, `Hello ${fullName},`)}</p>
     <p style="margin:0;">${L(locale, `आपके <strong>${role}</strong> आमंत्रण के लिए एक नया लिंक जारी किया गया है। पुराना लिंक अब काम नहीं करेगा।`, `A new link has been issued for your <strong>${role}</strong> invitation. The previous link no longer works.`)}</p>

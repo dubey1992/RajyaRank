@@ -32,7 +32,9 @@ export const createInvitationSchema = z.object({
   // Mandatory contact number — every invited staff member (incl. Academic
   // Heads created via org register/invite-head, which funnel through here).
   phone: phoneSchema,
-  roleKey: roleKeySchema,
+  // At least one role — UserRole is a proper M:N join, so a staff member can
+  // hold more than one (e.g. Teacher + Academic Reviewer).
+  roleKeys: z.array(roleKeySchema).min(1).max(7),
   assignments: z.array(assignmentInputSchema).default([]),
   expiresInHours: z.number().int().positive().max(24 * 14).optional(),
   /** Target institution. Super Admin may set it; an Institution Head's invites
@@ -134,7 +136,7 @@ export type AdminSetInvitePassword = z.infer<typeof adminSetInvitePasswordSchema
 export const invitationPreviewSchema = z.object({
   fullName: z.string(),
   email: z.string(),
-  roleKey: roleKeySchema,
+  roleKeys: z.array(roleKeySchema),
   expiresAt: z.string(),
 });
 export type InvitationPreview = z.infer<typeof invitationPreviewSchema>;
