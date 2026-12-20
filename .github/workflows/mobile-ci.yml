@@ -30,6 +30,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # ubuntu-latest's default free space (~14GB after the OS + preinstalled
+      # toolchains) isn't enough for Flutter pub get + an Android debug build
+      # with firebase_crashlytics — CI started failing with "No space left on
+      # device" mid-Gradle-dependency-resolution. None of what's removed here
+      # is used by this job (Flutter's own SDK/Android build don't touch
+      # these): the preinstalled .NET SDK, Haskell/GHC toolchain, Swift
+      # toolchain, and the hosted tool cache (Node/Go/Python/Ruby runtimes).
+      - name: Free up disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/share/swift
+          sudo rm -rf "$RUNNER_TOOL_CACHE"
+          docker image prune --all --force || true
+          df -h /
+
       - uses: subosito/flutter-action@v2
         with:
           # Pinned, not `channel: stable` — that's a moving target that pulls
