@@ -7,6 +7,7 @@ import { can } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AttendanceStatusPill } from '@/components/AttendanceStatusPill';
+import { GoLiveButton } from '@/components/GoLiveButton';
 import type { AttendanceTodayRow } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -14,8 +15,8 @@ export const dynamic = 'force-dynamic';
 /** Teacher's own "Today" home page (TeacherHome.dc.html). Gated on
  *  attendance.view, matching the backend's own gate (GET /teacher/today) —
  *  not role-gated, so any role holding that permission can see it.
- *  "Go live" ships visibly present but disabled per plan correction #3 — the
- *  live-class linkage that would activate it is explicitly Phase 2. */
+ *  "Go live" is now wired up (Phase 2) — see GoLiveButton and
+ *  apps/api/src/live-classes/live-classes.service.ts#goLive. */
 export default async function TeacherTodayPage({ params }: { params: { locale: string } }) {
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
@@ -72,14 +73,9 @@ export default async function TeacherTodayPage({ params }: { params: { locale: s
                     {L('रोल कॉल लें', 'Take roll call')}
                   </Link>
                 ) : null}
-                <button
-                  type="button"
-                  disabled
-                  title={L('लाइव क्लास एकीकरण के साथ जल्द आ रहा है', 'Coming soon with live-class integration')}
-                  className="cursor-not-allowed rounded-md border border-line px-3 py-1.5 text-xs font-extrabold text-muted opacity-60"
-                >
-                  {L('गो लाइव', 'Go live')}
-                </button>
+                {s.derivedStatus !== 'CANCELLED' ? (
+                  <GoLiveButton sessionId={s.sessionId} locale={locale} liveClassPhase={s.liveClassPhase} />
+                ) : null}
               </div>
             </div>
           ))}

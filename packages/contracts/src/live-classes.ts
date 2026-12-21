@@ -31,6 +31,11 @@ export interface LiveClassView {
   // Record-keeping only — never consulted for stream delivery.
   coHostUserId?: string | null;
   coHostName?: string | null;
+  // Phase 2: set only by the teacher-facing "go live" flow — links this
+  // class to the exact BatchSession (roster) it's the live delivery of.
+  // Distinct from batchId above, which stays display-only. Omitted when
+  // not set (e.g. every class created via the Course Studio flow).
+  sessionId?: string | null;
 }
 
 const repeatSchema = z.object({
@@ -97,3 +102,11 @@ export interface JoinLiveClassResponse {
   url: string;
   kind: 'EMBED';
 }
+
+/** The teacher-facing "go live" flow (Teacher Today's "Go live" button) —
+ *  the only field a teacher provides; title/duration/startsAt are all
+ *  derived server-side from the BatchSession being gone live on. */
+export const goLiveSchema = z.object({
+  youtubeUrlOrId: z.string().min(1),
+});
+export type GoLiveInput = z.infer<typeof goLiveSchema>;

@@ -17,7 +17,7 @@
  */
 import Redis from 'ioredis';
 import nodemailer from 'nodemailer';
-import { PrismaClient, RiskLevel, MistakeType } from '@prisma/client';
+import { PrismaClient, RiskLevel, MistakeType, AttendanceStatus } from '@prisma/client';
 
 // The worker is a separate process; it reads only the few vars it needs
 // directly from the environment (no cross-package source coupling).
@@ -815,6 +815,56 @@ async function sweepBatchSessionGeneration() {
   if (created) console.log(`[worker] batch-session-generation: ${created} session(s) created`);
 }
 
+/** Auto-marks AttendanceRecord (source=LIVE_CLASS) for every roster student
+ *  once a teacher-linked live class (Teacher Today's "Go live" button,
+ *  apps/api/src/live-classes/live-classes.service.ts#goLive) has ended.
+ *  PRESENT if their LiveClassAttendance watch time (lastSeenAt - joinedAt)
+ *  covers at least this fraction of the class's durationMinutes, else
+ *  ABSENT. Never overwrites a student who already has ANY AttendanceRecord
+ *  for the session (e.g. a parallel in-person roll call) — the teacher's
+ *  own "Take roll call" screen, unchanged, is always free to correct these
+ *  afterward via the normal MANUAL upsert. attendanceSyncedAt is the
+ *  idempotency marker so a class is only ever synced once. Deliberately
+ *  duplicates apps/api/src/live-classes/live-classes.service.ts's own
+ *  phase math rather than sharing it — same api/worker boundary reasoning
+ *  as sweepBatchSessionGeneration above. */
+const LIVE_CLASS_PRESENT_THRESHOLD = 0.5;
+async function sweepLiveClassAttendance() {
+  const candidates = await prisma.liveClass.findMany({
+    where: { sessionId: { not: null }, status: 'SCHEDULED', attendanceSyncedAt: null },
+    select: { id: true, sessionId: true, batchId: true, startsAt: true, durationMinutes: true },
+  });
+  const now = Date.now();
+  const ended = candidates.filter((c) => now >= c.startsAt.getTime() + c.durationMinutes * 60_000);
+
+  let synced = 0;
+  for (const lc of ended) {
+    const sessionId = lc.sessionId!;
+    const [roster, existing, attendance] = await Promise.all([
+      prisma.batchMembership.findMany({ where: { batchId: lc.batchId!, status: 'ACTIVE' }, select: { studentId: true } }),
+      prisma.attendanceRecord.findMany({ where: { sessionId }, select: { studentId: true } }),
+      prisma.liveClassAttendance.findMany({ where: { liveClassId: lc.id }, select: { studentId: true, joinedAt: true, lastSeenAt: true } }),
+    ]);
+    const alreadyMarked = new Set(existing.map((e) => e.studentId));
+    const watchedMinutesByStudent = new Map(attendance.map((a) => [a.studentId, (a.lastSeenAt.getTime() - a.joinedAt.getTime()) / 60_000]));
+    const thresholdMinutes = lc.durationMinutes * LIVE_CLASS_PRESENT_THRESHOLD;
+
+    const rows = roster
+      .filter((m) => !alreadyMarked.has(m.studentId))
+      .map((m) => ({
+        sessionId,
+        studentId: m.studentId,
+        status: (watchedMinutesByStudent.get(m.studentId) ?? 0) >= thresholdMinutes ? AttendanceStatus.PRESENT : AttendanceStatus.ABSENT,
+        source: 'LIVE_CLASS' as const,
+      }));
+
+    if (rows.length) await prisma.attendanceRecord.createMany({ data: rows, skipDuplicates: true });
+    await prisma.liveClass.update({ where: { id: lc.id }, data: { attendanceSyncedAt: new Date() } });
+    synced++;
+  }
+  if (synced) console.log(`[worker] live-class-attendance: ${synced} class(es) synced`);
+}
+
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -830,6 +880,7 @@ async function main() {
   const planTimer = setInterval(() => void sweepStudyPlans(), 3_600_000);
   const riskTimer = setInterval(() => void sweepInstituteRisk(), 3_600_000);
   const batchSessionTimer = setInterval(() => void sweepBatchSessionGeneration(), 3_600_000);
+  const liveClassAttendanceTimer = setInterval(() => void sweepLiveClassAttendance(), 3_600_000);
   void sweepEntitlementExpiry();
   void sweepSubscriptionExpiry();
   void sweepTrialReminders();
@@ -838,6 +889,7 @@ async function main() {
   void sweepStudyPlans();
   void sweepInstituteRisk();
   void sweepBatchSessionGeneration();
+  void sweepLiveClassAttendance();
   const shutdown = async () => {
     running = false;
     clearInterval(sweepTimer);
@@ -849,6 +901,7 @@ async function main() {
     clearInterval(planTimer);
     clearInterval(riskTimer);
     clearInterval(batchSessionTimer);
+    clearInterval(liveClassAttendanceTimer);
     // Let an in-progress delivery (including its retry backoff) finish rather
     // than losing the job to the deploy. Bounded well inside ECS's 30s grace.
     if (inFlight) {

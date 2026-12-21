@@ -17,6 +17,10 @@ export interface AttendanceTodayRow {
   endsAt: string;
   derivedStatus: BatchSessionDerivedStatus;
   attendanceSummary: { present: number; absent: number; late: number; leave: number; total: number };
+  // Phase 2: set once a teacher has gone live on this session (Teacher
+  // Today's "Go live" button) — null means no linked live class yet.
+  liveClassId: string | null;
+  liveClassPhase: 'LIVE_NOW' | 'ENDED' | null;
 }
 
 export interface AttendanceReportRow {

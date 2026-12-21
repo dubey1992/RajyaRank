@@ -8,6 +8,7 @@ import type {
   LiveClassPhase,
   LiveClassAttendanceRow,
   JoinLiveClassResponse,
+  GoLiveInput,
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
@@ -16,6 +17,7 @@ import { EntitlementService } from '../payments/entitlement.service';
 import { NotificationService } from '../notifications/notification.service';
 import { toEmbeddableUrl } from '../assets/assets.service';
 import { AppError } from '../common/errors/app-error';
+import { BatchesService } from '../batches/batches.service';
 
 /** Formats a date for the reschedule notification body — short, locale-aware,
  *  no timezone math beyond what Date/Intl already does for the server's own
@@ -61,6 +63,7 @@ export class LiveClassesService {
     private readonly audit: AuditService,
     private readonly entitlements: EntitlementService,
     private readonly notifications: NotificationService,
+    private readonly batches: BatchesService,
   ) {}
 
   /** Fans a notification out to every student entitled to this course — same
@@ -113,6 +116,7 @@ export class LiveClassesService {
     host: { displayName: string | null };
     coHostUserId: string | null;
     coHost: { displayName: string | null } | null;
+    sessionId: string | null;
     batchId: string | null;
     batch: { nameHi: string; nameEn: string } | null;
     titleHi: string;
@@ -148,6 +152,7 @@ export class LiveClassesService {
       batchNameEn: row.batch?.nameEn ?? null,
       coHostUserId: row.coHostUserId,
       coHostName: row.coHost?.displayName ?? null,
+      sessionId: row.sessionId,
     };
   }
 
@@ -216,6 +221,69 @@ export class LiveClassesService {
     // occurrenceStarts always has at least one entry (firstStartsAt), so the
     // loop above always runs at least once.
     return first!;
+  }
+
+  /** Teacher Today's "Go live" button (Phase 2) — a Teacher only holds
+   *  attendance.mark, not course.manage, so this can't reuse assertScope()
+   *  above; it checks attendance.mark against the session's own batch/course
+   *  scope instead, same permission AttendanceService#mark already checks
+   *  for the same session. Idempotent: calling it again on an already-linked,
+   *  non-cancelled session just returns the existing class (safe to re-click,
+   *  e.g. after a page refresh) rather than erroring or duplicating. */
+  async goLive(principal: Principal, sessionId: string, dto: GoLiveInput): Promise<LiveClassView> {
+    const session = await this.prisma.batchSession.findFirst({
+      where: { id: sessionId },
+      include: {
+        batch: { select: { id: true, courseId: true, nameHi: true, nameEn: true } },
+        subject: { select: { nameHi: true, nameEn: true } },
+        liveClass: { include: LiveClassesService.VIEW_INCLUDE },
+      },
+    });
+    if (!session) throw AppError.notFound('Session not found.');
+    const scope = await this.courseScope(session.batch.courseId);
+    this.batches.assertScope(principal, scope, 'attendance.mark');
+
+    if (session.liveClass && session.liveClass.status !== 'CANCELLED') {
+      return this.toView(session.liveClass);
+    }
+
+    const row = await this.prisma.liveClass.create({
+      data: {
+        courseId: session.batch.courseId,
+        orgId: scope.orgId ?? null,
+        hostUserId: principal.userId,
+        batchId: session.batch.id,
+        sessionId: session.id,
+        titleHi: `${session.subject?.nameHi ?? session.batch.nameHi} — लाइव क्लास`,
+        titleEn: `${session.subject?.nameEn ?? session.batch.nameEn} — Live class`,
+        startsAt: session.startsAt,
+        durationMinutes: Math.round((session.endsAt.getTime() - session.startsAt.getTime()) / 60_000),
+        embedUrl: normalizeYoutubeInput(dto.youtubeUrlOrId),
+        createdBy: principal.userId,
+      },
+      include: LiveClassesService.VIEW_INCLUDE,
+    });
+    await this.audit.record({
+      actorUserId: principal.userId,
+      action: 'liveClass.go_live',
+      targetType: 'LiveClass',
+      targetId: row.id,
+      result: 'SUCCESS',
+      after: { sessionId: session.id },
+    });
+
+    if (scope.examId) {
+      await this.notifyEntitled(
+        session.batch.courseId,
+        scope.examId,
+        'आपकी लाइव क्लास अभी शुरू हो रही है',
+        'Your live class is starting now',
+        `${row.titleHi}`,
+        `${row.titleEn}`,
+        row.id,
+      );
+    }
+    return this.toView(row);
   }
 
   async list(principal: Principal, courseId: string): Promise<LiveClassView[]> {

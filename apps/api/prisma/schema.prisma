@@ -416,6 +416,7 @@ model BatchSession {
   subject    Subject?       @relation(fields: [subjectId], references: [id])
   teacher    User?          @relation("BatchSessionTeacher", fields: [teacherId], references: [id])
   attendance AttendanceRecord[]
+  liveClass  LiveClass?
 
   @@index([batchId, startsAt])
   @@index([teacherId, startsAt])
@@ -2203,6 +2204,14 @@ model LiveClass {
   // per-batch access restriction would need a BatchMembership model, which
   // doesn't exist yet and is out of scope here.
   batchId           String?         @map("batch_id")
+  // Phase 2: links this class to the exact roster session it's the live
+  // delivery of (distinct from batchId above, which stays display-only and
+  // unrelated to this). Set only by the teacher-facing "go live" flow — the
+  // Course-Studio-driven create() flow never sets it. One session can have
+  // at most one linked class (@unique). Drives the attendance auto-mark
+  // sweep below; attendanceSyncedAt is that sweep's idempotency marker.
+  sessionId          String?         @unique @map("session_id")
+  attendanceSyncedAt DateTime?       @map("attendance_synced_at")
   titleHi           String          @map("title_hi")
   titleEn           String          @map("title_en")
   descriptionHi     String?         @map("description_hi")
@@ -2227,6 +2236,7 @@ model LiveClass {
   host            User                  @relation("LiveClassHost", fields: [hostUserId], references: [id])
   coHost          User?                 @relation("LiveClassCoHost", fields: [coHostUserId], references: [id])
   batch           Batch?                @relation(fields: [batchId], references: [id])
+  session         BatchSession?         @relation(fields: [sessionId], references: [id], onDelete: SetNull)
   publishedLesson Lesson?               @relation(fields: [publishedLessonId], references: [id])
   attendees       LiveClassAttendance[]
 

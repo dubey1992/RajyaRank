@@ -20,6 +20,17 @@ import { BatchesService, sessionDerivedStatus } from './batches.service';
  *  worth of history for the grid. */
 const STUDENT_ATTENDANCE_WINDOW_DAYS = 98;
 
+/** Same phase math as LiveClassesService#phaseOf, duplicated rather than
+ *  imported — small and local, same reasoning the worker sweeps use for not
+ *  sharing logic across module boundaries. UPCOMING never applies here: a
+ *  go-live's startsAt is always the session's own startsAt, which is never
+ *  in the future by the time Teacher Today renders it. */
+function liveClassFields(lc: { id: string; startsAt: Date; durationMinutes: number; status: string } | null): { liveClassId: string | null; liveClassPhase: 'LIVE_NOW' | 'ENDED' | null } {
+  if (!lc || lc.status === 'CANCELLED') return { liveClassId: null, liveClassPhase: null };
+  const endsAt = lc.startsAt.getTime() + lc.durationMinutes * 60_000;
+  return { liveClassId: lc.id, liveClassPhase: Date.now() < endsAt ? 'LIVE_NOW' : 'ENDED' };
+}
+
 /**
  * Roll call / attendance — reads and writes AttendanceRecord against a
  * BatchSession. Reuses BatchesService's scope-check + session view mapping
@@ -53,6 +64,7 @@ export class AttendanceService {
         batch: { select: { id: true, nameHi: true, nameEn: true, courseId: true, course: { select: { orgId: true, stateId: true, examId: true } } } },
         subject: { select: { nameHi: true, nameEn: true } },
         teacher: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
+        liveClass: { select: { id: true, startsAt: true, durationMinutes: true, status: true } },
       },
     });
 
@@ -92,6 +104,7 @@ export class AttendanceService {
         endsAt: s.endsAt.toISOString(),
         derivedStatus: sessionDerivedStatus(s.cancelled, s.endsAt),
         attendanceSummary: summary,
+        ...liveClassFields(s.liveClass),
       });
     }
     return rows;
@@ -111,6 +124,7 @@ export class AttendanceService {
         batch: { select: { nameHi: true, nameEn: true } },
         subject: { select: { nameHi: true, nameEn: true } },
         teacher: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
+        liveClass: { select: { id: true, startsAt: true, durationMinutes: true, status: true } },
       },
     });
     const rows: AttendanceTodayRow[] = [];
@@ -138,6 +152,7 @@ export class AttendanceService {
         endsAt: s.endsAt.toISOString(),
         derivedStatus: sessionDerivedStatus(s.cancelled, s.endsAt),
         attendanceSummary: summary,
+        ...liveClassFields(s.liveClass),
       });
     }
     return rows;

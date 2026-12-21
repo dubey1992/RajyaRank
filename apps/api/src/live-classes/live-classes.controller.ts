@@ -4,9 +4,11 @@ import {
   createLiveClassSchema,
   updateLiveClassSchema,
   publishLiveClassAsLessonSchema,
+  goLiveSchema,
   type CreateLiveClassInput,
   type UpdateLiveClassInput,
   type PublishLiveClassAsLessonInput,
+  type GoLiveInput,
 } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -80,5 +82,19 @@ export class StudentLiveClassesController {
   @Patch(':id/heartbeat')
   heartbeat(@CurrentPrincipal() principal: Principal, @Param('id') id: string) {
     return this.liveClasses.heartbeat(principal, id);
+  }
+}
+
+/** Teacher Today's "Go live" button (Phase 2) — gated on attendance.mark
+ *  (the coarse check; LiveClassesService#goLive does the precise per-session
+ *  scope check), not course.manage, since a Teacher never holds that. */
+@Controller('teacher/sessions')
+export class TeacherLiveClassesController {
+  constructor(private readonly liveClasses: LiveClassesService) {}
+
+  @Post(':sessionId/go-live')
+  @RequirePermission('attendance.mark')
+  goLive(@CurrentPrincipal() principal: Principal, @Param('sessionId') sessionId: string, @Body(new ZodValidationPipe(goLiveSchema)) dto: GoLiveInput) {
+    return this.liveClasses.goLive(principal, sessionId, dto);
   }
 }
