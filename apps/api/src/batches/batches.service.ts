@@ -16,14 +16,19 @@ import type {
   BatchView,
   ClashCheckInput,
   CreateBatchWizardInput,
+  CreateLeaveRequestInput,
   CreateMatchRuleTemplateInput,
   MoveMemberInput,
+  ReviewLeaveRequestInput,
+  TeacherLeaveRequestView,
   UpdateBatchInput,
   UpdateScheduleInput,
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { AuditService } from '../audit/audit.service';
+import { NotificationService } from '../notifications/notification.service';
+import { announcementEmail } from '../notifications/email-templates/engagement';
 import { AppError } from '../common/errors/app-error';
 
 interface Scope {
@@ -65,6 +70,7 @@ export class BatchesService {
     private readonly prisma: PrismaService,
     private readonly authz: AuthorizationService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   assertScope(principal: Principal, scope: Scope, permission = 'batch.manage') {
@@ -715,6 +721,187 @@ export class BatchesService {
     if (!existing) throw AppError.notFound('Template not found.');
     await this.prisma.batchMatchRuleTemplate.update({ where: { id }, data: { deletedAt: new Date() } });
     return { id };
+  }
+
+  // ── Teacher leave/swap requests (Phase 2) ───────────────────────────
+
+  private static readonly LEAVE_REQUEST_INCLUDE = {
+    teacher: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
+    substitute: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
+    reviewer: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
+    session: { select: { batchId: true, startsAt: true, endsAt: true, batch: { select: { nameHi: true, nameEn: true } }, subject: { select: { nameHi: true, nameEn: true } } } },
+  } as const;
+
+  private toLeaveRequestView(row: {
+    id: string;
+    teacherId: string;
+    teacher: { displayName: string | null; staffProfile: { fullName: string } | null };
+    sessionId: string;
+    reason: string;
+    status: TeacherLeaveRequestView['status'];
+    substituteTeacherId: string | null;
+    substitute: { displayName: string | null; staffProfile: { fullName: string } | null } | null;
+    reviewer: { displayName: string | null; staffProfile: { fullName: string } | null } | null;
+    reviewedAt: Date | null;
+    createdAt: Date;
+    session: { batchId: string; startsAt: Date; endsAt: Date; batch: { nameHi: string; nameEn: string }; subject: { nameHi: string; nameEn: string } | null };
+  }): TeacherLeaveRequestView {
+    return {
+      id: row.id,
+      teacherId: row.teacherId,
+      teacherName: row.teacher.staffProfile?.fullName ?? row.teacher.displayName ?? '—',
+      sessionId: row.sessionId,
+      batchId: row.session.batchId,
+      batchNameHi: row.session.batch.nameHi,
+      batchNameEn: row.session.batch.nameEn,
+      subjectNameHi: row.session.subject?.nameHi ?? null,
+      subjectNameEn: row.session.subject?.nameEn ?? null,
+      startsAt: row.session.startsAt.toISOString(),
+      endsAt: row.session.endsAt.toISOString(),
+      reason: row.reason,
+      status: row.status,
+      substituteTeacherId: row.substituteTeacherId,
+      substituteTeacherName: row.substitute ? (row.substitute.staffProfile?.fullName ?? row.substitute.displayName ?? null) : null,
+      reviewedByName: row.reviewer ? (row.reviewer.staffProfile?.fullName ?? row.reviewer.displayName ?? null) : null,
+      reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  /** One-off overlap check against a candidate substitute's other
+   *  non-cancelled sessions — distinct from findClashes() above, which
+   *  checks the recurring weekly BatchSchedule slot, not an actual
+   *  session's real startsAt/endsAt. */
+  private async findSessionClashes(teacherId: string, excludeSessionId: string, startsAt: Date, endsAt: Date) {
+    return this.prisma.batchSession.findMany({
+      where: {
+        teacherId,
+        cancelled: false,
+        id: { not: excludeSessionId },
+        startsAt: { lt: endsAt },
+        endsAt: { gt: startsAt },
+      },
+    });
+  }
+
+  /** Teacher self-service — always the caller's own data, so an ownership
+   *  check (session.teacherId === principal.userId) stands in for a scope
+   *  check, same reasoning as AttendanceService#myToday. */
+  async createLeaveRequests(principal: Principal, dto: CreateLeaveRequestInput): Promise<TeacherLeaveRequestView[]> {
+    const created: TeacherLeaveRequestView[] = [];
+    for (const sessionId of dto.sessionIds) {
+      const session = await this.prisma.batchSession.findFirst({ where: { id: sessionId } });
+      if (!session) throw AppError.notFound('Session not found.');
+      if (session.teacherId !== principal.userId) throw AppError.permissionDenied('This is not your session.');
+      if (session.cancelled) throw AppError.conflict('This session is already cancelled.');
+      if (session.startsAt.getTime() <= Date.now()) throw AppError.conflict('Cannot request leave on a session that has already started.');
+      const existing = await this.prisma.teacherLeaveRequest.findFirst({ where: { sessionId, status: { in: ['PENDING', 'APPROVED'] } } });
+      if (existing) throw AppError.conflict('A leave request already exists for this session.');
+      const row = await this.prisma.teacherLeaveRequest.create({
+        data: { teacherId: principal.userId, sessionId, reason: dto.reason },
+        include: BatchesService.LEAVE_REQUEST_INCLUDE,
+      });
+      created.push(this.toLeaveRequestView(row));
+    }
+    return created;
+  }
+
+  async myLeaveRequests(principal: Principal): Promise<TeacherLeaveRequestView[]> {
+    const rows = await this.prisma.teacherLeaveRequest.findMany({
+      where: { teacherId: principal.userId },
+      orderBy: { createdAt: 'desc' },
+      include: BatchesService.LEAVE_REQUEST_INCLUDE,
+    });
+    return rows.map((r) => this.toLeaveRequestView(r));
+  }
+
+  async cancelLeaveRequest(principal: Principal, id: string): Promise<{ id: string }> {
+    const existing = await this.prisma.teacherLeaveRequest.findFirst({ where: { id, teacherId: principal.userId } });
+    if (!existing) throw AppError.notFound('Leave request not found.');
+    if (existing.status !== 'PENDING') throw AppError.conflict('Only a pending request can be withdrawn.');
+    await this.prisma.teacherLeaveRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
+    return { id };
+  }
+
+  /** Admin-side — org-scoped via the session's batch→course, same
+   *  orgVisibility() join pattern used elsewhere in this file. */
+  async listLeaveRequests(principal: Principal, status?: string): Promise<TeacherLeaveRequestView[]> {
+    const rows = await this.prisma.teacherLeaveRequest.findMany({
+      where: {
+        ...(status ? { status: status as TeacherLeaveRequestView['status'] } : {}),
+        session: { batch: { ...this.orgVisibility(principal) } },
+      },
+      orderBy: { createdAt: 'desc' },
+      include: BatchesService.LEAVE_REQUEST_INCLUDE,
+    });
+    return rows.map((r) => this.toLeaveRequestView(r));
+  }
+
+  private async loadLeaveRequestForReview(id: string) {
+    const request = await this.prisma.teacherLeaveRequest.findFirst({
+      where: { id },
+      include: { session: { include: { batch: true } } },
+    });
+    if (!request) throw AppError.notFound('Leave request not found.');
+    if (request.status !== 'PENDING') throw AppError.conflict('This request has already been reviewed.');
+    return request;
+  }
+
+  async approveLeaveRequest(principal: Principal, id: string, dto: ReviewLeaveRequestInput): Promise<TeacherLeaveRequestView> {
+    const request = await this.loadLeaveRequestForReview(id);
+    this.assertScope(principal, await this.courseScope(request.session.batch.courseId));
+
+    if (dto.substituteTeacherId) {
+      const clashes = await this.findSessionClashes(dto.substituteTeacherId, request.sessionId, request.session.startsAt, request.session.endsAt);
+      if (clashes.length) throw AppError.conflict('This substitute already has another class at that time.');
+      await this.prisma.batchSession.update({ where: { id: request.sessionId }, data: { teacherId: dto.substituteTeacherId } });
+    } else {
+      await this.prisma.batchSession.update({ where: { id: request.sessionId }, data: { cancelled: true, cancelReason: `Teacher on leave: ${request.reason}`.slice(0, 500) } });
+    }
+
+    const updated = await this.prisma.teacherLeaveRequest.update({
+      where: { id },
+      data: { status: 'APPROVED', substituteTeacherId: dto.substituteTeacherId ?? null, reviewedBy: principal.userId, reviewedAt: new Date() },
+      include: BatchesService.LEAVE_REQUEST_INCLUDE,
+    });
+    await this.audit.record({ actorUserId: principal.userId, action: 'teacher_leave_request.approve', targetType: 'TeacherLeaveRequest', targetId: id, result: 'SUCCESS', after: { substituteTeacherId: dto.substituteTeacherId ?? null } });
+
+    const swapped = !!dto.substituteTeacherId;
+    const titleHi = swapped ? 'आपका अवकाश अनुरोध स्वीकृत — क्लास बदली गई' : 'आपका अवकाश अनुरोध स्वीकृत';
+    const titleEn = swapped ? 'Your leave request was approved — class reassigned' : 'Your leave request was approved';
+    const bodyHi = swapped ? `${updated.session.batch.nameHi} की कक्षा के लिए एक विकल्प शिक्षक नियुक्त किया गया है।` : `${updated.session.batch.nameHi} की कक्षा रद्द कर दी गई है।`;
+    const bodyEn = swapped ? `A substitute has been assigned for your ${updated.session.batch.nameEn} class.` : `Your ${updated.session.batch.nameEn} class has been cancelled.`;
+    await this.notifications.emit({ userId: request.teacherId, category: 'TEACHER_LEAVE_REQUEST', titleHi, titleEn, bodyHi, bodyEn, email: (locale) => announcementEmail(locale, titleHi, titleEn, bodyHi, bodyEn) });
+
+    if (swapped && dto.substituteTeacherId) {
+      const subTitleHi = 'आपको एक नई कक्षा सौंपी गई है';
+      const subTitleEn = 'A new class has been added to your schedule';
+      const subBodyHi = `${updated.session.batch.nameHi} की कक्षा अब आपको सौंपी गई है।`;
+      const subBodyEn = `You've been assigned to cover a ${updated.session.batch.nameEn} class.`;
+      await this.notifications.emit({ userId: dto.substituteTeacherId, category: 'TEACHER_LEAVE_REQUEST', titleHi: subTitleHi, titleEn: subTitleEn, bodyHi: subBodyHi, bodyEn: subBodyEn, email: (locale) => announcementEmail(locale, subTitleHi, subTitleEn, subBodyHi, subBodyEn) });
+    }
+
+    return this.toLeaveRequestView(updated);
+  }
+
+  async rejectLeaveRequest(principal: Principal, id: string): Promise<TeacherLeaveRequestView> {
+    const request = await this.loadLeaveRequestForReview(id);
+    this.assertScope(principal, await this.courseScope(request.session.batch.courseId));
+
+    const updated = await this.prisma.teacherLeaveRequest.update({
+      where: { id },
+      data: { status: 'REJECTED', reviewedBy: principal.userId, reviewedAt: new Date() },
+      include: BatchesService.LEAVE_REQUEST_INCLUDE,
+    });
+    await this.audit.record({ actorUserId: principal.userId, action: 'teacher_leave_request.reject', targetType: 'TeacherLeaveRequest', targetId: id, result: 'SUCCESS' });
+
+    const titleHi = 'आपका अवकाश अनुरोध अस्वीकृत';
+    const titleEn = 'Your leave request was rejected';
+    const bodyHi = `${updated.session.batch.nameHi} की कक्षा के लिए आपका अवकाश अनुरोध अस्वीकृत कर दिया गया है।`;
+    const bodyEn = `Your leave request for the ${updated.session.batch.nameEn} class was rejected.`;
+    await this.notifications.emit({ userId: request.teacherId, category: 'TEACHER_LEAVE_REQUEST', titleHi, titleEn, bodyHi, bodyEn, email: (locale) => announcementEmail(locale, titleHi, titleEn, bodyHi, bodyEn) });
+
+    return this.toLeaveRequestView(updated);
   }
 
   // ── Student-facing ───────────────────────────────────────────────────

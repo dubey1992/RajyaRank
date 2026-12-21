@@ -58,6 +58,12 @@ export class TeacherController {
   today(@CurrentPrincipal() principal: Principal) {
     return this.attendance.myToday(principal);
   }
+
+  @Get('upcoming')
+  @RequirePermission('attendance.view')
+  upcoming(@CurrentPrincipal() principal: Principal) {
+    return this.attendance.myUpcoming(principal);
+  }
 }
 
 /** Student-facing — "My batch" attendance heatmap. No permission decorator,

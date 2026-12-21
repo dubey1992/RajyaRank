@@ -158,6 +158,68 @@ export class AttendanceService {
     return rows;
   }
 
+  /** This teacher's own upcoming sessions over the next 14 days — the pick
+   *  list for "request leave" (teacher/leave-requests). Same row shape/
+   *  mapping as myToday() above (deliberately duplicated, not refactored —
+   *  matches that pre-existing duplication rather than touching working
+   *  code for an unrelated reason). Excludes sessions already cancelled and
+   *  sessions that already have a PENDING/APPROVED leave request, so a
+   *  teacher can't pick the same session twice. */
+  async myUpcoming(principal: Principal): Promise<AttendanceTodayRow[]> {
+    const start = new Date();
+    const end = new Date(start);
+    end.setDate(end.getDate() + 14);
+    const requested = await this.prisma.teacherLeaveRequest.findMany({
+      where: { teacherId: principal.userId, status: { in: ['PENDING', 'APPROVED'] } },
+      select: { sessionId: true },
+    });
+    const excludeSessionIds = requested.map((r) => r.sessionId);
+    const sessions = await this.prisma.batchSession.findMany({
+      where: {
+        teacherId: principal.userId,
+        startsAt: { gte: start, lt: end },
+        cancelled: false,
+        id: excludeSessionIds.length ? { notIn: excludeSessionIds } : undefined,
+      },
+      orderBy: { startsAt: 'asc' },
+      include: {
+        batch: { select: { nameHi: true, nameEn: true } },
+        subject: { select: { nameHi: true, nameEn: true } },
+        teacher: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
+        liveClass: { select: { id: true, startsAt: true, durationMinutes: true, status: true } },
+      },
+    });
+    const rows: AttendanceTodayRow[] = [];
+    for (const s of sessions) {
+      const [attendanceCounts, activeTotal] = await Promise.all([
+        this.prisma.attendanceRecord.groupBy({ by: ['status'], where: { sessionId: s.id }, _count: true }),
+        this.prisma.batchMembership.count({ where: { batchId: s.batchId, status: 'ACTIVE' } }),
+      ]);
+      const summary = { present: 0, absent: 0, late: 0, leave: 0, total: activeTotal };
+      for (const c of attendanceCounts) {
+        if (c.status === 'PRESENT') summary.present = c._count;
+        else if (c.status === 'ABSENT') summary.absent = c._count;
+        else if (c.status === 'LATE') summary.late = c._count;
+        else if (c.status === 'LEAVE') summary.leave = c._count;
+      }
+      rows.push({
+        sessionId: s.id,
+        batchId: s.batchId,
+        batchNameHi: s.batch.nameHi,
+        batchNameEn: s.batch.nameEn,
+        subjectNameHi: s.subject?.nameHi ?? null,
+        subjectNameEn: s.subject?.nameEn ?? null,
+        teacherName: s.teacher ? (s.teacher.staffProfile?.fullName ?? s.teacher.displayName ?? null) : null,
+        startsAt: s.startsAt.toISOString(),
+        endsAt: s.endsAt.toISOString(),
+        derivedStatus: sessionDerivedStatus(s.cancelled, s.endsAt),
+        attendanceSummary: summary,
+        ...liveClassFields(s.liveClass),
+      });
+    }
+    return rows;
+  }
+
   async sessionDetail(principal: Principal, sessionId: string): Promise<{ session: BatchSessionView; roster: AttendanceRecordRow[] }> {
     const session = await this.loadSessionForStaff(sessionId);
     this.batches.assertScope(principal, await this.batches.courseScope(session.batch.courseId), 'attendance.view');

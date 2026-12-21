@@ -169,6 +169,13 @@ enum AttendanceStatus {
   LEAVE
 }
 
+enum TeacherLeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 /// MANUAL and LIVE_CLASS/TEST are both written going forward; the automatic
 /// paths (deriving LIVE_CLASS from live-class watch time, TEST from a linked
 /// test attempt) are Phase 2 wiring — Phase 1 only ever writes MANUAL, but the
@@ -417,10 +424,39 @@ model BatchSession {
   teacher    User?          @relation("BatchSessionTeacher", fields: [teacherId], references: [id])
   attendance AttendanceRecord[]
   liveClass  LiveClass?
+  leaveRequests TeacherLeaveRequest[]
 
   @@index([batchId, startsAt])
   @@index([teacherId, startsAt])
   @@map("batch_sessions")
+}
+
+// Phase 2: a teacher requesting leave on one of their own upcoming sessions,
+// reviewed by whoever holds batch.manage (Academic Head/Content Admin) —
+// approved either as a swap (substituteTeacherId set, session.teacherId
+// reassigned) or a plain cancellation (session.cancelled set, no
+// substitute). One row per session — a multi-session request from the UI
+// creates one row per sessionId, not a single ranged row.
+model TeacherLeaveRequest {
+  id                  String                    @id @default(uuid())
+  teacherId           String                    @map("teacher_id")
+  sessionId           String                    @map("session_id")
+  reason              String
+  status              TeacherLeaveRequestStatus @default(PENDING)
+  substituteTeacherId String?                   @map("substitute_teacher_id")
+  reviewedBy          String?                   @map("reviewed_by")
+  reviewedAt          DateTime?                 @map("reviewed_at")
+  createdAt           DateTime                  @default(now()) @map("created_at")
+
+  teacher    User         @relation("TeacherLeaveRequestTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  substitute User?        @relation("TeacherLeaveRequestSubstitute", fields: [substituteTeacherId], references: [id], onDelete: SetNull)
+  reviewer   User?        @relation("TeacherLeaveRequestReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  session    BatchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([teacherId])
+  @@index([sessionId])
+  @@index([status])
+  @@map("teacher_leave_requests")
 }
 
 model AttendanceRecord {
@@ -710,6 +746,9 @@ model User {
   taughtBatchSchedules  BatchSchedule[]      @relation("BatchScheduleTeacher")
   taughtBatchSessions   BatchSession[]       @relation("BatchSessionTeacher")
   attendanceRecords     AttendanceRecord[]   @relation("AttendanceRecordStudent")
+  leaveRequests         TeacherLeaveRequest[] @relation("TeacherLeaveRequestTeacher")
+  substituteLeaveRequests TeacherLeaveRequest[] @relation("TeacherLeaveRequestSubstitute")
+  reviewedLeaveRequests TeacherLeaveRequest[] @relation("TeacherLeaveRequestReviewer")
 
   orgId     String?       @map("org_id")
   org       Organization? @relation("OrgMembers", fields: [orgId], references: [id])
@@ -1986,6 +2025,11 @@ enum NotificationCategory {
   // Radar's "Message" action) — distinct from AT_RISK_ALERT above, which notifies
   // the org Head about a student, never the student themselves.
   STAFF_MESSAGE
+  // Phase 2: a teacher leave/swap request's decision — sent to the requesting
+  // teacher (approved/rejected) and, when a swap was approved, to the
+  // substitute teacher too. Distinct from STAFF_MESSAGE above (that's a
+  // staff-to-student nudge; this is staff-to-staff).
+  TEACHER_LEAVE_REQUEST
 }
 
 // User ids are stored as indexed columns (no FK) to keep Phase 7 self-contained.

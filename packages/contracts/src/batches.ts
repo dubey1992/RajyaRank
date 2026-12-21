@@ -256,3 +256,42 @@ export interface BatchMatchRuleTemplateView {
   conditions: BatchMatchCondition[];
   createdAt: string;
 }
+
+// ── Teacher leave/swap requests (Phase 2) ────────────────────────────
+
+export const teacherLeaveRequestStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']);
+export type TeacherLeaveRequestStatusValue = z.infer<typeof teacherLeaveRequestStatusSchema>;
+
+export const createLeaveRequestSchema = z.object({
+  sessionIds: z.array(z.string().uuid()).min(1).max(10),
+  reason: z.string().min(1).max(500),
+});
+export type CreateLeaveRequestInput = z.infer<typeof createLeaveRequestSchema>;
+
+// Approve only — omitting substituteTeacherId means "approve as a plain
+// cancellation" (no swap). Reject takes no body.
+export const reviewLeaveRequestSchema = z.object({
+  substituteTeacherId: z.string().uuid().optional(),
+});
+export type ReviewLeaveRequestInput = z.infer<typeof reviewLeaveRequestSchema>;
+
+export interface TeacherLeaveRequestView {
+  id: string;
+  teacherId: string;
+  teacherName: string;
+  sessionId: string;
+  batchId: string;
+  batchNameHi: string;
+  batchNameEn: string;
+  subjectNameHi: string | null;
+  subjectNameEn: string | null;
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+  status: TeacherLeaveRequestStatusValue;
+  substituteTeacherId: string | null;
+  substituteTeacherName: string | null;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}

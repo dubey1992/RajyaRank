@@ -7,9 +7,11 @@ import {
   batchMatchRuleSchema,
   clashCheckSchema,
   createBatchWizardSchema,
+  createLeaveRequestSchema,
   createMatchRuleTemplateSchema,
   joinByCodeSchema,
   moveMemberSchema,
+  reviewLeaveRequestSchema,
   updateBatchSchema,
   updateScheduleSchema,
   type AddMembersInput,
@@ -18,9 +20,11 @@ import {
   type BatchMatchRuleInput,
   type ClashCheckInput,
   type CreateBatchWizardInput,
+  type CreateLeaveRequestInput,
   type CreateMatchRuleTemplateInput,
   type JoinByCodeInput,
   type MoveMemberInput,
+  type ReviewLeaveRequestInput,
   type UpdateBatchInput,
   type UpdateScheduleInput,
 } from '@rajyarank/contracts';
@@ -172,5 +176,59 @@ export class StudentBatchesController {
   @Post('join')
   join(@CurrentPrincipal() principal: Principal, @Body(new ZodValidationPipe(joinByCodeSchema)) dto: JoinByCodeInput) {
     return this.batches.joinByCode(principal, dto.joinCode);
+  }
+}
+
+/** Teacher self-service leave/swap requests (Phase 2) — always the caller's
+ *  own data, so gated on attendance.view (every Teacher already holds it),
+ *  no further scope check needed, same reasoning as TeacherController#today
+ *  in attendance.controller.ts. */
+@Controller('teacher/leave-requests')
+export class TeacherLeaveRequestsController {
+  constructor(private readonly batches: BatchesService) {}
+
+  @Get()
+  @RequirePermission('attendance.view')
+  mine(@CurrentPrincipal() principal: Principal) {
+    return this.batches.myLeaveRequests(principal);
+  }
+
+  @Post()
+  @RequirePermission('attendance.view')
+  create(@CurrentPrincipal() principal: Principal, @Body(new ZodValidationPipe(createLeaveRequestSchema)) dto: CreateLeaveRequestInput) {
+    return this.batches.createLeaveRequests(principal, dto);
+  }
+
+  @Post(':id/cancel')
+  @RequirePermission('attendance.view')
+  cancel(@CurrentPrincipal() principal: Principal, @Param('id') id: string) {
+    return this.batches.cancelLeaveRequest(principal, id);
+  }
+}
+
+/** Academic Head/Content Admin review queue (Phase 2) — same `batch.manage`
+ *  gate as AdminBatchesController, not nested under a specific batch id
+ *  (lists across every batch in the org), same top-level-sibling-controller
+ *  convention as AdminBatchMatchTemplatesController above. */
+@Controller('admin/leave-requests')
+export class AdminLeaveRequestsController {
+  constructor(private readonly batches: BatchesService) {}
+
+  @Get()
+  @RequirePermission('batch.manage')
+  list(@CurrentPrincipal() principal: Principal, @Query('status') status?: string) {
+    return this.batches.listLeaveRequests(principal, status);
+  }
+
+  @Post(':id/approve')
+  @RequirePermission('batch.manage')
+  approve(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Body(new ZodValidationPipe(reviewLeaveRequestSchema)) dto: ReviewLeaveRequestInput) {
+    return this.batches.approveLeaveRequest(principal, id, dto);
+  }
+
+  @Post(':id/reject')
+  @RequirePermission('batch.manage')
+  reject(@CurrentPrincipal() principal: Principal, @Param('id') id: string) {
+    return this.batches.rejectLeaveRequest(principal, id);
   }
 }
