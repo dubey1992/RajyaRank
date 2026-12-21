@@ -1,3 +1,7 @@
+'use client';
+import { useState } from 'react';
+import { Button, Field, Alert, Toast } from '@rajyarank/ui';
+import { apiFetch, type ApiError } from '@/lib/api';
 import type { AtRiskFlag, AtRiskStudentView, MistakeType } from '@rajyarank/contracts';
 import type { Locale } from '@/lib/i18n';
 
@@ -12,6 +16,7 @@ const FLAG_LABEL: Record<AtRiskFlag, { hi: string; en: string }> = {
   PLAN_BEHIND: { hi: 'योजना में पीछे', en: 'Behind plan' },
   SCORE_DECLINE: { hi: 'स्कोर में गिरावट', en: 'Score decline' },
   MISTAKE_CONCENTRATION: { hi: 'दोहराई जा रही ग़लती', en: 'Repeated mistake' },
+  LOW_ATTENDANCE: { hi: 'कम उपस्थिति', en: 'Low attendance' },
 };
 
 const MISTAKE_LABEL: Record<MistakeType, { hi: string; en: string }> = {
@@ -24,6 +29,32 @@ const MISTAKE_LABEL: Record<MistakeType, { hi: string; en: string }> = {
 export function AtRiskStudentsTable({ students, locale }: { students: AtRiskStudentView[]; locale: Locale }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
+  const [messageFor, setMessageFor] = useState<AtRiskStudentView | null>(null);
+  const [bodyHi, setBodyHi] = useState('');
+  const [bodyEn, setBodyEn] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  async function send() {
+    if (!messageFor) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/admin/analytics/at-risk-students/${messageFor.studentId}/message`, {
+        method: 'POST',
+        body: JSON.stringify({ bodyHi, bodyEn }),
+      });
+      setMessageFor(null);
+      setBodyHi('');
+      setBodyEn('');
+      setToast(L('संदेश भेजा गया', 'Message sent'));
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (students.length === 0) {
     return (
@@ -43,8 +74,10 @@ export function AtRiskStudentsTable({ students, locale }: { students: AtRiskStud
             <th className="px-4 py-3">{L('कारण', 'Flags')}</th>
             <th className="px-4 py-3">{L('निष्क्रिय दिन', 'Inactive days')}</th>
             <th className="px-4 py-3">{L('योजना पालन', 'Plan adherence')}</th>
+            <th className="px-4 py-3">{L('उपस्थिति', 'Attendance')}</th>
             <th className="px-4 py-3">{L('स्कोर रुझान', 'Score trend')}</th>
             <th className="px-4 py-3">{L('प्रमुख ग़लती', 'Dominant mistake')}</th>
+            <th className="px-4 py-3"></th>
           </tr>
         </thead>
         <tbody>
@@ -68,6 +101,7 @@ export function AtRiskStudentsTable({ students, locale }: { students: AtRiskStud
               </td>
               <td className="px-4 py-3 text-xs">{s.inactiveDays}</td>
               <td className="px-4 py-3 text-xs">{s.planAdherencePercent != null ? `${s.planAdherencePercent}%` : '—'}</td>
+              <td className="px-4 py-3 text-xs">{s.attendancePercent != null ? `${s.attendancePercent}%` : '—'}</td>
               <td className="px-4 py-3 text-xs">
                 {s.avgScoreRecentPercent != null && s.avgScorePriorPercent != null
                   ? `${s.avgScorePriorPercent}% → ${s.avgScoreRecentPercent}%`
@@ -76,10 +110,39 @@ export function AtRiskStudentsTable({ students, locale }: { students: AtRiskStud
               <td className="px-4 py-3 text-xs">
                 {s.dominantMistakeType ? (hi ? MISTAKE_LABEL[s.dominantMistakeType].hi : MISTAKE_LABEL[s.dominantMistakeType].en) : '—'}
               </td>
+              <td className="px-4 py-3 text-xs">
+                <button
+                  type="button"
+                  onClick={() => { setMessageFor(s); setBodyHi(''); setBodyEn(''); setError(null); }}
+                  className="rounded-md border border-line px-2.5 py-1 text-xs font-bold text-navy-900 hover:bg-surface-soft"
+                >
+                  {L('संदेश', 'Message')}
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+
+      {messageFor ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/50 p-4" onClick={(e) => e.target === e.currentTarget && setMessageFor(null)}>
+          <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl">
+            <h3 className="mb-1 text-lg font-black text-navy-900">{L('संदेश भेजें', 'Send a message')}</h3>
+            <p className="mb-3 text-xs text-muted">{messageFor.name || messageFor.phone}</p>
+            {error ? <Alert tone="error">{error}</Alert> : null}
+            <div className="grid gap-3">
+              <Field label={L('संदेश (हिंदी)', 'Message (Hindi)')} name="bodyHi" value={bodyHi} onChange={(e) => setBodyHi(e.target.value)} />
+              <Field label={L('संदेश (English)', 'Message (English)')} name="bodyEn" value={bodyEn} onChange={(e) => setBodyEn(e.target.value)} />
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setMessageFor(null)} className="min-h-[40px] px-4 text-sm">{L('रद्द करें', 'Cancel')}</Button>
+              <Button onClick={() => void send()} loading={busy} disabled={!bodyHi.trim() || !bodyEn.trim()} className="min-h-[40px] px-4 text-sm">{L('भेजें', 'Send')}</Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <Toast message={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

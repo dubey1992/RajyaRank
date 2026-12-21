@@ -1,8 +1,9 @@
-import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { Principal } from '@rajyarank/auth';
-import type { TestTypeValue } from '@rajyarank/contracts';
+import { sendAtRiskMessageSchema, type TestTypeValue, type SendAtRiskMessageInput } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
 import { AnalyticsService } from './analytics.service';
 
@@ -37,6 +38,17 @@ export class AnalyticsController {
   @RequirePermission('user.manage')
   atRiskStudents(@CurrentPrincipal() principal: Principal) {
     return this.analytics.atRiskStudents(principal);
+  }
+
+  /** Intervention Radar's "Message" action — same gate as the list above. */
+  @Post('at-risk-students/:studentId/message')
+  @RequirePermission('user.manage')
+  sendAtRiskMessage(
+    @CurrentPrincipal() principal: Principal,
+    @Param('studentId') studentId: string,
+    @Body(new ZodValidationPipe(sendAtRiskMessageSchema)) dto: SendAtRiskMessageInput,
+  ) {
+    return this.analytics.sendAtRiskMessage(principal, studentId, dto);
   }
 
   /** Content Admin / Academic Head dashboard — org-scoped automatically. */

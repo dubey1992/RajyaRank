@@ -1982,6 +1982,10 @@ enum NotificationCategory {
   NEW_COURSE
   NEW_CONTENT
   AT_RISK_ALERT
+  // Phase 2: a staff member's free-text nudge to one flagged student (Intervention
+  // Radar's "Message" action) — distinct from AT_RISK_ALERT above, which notifies
+  // the org Head about a student, never the student themselves.
+  STAFF_MESSAGE
 }
 
 // User ids are stored as indexed columns (no FK) to keep Phase 7 self-contained.
@@ -2120,6 +2124,10 @@ model StudentRiskSignal {
   avgScoreRecentPercent Int?         @map("avg_score_recent_percent")
   avgScorePriorPercent  Int?         @map("avg_score_prior_percent")
   dominantMistakeType   MistakeType? @map("dominant_mistake_type")
+  // Phase 2: percentPresent across all of this student's ACTIVE batch
+  // memberships, trailing 30 days, only computed with >=3 ended sessions —
+  // null means no signal (e.g. not in any batch), not zero attendance.
+  attendancePercent     Int?         @map("attendance_percent")
   computedAt            DateTime     @updatedAt @map("computed_at")
 
   user User @relation(fields: [studentId], references: [id], onDelete: Cascade)

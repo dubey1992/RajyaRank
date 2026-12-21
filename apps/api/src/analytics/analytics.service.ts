@@ -15,10 +15,14 @@ import type {
   AttemptRecordsPage,
   AttemptRecordFilters,
   TestRosterRow,
+  SendAtRiskMessageInput,
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { EntitlementService } from '../payments/entitlement.service';
+import { AuditService } from '../audit/audit.service';
+import { NotificationService } from '../notifications/notification.service';
+import { announcementEmail } from '../notifications/email-templates/engagement';
 import { AppError } from '../common/errors/app-error';
 
 const SCORED_STATUSES = ['SUBMITTED', 'AUTO_SUBMITTED', 'EVALUATED'] as const;
@@ -33,6 +37,8 @@ export class AnalyticsService {
     private readonly prisma: PrismaService,
     private readonly authz: AuthorizationService,
     private readonly entitlements: EntitlementService,
+    private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async overview() {
@@ -249,9 +255,42 @@ export class AnalyticsService {
         avgScoreRecentPercent: r.avgScoreRecentPercent,
         avgScorePriorPercent: r.avgScorePriorPercent,
         dominantMistakeType: r.dominantMistakeType,
+        attendancePercent: r.attendancePercent,
         computedAt: r.computedAt.toISOString(),
       }))
       .sort((a, b) => RISK_RANK[a.riskLevel] - RISK_RANK[b.riskLevel] || b.computedAt.localeCompare(a.computedAt));
+  }
+
+  /** Intervention Radar's "Message" action (Phase 2) — a staff member's
+   *  one-to-one nudge to a flagged student. The StudentRiskSignal lookup is
+   *  both "does this student exist" AND "is this student actually in my own
+   *  org's radar" in one check — a staff member can't message an arbitrary
+   *  user id, only one already surfaced by their own atRiskStudents() above. */
+  async sendAtRiskMessage(principal: Principal, studentId: string, dto: SendAtRiskMessageInput): Promise<{ sent: true }> {
+    const orgId = principal.orgId;
+    if (!orgId) throw AppError.permissionDenied('This action is only available to institution staff.');
+    const signal = await this.prisma.studentRiskSignal.findFirst({ where: { studentId, orgId } });
+    if (!signal) throw AppError.notFound('Student not found.');
+
+    const titleHi = 'आपके संस्थान से एक संदेश';
+    const titleEn = 'A message from your institute';
+    await this.notifications.emit({
+      userId: studentId,
+      category: 'STAFF_MESSAGE',
+      titleHi,
+      titleEn,
+      bodyHi: dto.bodyHi,
+      bodyEn: dto.bodyEn,
+      email: (locale) => announcementEmail(locale, titleHi, titleEn, dto.bodyHi, dto.bodyEn),
+    });
+    await this.audit.record({
+      actorUserId: principal.userId,
+      action: 'at_risk.message_sent',
+      targetType: 'User',
+      targetId: studentId,
+      result: 'SUCCESS',
+    });
+    return { sent: true };
   }
 
   /** Content pipeline breakdown — org-scoped for an institution's Content

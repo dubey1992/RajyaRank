@@ -657,7 +657,7 @@ function atRiskAlertHtml(locale: 'hi' | 'en', studentName: string): { subject: s
 async function computeStudentRisk(studentId: string) {
   const MISTAKE_LOOKBACK_DAYS = 14;
   const now = new Date();
-  const flags: ('INACTIVE' | 'PLAN_BEHIND' | 'SCORE_DECLINE' | 'MISTAKE_CONCENTRATION')[] = [];
+  const flags: ('INACTIVE' | 'PLAN_BEHIND' | 'SCORE_DECLINE' | 'MISTAKE_CONCENTRATION' | 'LOW_ATTENDANCE')[] = [];
 
   const user = await prisma.user.findUnique({ where: { id: studentId }, select: { createdAt: true } });
   const [lastProgress, lastAttempt] = await Promise.all([
@@ -717,8 +717,31 @@ async function computeStudentRisk(studentId: string) {
     }
   }
 
+  // Attendance across all of this student's ACTIVE batch memberships, trailing
+  // 30 days — same percentPresent math as apps/api/src/batches/attendance.
+  // service.ts#report (duplicated, not imported: the worker never shares code
+  // across the api/worker process boundary, see sweepBatchSessionGeneration's
+  // own comment below). Only computed with >=3 ended sessions in the window
+  // (same "enough data" gating as planAdherencePercent/dominantMistakeType
+  // above) — a student in zero batches, or too new to have 3 sessions, gets
+  // null, not a flag.
+  const attendanceWindowStart = new Date(now.getTime() - 30 * 86_400_000);
+  const activeBatchIds = (await prisma.batchMembership.findMany({ where: { studentId, status: 'ACTIVE' }, select: { batchId: true } })).map((m) => m.batchId);
+  let attendancePercent: number | null = null;
+  if (activeBatchIds.length) {
+    const endedSessions = await prisma.batchSession.findMany({
+      where: { batchId: { in: activeBatchIds }, cancelled: false, startsAt: { gte: attendanceWindowStart }, endsAt: { lt: now } },
+      select: { id: true },
+    });
+    if (endedSessions.length >= 3) {
+      const presentCount = await prisma.attendanceRecord.count({ where: { sessionId: { in: endedSessions.map((s) => s.id) }, studentId, status: 'PRESENT' } });
+      attendancePercent = Math.round((presentCount / endedSessions.length) * 100);
+      if (attendancePercent < 50) flags.push('LOW_ATTENDANCE');
+    }
+  }
+
   const riskLevel: RiskLevel = flags.length >= 3 ? 'HIGH' : flags.length === 2 ? 'MEDIUM' : 'LOW';
-  return { flags, riskLevel, inactiveDays, planAdherencePercent, avgScoreRecentPercent, avgScorePriorPercent, dominantMistakeType };
+  return { flags, riskLevel, inactiveDays, planAdherencePercent, avgScoreRecentPercent, avgScorePriorPercent, dominantMistakeType, attendancePercent };
 }
 
 /** Institute Intervention Radar (Phase 3) — for every ACTIVE (non-SUSPENDED)
