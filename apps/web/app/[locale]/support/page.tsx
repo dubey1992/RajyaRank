@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { MeResponse, ProfileResponse } from '@rajyarank/contracts';
+import type { MeResponse, ProfileResponse, TicketView } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { StudentShell } from '@/components/StudentShell';
+import { SupportTicketComposer } from './composer';
+import { TicketCard } from './ticket-card';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,9 +20,10 @@ export default async function SupportPage({ params }: { params: { locale: string
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const cookie = cookies().toString();
-  const [me, profile] = await Promise.all([
+  const [me, profile, tickets] = await Promise.all([
     apiFetchServer<MeResponse>('/auth/me', cookie),
     apiFetchServer<ProfileResponse>('/auth/me/profile', cookie),
+    apiFetchServer<TicketView[]>('/student/support-tickets', cookie),
   ]);
   if (!me) redirect(`/${locale}/login`);
 
@@ -42,6 +45,29 @@ export default async function SupportPage({ params }: { params: { locale: string
           + {L('डाउट पूछें', 'Ask a doubt')}
         </Link>
       </div>
+
+      <section className="mb-6 grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div>
+          <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('मेरे सपोर्ट टिकट', 'My support tickets')}</h2>
+          {(tickets ?? []).length === 0 ? (
+            <div className="rounded-[18px] border border-line bg-white p-10 text-center">
+              <div className="mx-auto grid h-16 w-16 place-items-center rounded-[20px] bg-surface-soft text-2xl">🎫</div>
+              <h3 className="mt-3.5 text-[15px] font-black text-navy-900">{L('अभी कोई टिकट नहीं', 'No tickets yet')}</h3>
+              <p className="mx-auto mt-1 max-w-xs text-[10.5px] text-muted">{L('दाईं ओर से अपना पहला टिकट भेजें।', 'Submit your first ticket from the form on the right.')}</p>
+            </div>
+          ) : (
+            <div className="grid gap-2.5">
+              {(tickets ?? []).map((t) => (
+                <TicketCard key={t.id} ticket={t} locale={locale} meId={me.userId} />
+              ))}
+            </div>
+          )}
+        </div>
+        <aside className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)] lg:sticky lg:top-[94px] lg:self-start">
+          <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('नया टिकट भेजें', 'Submit a new ticket')}</h2>
+          <SupportTicketComposer locale={locale} />
+        </aside>
+      </section>
 
       <section className="mb-6 max-w-md">
         <article className="rounded-[18px] border border-line bg-white p-5 text-center shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
