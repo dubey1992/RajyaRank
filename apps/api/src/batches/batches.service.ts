@@ -4,6 +4,11 @@ import type {
   AddMembersInput,
   AddMembersResponse,
   AddScheduleInput,
+  ApplyMatchRuleInput,
+  BatchMatchCondition,
+  BatchMatchPreviewView,
+  BatchMatchRuleInput,
+  BatchMatchRuleTemplateView,
   BatchMembershipView,
   BatchScheduleView,
   BatchSessionDerivedStatus,
@@ -11,6 +16,7 @@ import type {
   BatchView,
   ClashCheckInput,
   CreateBatchWizardInput,
+  CreateMatchRuleTemplateInput,
   MoveMemberInput,
   UpdateBatchInput,
   UpdateScheduleInput,
@@ -564,20 +570,35 @@ export class BatchesService {
     const unresolvedIdentifiers = resolved.filter((r) => !r.studentId).map((r) => r.identifier);
     const uniqueStudentIds = [...new Set(resolved.filter((r): r is { identifier: string; studentId: string } => !!r.studentId).map((r) => r.studentId))];
 
-    const alreadyMember = await this.prisma.batchMembership.findMany({ where: { batchId, studentId: { in: uniqueStudentIds }, status: { in: ['ACTIVE', 'WAITLISTED'] } }, select: { studentId: true } });
-    const alreadyIds = new Set(alreadyMember.map((m) => m.studentId));
-    const toAdd = uniqueStudentIds.filter((id) => !alreadyIds.has(id));
+    const added = await this.addResolvedMembers(principal, batch, uniqueStudentIds, dto.method);
+    return { added, unresolvedIdentifiers };
+  }
 
-    let activeCount = await this.prisma.batchMembership.count({ where: { batchId, status: 'ACTIVE' } });
+  /** Given already-resolved student ids, creates memberships respecting
+   *  capacity (overflow waitlists) and existing membership (skips students
+   *  already ACTIVE/WAITLISTED) — shared by addMembers (Phase 1, manual/CSV/
+   *  code identifiers already resolved to ids) and applyMatchRule (Phase 2,
+   *  ids resolved by rule match instead of identifier lookup). */
+  private async addResolvedMembers(
+    principal: Principal,
+    batch: { id: string; capacity: number | null },
+    studentIds: string[],
+    method: AddMembersInput['method'],
+  ): Promise<BatchMembershipView[]> {
+    const alreadyMember = await this.prisma.batchMembership.findMany({ where: { batchId: batch.id, studentId: { in: studentIds }, status: { in: ['ACTIVE', 'WAITLISTED'] } }, select: { studentId: true } });
+    const alreadyIds = new Set(alreadyMember.map((m) => m.studentId));
+    const toAdd = studentIds.filter((id) => !alreadyIds.has(id));
+
+    let activeCount = await this.prisma.batchMembership.count({ where: { batchId: batch.id, status: 'ACTIVE' } });
     const added: BatchMembershipView[] = [];
     for (const studentId of toAdd) {
       const status = batch.capacity && activeCount >= batch.capacity ? 'WAITLISTED' : 'ACTIVE';
       if (status === 'ACTIVE') activeCount++;
-      const created = await this.prisma.batchMembership.create({ data: { batchId, studentId, status, method: dto.method }, include: BatchesService.MEMBER_INCLUDE });
+      const created = await this.prisma.batchMembership.create({ data: { batchId: batch.id, studentId, status, method }, include: BatchesService.MEMBER_INCLUDE });
       added.push(this.toMembershipView(created));
     }
-    await this.audit.record({ actorUserId: principal.userId, action: 'batch.members.add', targetType: 'Batch', targetId: batchId, result: 'SUCCESS', after: { added: added.length, method: dto.method } });
-    return { added, unresolvedIdentifiers };
+    await this.audit.record({ actorUserId: principal.userId, action: 'batch.members.add', targetType: 'Batch', targetId: batch.id, result: 'SUCCESS', after: { added: added.length, method } });
+    return added;
   }
 
   async moveMember(principal: Principal, batchId: string, membershipId: string, dto: MoveMemberInput): Promise<BatchMembershipView> {
@@ -615,6 +636,85 @@ export class BatchesService {
     await this.prisma.batchMembership.update({ where: { id: membershipId }, data: { status: 'REMOVED', removedAt: new Date() } });
     await this.audit.record({ actorUserId: principal.userId, action: 'batch.member.remove', targetType: 'BatchMembership', targetId: membershipId, result: 'SUCCESS' });
     return { id: membershipId };
+  }
+
+  // ── Smart-batch rule engine (Phase 2) ───────────────────────────────
+
+  private matchStudentWhere(scope: Scope, conditions: BatchMatchCondition[], excludeIds: string[]) {
+    const profileWhere: Record<string, string> = {};
+    for (const c of conditions) profileWhere[c.field] = c.value;
+    return {
+      kind: 'STUDENT' as const,
+      deletedAt: null,
+      ...(scope.orgId ? { orgId: scope.orgId } : {}),
+      studentProfile: profileWhere,
+      ...(excludeIds.length ? { id: { notIn: excludeIds } } : {}),
+    };
+  }
+
+  private async existingMemberIds(batchId: string): Promise<string[]> {
+    const rows = await this.prisma.batchMembership.findMany({ where: { batchId, status: { in: ['ACTIVE', 'WAITLISTED'] } }, select: { studentId: true } });
+    return rows.map((r) => r.studentId);
+  }
+
+  /** Live preview — never mutates. The returned `students` list is capped at
+   *  200 and doubles as the Suggest-mode pick list; `matchCount` is the true
+   *  total so a broad rule's count is never understated. */
+  async previewMatch(principal: Principal, batchId: string, rule: BatchMatchRuleInput): Promise<BatchMatchPreviewView> {
+    const batch = await this.loadBatchForStaff(batchId);
+    const scope = await this.courseScope(batch.courseId);
+    this.assertScope(principal, scope);
+    const where = this.matchStudentWhere(scope, rule.conditions, await this.existingMemberIds(batchId));
+    const [matchCount, rows] = await Promise.all([
+      this.prisma.user.count({ where }),
+      this.prisma.user.findMany({ where, select: { id: true, displayName: true, studentProfile: { select: { fullName: true } } }, take: 200, orderBy: { createdAt: 'desc' } }),
+    ]);
+    return { matchCount, students: rows.map((r) => ({ id: r.id, name: r.studentProfile?.fullName ?? r.displayName ?? '—' })) };
+  }
+
+  /** Re-runs the match query fresh rather than trusting any client-held list
+   *  — a stale or tampered `selectedStudentIds` can only ever narrow the
+   *  result, never add a non-matching student. AUTO adds every current
+   *  match (not just the previewed 200). */
+  async applyMatchRule(principal: Principal, batchId: string, dto: ApplyMatchRuleInput): Promise<AddMembersResponse> {
+    const batch = await this.loadBatchForStaff(batchId);
+    const scope = await this.courseScope(batch.courseId);
+    this.assertScope(principal, scope);
+    const where = this.matchStudentWhere(scope, dto.conditions, await this.existingMemberIds(batchId));
+    const matches = await this.prisma.user.findMany({ where, select: { id: true } });
+    const matchIds = new Set(matches.map((m) => m.id));
+    const studentIds = dto.mode === 'AUTO' ? [...matchIds] : (dto.selectedStudentIds ?? []).filter((id) => matchIds.has(id));
+    const added = await this.addResolvedMembers(principal, batch, studentIds, 'SMART_RULE');
+    return { added, unresolvedIdentifiers: [] };
+  }
+
+  private toTemplateView(row: { id: string; nameHi: string; nameEn: string; conditions: unknown; createdAt: Date }): BatchMatchRuleTemplateView {
+    return { id: row.id, nameHi: row.nameHi, nameEn: row.nameEn, conditions: row.conditions as BatchMatchCondition[], createdAt: row.createdAt.toISOString() };
+  }
+
+  async listTemplates(principal: Principal): Promise<BatchMatchRuleTemplateView[]> {
+    const rows = await this.prisma.batchMatchRuleTemplate.findMany({ where: { deletedAt: null, ...this.orgVisibility(principal) }, orderBy: { createdAt: 'desc' } });
+    return rows.map((r) => this.toTemplateView(r));
+  }
+
+  async createTemplate(principal: Principal, dto: CreateMatchRuleTemplateInput): Promise<BatchMatchRuleTemplateView> {
+    const created = await this.prisma.batchMatchRuleTemplate.create({
+      data: {
+        orgId: this.orgScoped(principal) ? principal.orgId! : null,
+        nameHi: dto.nameHi,
+        nameEn: dto.nameEn,
+        conditions: dto.conditions,
+        createdBy: principal.userId,
+      },
+    });
+    return this.toTemplateView(created);
+  }
+
+  async deleteTemplate(principal: Principal, id: string): Promise<{ id: string }> {
+    const existing = await this.prisma.batchMatchRuleTemplate.findFirst({ where: { id, deletedAt: null, ...this.orgVisibility(principal) } });
+    if (!existing) throw AppError.notFound('Template not found.');
+    await this.prisma.batchMatchRuleTemplate.update({ where: { id }, data: { deletedAt: new Date() } });
+    return { id };
   }
 
   // ── Student-facing ───────────────────────────────────────────────────

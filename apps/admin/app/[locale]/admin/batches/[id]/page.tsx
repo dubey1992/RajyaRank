@@ -11,6 +11,7 @@ import { BatchMembersManager } from '@/components/BatchMembersManager';
 import { BatchTimetableManager } from '@/components/BatchTimetableManager';
 import { BatchAttendanceSummary } from '@/components/BatchAttendanceSummary';
 import { CopyJoinCodeButton } from '@/components/CopyJoinCodeButton';
+import type { CatalogRef } from '@/components/AssignmentsEditor';
 import type { BatchScheduleView, BatchView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -37,11 +38,14 @@ export default async function BatchDetailPage({ params }: { params: { locale: st
     );
   }
 
-  const batch = await apiFetchServer<BatchView & { schedules: BatchScheduleView[] }>(`/admin/batches/${params.id}`, cookies().toString());
+  const cookie = cookies().toString();
+  const batch = await apiFetchServer<BatchView & { schedules: BatchScheduleView[] }>(`/admin/batches/${params.id}`, cookie);
   if (!batch) notFound();
+  const states = (await apiFetchServer<CatalogRef[]>('/states', cookie)) ?? [];
+  const exams = (await apiFetchServer<CatalogRef[]>('/exams', cookie)) ?? [];
 
   const sections: TabSection[] = [
-    { key: 'students', label: hi ? 'छात्र' : 'Students', content: <BatchMembersManager batchId={batch.id} locale={locale} /> },
+    { key: 'students', label: hi ? 'छात्र' : 'Students', content: <BatchMembersManager batchId={batch.id} locale={locale} states={states} exams={exams} /> },
     { key: 'timetable', label: hi ? 'समय-सारणी' : 'Timetable', content: <BatchTimetableManager batchId={batch.id} courseId={batch.courseId} locale={locale} /> },
     { key: 'attendance', label: hi ? 'उपस्थिति' : 'Attendance', content: <BatchAttendanceSummary batchId={batch.id} locale={locale} /> },
   ];

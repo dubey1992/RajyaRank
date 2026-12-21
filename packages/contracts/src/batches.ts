@@ -208,3 +208,51 @@ export interface AddMembersResponse {
   added: BatchMembershipView[];
   unresolvedIdentifiers: string[];
 }
+
+// ── Smart-batch rule engine (Phase 2) ────────────────────────────────
+
+export const batchMatchFieldSchema = z.enum(['stateId', 'targetExamId', 'qualification']);
+export type BatchMatchFieldValue = z.infer<typeof batchMatchFieldSchema>;
+
+export const batchMatchConditionSchema = z.object({
+  field: batchMatchFieldSchema,
+  value: z.string().min(1),
+});
+export type BatchMatchCondition = z.infer<typeof batchMatchConditionSchema>;
+
+export const batchMatchRuleSchema = z.object({
+  conditions: z.array(batchMatchConditionSchema).min(1).max(5),
+});
+export type BatchMatchRuleInput = z.infer<typeof batchMatchRuleSchema>;
+
+export const applyMatchRuleSchema = batchMatchRuleSchema.extend({
+  mode: z.enum(['AUTO', 'SUGGEST']),
+  // Required in SUGGEST mode — the client's picked subset. Always
+  // re-intersected server-side against a fresh match query (see
+  // BatchesService#applyMatchRule), so a stale/tampered list can't add a
+  // non-matching student.
+  selectedStudentIds: z.array(z.string().uuid()).optional(),
+});
+export type ApplyMatchRuleInput = z.infer<typeof applyMatchRuleSchema>;
+
+export const createMatchRuleTemplateSchema = z.object({
+  nameHi: z.string().min(1),
+  nameEn: z.string().min(1),
+  conditions: z.array(batchMatchConditionSchema).min(1).max(5),
+});
+export type CreateMatchRuleTemplateInput = z.infer<typeof createMatchRuleTemplateSchema>;
+
+export interface BatchMatchPreviewView {
+  matchCount: number;
+  // Capped at 200 — doubles as the Suggest-mode pick list. matchCount can
+  // exceed this array's length for very broad rules.
+  students: { id: string; name: string }[];
+}
+
+export interface BatchMatchRuleTemplateView {
+  id: string;
+  nameHi: string;
+  nameEn: string;
+  conditions: BatchMatchCondition[];
+  createdAt: string;
+}

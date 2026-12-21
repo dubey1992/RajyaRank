@@ -3,16 +3,22 @@ import type { Principal } from '@rajyarank/auth';
 import {
   addMembersSchema,
   addScheduleSchema,
+  applyMatchRuleSchema,
+  batchMatchRuleSchema,
   clashCheckSchema,
   createBatchWizardSchema,
+  createMatchRuleTemplateSchema,
   joinByCodeSchema,
   moveMemberSchema,
   updateBatchSchema,
   updateScheduleSchema,
   type AddMembersInput,
   type AddScheduleInput,
+  type ApplyMatchRuleInput,
+  type BatchMatchRuleInput,
   type ClashCheckInput,
   type CreateBatchWizardInput,
+  type CreateMatchRuleTemplateInput,
   type JoinByCodeInput,
   type MoveMemberInput,
   type UpdateBatchInput,
@@ -110,6 +116,44 @@ export class AdminBatchesController {
   @RequirePermission('batch.manage')
   removeMember(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Param('membershipId') membershipId: string) {
     return this.batches.removeMember(principal, id, membershipId);
+  }
+
+  @Post(':id/smart-rule/preview')
+  @RequirePermission('batch.manage')
+  previewMatch(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Body(new ZodValidationPipe(batchMatchRuleSchema)) dto: BatchMatchRuleInput) {
+    return this.batches.previewMatch(principal, id, dto);
+  }
+
+  @Post(':id/smart-rule/apply')
+  @RequirePermission('batch.manage')
+  applyMatchRule(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Body(new ZodValidationPipe(applyMatchRuleSchema)) dto: ApplyMatchRuleInput) {
+    return this.batches.applyMatchRule(principal, id, dto);
+  }
+}
+
+/** Saved smart-rule presets — not nested under a batch (reusable across
+ *  batches), so a separate controller with its own path, same convention as
+ *  StudentBatchesController below sharing this file for a different prefix. */
+@Controller('admin/batch-match-templates')
+export class AdminBatchMatchTemplatesController {
+  constructor(private readonly batches: BatchesService) {}
+
+  @Get()
+  @RequirePermission('batch.manage')
+  list(@CurrentPrincipal() principal: Principal) {
+    return this.batches.listTemplates(principal);
+  }
+
+  @Post()
+  @RequirePermission('batch.manage')
+  create(@CurrentPrincipal() principal: Principal, @Body(new ZodValidationPipe(createMatchRuleTemplateSchema)) dto: CreateMatchRuleTemplateInput) {
+    return this.batches.createTemplate(principal, dto);
+  }
+
+  @Delete(':id')
+  @RequirePermission('batch.manage')
+  remove(@CurrentPrincipal() principal: Principal, @Param('id') id: string) {
+    return this.batches.deleteTemplate(principal, id);
   }
 }
 

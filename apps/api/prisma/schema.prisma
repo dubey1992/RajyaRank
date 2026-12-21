@@ -371,6 +371,23 @@ model BatchMembership {
   @@map("batch_memberships")
 }
 
+// Saved smart-rule presets for batch student matching (Phase 2). orgId null =
+// platform-wide template, same nullable-scoping convention as Batch.orgId.
+model BatchMatchRuleTemplate {
+  id         String    @id @default(uuid())
+  orgId      String?   @map("org_id")
+  nameHi     String    @map("name_hi")
+  nameEn     String    @map("name_en")
+  conditions Json
+  createdBy  String?   @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  @@index([orgId])
+  @@map("batch_match_rule_templates")
+}
+
 // One calendar occurrence of a batch's class, generated from BatchSchedule
 // (or created ad hoc). Deliberately no stored "not marked / locked" status —
 // same reasoning as LiveClassStatus: whether it's scheduled, awaiting a mark,
