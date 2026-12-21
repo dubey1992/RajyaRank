@@ -4,6 +4,10 @@ Traceability from the product requirements to implementation. Status legend:
 **✅ Implemented** · **◑ Partial / MVP** · **⏳ Planned (Phase 8)** · **🔭 Future (post-launch)**.
 "Where" points at the code/docs. Use this to validate scope; flag any row you disagree with.
 
+Last re-verified against the live codebase: 2026-12-21. This doc had drifted badly before that pass
+(several rows marked ⏳/🔭 for features that had actually shipped) — re-check rows against code before
+trusting an old ✅/◑ too, not just the ⏳/🔭 ones, and update the date above whenever you do.
+
 ## Product & platform
 | Requirement | Status | Where / notes |
 |---|---|---|
@@ -40,7 +44,7 @@ Traceability from the product requirements to implementation. Status legend:
 | Onboarding → study plan; "what to study today" dashboard | ✅ | `student/` onboarding + dashboard, `apps/web/.../dashboard` |
 | Protected video/PDF via **signed short-lived URLs** + watermark + resume/progress | ✅ | `student.service.playbackToken`, `learn/[lessonId]` player |
 | Revision (bookmarks, in-progress), current affairs feed | ◑ | bookmarks + revision + current-affairs read; flashcards/spaced-repetition 🔭 |
-| Live classes | 🔭 | post-launch |
+| Live classes | ✅ | `apps/web/.../live-classes`, `LiveClass` model, attendance linkage |
 
 ## Test engine (Phase 5)
 | Requirement | Status | Where |
@@ -50,7 +54,7 @@ Traceability from the product requirements to implementation. Status legend:
 | Test builder (sections, marks, negative, randomization, windows, attempt limits) | ✅ | `test-builder/` |
 | Timed test-taking: palette, mark-review, autosave, offline-tolerant, auto-submit, immutable version | ✅ | `student-tests/`, `tests/[id]/runner.tsx` |
 | **Server-side scoring**; answers never sent before release; subject analysis | ✅ | `student-tests.service.submit/result` |
-| Rank/percentile when statistically valid | 🔭 | analysis hooks present; cohort ranking later |
+| Rank/percentile when statistically valid | ✅ | `student-tests.service.ts` result computation |
 
 ## Payments & entitlements (Phase 6)
 | Requirement | Status | Where |
@@ -58,15 +62,15 @@ Traceability from the product requirements to implementation. Status legend:
 | Razorpay orders (backend), **signature + idempotent webhook** verification | ✅ | `payments/razorpay.service.ts`, `payments.service.ts`, `PaymentEvent` |
 | Entitlements are sole access source (no global isPaid); status + expiry | ✅ | `entitlement.service.ts`, gate in `student.service` |
 | Coupons (percent/fixed, window, limits); refunds (revoke on full) | ✅ | `applyCoupon`, `refund` |
-| Referrals; reconciliation reports | ◑ | coupon/referral fields; full reports ⏳ |
+| Referrals; reconciliation reports | ◑ | `settlements/settlements.service.ts` gives full settlement/reconciliation reports (gross/fees/reserve/net/UTR); referral stays simple signup-attribution (`referralCode`), no rewards/payout program |
 
 ## Doubts, notifications, support (Phase 7)
 | Requirement | Status | Where |
 |---|---|---|
 | Doubts (text/image + lesson/question/test refs), statuses, teacher replies | ✅ | `doubts/` |
 | Notifications in-app + email + SMS, per-category/channel preferences, essential-always | ✅ | `notifications/notification.service.ts` + worker |
-| Push notifications | ⏳ | preference flag present; web-push wiring Phase 8 |
-| Support tickets, categories/statuses, least-privilege support agent, internal notes | ✅ | `support/`, admin Support queue |
+| Push notifications | ✅ | `notifications/push.service.ts` (Web Push + FCM) |
+| Support tickets, categories/statuses, least-privilege support agent, internal notes | ✅ | `support/`, admin Support queue, student `apps/web/.../support` composer/ticket thread |
 
 ## Non-functional & delivery
 | Requirement | Status | Where |
@@ -74,9 +78,10 @@ Traceability from the product requirements to implementation. Status legend:
 | PostgreSQL + Prisma; UUIDs, audit fields, soft-delete, indexes, constraints, idempotency keys | ✅ | `schema.prisma`, `constraints.sql` |
 | Env separation local/staging/preproduction/production; secrets outside code | ✅ | `.env.*.example`, `docs/environments.md` |
 | Docker, CI, migrations, seed, health, structured logging | ✅ | `infra/docker`, `.github/workflows`, `/healthz`,`/readyz`, pino |
-| Content protection (no public permanent URLs, concurrent-session limits) | ◑ | signed URLs + watermark; concurrent-session cap ⏳ Phase 8 |
+| Content protection (no public permanent URLs, concurrent-session limits) | ✅ | signed URLs + watermark; `MAX_CONCURRENT_SESSIONS` cap in `session.service.ts` |
 | Automated tests: unit + integration + e2e for critical paths | ◑ | policy unit (13✅), auth integration + Playwright specs; broaden ⏳ Phase 8 |
-| Security review, perf/PWA, a11y, monitoring, backups, deployment docs, user guides | ⏳ | Phase 8 (guides + checklists already drafted in `docs/`) |
+| Monitoring, PWA, backups, deployment docs, user guides | ✅ | `monitoring/` (Prometheus `/metrics`), `manifest.webmanifest`+`sw.js`, `backup-restore.md`+`backup.sh`, `DEPLOYMENT.md`/`environments.md`, `docs/guides/*` |
+| Formal a11y audit, external pen-test, container image scanning | ⏳ | still genuinely open — no audit doc, no Trivy/Grype/Snyk step in CI, no pen-test artifact in repo |
 
 ## Deliverables (§27) quick status
 Architecture ✅ · design system ✅ · sitemap/flows ◑ · ER diagram ✅ · schema ✅ · API spec ✅ ·

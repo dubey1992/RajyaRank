@@ -19,7 +19,13 @@ export default defineConfig({
     channel: 'chrome',
   },
   projects: [
-    { name: 'web', use: { baseURL: WEB } },
-    { name: 'admin', use: { baseURL: ADMIN } },
+    // Each spec targets one real app (student web or staff admin) — scoping
+    // testMatch per project stops every file running twice (once per
+    // project) against the wrong app's baseURL, which was both wasteful and,
+    // for specs that mutate shared seed/DB state (bulk-mock-test.spec.ts),
+    // actively racy: two workers touching the same rows concurrently caused
+    // real timeouts, not just slow runs.
+    { name: 'web', testMatch: /student-login\.spec\.ts$/, use: { baseURL: WEB } },
+    { name: 'admin', testMatch: /(staff-login|bulk-mock-test|support-tickets)\.spec\.ts$/, use: { baseURL: ADMIN } },
   ],
 });

@@ -4,11 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 
 /**
- * Full lifecycle e2e for the Mock Tests dual-approval workflow:
+ * Full lifecycle e2e for the Mock Tests approval workflow:
  *
  *   Academic Head bulk-uploads questions into a new Mock Test
- *   → Academic Reviewer approves
- *   → Academic Head approves (dual sign-off complete)
+ *   → Academic Reviewer approves (single-approval, role-based — either an
+ *     Academic Head or an Academic Reviewer's approval alone moves the test
+ *     to APPROVED; see test-builder.service.ts#approve's docstring — so the
+ *     Head below does not need to separately "approve" what the Reviewer
+ *     already approved)
  *   → Academic Head publishes
  *   → the test becomes visible to a student ENROLLED in that institute
  *   → the test stays INVISIBLE to a student with no institute affiliation
@@ -18,30 +21,34 @@ import path from 'node:path';
  *
  * Reuses the already-generated Prisma client from apps/api (no separate
  * `prisma generate` needed for this workspace) for setup/teardown that has
- * no real UI (deriving IDs, enrolling a student into an institute, reading
- * the dev SMS log for OTPs) — the actual scenario under test (create,
+ * no real UI (deriving IDs, enrolling a student into an institute, creating
+ * throwaway student accounts) — the actual scenario under test (create,
  * approve, publish, visibility) is driven entirely through the real UI.
  */
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { PrismaClient } = require(path.resolve(__dirname, '../../apps/api/node_modules/@prisma/client'));
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const argon2 = require(path.resolve(__dirname, '../../apps/api/node_modules/argon2'));
 const prisma = new (PrismaClient as new () => any)();
 
 const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
 const ADMIN = process.env.ADMIN_URL ?? 'http://localhost:3001';
 const API = process.env.API_URL ?? 'http://localhost:4000';
-const API_LOG_PATH = process.env.API_LOG_PATH ?? '/tmp/api.log';
 const STAFF_PASSWORD = 'RajyaRank@Dev1';
+const STUDENT_PASSWORD = 'RajyaRank@Dev1';
 
 const runId = Date.now().toString().slice(-8);
 const testTitle = `E2E Bulk Mock Test ${runId}`;
-const institutePhone = `70${runId}`; // enrolled in Green Valley
-const outsiderPhone = `71${runId}`; // no institute — must NOT see the test
+const instituteStudentEmail = `e2e-bulk-institute-${runId}@rajyarank.dev`; // enrolled in Green Valley
+const outsiderStudentEmail = `e2e-bulk-outsider-${runId}@rajyarank.dev`; // no institute — must NOT see the test
 
 let greenValleyOrgId: string;
 let greenValleyAccessCode: string;
 let courseId: string;
 let subjectId: string;
 let headMfaWasEnabled: boolean;
+let instituteStudentId: string;
+let outsiderStudentId: string;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -69,6 +76,35 @@ test.beforeAll(async () => {
   if (!head) throw new Error('Seed data missing: head@greenvalley.dev');
   headMfaWasEnabled = head.mfaEnabled;
   await prisma.user.update({ where: { id: head.id }, data: { mfaEnabled: true } });
+
+  // Two throwaway students with email+password — phone/OTP is hidden from
+  // the login UI by SHOW_STUDENT_PHONE_LOGIN (apps/web/.../login/LoginClient.tsx),
+  // so email+password is the only way to reach student login via the UI.
+  const state = await prisma.state.findFirst();
+  const exam = await prisma.exam.findFirst();
+  if (!state || !exam) throw new Error('Seed data missing: at least one State and Exam');
+  const passwordHash = await argon2.hash(STUDENT_PASSWORD, { type: argon2.argon2id });
+  const studentRole = await prisma.role.findUniqueOrThrow({ where: { key: 'STUDENT' } });
+
+  const instituteStudent = await prisma.user.create({
+    data: {
+      kind: 'STUDENT', status: 'ACTIVE', email: instituteStudentEmail, emailVerified: true, passwordHash,
+      displayName: 'E2E Institute Student',
+      studentProfile: { create: { fullName: 'E2E Institute Student', stateId: state.id, targetExamId: exam.id, onboardedAt: new Date() } },
+    },
+  });
+  instituteStudentId = instituteStudent.id;
+  await prisma.userRole.create({ data: { userId: instituteStudentId, roleId: studentRole.id } });
+
+  const outsiderStudent = await prisma.user.create({
+    data: {
+      kind: 'STUDENT', status: 'ACTIVE', email: outsiderStudentEmail, emailVerified: true, passwordHash,
+      displayName: 'E2E Outsider Student',
+      studentProfile: { create: { fullName: 'E2E Outsider Student', stateId: state.id, targetExamId: exam.id, onboardedAt: new Date() } },
+    },
+  });
+  outsiderStudentId = outsiderStudent.id;
+  await prisma.userRole.create({ data: { userId: outsiderStudentId, roleId: studentRole.id } });
 });
 
 test.afterAll(async () => {
@@ -93,14 +129,13 @@ test.afterAll(async () => {
     if (questionIds.length) await prisma.question.deleteMany({ where: { id: { in: questionIds } } }); // cascades questionVersion
   }
 
-  for (const phone of [institutePhone, outsiderPhone]) {
-    const u = await prisma.user.findFirst({ where: { phone } });
-    if (!u) continue;
-    await prisma.planItem.deleteMany({ where: { plan: { studentId: u.id } } }).catch(() => {});
-    await prisma.studyPlan.deleteMany({ where: { studentId: u.id } }).catch(() => {});
-    await prisma.loginSession.deleteMany({ where: { userId: u.id } });
-    await prisma.studentProfile.deleteMany({ where: { userId: u.id } });
-    await prisma.user.delete({ where: { id: u.id } });
+  for (const id of [instituteStudentId, outsiderStudentId]) {
+    if (!id) continue;
+    await prisma.planItem.deleteMany({ where: { plan: { studentId: id } } }).catch(() => {});
+    await prisma.studyPlan.deleteMany({ where: { studentId: id } }).catch(() => {});
+    await prisma.loginSession.deleteMany({ where: { userId: id } });
+    await prisma.studentProfile.deleteMany({ where: { userId: id } });
+    await prisma.user.delete({ where: { id } });
   }
 
   await prisma.$disconnect();
@@ -116,45 +151,12 @@ async function loginStaff(page: Page, email: string) {
   await expect(page).not.toHaveURL(/\/admin\/login/, { timeout: 15_000 });
 }
 
-/** Reads the dev SMS sink (API log) for the most recent OTP sent to a phone
- *  ending in the given last-4 digits. The log line is written by
- *  DevQueueConsumer picking the job off its queue asynchronously — a beat
- *  behind the HTTP response that made the OTP input appear — so this polls
- *  briefly rather than reading once. */
-async function latestOtp(phone: string): Promise<string> {
-  const last4 = phone.slice(-4);
-  // Matches either dev-sink log line format seen in this codebase:
-  //   [dev SMS] OTP for ••••••XXXX → NNNNNN            (Notifier)
-  //   ••••••XXXX → NNNNNN is your RajyaRank ... code.   (DevQueueConsumer)
-  const re = new RegExp(`••••••${last4} → (\\d{6})`, 'g');
-  const deadline = Date.now() + 5_000;
-  while (Date.now() < deadline) {
-    const log = fs.readFileSync(API_LOG_PATH, 'utf8');
-    let match: RegExpExecArray | null;
-    let last: string | null = null;
-    while ((match = re.exec(log))) last = match[1]!;
-    if (last) return last;
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`No OTP found in ${API_LOG_PATH} for phone ending ${last4}`);
-}
-
-async function loginStudentByPhone(page: Page, phone: string) {
+async function loginStudentByEmail(page: Page, email: string) {
   await page.goto(`${WEB}/en/login`);
-  const useUOtpToggle = page.getByRole('button', { name: 'Use phone number instead' });
-  if (await useUOtpToggle.isVisible().catch(() => false)) await useUOtpToggle.click();
-  await page.getByRole('textbox', { name: 'Mobile number' }).fill(phone);
-  await page.getByRole('button', { name: 'Send OTP' }).click();
-  await expect(page.getByRole('textbox', { name: 'Enter the 6-digit code' })).toBeVisible({ timeout: 10_000 });
-  const otp = await latestOtp(phone);
-  await page.getByRole('textbox', { name: 'Enter the 6-digit code' }).fill(otp);
-  await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page).toHaveURL(/\/(dashboard|onboarding)/, { timeout: 15_000 });
-  // Skip onboarding if it appears — irrelevant to this scenario.
-  if (page.url().includes('/onboarding')) {
-    await page.getByRole('button', { name: 'Skip for now' }).click();
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
-  }
+  await page.getByPlaceholder('you@example.com').fill(email);
+  await page.getByPlaceholder('••••••••').fill(STUDENT_PASSWORD);
+  await page.getByRole('button', { name: /Sign in securely/ }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
 }
 
 // ── The scenario ─────────────────────────────────────────────────────────
@@ -199,9 +201,11 @@ test('bulk-created mock test → dual approval → publish → institute-scoped 
   await expect(dialog.getByText(/Parsed 3 question/)).toBeVisible({ timeout: 10_000 });
   await dialog.getByRole('button', { name: 'Next' }).click();
 
-  // Step 4: review & create
+  // Step 4: review & create — the wizard now offers "Save as Draft" or
+  // "Submit for Review" (not a single "Create content" button); this
+  // scenario needs it in the approval workflow, so submit for review.
   await expect(dialog.getByText(/3 \(3 bulk-uploaded\)/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Create content' }).click();
+  await dialog.getByRole('button', { name: 'Submit for Review' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
   fs.unlinkSync(csvPath);
 
@@ -219,13 +223,11 @@ test('bulk-created mock test → dual approval → publish → institute-scoped 
   await reviewerRow.getByRole('button', { name: 'Approve as Reviewer' }).click();
   await expect(reviewerRow.getByText('Reviewer ✓')).toBeVisible({ timeout: 10_000 });
 
-  // ── 3) Academic Head approves (dual sign-off complete) ──
+  // ── 3) Reviewer's approval alone already moved the test to APPROVED ──
   await headPage.reload();
   const headRow = headPage.locator('li', { hasText: testTitle });
   await expect(headRow).toBeVisible({ timeout: 10_000 });
-  await headRow.getByRole('button', { name: 'Approve as Head' }).click();
   await expect(headRow.getByText('APPROVED', { exact: true })).toBeVisible({ timeout: 10_000 });
-  await expect(headRow.getByText('Head ✓')).toBeVisible();
   await expect(headRow.getByText('Reviewer ✓')).toBeVisible();
 
   // ── 4) Academic Head publishes ──
@@ -238,20 +240,25 @@ test('bulk-created mock test → dual approval → publish → institute-scoped 
   // ── 5) Enroll one student into Green Valley, leave the other unaffiliated ──
   const studentCtx1 = await browser.newContext();
   const studentPage1 = await studentCtx1.newPage();
-  await loginStudentByPhone(studentPage1, institutePhone);
+  await loginStudentByEmail(studentPage1, instituteStudentEmail);
   // Through the real endpoint (not a raw Prisma write) so the cached
   // Principal actually gets invalidated (authz.invalidate) — writing orgId
   // directly would leave this student's already-issued session resolving to
   // the stale orgId for up to ~5 minutes (see student.service.ts's
   // joinInstitution comment), which would make the very next assertion flaky.
+  // Double-submit CSRF (CsrfGuard) — going through the raw API rather than
+  // the app's apiFetch wrapper, so the rr_csrf cookie has to be echoed back
+  // as X-CSRF-Token by hand.
+  const csrfCookie = (await studentCtx1.cookies()).find((c) => c.name === 'rr_csrf');
   const joinRes = await studentPage1.request.post(`${API}/api/v1/student/institution/join`, {
     data: { accessCode: greenValleyAccessCode },
+    headers: csrfCookie ? { 'x-csrf-token': csrfCookie.value } : {},
   });
   expect(joinRes.ok()).toBeTruthy();
 
   const studentCtx2 = await browser.newContext();
   const studentPage2 = await studentCtx2.newPage();
-  await loginStudentByPhone(studentPage2, outsiderPhone);
+  await loginStudentByEmail(studentPage2, outsiderStudentEmail);
   // (outsider stays with orgId: null — the default)
 
   // ── 6) Enrolled student SEES the test ──
