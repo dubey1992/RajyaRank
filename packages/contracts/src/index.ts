@@ -34,3 +34,5 @@ export * from './personal-quizzes';
 export * from './student-papers';
 export * from './batches';
 export * from './attendance';
+export * from './agent';
+export * from './parent-consent';

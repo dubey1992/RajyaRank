@@ -1,0 +1,178 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import Anthropic from '@anthropic-ai/sdk';
+import type { Principal } from '@rajyarank/auth';
+import { ENV } from '../config/config.module';
+import type { ApiEnv } from '@rajyarank/config/env';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { AppError } from '../common/errors/app-error';
+import { ToolRegistryService } from './tools/tool-registry.service';
+import { AgentQuotaService } from './agent-quota.service';
+import { redactForModel } from './redaction';
+import { isCrisisMessage, CRISIS_RESPONSE_EN, CRISIS_RESPONSE_HI } from './self-harm.util';
+
+const MAX_TOOL_ROUNDS = 4;
+
+const COMMON_RULES = `Ground every factual claim in a tool call — never estimate or invent a number.
+Exam facts (dates, vacancies, cut-offs, fees) are not something you know — say you don't know and point to the official notice instead of guessing.
+If a tool call is denied, say plainly that you can't see that, don't speculate about why.
+Keep replies short and in the language the user wrote in (Hindi, English, or a Hindi-English mix).`;
+
+const STUDENT_SYSTEM_PROMPT = `You are the RajyaRank study tutor, talking directly to a student. You teach with hints, you never just give the final answer outright — work the student toward it.
+change_study_plan and create_practice_quiz change the student's real account: only call them after the student has explicitly asked for that, in their own words, in this conversation.
+${COMMON_RULES}`;
+
+const STAFF_SYSTEM_PROMPT = `You are the RajyaRank academic assistant, talking to an institute's staff member about their own students. You explain and draft — you never send a message, publish content, or contact a student yourself.
+draft_nudge and draft_questions only gather facts and (for draft_questions) create an unpublished draft; the staff member decides whether to send or approve anything, in a separate action of their own.
+${COMMON_RULES}`;
+
+/**
+ * The agent's own chat loop (Phase 9) — Anthropic Messages API with
+ * tool-use, run inline inside this request. Deliberately NOT Anthropic's
+ * Managed Agents product: that's a hosted, billed-by-wall-clock-time
+ * background-job primitive, a poor fit for a student waiting on a reply in
+ * a chat box (see the approved plan's own reasoning).
+ */
+@Injectable()
+export class AgentService {
+  private readonly logger = new Logger('Agent');
+  private readonly client: Anthropic | null;
+
+  constructor(
+    @Inject(ENV) private readonly env: ApiEnv,
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly tools: ToolRegistryService,
+    private readonly quota: AgentQuotaService,
+  ) {
+    // Degrades gracefully when unconfigured — same contract as
+    // MetaConversionsApiService/FcmService: no key yet, no crash at boot.
+    this.client = env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }) : null;
+  }
+
+  isEnabled(): boolean {
+    return this.client !== null;
+  }
+
+  async chat(principal: Principal, input: { chatId?: string; message: string }) {
+    if (!this.client) throw AppError.conflict('The AI assistant is not available yet.');
+
+    const kind = principal.kind === 'STUDENT' ? ('STUDENT_TUTOR' as const) : ('STAFF_ASSISTANT' as const);
+
+    if (kind === 'STUDENT_TUTOR') {
+      // Test-time kill switch — the same "live timed attempt" state the
+      // test engine itself tracks (student-tests.service.ts's own check),
+      // read here rather than duplicated as a parallel flag.
+      const activeAttempt = await this.prisma.attempt.findFirst({
+        where: { studentId: principal.userId, status: 'IN_PROGRESS', expiresAt: { gt: new Date() } },
+        select: { id: true },
+      });
+      if (activeAttempt) throw AppError.conflict('The coach is off while a timed test is running.');
+
+      const allowed = await this.quota.consume(principal.userId);
+      if (!allowed) throw AppError.conflict("You've used today's tutor questions. The coach is resting until tomorrow.");
+    }
+
+    const chat = input.chatId
+      ? await this.prisma.agentChat.findFirst({ where: { id: input.chatId, userId: principal.userId } })
+      : null;
+    if (input.chatId && !chat) throw AppError.notFound('Chat not found.');
+    const chatRow =
+      chat ??
+      (await this.prisma.agentChat.create({
+        data: { userId: principal.userId, orgId: principal.orgId ?? null, kind },
+      }));
+
+    await this.prisma.agentChatMessage.create({ data: { chatId: chatRow.id, role: 'USER', bodyText: input.message } });
+
+    // Self-harm handoff runs BEFORE the model ever sees the message — a
+    // fixed response, no tool access, no "let me help you study instead".
+    if (kind === 'STUDENT_TUTOR' && isCrisisMessage(input.message)) {
+      await this.audit.record({
+        actorUserId: principal.userId,
+        action: 'agent.self_harm_detected',
+        targetType: 'AgentChat',
+        targetId: chatRow.id,
+        result: 'SUCCESS',
+      });
+      const hi = /[\u0900-\u097F]/.test(input.message);
+      const reply = hi ? CRISIS_RESPONSE_HI : CRISIS_RESPONSE_EN;
+      const saved = await this.prisma.agentChatMessage.create({ data: { chatId: chatRow.id, role: 'ASSISTANT', bodyText: reply } });
+      return { chatId: chatRow.id, reply, messageId: saved.id, toolCalls: [] };
+    }
+
+    const history = await this.prisma.agentChatMessage.findMany({
+      where: { chatId: chatRow.id },
+      orderBy: { createdAt: 'asc' },
+      take: 40,
+    });
+
+    // Resolved once per request, never from model input — see redaction.ts's
+    // own comment on why this must come from the caller's own record.
+    const isMinor =
+      kind === 'STUDENT_TUTOR'
+        ? ((await this.prisma.studentProfile.findUnique({ where: { userId: principal.userId }, select: { isMinor: true } }))?.isMinor ?? false)
+        : false;
+
+    const specs = this.tools.specsFor(kind);
+    const anthropicTools: Anthropic.Tool[] = specs.map((s) => ({ name: s.name, description: s.description, input_schema: s.inputSchema as Anthropic.Tool.InputSchema }));
+
+    let messages: Anthropic.MessageParam[] = history.map((m) => ({
+      role: m.role === 'USER' ? 'user' : 'assistant',
+      content: m.bodyText,
+    }));
+
+    const toolCallLog: { toolName: string; allowed: boolean; denyReason: string | null }[] = [];
+    let finalText = '';
+
+    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      const response = await this.client.messages.create({
+        model: this.env.ANTHROPIC_AGENT_MODEL,
+        max_tokens: 1024,
+        system: kind === 'STUDENT_TUTOR' ? STUDENT_SYSTEM_PROMPT : STAFF_SYSTEM_PROMPT,
+        messages,
+        tools: anthropicTools.length ? anthropicTools : undefined,
+      });
+
+      const toolUseBlocks = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
+      const textBlocks = response.content.filter((b): b is Anthropic.TextBlock => b.type === 'text');
+      finalText = textBlocks.map((b) => b.text).join('\n').trim();
+
+      if (toolUseBlocks.length === 0) break;
+
+      messages = [...messages, { role: 'assistant', content: response.content }];
+      const toolResultBlocks: Anthropic.ToolResultBlockParam[] = [];
+
+      for (const use of toolUseBlocks) {
+        // Logged BEFORE the tool runs, with allowed/output filled in after —
+        // so a crash mid-call still leaves an audit trail (see schema.prisma
+        // comment on AgentToolCall).
+        const pending = await this.prisma.agentToolCall.create({
+          data: { chatId: chatRow.id, toolName: use.name, inputJson: use.input as object, allowed: false },
+        });
+        const outcome = await this.tools.execute(use.name, principal, kind, (use.input ?? {}) as Record<string, unknown>);
+        const redacted = outcome.allowed ? redactForModel(outcome.result, { isMinor }) : null;
+        await this.prisma.agentToolCall.update({
+          where: { id: pending.id },
+          data: { allowed: outcome.allowed, denyReason: outcome.denyReason ?? null, outputJson: (redacted as object) ?? undefined },
+        });
+        toolCallLog.push({ toolName: use.name, allowed: outcome.allowed, denyReason: outcome.denyReason ?? null });
+
+        toolResultBlocks.push({
+          type: 'tool_result',
+          tool_use_id: use.id,
+          content: outcome.allowed ? JSON.stringify(redacted) : `Denied: ${outcome.denyReason ?? 'not allowed'}`,
+          is_error: !outcome.allowed,
+        });
+      }
+
+      messages = [...messages, { role: 'user', content: toolResultBlocks }];
+    }
+
+    const reply = finalText || "Sorry, I couldn't put together an answer just now — try asking again in a moment.";
+    const saved = await this.prisma.agentChatMessage.create({ data: { chatId: chatRow.id, role: 'ASSISTANT', bodyText: reply } });
+    await this.prisma.agentChat.update({ where: { id: chatRow.id }, data: { lastMessageAt: new Date() } });
+
+    return { chatId: chatRow.id, reply, messageId: saved.id, toolCalls: toolCallLog };
+  }
+}

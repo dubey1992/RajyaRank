@@ -16,6 +16,7 @@
     "seed": "cross-env TS_NODE_PROJECT=tsconfig.dev.json ts-node -r tsconfig-paths/register prisma/seed.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.1",
     "@aws-sdk/client-s3": "^3.658.1",
     "@aws-sdk/s3-request-presigner": "^3.658.1",
     "@nestjs/common": "^10.4.4",

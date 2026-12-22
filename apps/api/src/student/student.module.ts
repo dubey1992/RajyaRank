@@ -6,12 +6,18 @@ import { ReadinessService } from './readiness.service';
 import { MistakeDnaService } from './mistake-dna.service';
 import { PersonalQuizzesService } from './personal-quizzes.service';
 import { StudentPapersService } from './student-papers.service';
+import { ParentConsentService } from './parent-consent.service';
+import { ParentConsentController } from './parent-consent.controller';
 import { PaymentsModule } from '../payments/payments.module';
 import { AssetsModule } from '../assets/assets.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [PaymentsModule, AssetsModule], // PaymentsModule: EntitlementService; AssetsModule: reused upload-intent/complete flow
-  controllers: [StudentController],
-  providers: [StudentService, StudyPlanService, ReadinessService, MistakeDnaService, PersonalQuizzesService, StudentPapersService],
+  imports: [PaymentsModule, AssetsModule, AuthModule], // PaymentsModule: EntitlementService; AssetsModule: reused upload-intent/complete flow; AuthModule: OtpService (ParentConsentService)
+  controllers: [StudentController, ParentConsentController],
+  providers: [StudentService, StudyPlanService, ReadinessService, MistakeDnaService, PersonalQuizzesService, StudentPapersService, ParentConsentService],
+  // Reused as-is by the agent's get_readiness/get_study_plan/change_study_plan/
+  // create_practice_quiz tools (apps/api/src/agent).
+  exports: [ReadinessService, StudyPlanService, PersonalQuizzesService],
 })
 export class StudentModule {}

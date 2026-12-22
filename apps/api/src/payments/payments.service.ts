@@ -243,16 +243,19 @@ export class PaymentsService {
     // "Checkout started" — fires here, not earlier, because a real Razorpay
     // order now exists and the buyer is about to see the payment sheet.
     // Never thrown on failure (send() itself never throws) — a Pixel outage
-    // must not block a real checkout.
-    void this.metaCapi.send({
-      eventName: 'InitiateCheckout',
-      eventId: fbMeta?.eventId,
-      user: { fbp: fbMeta?.fbp, fbc: fbMeta?.fbc, clientIp: fbMeta?.clientIp, userAgent: fbMeta?.userAgent },
-      value: amountMinor / 100,
-      currency: product.currency,
-      contentIds: [product.id],
-      contentName: product.titleEn,
-    });
+    // must not block a real checkout. Never fires at all for a minor's own
+    // account (DPDP Act — no ads/behavioural tracking on children).
+    if (!(await this.isMinorBuyer(principal.userId))) {
+      void this.metaCapi.send({
+        eventName: 'InitiateCheckout',
+        eventId: fbMeta?.eventId,
+        user: { fbp: fbMeta?.fbp, fbc: fbMeta?.fbc, clientIp: fbMeta?.clientIp, userAgent: fbMeta?.userAgent },
+        value: amountMinor / 100,
+        currency: product.currency,
+        contentIds: [product.id],
+        contentName: product.titleEn,
+      });
+    }
 
     return { orderId: order.id, providerOrderId, amountMinor, currency: product.currency, razorpayKeyId: this.razorpay.keyId, productTitle: product.titleEn, razorpayCustomerId };
   }
@@ -676,7 +679,10 @@ export class PaymentsService {
     // Email/phone give the "Purchase" Conversions API event below real match
     // quality even on the webhook path, which has no browser context
     // (fbp/fbc/eventId) at all.
-    const buyer = await this.prisma.user.findUnique({ where: { id: order.userId }, select: { razorpayCustomerId: true, email: true, phone: true } });
+    const buyer = await this.prisma.user.findUnique({
+      where: { id: order.userId },
+      select: { razorpayCustomerId: true, email: true, phone: true, studentProfile: { select: { isMinor: true } } },
+    });
 
     if (providerPaymentId) {
       // Picks up Checkout's own "save this card" checkbox — createOrder()
@@ -690,22 +696,25 @@ export class PaymentsService {
     // both the browser /verify call and Razorpay's webhook, so exactly one
     // Purchase event fires per order no matter which caller wins the race.
     // Never thrown on failure — a Pixel outage must not affect a real sale.
-    void this.metaCapi.send({
-      eventName: 'Purchase',
-      eventId: fbMeta?.eventId,
-      user: {
-        email: buyer?.email ?? undefined,
-        phone: buyer?.phone ?? undefined,
-        fbp: fbMeta?.fbp,
-        fbc: fbMeta?.fbc,
-        clientIp: fbMeta?.clientIp,
-        userAgent: fbMeta?.userAgent,
-      },
-      value: order.amountMinor / 100,
-      currency: order.currency,
-      contentIds: [order.productId],
-      contentName: order.product.titleEn,
-    });
+    // Never fires for a minor's own account (DPDP Act — see InitiateCheckout above).
+    if (!buyer?.studentProfile?.isMinor) {
+      void this.metaCapi.send({
+        eventName: 'Purchase',
+        eventId: fbMeta?.eventId,
+        user: {
+          email: buyer?.email ?? undefined,
+          phone: buyer?.phone ?? undefined,
+          fbp: fbMeta?.fbp,
+          fbc: fbMeta?.fbc,
+          clientIp: fbMeta?.clientIp,
+          userAgent: fbMeta?.userAgent,
+        },
+        value: order.amountMinor / 100,
+        currency: order.currency,
+        contentIds: [order.productId],
+        contentName: order.product.titleEn,
+      });
+    }
 
     // Marketplace split/payout to the owning institute, if any — never lets a
     // settlement problem affect the payment/entitlement already granted above.
@@ -769,5 +778,12 @@ export class PaymentsService {
 
     const discount = coupon.type === 'PERCENT' ? Math.round((priceMinor * coupon.value) / 100) : coupon.value;
     return { amountMinor: Math.max(0, priceMinor - discount), coupon };
+  }
+
+  /** DPDP Act — no ads/behavioural tracking tied to a minor's own account.
+   *  Checked before every Meta Conversions API call this service makes. */
+  private async isMinorBuyer(userId: string): Promise<boolean> {
+    const profile = await this.prisma.studentProfile.findUnique({ where: { userId }, select: { isMinor: true } });
+    return profile?.isMinor ?? false;
   }
 }

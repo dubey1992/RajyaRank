@@ -1,0 +1,21 @@
+import { Injectable } from '@nestjs/common';
+import { RedisService } from '../redis/redis.service';
+
+// Free-tier default from the approved plan ("5 tutor questions a day" on the
+// prototype's Free plan card). Phase 11 ties this to the student's actual
+// plan; until then every student gets the Free-plan cap.
+const DEFAULT_DAILY_STUDENT_MESSAGES = 5;
+const DAY_SECONDS = 24 * 60 * 60;
+
+/** Per-user daily message quota (Phase 9) — a fixed-window Redis counter,
+ *  same primitive Analytics/Auth already use for rate limiting
+ *  (RedisService.allow), just keyed per calendar day per user. */
+@Injectable()
+export class AgentQuotaService {
+  constructor(private readonly redis: RedisService) {}
+
+  async consume(userId: string, limit = DEFAULT_DAILY_STUDENT_MESSAGES): Promise<boolean> {
+    const day = new Date().toISOString().slice(0, 10);
+    return this.redis.allow(`agent:quota:${userId}:${day}`, limit, DAY_SECONDS);
+  }
+}

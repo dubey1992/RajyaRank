@@ -62,6 +62,11 @@ enum OtpPurpose {
   PASSWORD_RESET
   STEP_UP
   PHONE_CHANGE
+  // Phase 9: verifies a minor's parent/guardian phone number before the
+  // minor's account becomes usable (India DPDP Act). destination is the
+  // PARENT's phone, not the student's own — same OtpChallenge mechanism,
+  // just a different purpose + destination.
+  PARENT_CONSENT
 }
 
 enum MfaType {
@@ -289,29 +294,29 @@ model Course {
 }
 
 model Batch {
-  id       String @id @default(uuid())
-  courseId String @map("course_id")
+  id        String           @id @default(uuid())
+  courseId  String           @map("course_id")
   // Denormalized from Course.orgId, same no-FK convention as LiveClass.orgId
   // — lets batch list/rollup queries filter by institution without joining
   // through Course.
-  orgId    String? @map("org_id")
-  code     String
-  nameHi   String  @map("name_hi")
-  nameEn   String  @map("name_en")
-  mode     BatchMode   @default(OFFLINE)
-  capacity Int?
-  language ContentLanguage?
-  room     String?
-  status   BatchStatus @default(DRAFT)
+  orgId     String?          @map("org_id")
+  code      String
+  nameHi    String           @map("name_hi")
+  nameEn    String           @map("name_en")
+  mode      BatchMode        @default(OFFLINE)
+  capacity  Int?
+  language  ContentLanguage?
+  room      String?
+  status    BatchStatus      @default(DRAFT)
   // Shared code students use to join this specific batch (distinct from
   // Organization.accessCode, which unlocks institute pricing platform-wide).
-  joinCode String?     @unique @map("join_code")
-  startsAt  DateTime? @map("starts_at")
-  endsAt    DateTime? @map("ends_at")
-  isActive  Boolean   @default(true) @map("is_active")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
+  joinCode  String?          @unique @map("join_code")
+  startsAt  DateTime?        @map("starts_at")
+  endsAt    DateTime?        @map("ends_at")
+  isActive  Boolean          @default(true) @map("is_active")
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+  deletedAt DateTime?        @map("deleted_at")
 
   course      Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lessons     Lesson[]
@@ -331,26 +336,26 @@ model Batch {
 // ahead from these (see the worker's session-generation sweep), the same
 // "derive forward, never let it go stale" reasoning as LiveClass's status.
 model BatchSchedule {
-  id        String @id @default(uuid())
-  batchId   String @map("batch_id")
+  id          String    @id @default(uuid())
+  batchId     String    @map("batch_id")
   // 0=Sunday..6=Saturday, matches JS Date#getDay() so the admin/web clients
   // need no day-numbering conversion.
-  dayOfWeek Int    @map("day_of_week")
+  dayOfWeek   Int       @map("day_of_week")
   // Minutes since midnight, not a DateTime/Time column — this schema has no
   // existing time-of-day column to follow, and plain ints make the
   // clash-check (overlapping ranges per teacher/room) a simple int compare.
-  startMinute Int @map("start_minute")
-  endMinute   Int @map("end_minute")
-  subjectId String? @map("subject_id")
-  teacherId String? @map("teacher_id")
-  room      String?
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
+  startMinute Int       @map("start_minute")
+  endMinute   Int       @map("end_minute")
+  subjectId   String?   @map("subject_id")
+  teacherId   String?   @map("teacher_id")
+  room        String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
 
-  batch   Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  subject Subject? @relation(fields: [subjectId], references: [id])
-  teacher User?    @relation("BatchScheduleTeacher", fields: [teacherId], references: [id])
+  batch    Batch          @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  subject  Subject?       @relation(fields: [subjectId], references: [id])
+  teacher  User?          @relation("BatchScheduleTeacher", fields: [teacherId], references: [id])
   sessions BatchSession[]
 
   @@index([batchId])
@@ -359,15 +364,15 @@ model BatchSchedule {
 }
 
 model BatchMembership {
-  id        String                 @id @default(uuid())
-  batchId   String                 @map("batch_id")
-  studentId String                 @map("student_id")
-  status    BatchMembershipStatus  @default(ACTIVE)
-  method    BatchMembershipMethod  @default(MANUAL)
+  id        String                @id @default(uuid())
+  batchId   String                @map("batch_id")
+  studentId String                @map("student_id")
+  status    BatchMembershipStatus @default(ACTIVE)
+  method    BatchMembershipMethod @default(MANUAL)
   note      String?
-  addedBy   String?                @map("added_by")
-  joinedAt  DateTime               @default(now()) @map("joined_at")
-  removedAt DateTime?              @map("removed_at")
+  addedBy   String?               @map("added_by")
+  joinedAt  DateTime              @default(now()) @map("joined_at")
+  removedAt DateTime?             @map("removed_at")
 
   batch   Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
   student User  @relation("BatchMembershipStudent", fields: [studentId], references: [id], onDelete: Cascade)
@@ -401,29 +406,29 @@ model BatchMatchRuleTemplate {
 // or past the lock window is always derived from now()/cancelled/whether an
 // AttendanceRecord exists, so it can never go stale.
 model BatchSession {
-  id         String    @id @default(uuid())
-  batchId    String    @map("batch_id")
-  scheduleId String?   @map("schedule_id")
-  subjectId  String?   @map("subject_id")
-  teacherId  String?   @map("teacher_id")
-  startsAt   DateTime  @map("starts_at")
-  endsAt     DateTime  @map("ends_at")
-  cancelled      Boolean @default(false)
-  cancelReason   String? @map("cancel_reason")
-  topicCoveredHi String? @map("topic_covered_hi")
-  topicCoveredEn String? @map("topic_covered_en")
-  homeworkHi     String? @map("homework_hi")
-  homeworkEn     String? @map("homework_en")
-  noteFileId     String? @map("note_file_id")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
+  id             String   @id @default(uuid())
+  batchId        String   @map("batch_id")
+  scheduleId     String?  @map("schedule_id")
+  subjectId      String?  @map("subject_id")
+  teacherId      String?  @map("teacher_id")
+  startsAt       DateTime @map("starts_at")
+  endsAt         DateTime @map("ends_at")
+  cancelled      Boolean  @default(false)
+  cancelReason   String?  @map("cancel_reason")
+  topicCoveredHi String?  @map("topic_covered_hi")
+  topicCoveredEn String?  @map("topic_covered_en")
+  homeworkHi     String?  @map("homework_hi")
+  homeworkEn     String?  @map("homework_en")
+  noteFileId     String?  @map("note_file_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
-  batch      Batch          @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  schedule   BatchSchedule? @relation(fields: [scheduleId], references: [id])
-  subject    Subject?       @relation(fields: [subjectId], references: [id])
-  teacher    User?          @relation("BatchSessionTeacher", fields: [teacherId], references: [id])
-  attendance AttendanceRecord[]
-  liveClass  LiveClass?
+  batch         Batch                 @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  schedule      BatchSchedule?        @relation(fields: [scheduleId], references: [id])
+  subject       Subject?              @relation(fields: [subjectId], references: [id])
+  teacher       User?                 @relation("BatchSessionTeacher", fields: [teacherId], references: [id])
+  attendance    AttendanceRecord[]
+  liveClass     LiveClass?
   leaveRequests TeacherLeaveRequest[]
 
   @@index([batchId, startsAt])
@@ -546,14 +551,14 @@ model Lesson {
   createdBy        String?    @map("created_by")
   deletedAt        DateTime?  @map("deleted_at")
 
-  topic           Topic            @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  batch           Batch?           @relation(fields: [batchId], references: [id])
-  versions        LessonVersion[]  @relation("LessonVersions")
-  currentVersion  LessonVersion?   @relation("CurrentVersion", fields: [currentVersionId], references: [id])
-  progress        LessonProgress[]
-  bookmarks       Bookmark[]
-  concepts        LessonConcept[]
-  liveClassSource LiveClass?
+  topic              Topic            @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  batch              Batch?           @relation(fields: [batchId], references: [id])
+  versions           LessonVersion[]  @relation("LessonVersions")
+  currentVersion     LessonVersion?   @relation("CurrentVersion", fields: [currentVersionId], references: [id])
+  progress           LessonProgress[]
+  bookmarks          Bookmark[]
+  concepts           LessonConcept[]
+  liveClassSource    LiveClass?
   // At most one active LESSON-kind Product per lesson in practice (enforced
   // by the partial unique index on products(lesson_id) WHERE kind='LESSON'),
   // modeled as a list here only because Prisma relations can't express that
@@ -632,8 +637,8 @@ model MediaAsset {
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
-  lessonAssets LessonAsset[]
-  pyqPapers    PreviousYearPaper[]
+  lessonAssets  LessonAsset[]
+  pyqPapers     PreviousYearPaper[]
   studentPapers StudentPaper[]
 
   @@index([ownerUserId, status])
@@ -711,44 +716,45 @@ model User {
   updatedBy     String?       @map("updated_by")
   deletedAt     DateTime?     @map("deleted_at")
 
-  studentProfile      StudentProfile?
-  staffProfile        StaffProfile?
-  roles               UserRole[]
-  assignments         StaffAssignment[]
-  sessions            LoginSession[]
-  trustedDevices      TrustedDevice[]
-  mfaFactors          MfaFactor[]
-  identities          UserIdentity[]
-  lessonProgress      LessonProgress[]
-  bookmarks           Bookmark[]
-  attempts            Attempt[]
-  orders              Order[]
-  entitlements        Entitlement[]
-  pushSubscriptions   PushSubscription[]
-  deviceTokens        DeviceToken[]
-  membershipEvents    OrgMembershipEvent[]
-  studyPlans          StudyPlan[]
-  customTopics        CustomTopic[]
-  personalQuizzes     PersonalQuiz[]
-  personalQuizAttempts PersonalQuizAttempt[]
-  studentPapers       StudentPaper[]
-  studentPaperAttempts StudentPaperAttempt[]
-  courseRatings       CourseRating[]
-  wishlist            Wishlist[]
-  conceptMastery      StudentConceptMastery[]
-  riskSignal          StudentRiskSignal?
-  performanceSnapshot StudentPerformanceSnapshot?
-  subjectPerformance  StudentSubjectPerformance[]
-  hostedLiveClasses   LiveClass[] @relation("LiveClassHost")
-  coHostedLiveClasses LiveClass[] @relation("LiveClassCoHost")
-  liveClassAttendance LiveClassAttendance[]
-  batchMemberships      BatchMembership[]    @relation("BatchMembershipStudent")
-  taughtBatchSchedules  BatchSchedule[]      @relation("BatchScheduleTeacher")
-  taughtBatchSessions   BatchSession[]       @relation("BatchSessionTeacher")
-  attendanceRecords     AttendanceRecord[]   @relation("AttendanceRecordStudent")
-  leaveRequests         TeacherLeaveRequest[] @relation("TeacherLeaveRequestTeacher")
-  substituteLeaveRequests TeacherLeaveRequest[] @relation("TeacherLeaveRequestSubstitute")
-  reviewedLeaveRequests TeacherLeaveRequest[] @relation("TeacherLeaveRequestReviewer")
+  studentProfile          StudentProfile?
+  staffProfile            StaffProfile?
+  roles                   UserRole[]
+  assignments             StaffAssignment[]
+  sessions                LoginSession[]
+  trustedDevices          TrustedDevice[]
+  mfaFactors              MfaFactor[]
+  identities              UserIdentity[]
+  lessonProgress          LessonProgress[]
+  bookmarks               Bookmark[]
+  attempts                Attempt[]
+  orders                  Order[]
+  entitlements            Entitlement[]
+  pushSubscriptions       PushSubscription[]
+  deviceTokens            DeviceToken[]
+  membershipEvents        OrgMembershipEvent[]
+  studyPlans              StudyPlan[]
+  customTopics            CustomTopic[]
+  personalQuizzes         PersonalQuiz[]
+  personalQuizAttempts    PersonalQuizAttempt[]
+  studentPapers           StudentPaper[]
+  studentPaperAttempts    StudentPaperAttempt[]
+  courseRatings           CourseRating[]
+  wishlist                Wishlist[]
+  conceptMastery          StudentConceptMastery[]
+  riskSignal              StudentRiskSignal?
+  performanceSnapshot     StudentPerformanceSnapshot?
+  subjectPerformance      StudentSubjectPerformance[]
+  hostedLiveClasses       LiveClass[]                 @relation("LiveClassHost")
+  coHostedLiveClasses     LiveClass[]                 @relation("LiveClassCoHost")
+  liveClassAttendance     LiveClassAttendance[]
+  batchMemberships        BatchMembership[]           @relation("BatchMembershipStudent")
+  taughtBatchSchedules    BatchSchedule[]             @relation("BatchScheduleTeacher")
+  taughtBatchSessions     BatchSession[]              @relation("BatchSessionTeacher")
+  attendanceRecords       AttendanceRecord[]          @relation("AttendanceRecordStudent")
+  leaveRequests           TeacherLeaveRequest[]       @relation("TeacherLeaveRequestTeacher")
+  substituteLeaveRequests TeacherLeaveRequest[]       @relation("TeacherLeaveRequestSubstitute")
+  reviewedLeaveRequests   TeacherLeaveRequest[]       @relation("TeacherLeaveRequestReviewer")
+  agentChats              AgentChat[]
 
   orgId     String?       @map("org_id")
   org       Organization? @relation("OrgMembers", fields: [orgId], references: [id])
@@ -820,28 +826,41 @@ model UserIdentity {
 }
 
 model StudentProfile {
-  id                String    @id @default(uuid())
-  userId            String    @unique @map("user_id")
-  fullName          String?   @map("full_name")
-  stateId           String?   @map("state_id")
-  targetExamId      String?   @map("target_exam_id")
+  id                String         @id @default(uuid())
+  userId            String         @unique @map("user_id")
+  fullName          String?        @map("full_name")
+  stateId           String?        @map("state_id")
+  targetExamId      String?        @map("target_exam_id")
   // Free-text exam name for a student preparing for something not in the
   // admin-curated Exam catalog (e.g. a state-specific or newly-announced
   // exam) — mutually exclusive with targetExamId in practice (see
   // onboardingSchema's refine), but both columns stay independently nullable
   // rather than a single polymorphic field, matching targetExamId's own
   // plain-nullable-column style elsewhere on this model.
-  customExamName    String?   @map("custom_exam_name")
+  customExamName    String?        @map("custom_exam_name")
   qualification     String?
-  dailyStudyMinutes Int?      @map("daily_study_minutes")
-  targetDate        DateTime? @map("target_date")
-  preferredSubjects String[]  @map("preferred_subjects")
-  onboardedAt       DateTime? @map("onboarded_at")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
-  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  state             State?    @relation(fields: [stateId], references: [id])
-  targetExam        Exam?     @relation(fields: [targetExamId], references: [id])
+  dailyStudyMinutes Int?           @map("daily_study_minutes")
+  targetDate        DateTime?      @map("target_date")
+  preferredSubjects String[]       @map("preferred_subjects")
+  onboardedAt       DateTime?      @map("onboarded_at")
+  // Self-learning (Phase 9+) / DPDP Act child-data constraints. dateOfBirth is
+  // optional because every pre-existing job-exam student (necessarily an
+  // adult) has none and never will be asked for one retroactively — isMinor
+  // is a separately stored, explicitly-set flag (not derived on read) so a
+  // birthday crossing 18 mid-subscription doesn't silently change behaviour;
+  // it is set once at signup/onboarding time from dateOfBirth and never
+  // recomputed. true gates: Meta Pixel/Conversions API (see MetaPixel.tsx,
+  // meta-conversions-api call sites), ads/behavioural tracking, and the
+  // agent's least-data redaction (see apps/api/src/agent/redaction.ts) — and
+  // requires a verified ParentConsent row before the account is usable.
+  dateOfBirth       DateTime?      @map("date_of_birth")
+  isMinor           Boolean        @default(false) @map("is_minor")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  state             State?         @relation(fields: [stateId], references: [id])
+  targetExam        Exam?          @relation(fields: [targetExamId], references: [id])
+  parentConsent     ParentConsent?
 
   @@map("student_profiles")
 }
@@ -1116,25 +1135,25 @@ model PersonalQuizAttempt {
 // upload-intent -> S3 PUT -> complete flow AssetsService already provides to
 // staff, just reached through a new student-facing controller.
 model StudentPaper {
-  id         String    @id @default(uuid())
-  studentId  String    @map("student_id")
-  title      String
-  examId     String?   @map("exam_id") // optional context only, never a gate — unlike PreviousYearPaper.examId
-  year       Int?
-  assetId    String    @map("asset_id")
+  id            String    @id @default(uuid())
+  studentId     String    @map("student_id")
+  title         String
+  examId        String?   @map("exam_id") // optional context only, never a gate — unlike PreviousYearPaper.examId
+  year          Int?
+  assetId       String    @map("asset_id")
   /// Student-entered count, so the timed-practice answer sheet knows how many
   /// slots to render even when there's no answer key yet (derived from the
   /// key's own length if this is left unset but a key exists).
-  questionCount Int?   @map("question_count")
+  questionCount Int?      @map("question_count")
   /// Optional student-typed answer key: { [questionNumber]: "A" }. Absent =
   /// attempts stay unscored forever (manual self-review against the paper's
   /// own solutions), never guessed at server-side.
-  answerKey  Json?      @map("answer_key")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  deletedAt  DateTime? @map("deleted_at")
+  answerKey     Json?     @map("answer_key")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  deletedAt     DateTime? @map("deleted_at")
 
-  student  User                 @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  asset    MediaAsset           @relation(fields: [assetId], references: [id])
+  student  User                  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  asset    MediaAsset            @relation(fields: [assetId], references: [id])
   attempts StudentPaperAttempt[]
 
   @@index([studentId])
@@ -1280,9 +1299,9 @@ model Test {
   updatedAt        DateTime  @updatedAt @map("updated_at")
   deletedAt        DateTime? @map("deleted_at")
 
-  exam           Exam          @relation(fields: [examId], references: [id])
-  versions       TestVersion[] @relation("TestVersions")
-  currentVersion TestVersion?  @relation("TestCurrentVersion", fields: [currentVersionId], references: [id])
+  exam               Exam          @relation(fields: [examId], references: [id])
+  versions           TestVersion[] @relation("TestVersions")
+  currentVersion     TestVersion?  @relation("TestCurrentVersion", fields: [currentVersionId], references: [id])
   // Same single-active-product-in-practice note as Lesson.individualProducts.
   individualProducts Product[]
 
@@ -2243,19 +2262,19 @@ enum LiveClassStatus {
 // existing course-level Entitlement (EntitlementService.hasCourseAccess) —
 // no new gating primitive.
 model LiveClass {
-  id                String          @id @default(uuid())
-  courseId          String          @map("course_id")
-  orgId             String?         @map("org_id") // denormalized from Course.orgId, same no-FK convention as StudentRiskSignal.orgId
-  hostUserId        String          @map("host_user_id")
+  id                 String          @id @default(uuid())
+  courseId           String          @map("course_id")
+  orgId              String?         @map("org_id") // denormalized from Course.orgId, same no-FK convention as StudentRiskSignal.orgId
+  hostUserId         String          @map("host_user_id")
   // Record-keeping only — shown alongside the host in the roster/listing.
   // Never consulted by join()/stream delivery: the actual video is a single
   // YouTube Live broadcast regardless of how many hosts are on record.
-  coHostUserId      String?         @map("co_host_user_id")
+  coHostUserId       String?         @map("co_host_user_id")
   // Display-only label (e.g. "this is the April batch's class") — never
   // consulted by join()'s entitlement check, which stays course-level. A real
   // per-batch access restriction would need a BatchMembership model, which
   // doesn't exist yet and is out of scope here.
-  batchId           String?         @map("batch_id")
+  batchId            String?         @map("batch_id")
   // Phase 2: links this class to the exact roster session it's the live
   // delivery of (distinct from batchId above, which stays display-only and
   // unrelated to this). Set only by the teacher-facing "go live" flow — the
@@ -2264,25 +2283,25 @@ model LiveClass {
   // sweep below; attendanceSyncedAt is that sweep's idempotency marker.
   sessionId          String?         @unique @map("session_id")
   attendanceSyncedAt DateTime?       @map("attendance_synced_at")
-  titleHi           String          @map("title_hi")
-  titleEn           String          @map("title_en")
-  descriptionHi     String?         @map("description_hi")
-  descriptionEn     String?         @map("description_en")
-  startsAt          DateTime        @map("starts_at")
-  durationMinutes   Int             @map("duration_minutes")
+  titleHi            String          @map("title_hi")
+  titleEn            String          @map("title_en")
+  descriptionHi      String?         @map("description_hi")
+  descriptionEn      String?         @map("description_en")
+  startsAt           DateTime        @map("starts_at")
+  durationMinutes    Int             @map("duration_minutes")
   // Canonical https://www.youtube.com/embed/<id> form, normalized server-side
   // via assets.service.ts's existing toEmbeddableUrl() from whatever URL
   // staff paste — same convention as MediaAsset.embedUrl. Once the live
   // broadcast ends, YouTube turns this same video into a regular VOD on the
   // same ID, which is what makes "publish as lesson" below a pointer, not a
   // new recording pipeline.
-  embedUrl          String          @map("embed_url")
-  status            LiveClassStatus @default(SCHEDULED)
-  publishedLessonId String?         @unique @map("published_lesson_id")
-  createdBy         String          @map("created_by")
-  createdAt         DateTime        @default(now()) @map("created_at")
-  updatedAt         DateTime        @updatedAt @map("updated_at")
-  deletedAt         DateTime?       @map("deleted_at")
+  embedUrl           String          @map("embed_url")
+  status             LiveClassStatus @default(SCHEDULED)
+  publishedLessonId  String?         @unique @map("published_lesson_id")
+  createdBy          String          @map("created_by")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+  deletedAt          DateTime?       @map("deleted_at")
 
   course          Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
   host            User                  @relation("LiveClassHost", fields: [hostUserId], references: [id])
@@ -3048,4 +3067,117 @@ model MobileAppRelease {
   @@unique([platform, versionCode])
   @@index([platform, status])
   @@map("mobile_app_releases")
+}
+
+// --- AI Agent + self-learning foundation (Phase 9) ---------------------
+// Infra-only: no user-facing feature ships on these models yet. See
+// rajyarank-phased-roadmap memory / the approved Phase 9-13 plan.
+
+// Verifiable parental consent for a minor's own account (India DPDP Act).
+// One row per minor StudentProfile — the account stays unusable (see
+// AuthorizationService / onboarding gate) until otpVerifiedAt is set, the
+// same OTP mechanism already used for student phone login, applied here to
+// the parent's number instead of the student's.
+model ParentConsent {
+  id            String    @id @default(uuid())
+  studentId     String    @unique @map("student_id")
+  parentName    String?   @map("parent_name")
+  parentPhone   String    @map("parent_phone")
+  otpSentAt     DateTime? @map("otp_sent_at")
+  otpVerifiedAt DateTime? @map("otp_verified_at")
+  revokedAt     DateTime? @map("revoked_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("parent_consents")
+}
+
+enum AgentChatKind {
+  // The student-facing tutor (doubt solving, mock review, study-plan coach).
+  STUDENT_TUTOR
+  // The staff-facing assistant (Academic Head radar explanations + nudges,
+  // teacher question drafting, support).
+  STAFF_ASSISTANT
+}
+
+enum AgentMessageRole {
+  USER
+  ASSISTANT
+}
+
+// One conversation. orgId is set for an institute student/staff member so
+// every tool call in this chat can be scoped to that org — never resolved
+// from the model's own output, always from this row (set once, from the
+// caller's own Principal, when the chat is created).
+model AgentChat {
+  id            String        @id @default(uuid())
+  userId        String        @map("user_id")
+  orgId         String?       @map("org_id")
+  kind          AgentChatKind
+  createdAt     DateTime      @default(now()) @map("created_at")
+  lastMessageAt DateTime      @default(now()) @map("last_message_at")
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  AgentChatMessage[]
+  toolCalls AgentToolCall[]
+  feedback  AgentFeedback[]
+
+  @@index([userId])
+  @@map("agent_chats")
+}
+
+model AgentChatMessage {
+  id        String           @id @default(uuid())
+  chatId    String           @map("chat_id")
+  role      AgentMessageRole
+  bodyText  String           @map("body_text")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  chat     AgentChat       @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  feedback AgentFeedback[]
+
+  @@index([chatId, createdAt])
+  @@map("agent_chat_messages")
+}
+
+// Every tool call the agent makes, independent of chat messages, written
+// BEFORE the tool runs and updated with the outcome — so a crash mid-call
+// still leaves an audit trail. `allowed=false` rows are the ones to watch:
+// a permission check genuinely refusing the model a resource.
+model AgentToolCall {
+  id         String   @id @default(uuid())
+  chatId     String   @map("chat_id")
+  toolName   String   @map("tool_name")
+  inputJson  Json     @map("input_json")
+  outputJson Json?    @map("output_json")
+  allowed    Boolean
+  denyReason String?  @map("deny_reason")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  chat AgentChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, createdAt])
+  @@index([toolName])
+  @@map("agent_tool_calls")
+}
+
+enum AgentFeedbackRating {
+  UP
+  DOWN
+}
+
+model AgentFeedback {
+  id        String              @id @default(uuid())
+  chatId    String              @map("chat_id")
+  messageId String              @map("message_id")
+  rating    AgentFeedbackRating
+  comment   String?
+  createdAt DateTime            @default(now()) @map("created_at")
+
+  chat    AgentChat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  message AgentChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([chatId])
+  @@map("agent_feedback")
 }

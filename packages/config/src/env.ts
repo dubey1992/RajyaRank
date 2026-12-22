@@ -114,6 +114,12 @@ export const apiEnvSchema = z.object({
   META_PIXEL_ID: z.string().optional().default(''),
   META_CONVERSIONS_API_ACCESS_TOKEN: z.string().optional().default(''),
 
+  // Anthropic Messages API (AI tutor/assistant agent, Phase 9+). Same
+  // degrade-gracefully-when-empty contract as the integrations above — the
+  // agent module reports itself unavailable rather than failing boot.
+  ANTHROPIC_API_KEY: z.string().optional().default(''),
+  ANTHROPIC_AGENT_MODEL: z.string().default('claude-haiku-5-5'),
+
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 }).refine((env) => !(env.COOKIE_SAME_SITE === 'none' && !env.COOKIE_SECURE), {
   message: 'COOKIE_SAME_SITE=none requires COOKIE_SECURE=true — browsers silently reject SameSite=None cookies that are not Secure.',

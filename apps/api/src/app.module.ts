@@ -52,6 +52,7 @@ import { MobileReleasesModule } from './mobile-releases/mobile-releases.module';
 import { MonitoringModule } from './monitoring/monitoring.module';
 import { MetricsInterceptor } from './monitoring/metrics.interceptor';
 import { HealthModule } from './health/health.module';
+import { AgentModule } from './agent/agent.module';
 
 import { CorrelationMiddleware } from './common/correlation/correlation.middleware';
 import { ResponseInterceptor } from './common/envelope/response.interceptor';
@@ -118,6 +119,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     MobileReleasesModule,
     MonitoringModule,
     HealthModule,
+    AgentModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
