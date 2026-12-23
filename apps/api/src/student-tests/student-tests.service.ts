@@ -8,6 +8,11 @@ import { AppError } from '../common/errors/app-error';
 import { isResponseCorrect } from '../question-bank/answer-shape';
 import { classifyMistake } from './mistake-classifier';
 
+// AT-07 — first re-test checkpoint, 3 days after the wrong answer. The
+// second checkpoint (10 days) is computed from MistakeRetest.wrongAt when a
+// DAY_3 row is advanced — see MistakeRetestService#advanceDue.
+const RETEST_DAY_3_MS = 3 * 86_400_000;
+
 const FULL_VERSION_INCLUDE = Prisma.validator<Prisma.TestVersionDefaultArgs>()({
   include: {
     test: { select: { orgId: true, examId: true, courseId: true, freeDemo: true } },
@@ -200,7 +205,7 @@ export class StudentTestsService {
     let correct = 0;
     let incorrect = 0;
     let unanswered = 0;
-    const perAnswerUpdates: { id: string; isCorrect: boolean; awarded: number; mistakeType: MistakeType | null }[] = [];
+    const perAnswerUpdates: { id: string; isCorrect: boolean; awarded: number; mistakeType: MistakeType | null; conceptIds: string[] }[] = [];
     // Concept-mastery signal (Exam Readiness OS): one row per answered
     // question's linked concept(s) — a question can map to multiple concepts.
     const conceptUpdates: { conceptId: string; isCorrect: boolean }[] = [];
@@ -234,7 +239,7 @@ export class StudentTestsService {
               preMasteryByConcept,
               parTimeMs,
             });
-        perAnswerUpdates.push({ id: ans!.id, isCorrect: ok, awarded, mistakeType });
+        perAnswerUpdates.push({ id: ans!.id, isCorrect: ok, awarded, mistakeType, conceptIds: qv.question.concepts.map((c) => c.conceptId) });
         for (const qc of qv.question.concepts) conceptUpdates.push({ conceptId: qc.conceptId, isCorrect: ok });
         const subjectDelta = subjectDeltas.get(qv.question.subjectId) ?? { attempts: 0, correct: 0 };
         subjectDelta.attempts += 1;
@@ -279,6 +284,24 @@ export class StudentTestsService {
           update: { attemptsCount: { increment: 1 }, correctCount: { increment: cu.isCorrect ? 1 : 0 }, lastPracticedAt: now },
         }),
       ),
+      // AT-07 — schedule a 3-day re-test checkpoint for every classified wrong
+      // answer that names at least one concept (nothing to re-test against
+      // otherwise). The tutor's get_due_retests tool reads these later.
+      ...perAnswerUpdates
+        .filter((u) => u.mistakeType && u.conceptIds.length > 0)
+        .map((u) =>
+          this.prisma.mistakeRetest.create({
+            data: {
+              studentId,
+              attemptAnswerId: u.id,
+              conceptIds: u.conceptIds,
+              mistakeType: u.mistakeType!,
+              wrongAt: now,
+              stage: 'DAY_3',
+              nextDueAt: new Date(now.getTime() + RETEST_DAY_3_MS),
+            },
+          }),
+        ),
       // Reports feature rollups — lifetime snapshot (one row/student) and
       // per-subject accuracy (one row/student/subject), both incrementally
       // upserted here so institution/platform reports are cheap groupBy

@@ -24,6 +24,7 @@ import { AuthorizationService } from '../authz/authorization.service';
 import { NotificationService } from '../notifications/notification.service';
 import { institutionJoinedEmail } from '../notifications/email-templates/engagement';
 import { StudyPlanService } from './study-plan.service';
+import { MistakeRetestService } from '../student-tests/mistake-retest.service';
 import { AppError } from '../common/errors/app-error';
 import { assertCanAddStudent } from '../common/assert-student-seat.util';
 
@@ -50,6 +51,7 @@ export class StudentService {
     private readonly authz: AuthorizationService,
     private readonly notifications: NotificationService,
     private readonly studyPlan: StudyPlanService,
+    private readonly mistakeRetests: MistakeRetestService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -683,7 +685,7 @@ export class StudentService {
 
   async revision(p: Principal) {
     const userId = this.studentId(p);
-    const [bookmarks, inProgress] = await Promise.all([
+    const [bookmarks, inProgress, dueRetests] = await Promise.all([
       this.prisma.bookmark.findMany({
         where: { studentId: userId },
         include: { lesson: { include: { currentVersion: true } } },
@@ -694,10 +696,14 @@ export class StudentService {
         include: { lesson: { include: { currentVersion: true } } },
         take: 50,
       }),
+      // AT-07 — same source the tutor's get_due_retests tool reads, so the
+      // revision page and the tutor always show the same due re-tests.
+      this.mistakeRetests.dueForStudent(p),
     ]);
     return {
       bookmarked: bookmarks.map((b) => ({ lessonId: b.lessonId, titleHi: b.lesson.currentVersion?.titleHi ?? '', titleEn: b.lesson.currentVersion?.titleEn ?? '' })),
       inProgress: inProgress.map((pr) => ({ lessonId: pr.lessonId, titleHi: pr.lesson.currentVersion?.titleHi ?? '', titleEn: pr.lesson.currentVersion?.titleEn ?? '', percentComplete: pr.percentComplete })),
+      dueRetests,
     };
   }
 

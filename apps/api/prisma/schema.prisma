@@ -804,6 +804,7 @@ model User {
   placementAttempts       PlacementAttempt[]
   learningPathTopics      LearningPathTopic[]
   studentSubscription     StudentSubscription?
+  mistakeRetests          MistakeRetest[]
 
   orgId     String?       @map("org_id")
   org       Organization? @relation("OrgMembers", fields: [orgId], references: [id])
@@ -1496,10 +1497,46 @@ model AttemptAnswer {
   mistakeType       MistakeType? @map("mistake_type")
   updatedAt         DateTime     @updatedAt @map("updated_at")
 
-  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  attempt Attempt        @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  retest  MistakeRetest?
 
   @@unique([attemptId, questionVersionId])
   @@map("attempt_answers")
+}
+
+// AT-07 — "mistake to mastery": one row per classified wrong answer,
+// progressing through two re-test checkpoints (3 and 10 days after the
+// attempt it came from). `stage` is the checkpoint still owed; `nextDueAt`
+// is that checkpoint's due date. The tutor's get_due_retests tool reads rows
+// where stage != DONE and nextDueAt has passed; a practice quiz the student
+// accepts (create_practice_quiz) advances every then-due row to its next
+// stage — DAY_3 -> DAY_10 -> DONE. conceptIds (not a join table — this is a
+// small, denormalized snapshot of the wrong answer's own linked concepts,
+// same convention as OfficialNotice.eligibleQualifications) is what the
+// up-to-5-question re-test quiz should target.
+enum MistakeRetestStage {
+  DAY_3
+  DAY_10
+  DONE
+}
+
+model MistakeRetest {
+  id              String             @id @default(uuid())
+  studentId       String             @map("student_id")
+  attemptAnswerId String             @unique @map("attempt_answer_id")
+  conceptIds      String[]           @map("concept_ids")
+  mistakeType     MistakeType        @map("mistake_type")
+  wrongAt         DateTime           @map("wrong_at")
+  stage           MistakeRetestStage @default(DAY_3)
+  nextDueAt       DateTime           @map("next_due_at")
+  resolvedAt      DateTime?          @map("resolved_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  student       User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  attemptAnswer AttemptAnswer @relation(fields: [attemptAnswerId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, stage, nextDueAt])
+  @@map("mistake_retests")
 }
 
 // ── Phase 6: products, orders, payments, entitlements ───────────────────────

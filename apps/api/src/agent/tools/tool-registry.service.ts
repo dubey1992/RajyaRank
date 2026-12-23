@@ -13,6 +13,7 @@ import { QuestionBankService } from '../../question-bank/question-bank.service';
 import { StudentTestsService } from '../../student-tests/student-tests.service';
 import { StudentService } from '../../student/student.service';
 import { AttendanceService } from '../../batches/attendance.service';
+import { MistakeRetestService } from '../../student-tests/mistake-retest.service';
 import { AppError } from '../../common/errors/app-error';
 import { qualificationSchema, type CreateQuestion, type CreateDoubt, type CreateTicket, type PersonalQuizQuestionInput, type UpdateGoals } from '@rajyarank/contracts';
 
@@ -100,6 +101,7 @@ export class ToolRegistryService {
     private readonly studentTests: StudentTestsService,
     private readonly studentService: StudentService,
     private readonly attendance: AttendanceService,
+    private readonly mistakeRetests: MistakeRetestService,
   ) {}
 
   readonly specs: ToolSpec[] = [
@@ -243,6 +245,13 @@ export class ToolRegistryService {
       name: 'get_my_batch',
       description:
         "Get the student's own institute batch(es) — the next scheduled sessions, the last 3 class notes their teacher posted (topic covered, homework, attached file name), and their own attendance percentage and absence count over the last 14 days. Call this before answering a question about today's class, homework, or attendance — never guess. Returns { inBatch: false } for a student who isn't in any institute batch (e.g. an independent student); when they are in a batch, start from the topic their most recent class covered if it's relevant to their question.",
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'get_due_retests',
+      description:
+        "Get the student's own wrong answers now due for a re-test (the Mistake Coach schedules one 3 days and again 10 days after a wrong answer). Call this early in a conversation. If anything is due, offer a short re-test on those concepts in your own words — never create it yet. Only call create_practice_quiz, with up to 5 questions on these concepts, after the student clearly says yes; creating it also marks these re-tests done. An empty result means nothing is due right now.",
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       allowedFor: ['STUDENT_TUTOR'],
     },
@@ -647,7 +656,15 @@ export class ToolRegistryService {
           for (const q of questions.slice(0, 10)) {
             await this.personalQuizzes.addQuestion(principal, quiz.id, q);
           }
+          // AT-07 — the student's "yes" to this quiz is also the "yes" that
+          // resolves any re-test the tutor just offered via get_due_retests;
+          // a no-op when nothing of theirs is currently due.
+          await this.mistakeRetests.advanceDue(principal);
           return { allowed: true, result: { quizId: quiz.id, questionsAdded: Math.min(questions.length, 10) } };
+        }
+        case 'get_due_retests': {
+          if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };
+          return { allowed: true, result: { due: await this.mistakeRetests.dueForStudent(principal) } };
         }
         case 'send_to_teacher': {
           if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };

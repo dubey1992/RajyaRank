@@ -8,9 +8,21 @@ import { StudentShell } from '@/components/StudentShell';
 
 export const dynamic = 'force-dynamic';
 
+interface DueRetest {
+  retestId: string;
+  stage: 'DAY_3' | 'DAY_10';
+  mistakeType: string;
+  conceptIds: string[];
+  conceptNames: { id: string; nameHi: string; nameEn: string }[];
+  dueSince: string;
+}
+
 interface RevisionResponse {
   bookmarked: { lessonId: string; titleHi: string; titleEn: string }[];
   inProgress: { lessonId: string; titleHi: string; titleEn: string; percentComplete: number }[];
+  // AT-07 — same source (MistakeRetestService.dueForStudent) the tutor's
+  // get_due_retests tool reads, so this page and the tutor always agree.
+  dueRetests: DueRetest[];
 }
 
 function initialsOf(name: string | null): string {
@@ -34,6 +46,7 @@ export default async function RevisionPage({ params }: { params: { locale: strin
   const weakTopics = weak ?? [];
   const bookmarked = revision?.bookmarked ?? [];
   const inProgress = revision?.inProgress ?? [];
+  const dueRetests = revision?.dueRetests ?? [];
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('रिवीज़न केंद्र', 'Revision centre')} hasInstitute={Boolean(me.orgId)}>
@@ -41,6 +54,26 @@ export default async function RevisionPage({ params }: { params: { locale: strin
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('रिवीज़न', 'Revision')}</h1>
         <p className="mt-1 text-sm text-muted">{L('दोबारा पढ़ने की हर चीज़ एक ही जगह पर।', 'Everything you need to revisit, organised in one place.')}</p>
       </div>
+
+      {/* Due re-tests (AT-07) — same source as the tutor's get_due_retests tool */}
+      {dueRetests.length ? (
+        <section className="mb-6">
+          <h2 className="mb-3 text-[19px] font-black tracking-tight text-navy-950">{L('अभी देय पुनः-परीक्षण', 'Re-tests due now')}</h2>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {dueRetests.map((r) => (
+              <article key={r.retestId} className="rounded-[15px] border border-orange-200 bg-orange-50 p-4">
+                <div className="mb-1.5 text-[10px] font-black uppercase tracking-wide text-orange-600">
+                  {r.stage === 'DAY_3' ? L('3-दिन पुनः-परीक्षण', '3-day re-test') : L('10-दिन पुनः-परीक्षण', '10-day re-test')}
+                </div>
+                <div className="text-[12.5px] font-bold text-navy-900">{r.conceptNames.map((c) => (hi ? c.nameHi : c.nameEn)).join(', ') || L('सामान्य समीक्षा', 'General review')}</div>
+                <Link href={`/${locale}/self-learning/session`} className="mt-2 inline-block text-[11px] font-extrabold text-orange-600 hover:underline">
+                  {L('ट्यूटर से पुनः-परीक्षण माँगें →', 'Ask your tutor for a re-test →')}
+                </Link>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* Weak topics */}
       <section className="mb-6">

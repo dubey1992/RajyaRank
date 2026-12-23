@@ -38,7 +38,8 @@ function buildService(overrides: {
   const authz = {};
   const notifications = {};
   const studyPlan = {};
-  const service = new StudentService(prisma as never, s3 as never, entitlements as never, audit as never, authz as never, notifications as never, studyPlan as never);
+  const mistakeRetests = {};
+  const service = new StudentService(prisma as never, s3 as never, entitlements as never, audit as never, authz as never, notifications as never, studyPlan as never, mistakeRetests as never);
   return { service };
 }
 
@@ -79,5 +80,20 @@ describe('StudentService.checkNoticeEligibility — AT-05', () => {
     expect(result.overall).toBe('UNKNOWN');
     expect(result.age.verdict).toBe('UNKNOWN');
     expect(result.qualification.verdict).toBe('UNKNOWN');
+  });
+});
+
+describe('StudentService.revision — AT-07 dueRetests passthrough', () => {
+  it('forwards MistakeRetestService.dueForStudent as dueRetests, so the revision page and the tutor read the same source', async () => {
+    const prisma = {
+      bookmark: { findMany: jest.fn().mockResolvedValue([]) },
+      lessonProgress: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const dueItems = [{ retestId: 'r1', stage: 'DAY_3', mistakeType: 'CONCEPT_GAP', conceptIds: ['c1'], conceptNames: [{ id: 'c1', nameHi: 'x', nameEn: 'Concept 1' }], dueSince: '2026-12-20T00:00:00.000Z' }];
+    const mistakeRetests = { dueForStudent: jest.fn().mockResolvedValue(dueItems) };
+    const service = new StudentService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, mistakeRetests as never);
+    const result = await service.revision(studentPrincipal());
+    expect(result.dueRetests).toEqual(dueItems);
+    expect(mistakeRetests.dueForStudent).toHaveBeenCalledWith(expect.objectContaining({ userId: 'student-1' }));
   });
 });

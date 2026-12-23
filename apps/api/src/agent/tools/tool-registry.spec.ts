@@ -33,6 +33,7 @@ const STUDENT_TOOLS = [
   'check_eligibility',
   'save_eligibility_profile_field',
   'get_my_batch',
+  'get_due_retests',
 ] as const;
 
 const AUTHZ_GATED_STAFF_TOOLS = ['get_radar_alerts', 'draft_nudge', 'draft_questions'] as const;
@@ -90,6 +91,7 @@ function buildRegistry() {
   const studentTests = { result: jest.fn() };
   const studentService = { checkNoticeEligibility: jest.fn(), updateGoals: jest.fn() };
   const attendance = { myClassNotes: jest.fn().mockResolvedValue([]) };
+  const mistakeRetests = { dueForStudent: jest.fn().mockResolvedValue([]), advanceDue: jest.fn() };
 
   const registry = new ToolRegistryService(
     authz as never,
@@ -105,9 +107,10 @@ function buildRegistry() {
     studentTests as never,
     studentService as never,
     attendance as never,
+    mistakeRetests as never,
   );
 
-  return { registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService, attendance };
+  return { registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService, attendance, personalQuizzes, mistakeRetests };
 }
 
 describe('ToolRegistryService — every tool is gated (Phase 9 standing test)', () => {
@@ -455,5 +458,32 @@ describe('get_my_batch — AT-06', () => {
     expect(batches[0]!.nextSessions).toEqual([{ sessionId: 'session-next', startsAt: '2027-01-10T00:00:00.000Z', subjectNameHi: 'गणित', subjectNameEn: 'Maths' }]);
     expect((batches[0]!.recentClassNotes as unknown[]).length).toBe(3);
     expect(batches[0]!.attendanceLast14Days).toEqual({ percentPresent: 50, absences: 1 });
+  });
+});
+
+describe('get_due_retests / create_practice_quiz — AT-07', () => {
+  it("passes through the student's own due re-tests untouched", async () => {
+    const { registry, mistakeRetests } = buildRegistry();
+    const due = [{ retestId: 'r1', stage: 'DAY_3', mistakeType: 'CONCEPT_GAP', conceptIds: ['c1'], conceptNames: [{ id: 'c1', nameHi: 'x', nameEn: 'Concept 1' }], dueSince: '2026-12-20T00:00:00.000Z' }];
+    mistakeRetests.dueForStudent.mockResolvedValue(due);
+    const principal = studentPrincipal();
+    const result = await registry.execute('get_due_retests', principal, 'STUDENT_TUTOR', {});
+    expect(result.result).toEqual({ due });
+    expect(mistakeRetests.dueForStudent).toHaveBeenCalledWith(principal);
+  });
+
+  it('an empty due list means nothing is due, not an error', async () => {
+    const { registry, mistakeRetests } = buildRegistry();
+    mistakeRetests.dueForStudent.mockResolvedValue([]);
+    const result = await registry.execute('get_due_retests', studentPrincipal(), 'STUDENT_TUTOR', {});
+    expect(result.result).toEqual({ due: [] });
+  });
+
+  it('creating a practice quiz also advances any currently-due re-test (the "yes" that resolves it)', async () => {
+    const { registry, personalQuizzes, mistakeRetests } = buildRegistry();
+    personalQuizzes.create.mockResolvedValue({ id: 'quiz-1' });
+    const principal = studentPrincipal();
+    await registry.execute('create_practice_quiz', principal, 'STUDENT_TUTOR', { title: 'Re-test', questions: [] });
+    expect(mistakeRetests.advanceDue).toHaveBeenCalledWith(principal);
   });
 });

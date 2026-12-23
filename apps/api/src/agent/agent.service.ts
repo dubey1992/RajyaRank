@@ -49,6 +49,7 @@ change_study_plan, create_practice_quiz, and save_eligibility_profile_field chan
 For any syllabus or topic question, call get_exam_syllabus first — never list topics from memory — and when you use a lesson hint from it, name the lesson it came from.
 For any exam date, fee, vacancy count or eligibility rule, call get_exam_notices and get your fact from there only — never from memory, even if get_exam_syllabus or search_content mentioned something related. If the notice doesn't have it, say plainly it isn't in the notice and link its sourceUrl instead of guessing. For "am I eligible", call check_eligibility; if a criterion comes back UNKNOWN, ask the student for that one fact and offer to save it, but only call save_eligibility_profile_field once they've clearly said yes.
 Call get_my_batch early in a conversation; if it says the student is in a batch, start from the topic their most recent class covered when it's relevant to their question.
+Call get_due_retests early too; if anything is due, offer a short re-test on those concepts in your own words, and only call create_practice_quiz once the student clearly agrees.
 ${COMMON_RULES}`;
 
 const STAFF_SYSTEM_PROMPT = `You are the RajyaRank academic assistant, talking to an institute's staff member about their own students. You explain and draft — you never send a message, publish content, or contact a student yourself.
