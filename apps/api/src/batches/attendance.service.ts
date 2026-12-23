@@ -7,8 +7,10 @@ import type {
   AttendanceStatusValue,
   AttendanceTodayRow,
   BatchSessionView,
+  CancelSessionInput,
   ClassNoteView,
   MarkAttendanceInput,
+  RescheduleSessionInput,
   StudentBatchAttendanceView,
   TeacherActivitySummaryRow,
   TeacherBatchSummaryRow,
@@ -414,6 +416,18 @@ export class AttendanceService {
       };
     });
     return { session: sessionView, roster };
+  }
+
+  /** Thin pass-throughs (fix-note item 10) — the real logic lives on
+   *  BatchesService, which this module already injects; these just give the
+   *  controller a single AttendanceService dependency to match every other
+   *  session route here. */
+  cancelSession(principal: Principal, sessionId: string, dto: CancelSessionInput): Promise<BatchSessionView> {
+    return this.batches.cancelSession(principal, sessionId, dto);
+  }
+
+  rescheduleSession(principal: Principal, sessionId: string, dto: RescheduleSessionInput): Promise<BatchSessionView> {
+    return this.batches.rescheduleSession(principal, sessionId, dto);
   }
 
   async mark(principal: Principal, sessionId: string, dto: MarkAttendanceInput): Promise<{ session: BatchSessionView }> {

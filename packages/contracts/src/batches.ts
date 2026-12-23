@@ -283,6 +283,19 @@ export const addClassNoteSchema = z.object({
 });
 export type AddClassNoteInput = z.infer<typeof addClassNoteSchema>;
 
+// Head-direct session control (fix-note item 10) — distinct from the
+// automatic cancel that TeacherLeaveRequest.approve() performs when a leave
+// is approved without a substitute; this is a Head choosing to cancel/move a
+// session for any other reason (venue clash, exam holiday, etc).
+export const cancelSessionSchema = z.object({ reason: z.string().trim().min(1).max(500) });
+export type CancelSessionInput = z.infer<typeof cancelSessionSchema>;
+
+export const rescheduleSessionSchema = z.object({
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime(),
+});
+export type RescheduleSessionInput = z.infer<typeof rescheduleSessionSchema>;
+
 export interface AddMembersResponse {
   added: BatchMembershipView[];
   unresolvedIdentifiers: string[];

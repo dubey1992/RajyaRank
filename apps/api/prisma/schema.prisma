@@ -2123,6 +2123,12 @@ enum NotificationCategory {
   // zero AttendanceRecord rows (fix-note item 7d) — see the worker's
   // sweepUnmarkedAttendanceAlert.
   UNMARKED_ATTENDANCE_ALERT
+  // Fix-note item 10: sent to every ACTIVE BatchMembership student when a
+  // Head directly cancels/reschedules a BatchSession — narrower than
+  // LIVE_CLASS's course-wide entitledUserIdsForCourse fan-out, since a batch
+  // is a subset of a course's students. Distinct from TEACHER_LEAVE_REQUEST's
+  // auto-cancel path, which never notifies students at all.
+  BATCH_SESSION_UPDATE
 }
 
 // User ids are stored as indexed columns (no FK) to keep Phase 7 self-contained.

@@ -1,7 +1,16 @@
 import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { Principal } from '@rajyarank/auth';
-import { addClassNoteSchema, markAttendanceSchema, type AddClassNoteInput, type MarkAttendanceInput } from '@rajyarank/contracts';
+import {
+  addClassNoteSchema,
+  cancelSessionSchema,
+  markAttendanceSchema,
+  rescheduleSessionSchema,
+  type AddClassNoteInput,
+  type CancelSessionInput,
+  type MarkAttendanceInput,
+  type RescheduleSessionInput,
+} from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -38,6 +47,22 @@ export class AdminAttendanceController {
   @RequirePermission('attendance.mark')
   addNote(@CurrentPrincipal() principal: Principal, @Param('sessionId') sessionId: string, @Body(new ZodValidationPipe(addClassNoteSchema)) dto: AddClassNoteInput) {
     return this.attendance.addNote(principal, sessionId, dto);
+  }
+
+  /** Head-direct cancel/reschedule (fix-note item 10) — gated on
+   *  attendance.override, which only ACADEMIC_HEAD holds (TEACHER and
+   *  CONTENT_ADMIN don't), matching the fix-note's "Head needs a direct
+   *  control" wording exactly. */
+  @Post('sessions/:sessionId/cancel')
+  @RequirePermission('attendance.override')
+  cancelSession(@CurrentPrincipal() principal: Principal, @Param('sessionId') sessionId: string, @Body(new ZodValidationPipe(cancelSessionSchema)) dto: CancelSessionInput) {
+    return this.attendance.cancelSession(principal, sessionId, dto);
+  }
+
+  @Post('sessions/:sessionId/reschedule')
+  @RequirePermission('attendance.override')
+  rescheduleSession(@CurrentPrincipal() principal: Principal, @Param('sessionId') sessionId: string, @Body(new ZodValidationPipe(rescheduleSessionSchema)) dto: RescheduleSessionInput) {
+    return this.attendance.rescheduleSession(principal, sessionId, dto);
   }
 
   @Get('batches/:id/register')

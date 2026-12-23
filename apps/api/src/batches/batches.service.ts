@@ -14,11 +14,13 @@ import type {
   BatchSessionDerivedStatus,
   BatchSessionView,
   BatchView,
+  CancelSessionInput,
   ClashCheckInput,
   CreateBatchWizardInput,
   CreateLeaveRequestInput,
   CreateMatchRuleTemplateInput,
   MoveMemberInput,
+  RescheduleSessionInput,
   ReviewLeaveRequestInput,
   TeacherLeaveRequestView,
   UpdateBatchInput,
@@ -982,6 +984,89 @@ export class BatchesService {
     await this.notifications.emit({ userId: request.teacherId, category: 'TEACHER_LEAVE_REQUEST', titleHi, titleEn, bodyHi, bodyEn, email: (locale) => announcementEmail(locale, titleHi, titleEn, bodyHi, bodyEn) });
 
     return this.toLeaveRequestView(updated);
+  }
+
+  // ── Head-direct session control (fix-note item 10) ──────────────────
+  // Distinct from TeacherLeaveRequest.approve()'s automatic cancel above,
+  // which only ever notifies the teacher. A Head cancelling/rescheduling a
+  // session directly (venue clash, exam holiday, etc.) alerts the batch's
+  // students too — the "same student alert live classes already get"
+  // pattern from LiveClassesService#notifyEntitled, except targeted at this
+  // batch's own ACTIVE members (a subset of the course) rather than every
+  // student entitled to the whole course.
+
+  private async loadSessionForHeadControl(sessionId: string) {
+    const session = await this.prisma.batchSession.findFirst({
+      where: { id: sessionId },
+      include: { batch: true },
+    });
+    if (!session) throw AppError.notFound('Session not found.');
+    if (session.cancelled) throw AppError.conflict('This session is already cancelled.');
+    return session;
+  }
+
+  private async notifyBatchStudents(batchId: string, titleHi: string, titleEn: string, bodyHi: string, bodyEn: string) {
+    const members = await this.prisma.batchMembership.findMany({ where: { batchId, status: 'ACTIVE' }, select: { studentId: true } });
+    await Promise.all(
+      members.map((m) =>
+        this.notifications.emit({
+          userId: m.studentId,
+          category: 'BATCH_SESSION_UPDATE',
+          titleHi,
+          titleEn,
+          bodyHi,
+          bodyEn,
+          email: (locale) => announcementEmail(locale, titleHi, titleEn, bodyHi, bodyEn),
+        }),
+      ),
+    );
+  }
+
+  async cancelSession(principal: Principal, sessionId: string, dto: CancelSessionInput): Promise<BatchSessionView> {
+    const session = await this.loadSessionForHeadControl(sessionId);
+    this.assertScope(principal, await this.courseScope(session.batch.courseId), 'attendance.override');
+
+    await this.prisma.batchSession.update({ where: { id: sessionId }, data: { cancelled: true, cancelReason: dto.reason } });
+    await this.audit.record({ actorUserId: principal.userId, action: 'batch_session.cancel', targetType: 'BatchSession', targetId: sessionId, result: 'SUCCESS', after: { reason: dto.reason } });
+
+    const dateLabel = session.startsAt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    const titleHi = 'आपकी कक्षा रद्द कर दी गई है';
+    const titleEn = 'Your class has been cancelled';
+    const bodyHi = `${session.batch.nameHi} की ${dateLabel} की कक्षा रद्द कर दी गई है। कारण: ${dto.reason}`;
+    const bodyEn = `Your ${session.batch.nameEn} class on ${dateLabel} has been cancelled. Reason: ${dto.reason}`;
+    await this.notifyBatchStudents(session.batchId, titleHi, titleEn, bodyHi, bodyEn);
+
+    const updated = await this.prisma.batchSession.findUniqueOrThrow({ where: { id: sessionId }, include: BatchesService.SESSION_INCLUDE });
+    return this.toSessionView(updated);
+  }
+
+  async rescheduleSession(principal: Principal, sessionId: string, dto: RescheduleSessionInput): Promise<BatchSessionView> {
+    const session = await this.loadSessionForHeadControl(sessionId);
+    this.assertScope(principal, await this.courseScope(session.batch.courseId), 'attendance.override');
+
+    const newStartsAt = new Date(dto.startsAt);
+    const newEndsAt = new Date(dto.endsAt);
+    if (newEndsAt <= newStartsAt) throw AppError.conflict('End time must be after the start time.');
+
+    if (session.teacherId) {
+      const clashes = await this.findSessionClashes(session.teacherId, sessionId, newStartsAt, newEndsAt);
+      if (clashes.length) throw AppError.conflict('The teacher already has another class at that time.');
+    }
+
+    const oldDateLabel = session.startsAt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    await this.prisma.batchSession.update({ where: { id: sessionId }, data: { startsAt: newStartsAt, endsAt: newEndsAt } });
+    await this.audit.record({ actorUserId: principal.userId, action: 'batch_session.reschedule', targetType: 'BatchSession', targetId: sessionId, result: 'SUCCESS', after: { startsAt: newStartsAt, endsAt: newEndsAt } });
+
+    const newLabelHi = newStartsAt.toLocaleString('hi-IN', { dateStyle: 'medium', timeStyle: 'short' });
+    const newLabelEn = newStartsAt.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+    const titleHi = 'आपकी कक्षा का समय बदल गया है';
+    const titleEn = 'Your class has been rescheduled';
+    const bodyHi = `${session.batch.nameHi} की ${oldDateLabel} की कक्षा अब ${newLabelHi} बजे होगी।`;
+    const bodyEn = `Your ${session.batch.nameEn} class on ${oldDateLabel} has been moved to ${newLabelEn}.`;
+    await this.notifyBatchStudents(session.batchId, titleHi, titleEn, bodyHi, bodyEn);
+
+    const updated = await this.prisma.batchSession.findUniqueOrThrow({ where: { id: sessionId }, include: BatchesService.SESSION_INCLUDE });
+    return this.toSessionView(updated);
   }
 
   // ── Student-facing ───────────────────────────────────────────────────

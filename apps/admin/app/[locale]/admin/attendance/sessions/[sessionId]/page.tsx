@@ -6,6 +6,7 @@ import { can } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { MarkAttendanceForm } from '@/components/MarkAttendanceForm';
+import { SessionControlPanel } from '@/components/SessionControlPanel';
 import type { AttendanceRecordRow, BatchSessionView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,11 @@ export default async function MarkAttendancePage({ params }: { params: { locale:
 
   return (
     <Shell me={me} locale={locale} title={title}>
+      {can(me, 'attendance.override') ? (
+        <div className="mx-auto max-w-md">
+          <SessionControlPanel locale={locale} session={detail.session} />
+        </div>
+      ) : null}
       <MarkAttendanceForm
         locale={locale}
         session={detail.session}
