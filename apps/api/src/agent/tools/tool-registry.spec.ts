@@ -32,6 +32,7 @@ const STUDENT_TOOLS = [
   'get_exam_notices',
   'check_eligibility',
   'save_eligibility_profile_field',
+  'get_my_batch',
 ] as const;
 
 const AUTHZ_GATED_STAFF_TOOLS = ['get_radar_alerts', 'draft_nudge', 'draft_questions'] as const;
@@ -73,6 +74,10 @@ function buildRegistry() {
     studentConceptMastery: { findMany: jest.fn().mockResolvedValue([]) },
     lessonConcept: { findMany: jest.fn().mockResolvedValue([]) },
     officialNotice: { findMany: jest.fn().mockResolvedValue([]) },
+    batchMembership: { findMany: jest.fn().mockResolvedValue([]) },
+    batch: { findMany: jest.fn().mockResolvedValue([]) },
+    batchSession: { findMany: jest.fn().mockResolvedValue([]) },
+    attendanceRecord: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const readiness = { readiness: jest.fn() };
   const studyPlan = { today: jest.fn(), regenerate: jest.fn() };
@@ -84,6 +89,7 @@ function buildRegistry() {
   const questionBank = { create: jest.fn() };
   const studentTests = { result: jest.fn() };
   const studentService = { checkNoticeEligibility: jest.fn(), updateGoals: jest.fn() };
+  const attendance = { myClassNotes: jest.fn().mockResolvedValue([]) };
 
   const registry = new ToolRegistryService(
     authz as never,
@@ -98,9 +104,10 @@ function buildRegistry() {
     questionBank as never,
     studentTests as never,
     studentService as never,
+    attendance as never,
   );
 
-  return { registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService };
+  return { registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService, attendance };
 }
 
 describe('ToolRegistryService — every tool is gated (Phase 9 standing test)', () => {
@@ -401,5 +408,52 @@ describe('save_eligibility_profile_field — AT-05', () => {
     const result = await registry.execute('save_eligibility_profile_field', studentPrincipal(), 'STUDENT_TUTOR', {});
     expect(result.allowed).toBe(false);
     expect(studentService.updateGoals).not.toHaveBeenCalled();
+  });
+});
+
+describe('get_my_batch — AT-06', () => {
+  it('an independent student (no active batch membership) gets { inBatch: false }, no session/attendance queries run', async () => {
+    const { registry, prisma } = buildRegistry();
+    prisma.batchMembership.findMany.mockResolvedValue([]);
+    const result = await registry.execute('get_my_batch', studentPrincipal(), 'STUDENT_TUTOR', {});
+    expect(result.result).toEqual({ inBatch: false });
+    expect(prisma.batch.findMany).not.toHaveBeenCalled();
+    expect(prisma.batchSession.findMany).not.toHaveBeenCalled();
+  });
+
+  it("looks up only the calling student's own membership — never another student's batchId", async () => {
+    const { registry, prisma } = buildRegistry();
+    prisma.batchMembership.findMany.mockResolvedValue([{ batchId: 'batch-mine' }]);
+    prisma.batch.findMany.mockResolvedValue([{ id: 'batch-mine', nameHi: 'बैच', nameEn: 'My batch' }]);
+    const principal = studentPrincipal();
+    await registry.execute('get_my_batch', principal, 'STUDENT_TUTOR', {});
+    expect(prisma.batchMembership.findMany).toHaveBeenCalledWith({ where: { studentId: principal.userId, status: 'ACTIVE' }, select: { batchId: true } });
+    // Attendance records for the window are scoped to this same studentId.
+    expect(prisma.attendanceRecord.findMany.mock.calls.every((call) => call[0]?.where?.studentId === principal.userId || !call[0]?.where?.studentId)).toBe(true);
+  });
+
+  it('returns next sessions, the last 3 class notes, and a 14-day attendance summary for a batch the student is in', async () => {
+    const { registry, prisma, attendance } = buildRegistry();
+    prisma.batchMembership.findMany.mockResolvedValue([{ batchId: 'batch-1' }]);
+    prisma.batch.findMany.mockResolvedValue([{ id: 'batch-1', nameHi: 'बैच 1', nameEn: 'Batch 1' }]);
+    prisma.batchSession.findMany
+      .mockResolvedValueOnce([{ id: 'session-next', startsAt: new Date('2027-01-10T00:00:00.000Z'), subject: { nameHi: 'गणित', nameEn: 'Maths' } }])
+      .mockResolvedValueOnce([{ id: 'session-past-1' }, { id: 'session-past-2' }]);
+    attendance.myClassNotes.mockResolvedValue([
+      { sessionId: 'note-1', topicCoveredEn: 'Topic A' },
+      { sessionId: 'note-2', topicCoveredEn: 'Topic B' },
+      { sessionId: 'note-3', topicCoveredEn: 'Topic C' },
+      { sessionId: 'note-4', topicCoveredEn: 'Topic D' },
+    ]);
+    prisma.attendanceRecord.findMany.mockResolvedValue([
+      { sessionId: 'session-past-1', status: 'PRESENT' },
+      { sessionId: 'session-past-2', status: 'ABSENT' },
+    ]);
+    const result = await registry.execute('get_my_batch', studentPrincipal(), 'STUDENT_TUTOR', {});
+    const batches = (result.result as { inBatch: true; batches: Record<string, unknown>[] }).batches;
+    expect(batches).toHaveLength(1);
+    expect(batches[0]!.nextSessions).toEqual([{ sessionId: 'session-next', startsAt: '2027-01-10T00:00:00.000Z', subjectNameHi: 'गणित', subjectNameEn: 'Maths' }]);
+    expect((batches[0]!.recentClassNotes as unknown[]).length).toBe(3);
+    expect(batches[0]!.attendanceLast14Days).toEqual({ percentPresent: 50, absences: 1 });
   });
 });

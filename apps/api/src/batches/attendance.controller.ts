@@ -103,6 +103,13 @@ export class AdminAttendanceController {
   teacherActivitySummary(@CurrentPrincipal() principal: Principal) {
     return this.attendance.teacherActivitySummary(principal);
   }
+
+  /** AT-06 — teacher's batch screen weekly "what did the tutor see" summary. */
+  @Get('batches/:id/tutor-insights')
+  @RequirePermission('attendance.view')
+  tutorInsights(@CurrentPrincipal() principal: Principal, @Param('id') id: string) {
+    return this.attendance.batchTutorInsights(principal, id);
+  }
 }
 
 /** TeacherHome / Teacher "Today" screen — a teacher's own sessions today.

@@ -12,6 +12,7 @@ import { SupportService } from '../../support/support.service';
 import { QuestionBankService } from '../../question-bank/question-bank.service';
 import { StudentTestsService } from '../../student-tests/student-tests.service';
 import { StudentService } from '../../student/student.service';
+import { AttendanceService } from '../../batches/attendance.service';
 import { AppError } from '../../common/errors/app-error';
 import { qualificationSchema, type CreateQuestion, type CreateDoubt, type CreateTicket, type PersonalQuizQuestionInput, type UpdateGoals } from '@rajyarank/contracts';
 
@@ -98,6 +99,7 @@ export class ToolRegistryService {
     private readonly questionBank: QuestionBankService,
     private readonly studentTests: StudentTestsService,
     private readonly studentService: StudentService,
+    private readonly attendance: AttendanceService,
   ) {}
 
   readonly specs: ToolSpec[] = [
@@ -235,6 +237,13 @@ export class ToolRegistryService {
         },
         additionalProperties: false,
       },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'get_my_batch',
+      description:
+        "Get the student's own institute batch(es) — the next scheduled sessions, the last 3 class notes their teacher posted (topic covered, homework, attached file name), and their own attendance percentage and absence count over the last 14 days. Call this before answering a question about today's class, homework, or attendance — never guess. Returns { inBatch: false } for a student who isn't in any institute batch (e.g. an independent student); when they are in a batch, start from the topic their most recent class covered if it's relevant to their question.",
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       allowedFor: ['STUDENT_TUTOR'],
     },
 
@@ -553,6 +562,70 @@ export class ToolRegistryService {
           if (!dto.qualification && !dto.category) return { allowed: false, denyReason: 'Nothing to save — provide a valid qualification and/or category.' };
           const goals = await this.studentService.updateGoals(principal, dto);
           return { allowed: true, result: { saved: true, qualification: goals.qualification, category: goals.category } };
+        }
+        case 'get_my_batch': {
+          const studentId = this.studentId(principal);
+          const memberships = await this.prisma.batchMembership.findMany({ where: { studentId, status: 'ACTIVE' }, select: { batchId: true } });
+          if (!memberships.length) return { allowed: true, result: { inBatch: false } };
+
+          const batchIds = memberships.map((m) => m.batchId);
+          const batchRows = await this.prisma.batch.findMany({ where: { id: { in: batchIds }, deletedAt: null }, select: { id: true, nameHi: true, nameEn: true } });
+
+          const now = new Date();
+          const windowStart = new Date(now);
+          windowStart.setDate(windowStart.getDate() - 14);
+
+          const batchResults = await Promise.all(
+            batchRows.map(async (b) => {
+              const [nextSessions, notes, windowSessions] = await Promise.all([
+                this.prisma.batchSession.findMany({
+                  where: { batchId: b.id, cancelled: false, startsAt: { gte: now } },
+                  orderBy: { startsAt: 'asc' },
+                  take: 3,
+                  select: { id: true, startsAt: true, subject: { select: { nameHi: true, nameEn: true } } },
+                }),
+                // Membership-gated by AttendanceService itself — reused as-is
+                // rather than duplicating its query/mapping here.
+                this.attendance.myClassNotes(principal, b.id),
+                this.prisma.batchSession.findMany({
+                  where: { batchId: b.id, cancelled: false, startsAt: { gte: windowStart }, endsAt: { lt: now } },
+                  select: { id: true },
+                }),
+              ]);
+
+              const windowSessionIds = windowSessions.map((s) => s.id);
+              const records = windowSessionIds.length
+                ? await this.prisma.attendanceRecord.findMany({ where: { studentId, sessionId: { in: windowSessionIds } }, select: { sessionId: true, status: true } })
+                : [];
+              const statusBySession = new Map(records.map((r) => [r.sessionId, r.status]));
+              const leaveCount = windowSessionIds.filter((id) => statusBySession.get(id) === 'LEAVE').length;
+              const totalSessions = windowSessionIds.length - leaveCount;
+              const presentCount = windowSessionIds.filter((id) => {
+                const status = statusBySession.get(id);
+                return status === 'PRESENT' || status === 'LATE';
+              }).length;
+              const absences = windowSessionIds.filter((id) => statusBySession.get(id) === 'ABSENT').length;
+
+              return {
+                batchId: b.id,
+                batchNameHi: b.nameHi,
+                batchNameEn: b.nameEn,
+                nextSessions: nextSessions.map((s) => ({
+                  sessionId: s.id,
+                  startsAt: s.startsAt.toISOString(),
+                  subjectNameHi: s.subject?.nameHi ?? null,
+                  subjectNameEn: s.subject?.nameEn ?? null,
+                })),
+                recentClassNotes: notes.slice(0, 3),
+                attendanceLast14Days: {
+                  percentPresent: totalSessions > 0 ? Math.round((presentCount / totalSessions) * 100) : null,
+                  absences,
+                },
+              };
+            }),
+          );
+
+          return { allowed: true, result: { inBatch: true, batches: batchResults } };
         }
         case 'get_readiness': {
           if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };

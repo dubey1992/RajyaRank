@@ -49,3 +49,19 @@ export interface StudentBatchAttendanceView {
   percentPresent: number;
   days: StudentAttendanceDay[];
 }
+
+/** Teacher's batch screen — AT-06's "weekly teacher summary" default: topics
+ *  the batch's tutor turns touched most, and each student's own concepts
+ *  below 70% mastery. Built entirely from structured tool-call outputs and
+ *  StudentConceptMastery — never from AgentChatMessage.bodyText, per the
+ *  backlog's own "not the chat text" default. */
+export interface BatchTutorInsightsView {
+  batchId: string;
+  windowDays: number;
+  topicsAskedMost: { title: string; count: number }[];
+  weakConceptsByStudent: {
+    studentId: string;
+    studentName: string;
+    concepts: { conceptId: string; nameHi: string; nameEn: string; masteryPercent: number }[];
+  }[];
+}

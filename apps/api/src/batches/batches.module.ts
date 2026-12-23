@@ -18,7 +18,8 @@ import { AttendanceService } from './attendance.service';
   providers: [BatchesService, AttendanceService],
   // BatchesService's scope-check helpers (assertScope/courseScope) are reused
   // by LiveClassesService for the teacher "go live" flow (Phase 2) — see
-  // LiveClassesModule's import of this module.
-  exports: [BatchesService],
+  // LiveClassesModule's import of this module. AttendanceService is exported
+  // for AT-06's get_my_batch tutor tool (AgentModule imports this module).
+  exports: [BatchesService, AttendanceService],
 })
 export class BatchesModule {}
