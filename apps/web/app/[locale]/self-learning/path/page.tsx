@@ -19,6 +19,28 @@ export default async function SelfLearningPathPage({ params }: { params: { local
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/self-learning/path`)}`);
 
   const result = await apiFetchServer<PlacementResultView>('/self-learning/path', cookie);
+
+  // A completed placement with zero gaps is a real, reachable outcome (every
+  // answer correct) — distinct from never having taken the test. Conflating
+  // them sent a student who just aced it back to "complete the placement
+  // test first," asking them to redo something they'd already passed.
+  if (result && result.status === 'EVALUATED' && !result.path.length) {
+    return (
+      <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+        <Card className="bg-orange-50">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-600">{L('प्लेसमेंट टेस्ट पूरा', 'Placement test done')}</p>
+          <h1 className="mb-2 text-xl font-bold leading-snug text-navy-950">{L('शानदार! अभी कोई कमज़ोर टॉपिक नहीं मिला', "Great result! We didn't find any gaps")}</h1>
+          <p className="text-sm text-muted">
+            {L('आपने प्लेसमेंट टेस्ट के सभी सवाल सही किए। जैसे ही इस स्तर के लिए नए टॉपिक जुड़ेंगे, हम आपको बताएंगे।', "You answered every placement question correctly. We'll let you know as soon as more topics open up at your level.")}
+          </p>
+        </Card>
+        <Link href={`/${locale}/dashboard`} className="mt-4">
+          <Button type="button" className="w-full">{L('डैशबोर्ड पर जाएँ', 'Go to dashboard')}</Button>
+        </Link>
+      </main>
+    );
+  }
+
   if (!result || !result.path.length) {
     return (
       <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">

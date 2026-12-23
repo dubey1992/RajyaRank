@@ -6,9 +6,12 @@ const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 /** Meta (Facebook) Pixel base code — production only, and only when
  *  NEXT_PUBLIC_META_PIXEL_ID is configured, mirroring GoogleAnalytics.tsx's
  *  contract exactly. The nonce comes from middleware.ts's per-request CSP
- *  (script-src uses 'strict-dynamic', no 'unsafe-inline'). */
-export function MetaPixel() {
-  if (process.env.NODE_ENV !== 'production' || !PIXEL_ID) return null;
+ *  (script-src uses 'strict-dynamic', no 'unsafe-inline'). isMinor suppresses
+ *  this entirely — "no ads or tracking on children's accounts" (approved
+ *  Phase 9-13 plan) applies to this client-side beacon too, not just the
+ *  server-side Conversions API fan-out in payments.service.ts. */
+export function MetaPixel({ isMinor = false }: { isMinor?: boolean }) {
+  if (process.env.NODE_ENV !== 'production' || !PIXEL_ID || isMinor) return null;
   const nonce = headers().get('x-nonce') ?? undefined;
   return (
     <>

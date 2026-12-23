@@ -594,6 +594,10 @@ export class AuthService {
     // sensitive Principal/policy-engine contract untouched.
     let orgTrialDaysLeft: number | null = null;
     let orgTrialExpired = false;
+    const isMinor =
+      user.kind === 'STUDENT'
+        ? ((await this.prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { isMinor: true } }))?.isMinor ?? false)
+        : false;
     if (user.orgId) {
       const sub = await this.prisma.organizationSubscription.findUnique({
         where: { orgId: user.orgId },
@@ -623,6 +627,7 @@ export class AuthService {
       orgTrialDaysLeft,
       orgTrialExpired,
       orgSuspended,
+      isMinor,
     };
   }
 

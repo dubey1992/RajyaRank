@@ -109,6 +109,11 @@ export const meResponseSchema = z.object({
    *  true (see AccessGuard); /auth/me itself stays reachable via
    *  @AllowSuspendedOrg specifically so the Shell can explain why. */
   orgSuspended: z.boolean(),
+  /** True for a verified-minor student (StudentProfile.isMinor); always
+   *  false for STAFF. Drives client-side ad/analytics-pixel suppression —
+   *  see MetaPixel.tsx — so a page that needs that decision doesn't have to
+   *  make its own extra round-trip to get it. */
+  isMinor: z.boolean(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import { Poppins, Noto_Sans_Devanagari } from 'next/font/google';
 import NextTopLoader from 'nextjs-toploader';
 import { resolveLocale, getT } from '@/lib/i18n';
@@ -8,6 +9,7 @@ import { GoogleAnalytics } from '@/components/GoogleAnalytics';
 import { MetaPixel } from '@/components/MetaPixel';
 import { AttributionCapture } from '@/components/AttributionCapture';
 import { WhatsAppButton } from '@/components/WhatsAppButton';
+import { getMe } from '@/lib/student';
 import '@rajyarank/ui/styles.css';
 import './globals.css';
 
@@ -74,7 +76,7 @@ export const viewport: Viewport = {
   themeColor: '#0b2f4f',
 };
 
-export default function LocaleLayout({
+export default async function LocaleLayout({
   children,
   params,
 }: {
@@ -83,6 +85,13 @@ export default function LocaleLayout({
 }) {
   const locale = resolveLocale(params.locale);
   const t = getT(locale);
+  // Only a logged-in student session can ever be a minor — skip the extra
+  // /auth/me round-trip entirely for anonymous visitors and staff sessions,
+  // so this stays free for the vast majority of page views. See
+  // MetaPixel.tsx's own comment on why this must be suppressed, not just
+  // the server-side Conversions API call.
+  const studentCookie = cookies().get('rr_at');
+  const isMinor = studentCookie ? Boolean((await getMe(cookies().toString()))?.isMinor) : false;
   // translate="no": the platform is genuinely bilingual, never machine-translated.
   return (
     <html lang={locale} translate="no" className={`${poppins.variable} ${notoSansDevanagari.variable}`}>
@@ -98,7 +107,7 @@ export default function LocaleLayout({
         <WhatsAppButton locale={locale} />
         <RegisterSW />
         <GoogleAnalytics />
-        <MetaPixel />
+        <MetaPixel isMinor={isMinor} />
         <AttributionCapture />
       </body>
     </html>

@@ -55,23 +55,7 @@ export class AgentService {
   }
 
   async chat(principal: Principal, input: { chatId?: string; message: string }) {
-    if (!this.client) throw AppError.conflict('The AI assistant is not available yet.');
-
     const kind = principal.kind === 'STUDENT' ? ('STUDENT_TUTOR' as const) : ('STAFF_ASSISTANT' as const);
-
-    if (kind === 'STUDENT_TUTOR') {
-      // Test-time kill switch — the same "live timed attempt" state the
-      // test engine itself tracks (student-tests.service.ts's own check),
-      // read here rather than duplicated as a parallel flag.
-      const activeAttempt = await this.prisma.attempt.findFirst({
-        where: { studentId: principal.userId, status: 'IN_PROGRESS', expiresAt: { gt: new Date() } },
-        select: { id: true },
-      });
-      if (activeAttempt) throw AppError.conflict('The coach is off while a timed test is running.');
-
-      const allowed = await this.quota.consume(principal.userId);
-      if (!allowed) throw AppError.conflict("You've used today's tutor questions. The coach is resting until tomorrow.");
-    }
 
     const chat = input.chatId
       ? await this.prisma.agentChat.findFirst({ where: { id: input.chatId, userId: principal.userId } })
@@ -85,8 +69,11 @@ export class AgentService {
 
     await this.prisma.agentChatMessage.create({ data: { chatId: chatRow.id, role: 'USER', bodyText: input.message } });
 
-    // Self-harm handoff runs BEFORE the model ever sees the message — a
-    // fixed response, no tool access, no "let me help you study instead".
+    // Self-harm handoff runs BEFORE the model ever sees the message, and
+    // before every other early-return below (missing API key, test-time kill
+    // switch, exhausted quota) — none of those business-logic gates may ever
+    // suppress this safety net. A fixed response, no tool access, no
+    // "let me help you study instead".
     if (kind === 'STUDENT_TUTOR' && isCrisisMessage(input.message)) {
       await this.audit.record({
         actorUserId: principal.userId,
@@ -99,6 +86,22 @@ export class AgentService {
       const reply = hi ? CRISIS_RESPONSE_HI : CRISIS_RESPONSE_EN;
       const saved = await this.prisma.agentChatMessage.create({ data: { chatId: chatRow.id, role: 'ASSISTANT', bodyText: reply } });
       return { chatId: chatRow.id, reply, messageId: saved.id, toolCalls: [] };
+    }
+
+    if (!this.client) throw AppError.conflict('The AI assistant is not available yet.');
+
+    if (kind === 'STUDENT_TUTOR') {
+      // Test-time kill switch — the same "live timed attempt" state the
+      // test engine itself tracks (student-tests.service.ts's own check),
+      // read here rather than duplicated as a parallel flag.
+      const activeAttempt = await this.prisma.attempt.findFirst({
+        where: { studentId: principal.userId, status: 'IN_PROGRESS', expiresAt: { gt: new Date() } },
+        select: { id: true },
+      });
+      if (activeAttempt) throw AppError.conflict('The coach is off while a timed test is running.');
+
+      const allowed = await this.quota.consume(principal.userId);
+      if (!allowed) throw AppError.conflict("You've used today's tutor questions. The coach is resting until tomorrow.");
     }
 
     const history = await this.prisma.agentChatMessage.findMany({
