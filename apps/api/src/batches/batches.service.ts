@@ -635,6 +635,7 @@ export class BatchesService {
       before: { batchId },
       after: { batchId: dto.targetBatchId, status },
     });
+    if (membership.status === 'ACTIVE') await this.promoteNextWaitlisted(principal, batchId);
     return this.toMembershipView(created);
   }
 
@@ -645,7 +646,32 @@ export class BatchesService {
     if (!membership) throw AppError.notFound('Membership not found.');
     await this.prisma.batchMembership.update({ where: { id: membershipId }, data: { status: 'REMOVED', removedAt: new Date() } });
     await this.audit.record({ actorUserId: principal.userId, action: 'batch.member.remove', targetType: 'BatchMembership', targetId: membershipId, result: 'SUCCESS' });
+    if (membership.status === 'ACTIVE') await this.promoteNextWaitlisted(principal, batchId);
     return { id: membershipId };
+  }
+
+  /** Promotes the longest-waiting WAITLISTED membership to ACTIVE if the
+   *  batch now has a free seat — called right after an ACTIVE member leaves
+   *  (removeMember) or moves out (moveMember), the two paths that free a
+   *  seat. No-op for uncapped batches (capacity null) since there's never a
+   *  waitlist to promote from. */
+  private async promoteNextWaitlisted(principal: Principal, batchId: string): Promise<void> {
+    const batch = await this.prisma.batch.findUnique({ where: { id: batchId }, select: { capacity: true } });
+    if (!batch?.capacity) return;
+    const activeCount = await this.prisma.batchMembership.count({ where: { batchId, status: 'ACTIVE' } });
+    if (activeCount >= batch.capacity) return;
+    const next = await this.prisma.batchMembership.findFirst({ where: { batchId, status: 'WAITLISTED' }, orderBy: { joinedAt: 'asc' } });
+    if (!next) return;
+    await this.prisma.batchMembership.update({ where: { id: next.id }, data: { status: 'ACTIVE' } });
+    await this.audit.record({
+      actorUserId: principal.userId,
+      action: 'batch.member.promote',
+      targetType: 'BatchMembership',
+      targetId: next.id,
+      result: 'SUCCESS',
+      before: { status: 'WAITLISTED' },
+      after: { status: 'ACTIVE' },
+    });
   }
 
   // ── Smart-batch rule engine (Phase 2) ───────────────────────────────
