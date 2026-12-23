@@ -11,9 +11,13 @@ import type {
 import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { Breadcrumbs } from '@/components/Breadcrumbs';
 
 type Step = 'goal' | 'setup' | 'consent' | 'placement';
 type Goal = 'school' | 'exam' | 'parent';
+
+const STEP_INDEX: Record<Step, number> = { goal: 1, setup: 2, consent: 3, placement: 4 };
+const TOTAL_STEPS = 4;
 
 // Matches the product prototype's "App 1: Start" screen exactly. Nur/LKG/UKG
 // never resolve to a real classLevel today (no content), so they always
@@ -48,6 +52,7 @@ export default function SelfLearningStartForm() {
   const [questions, setQuestions] = useState<PlacementQuestionView[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [questionIndex, setQuestionIndex] = useState(0);
+  const [confirmLeaveTest, setConfirmLeaveTest] = useState(false);
 
   useEffect(() => {
     void apiFetch<SelfLearningExamOption[]>('/self-learning/exam-options').then(setExamOptions).catch(() => undefined);
@@ -56,6 +61,54 @@ export default function SelfLearningStartForm() {
       if (goals.dateOfBirth) setDateOfBirth(goals.dateOfBirth);
     }).catch(() => undefined);
   }, []);
+
+  const stepLabel = (s: Step) => ({
+    goal: L('शुरू करें', 'Get started'),
+    setup: L('कक्षा चुनें', 'Choose class'),
+    consent: L('माता-पिता की पुष्टि', 'Parent consent'),
+    placement: L('प्लेसमेंट टेस्ट', 'Placement test'),
+  })[s];
+
+  function goBack() {
+    if (step === 'goal') {
+      router.push(`/${locale}/dashboard`);
+    } else if (step === 'setup') {
+      setStep('goal');
+    } else if (step === 'consent') {
+      setStep('setup');
+    } else if (step === 'placement') {
+      setConfirmLeaveTest(true);
+    }
+  }
+
+  function header() {
+    return (
+      <>
+        <Breadcrumbs
+          items={[
+            { label: L('डैशबोर्ड', 'Dashboard'), href: `/${locale}/dashboard` },
+            { label: L('सेल्फ़-लर्निंग', 'Self-learning'), href: `/${locale}/self-learning/start` },
+            { label: stepLabel(step) },
+          ]}
+        />
+        <div className="mb-3 flex items-center justify-between">
+          <button type="button" onClick={goBack} className="text-xs font-bold text-muted">
+            {L('← वापस', '← Back')}
+          </button>
+          <span className="text-xs font-bold text-muted">{L(`चरण ${STEP_INDEX[step]} / ${TOTAL_STEPS}`, `Step ${STEP_INDEX[step]} of ${TOTAL_STEPS}`)}</span>
+        </div>
+        {confirmLeaveTest ? (
+          <div className="mb-4 flex flex-col gap-2 rounded-md border border-orange-300 bg-orange-50 p-3">
+            <p className="text-sm font-semibold text-navy-950">{L('टेस्ट छोड़ें? अब तक के आपके उत्तर सुरक्षित हैं।', 'Leave the test? Your answers so far are saved.')}</p>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="flex-1" onClick={() => setConfirmLeaveTest(false)}>{L('रुकें', 'Stay')}</Button>
+              <Button type="button" className="flex-1" onClick={() => { setConfirmLeaveTest(false); setStep('setup'); }}>{L('छोड़ें', 'Leave')}</Button>
+            </div>
+          </div>
+        ) : null}
+      </>
+    );
+  }
 
   async function beginPlacement() {
     try {
@@ -144,7 +197,8 @@ export default function SelfLearningStartForm() {
       { id: 'parent', titleHi: 'मैं एक अभिभावक हूँ', titleEn: "I'm a parent", subHi: 'अपने बच्चे के लिए सीखना शुरू करें', subEn: 'Set up learning for my child' },
     ];
     return (
-      <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+      <div className="mx-auto max-w-md py-2">
+        {header()}
         <h1 className="mb-1 text-2xl font-black text-navy-950">{L('आप यहाँ किसलिए आए हैं?', "What brings you here?")}</h1>
         <p className="mb-6 text-sm text-muted">{L('अपना उद्देश्य चुनें ताकि हम सही अनुभव दिखा सकें।', "Pick what fits best so we can set things up right.")}</p>
 
@@ -170,16 +224,14 @@ export default function SelfLearningStartForm() {
             </button>
           ))}
         </div>
-      </main>
+      </div>
     );
   }
 
   if (step === 'setup') {
     return (
-      <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
-        <button type="button" onClick={() => setStep('goal')} className="mb-4 w-fit text-xs font-bold text-muted">
-          {L('← वापस', '← Back')}
-        </button>
+      <div className="mx-auto max-w-md py-2">
+        {header()}
         <h1 className="mb-1 text-2xl font-black text-navy-950">{L('आप क्या सीखना चाहते हैं?', 'What do you want to learn?')}</h1>
         <p className="mb-6 text-sm text-muted">{L('अपनी कक्षा चुनें — हम एक छोटा प्लेसमेंट टेस्ट लेंगे ताकि सही जगह से शुरुआत हो सके।', "Pick your class — we'll run a short placement test to find the right starting point.")}</p>
 
@@ -246,13 +298,14 @@ export default function SelfLearningStartForm() {
             {L('15 मिनट का प्लेसमेंट टेस्ट शुरू करें', 'Start 15-minute placement test')}
           </Button>
         </form>
-      </main>
+      </div>
     );
   }
 
   if (step === 'consent') {
     return (
-      <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+      <div className="mx-auto max-w-md py-2">
+        {header()}
         <h1 className="mb-1 text-2xl font-black text-navy-950">{L('माता-पिता की पुष्टि', 'Parent confirmation')}</h1>
         <p className="mb-6 text-sm text-muted">
           {L('सीखना शुरू करने से पहले, माता-पिता के फ़ोन नंबर पर भेजा गया कोड दर्ज करें।', "Before learning starts, a parent needs to confirm with a code sent to their phone.")}
@@ -297,7 +350,7 @@ export default function SelfLearningStartForm() {
             </Button>
           </form>
         )}
-      </main>
+      </div>
     );
   }
 
@@ -308,7 +361,8 @@ export default function SelfLearningStartForm() {
   const options = (current?.options as { key: string; hi: string; en: string }[] | undefined) ?? [];
 
   return (
-    <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+    <div className="mx-auto max-w-md py-2">
+      {header()}
       <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-600">
         {L(`प्रश्न ${questionIndex + 1} / ${questions.length}`, `Question ${questionIndex + 1} of ${questions.length}`)}
       </p>
@@ -343,6 +397,6 @@ export default function SelfLearningStartForm() {
       ) : (
         <p className="text-sm text-muted">{L('कोई प्रश्न उपलब्ध नहीं है।', 'No questions available.')}</p>
       )}
-    </main>
+    </div>
   );
 }
