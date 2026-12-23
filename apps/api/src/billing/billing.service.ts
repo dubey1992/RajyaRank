@@ -95,7 +95,7 @@ export class BillingService {
   async listSubscriptions() {
     const rows = await this.prisma.organizationSubscription.findMany({
       where: { organization: { isDemo: false } },
-      include: { organization: { select: { name: true } }, plan: { select: { nameHi: true, nameEn: true } } },
+      include: { organization: { select: { name: true } }, plan: { select: { nameHi: true, nameEn: true, maxStaffSeats: true } } },
       orderBy: { createdAt: 'desc' },
     });
     return rows.map((s) => ({
@@ -105,11 +105,14 @@ export class BillingService {
       planId: s.planId,
       planNameHi: s.plan.nameHi,
       planNameEn: s.plan.nameEn,
+      planMaxStaffSeats: s.plan.maxStaffSeats,
       billingCycle: s.billingCycle,
       status: s.status,
       razorpaySubscriptionId: s.razorpaySubscriptionId,
       currentPeriodStart: s.currentPeriodStart?.toISOString() ?? null,
       currentPeriodEnd: s.currentPeriodEnd?.toISOString() ?? null,
+      trialStaffSeatOverride: s.trialStaffSeatOverride,
+      overrideReason: s.overrideReason,
     }));
   }
 
@@ -381,6 +384,54 @@ export class BillingService {
       result: 'SUCCESS',
       before: { status: 'TRIAL' },
       after: { status: 'EXPIRED' },
+    });
+    return updated;
+  }
+
+  /** Super Admin raises a trial institution's staff seat cap above its
+   *  plan's default — e.g. a promising lead needs to onboard a bigger team
+   *  before they've converted to paid. Only takes effect while the
+   *  subscription is still TRIAL: InvitationsService.create only ever
+   *  consults trialStaffSeatOverride when status === 'TRIAL', so the
+   *  override needs no separate expiry job — it stops mattering the moment
+   *  the trial converts or lapses. */
+  async setTrialStaffSeatOverride(actor: Principal, orgId: string, seatCount: number, reason: string) {
+    const subscription = await this.prisma.organizationSubscription.findUnique({ where: { orgId } });
+    if (!subscription) throw AppError.notFound('This institution has no subscription.');
+    if (subscription.status !== 'TRIAL') {
+      throw AppError.conflict(`This institution's subscription is ${subscription.status}, not an active trial — nothing to override.`);
+    }
+    const updated = await this.prisma.organizationSubscription.update({
+      where: { orgId },
+      data: { trialStaffSeatOverride: seatCount, overrideReason: reason, overrideSetBy: actor.userId, overrideSetAt: new Date() },
+    });
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: 'billing.trial_staff_seat_override_set',
+      targetType: 'Organization',
+      targetId: orgId,
+      result: 'SUCCESS',
+      before: { trialStaffSeatOverride: subscription.trialStaffSeatOverride },
+      after: { trialStaffSeatOverride: seatCount, reason },
+    });
+    return updated;
+  }
+
+  async clearTrialStaffSeatOverride(actor: Principal, orgId: string) {
+    const subscription = await this.prisma.organizationSubscription.findUnique({ where: { orgId } });
+    if (!subscription) throw AppError.notFound('This institution has no subscription.');
+    const updated = await this.prisma.organizationSubscription.update({
+      where: { orgId },
+      data: { trialStaffSeatOverride: null, overrideReason: null, overrideSetBy: null, overrideSetAt: null },
+    });
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: 'billing.trial_staff_seat_override_cleared',
+      targetType: 'Organization',
+      targetId: orgId,
+      result: 'SUCCESS',
+      before: { trialStaffSeatOverride: subscription.trialStaffSeatOverride },
+      after: { trialStaffSeatOverride: null },
     });
     return updated;
   }

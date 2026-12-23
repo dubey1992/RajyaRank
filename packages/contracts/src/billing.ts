@@ -66,6 +66,16 @@ export const setTrialEndSchema = z.object({
 });
 export type SetTrialEnd = z.infer<typeof setTrialEndSchema>;
 
+/** Super Admin overriding a trial institution's staff seat cap above its
+ *  plan's default — see BillingService.setTrialStaffSeatOverride. Only ever
+ *  honored while the subscription is still TRIAL. A reason is required so
+ *  the grant is attributable, not just a bare number in the audit log. */
+export const setTrialStaffSeatOverrideSchema = z.object({
+  seatCount: z.number().int().min(1).max(999),
+  reason: z.string().trim().min(3).max(300),
+});
+export type SetTrialStaffSeatOverride = z.infer<typeof setTrialStaffSeatOverrideSchema>;
+
 export const confirmSelfServePaymentSchema = z.object({
   subscriptionId: z.string().min(1),
   razorpayPaymentId: z.string().min(1),
@@ -80,11 +90,14 @@ export interface OrganizationSubscriptionView {
   planId: string;
   planNameHi: string;
   planNameEn: string;
+  planMaxStaffSeats: number;
   billingCycle: BillingCycleValue;
   status: string;
   razorpaySubscriptionId: string | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
+  trialStaffSeatOverride: number | null;
+  overrideReason: string | null;
 }
 
 /** Academic Head's own-institution billing summary — GET /academic/billing/subscription. */

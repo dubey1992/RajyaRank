@@ -52,6 +52,9 @@ export function InstitutionBillingManager({
   const [extendingOrgId, setExtendingOrgId] = useState<string | null>(null);
   const [endingOrgId, setEndingOrgId] = useState<string | null>(null);
   const [endTarget, setEndTarget] = useState<OrganizationSubscriptionView | null>(null);
+  const [seatOverrideDrafts, setSeatOverrideDrafts] = useState<Record<string, { seatCount: string; reason: string }>>({});
+  const [savingSeatOverrideOrgId, setSavingSeatOverrideOrgId] = useState<string | null>(null);
+  const [clearingSeatOverrideOrgId, setClearingSeatOverrideOrgId] = useState<string | null>(null);
   const [orgFilter, setOrgFilter] = useState('');
   const filterQuery = orgFilter.trim().toLowerCase();
   const filteredSubscriptions = filterQuery ? subscriptions.filter((s) => s.orgName.toLowerCase().includes(filterQuery)) : subscriptions;
@@ -120,6 +123,48 @@ export function InstitutionBillingManager({
       setToast((e as ApiError).message);
     } finally {
       setExtendingOrgId(null);
+    }
+  }
+
+  async function setSeatOverride(s: OrganizationSubscriptionView) {
+    const draft = seatOverrideDrafts[s.orgId] ?? { seatCount: String(s.trialStaffSeatOverride ?? s.planMaxStaffSeats), reason: '' };
+    const seatCount = Number(draft.seatCount);
+    if (!Number.isInteger(seatCount) || seatCount < 1) {
+      setToast(L('सीटों की संख्या मान्य नहीं है।', 'Enter a valid seat count.'));
+      return;
+    }
+    if (!draft.reason.trim()) {
+      setToast(L('कृपया कारण दर्ज करें।', 'Enter a reason for the override.'));
+      return;
+    }
+    setSavingSeatOverrideOrgId(s.orgId);
+    try {
+      await apiFetch(`/admin/billing/organizations/${s.orgId}/trial/staff-seat-override`, {
+        method: 'POST',
+        body: JSON.stringify({ seatCount, reason: draft.reason.trim() }),
+      });
+      const refreshed = await apiFetch<OrganizationSubscriptionView[]>('/admin/billing/subscriptions');
+      setSubscriptions(refreshed);
+      setSeatOverrideDrafts((d) => ({ ...d, [s.orgId]: { seatCount: String(seatCount), reason: '' } }));
+      setToast(L(`स्टाफ़ सीट सीमा अब ${seatCount} है।`, `Staff seat cap is now ${seatCount}.`));
+    } catch (e) {
+      setToast((e as ApiError).message);
+    } finally {
+      setSavingSeatOverrideOrgId(null);
+    }
+  }
+
+  async function clearSeatOverride(s: OrganizationSubscriptionView) {
+    setClearingSeatOverrideOrgId(s.orgId);
+    try {
+      await apiFetch(`/admin/billing/organizations/${s.orgId}/trial/staff-seat-override/clear`, { method: 'POST' });
+      const refreshed = await apiFetch<OrganizationSubscriptionView[]>('/admin/billing/subscriptions');
+      setSubscriptions(refreshed);
+      setToast(L('स्टाफ़ सीट ओवरराइड हटा दिया गया।', 'Staff seat override cleared.'));
+    } catch (e) {
+      setToast((e as ApiError).message);
+    } finally {
+      setClearingSeatOverrideOrgId(null);
     }
   }
 
@@ -197,6 +242,7 @@ export function InstitutionBillingManager({
                   <th className="px-3 py-2">{L('योजना', 'Plan')}</th>
                   <th className="px-3 py-2">{L('बिलिंग', 'Billing')}</th>
                   <th className="px-3 py-2">{L('अगली अवधि समाप्ति', 'Period ends')}</th>
+                  <th className="px-3 py-2">{L('स्टाफ़ सीटें', 'Staff seats')}</th>
                   <th className="px-3 py-2">{L('स्थिति', 'Status')}</th>
                   <th className="px-3 py-2 text-right">{L('कार्रवाई', 'Action')}</th>
                 </tr>
@@ -208,6 +254,54 @@ export function InstitutionBillingManager({
                     <td className="px-3 py-2">{hi ? s.planNameHi : s.planNameEn}</td>
                     <td className="px-3 py-2">{s.billingCycle === 'MONTHLY' ? L('मासिक', 'Monthly') : L('वार्षिक', 'Annual')}</td>
                     <td className="px-3 py-2">{s.currentPeriodEnd ? formatDate(s.currentPeriodEnd) : '—'}</td>
+                    <td className="px-3 py-2">
+                      {s.trialStaffSeatOverride != null ? (
+                        <span title={s.overrideReason ?? undefined} className="font-bold text-orange-700">
+                          {s.trialStaffSeatOverride} <span className="font-normal text-muted">({L('ओवरराइड', 'override')})</span>
+                        </span>
+                      ) : (
+                        <span>{s.planMaxStaffSeats}</span>
+                      )}
+                      {s.status === 'TRIAL' ? (
+                        <div className="mt-1 flex items-center gap-1">
+                          <input
+                            type="number"
+                            min={1}
+                            placeholder={L('सीटें', 'Seats')}
+                            value={seatOverrideDrafts[s.orgId]?.seatCount ?? ''}
+                            onChange={(e) => setSeatOverrideDrafts((d) => ({ ...d, [s.orgId]: { seatCount: e.target.value, reason: d[s.orgId]?.reason ?? '' } }))}
+                            className="w-16 rounded-md border border-line px-1.5 py-1 text-xs"
+                            aria-label={L('नई सीट सीमा', 'New seat cap')}
+                          />
+                          <input
+                            type="text"
+                            placeholder={L('कारण', 'Reason')}
+                            value={seatOverrideDrafts[s.orgId]?.reason ?? ''}
+                            onChange={(e) => setSeatOverrideDrafts((d) => ({ ...d, [s.orgId]: { seatCount: d[s.orgId]?.seatCount ?? '', reason: e.target.value } }))}
+                            className="w-28 rounded-md border border-line px-1.5 py-1 text-xs"
+                            aria-label={L('ओवरराइड का कारण', 'Override reason')}
+                          />
+                          <button
+                            type="button"
+                            disabled={savingSeatOverrideOrgId === s.orgId}
+                            className="rounded-md border border-line px-2 py-1 text-xs font-bold text-navy-900 hover:bg-surface-soft disabled:opacity-50"
+                            onClick={() => void setSeatOverride(s)}
+                          >
+                            {savingSeatOverrideOrgId === s.orgId ? L('सहेजा जा रहा है…', 'Saving…') : L('सेट करें', 'Set')}
+                          </button>
+                          {s.trialStaffSeatOverride != null ? (
+                            <button
+                              type="button"
+                              disabled={clearingSeatOverrideOrgId === s.orgId}
+                              className="rounded-md border border-line px-2 py-1 text-xs font-bold text-danger hover:bg-surface-soft disabled:opacity-50"
+                              onClick={() => void clearSeatOverride(s)}
+                            >
+                              {clearingSeatOverrideOrgId === s.orgId ? L('हट रहा है…', 'Clearing…') : L('हटाएँ', 'Clear')}
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </td>
                     <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${STATUS_TONE[s.status] ?? 'bg-line text-muted'}`}>{s.status}</span></td>
                     <td className="px-3 py-2 text-right">
                       <div className="flex flex-wrap items-center justify-end gap-1.5">

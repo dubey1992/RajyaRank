@@ -110,9 +110,17 @@ export class InvitationsService {
           this.prisma.user.count({ where: { kind: 'STAFF', orgId, status: 'ACTIVE', deletedAt: null, ...excludeHead } }),
           this.prisma.staffInvitation.count({ where: { orgId, status: 'PENDING', expiresAt: { gt: new Date() } } }),
         ]);
-        if (activeStaffCount + pendingInviteCount >= subscription.plan.maxStaffSeats) {
+        // A Super Admin's trial staff-seat override (BillingService.
+        // setTrialStaffSeatOverride) only ever raises the cap while this is
+        // still a TRIAL — it auto-stops applying the moment the subscription
+        // converts to paid or expires, with no separate cleanup needed.
+        const effectiveMaxSeats =
+          subscription.status === 'TRIAL' && subscription.trialStaffSeatOverride != null
+            ? subscription.trialStaffSeatOverride
+            : subscription.plan.maxStaffSeats;
+        if (activeStaffCount + pendingInviteCount >= effectiveMaxSeats) {
           throw AppError.conflict(
-            `This institution's plan allows up to ${subscription.plan.maxStaffSeats} staff seats. Contact RajyaRank to upgrade the plan.`,
+            `This institution's plan allows up to ${effectiveMaxSeats} staff seats. Contact RajyaRank to upgrade the plan.`,
           );
         }
       }

@@ -5,9 +5,11 @@ import {
   upsertSubscriptionPlanSchema,
   subscribeOrganizationSchema,
   setTrialEndSchema,
+  setTrialStaffSeatOverrideSchema,
   type UpsertSubscriptionPlan,
   type SubscribeOrganization,
   type SetTrialEnd,
+  type SetTrialStaffSeatOverride,
 } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -84,6 +86,22 @@ export class BillingController {
   @RequirePermission('org.manage', { assurance: 'AAL2' })
   endTrialNow(@CurrentPrincipal() principal: Principal, @Param('orgId') orgId: string) {
     return this.billing.endTrialNow(principal, orgId);
+  }
+
+  @Post('organizations/:orgId/trial/staff-seat-override')
+  @RequirePermission('org.manage', { assurance: 'AAL2' })
+  setTrialStaffSeatOverride(
+    @CurrentPrincipal() principal: Principal,
+    @Param('orgId') orgId: string,
+    @Body(new ZodValidationPipe(setTrialStaffSeatOverrideSchema)) body: SetTrialStaffSeatOverride,
+  ) {
+    return this.billing.setTrialStaffSeatOverride(principal, orgId, body.seatCount, body.reason);
+  }
+
+  @Post('organizations/:orgId/trial/staff-seat-override/clear')
+  @RequirePermission('org.manage', { assurance: 'AAL2' })
+  clearTrialStaffSeatOverride(@CurrentPrincipal() principal: Principal, @Param('orgId') orgId: string) {
+    return this.billing.clearTrialStaffSeatOverride(principal, orgId);
   }
 
   @Get('invoices')
