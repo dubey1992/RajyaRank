@@ -30,6 +30,7 @@ interface VersionScope {
   courseId: string;
   subjectId: string;
   ownerUserId: string;
+  lastEditedBy: string | null;
   status: ContentStatus;
   freePreview: boolean;
   lessonType: string;
@@ -107,6 +108,34 @@ export class ContentWorkflowService {
     return matched;
   }
 
+  /** Staff other than excludeUserId whose assignment scope covers this exact
+   *  content with content.approve — used by approve() to block self-approval,
+   *  and by preview() to tell the ReviewModal in advance whether approving
+   *  would be blocked. Modeled on scopeMatchedReviewers(). */
+  private async scopeMatchedApprovers(scope: VersionScope, excludeUserId: string): Promise<string[]> {
+    const candidates = await this.prisma.user.findMany({
+      where: {
+        kind: 'STAFF',
+        deletedAt: null,
+        id: { not: excludeUserId },
+        roles: { some: { role: { permissions: { some: { permission: { code: 'content.approve' } } } } } },
+      },
+      select: { id: true },
+    });
+    const matched: string[] = [];
+    for (const c of candidates) {
+      const principal = await this.authz.resolvePrincipal(c.id, 'AAL1');
+      if (!principal) continue;
+      const decision = this.authz.check(principal, 'content.approve', {
+        type: 'content',
+        status: 'UNDER_REVIEW',
+        scope: { stateId: scope.stateId, examId: scope.examId, courseId: scope.courseId, subjectId: scope.subjectId },
+      });
+      if (decision.allow) matched.push(c.id);
+    }
+    return matched;
+  }
+
   private async loadScope(versionId: string): Promise<VersionScope> {
     const v = await this.prisma.lessonVersion.findUnique({
       where: { id: versionId },
@@ -123,6 +152,7 @@ export class ContentWorkflowService {
       courseId: course.id,
       subjectId: subject.id,
       ownerUserId: v.createdBy,
+      lastEditedBy: v.lastEditedBy,
       status: v.status,
       freePreview: v.lesson.freePreview,
       lessonType: v.lesson.lessonType,
@@ -242,6 +272,7 @@ export class ContentWorkflowService {
         summaryEn: dto.summaryEn ?? undefined,
         estimatedMinutes: dto.estimatedMinutes ?? undefined,
         changeSummary: dto.changeSummary ?? undefined,
+        lastEditedBy: principal.userId,
         rowVersion: { increment: 1 },
       },
     });
@@ -355,14 +386,46 @@ export class ContentWorkflowService {
     const scope = await this.loadScope(versionId);
     this.authorize(principal, 'content.approve', scope);
     this.assertFrom(scope.status, ['UNDER_REVIEW']);
+
+    // Maker/checker: an author can't check their own work. The one exception
+    // is a lone approver (e.g. a single-Head institute with no second Head
+    // or Reviewer yet) — rather than lock the content forever, let it through
+    // but log it explicitly so it's visible and the exception disappears the
+    // moment a second qualified approver exists.
+    const isOwnContent = principal.userId === scope.ownerUserId || (!!scope.lastEditedBy && principal.userId === scope.lastEditedBy);
+    let selfApproval = false;
+    if (isOwnContent) {
+      const others = await this.scopeMatchedApprovers(scope, principal.userId);
+      if (others.length > 0) {
+        throw AppError.conflict('You authored or last edited this content — ask another approver to review it.');
+      }
+      selfApproval = true;
+    }
+
     const updated = await this.transition(
       versionId,
       { status: 'APPROVED', approvedBy: principal.userId, approvedAt: new Date() },
-      { author: principal.userId, action: 'APPROVED' },
+      {
+        author: principal.userId,
+        action: 'APPROVED',
+        body: selfApproval ? 'Self-approved — no other approver currently covers this content.' : undefined,
+      },
       'content.approved',
       principal,
       scope,
     );
+    if (selfApproval) {
+      await this.audit.record({
+        actorUserId: principal.userId,
+        actorRole: principal.roleKeys.join(','),
+        action: 'content.self_approved',
+        targetType: 'LessonVersion',
+        targetId: versionId,
+        result: 'SUCCESS',
+        before: { status: scope.status },
+        after: { status: updated.status },
+      });
+    }
     await this.notifications.emit({
       userId: scope.ownerUserId,
       category: 'CONTENT_WORKFLOW',
@@ -717,6 +780,19 @@ export class ContentWorkflowService {
       })),
     );
 
+    // Lets ReviewModal warn about self-approval *before* the user clicks
+    // Approve, instead of only finding out from a thrown error afterward.
+    // othersCanApprove is only computed when it's actually relevant (the
+    // viewer is the author/last editor) — it's a small extra query, same
+    // cost as scopeMatchedReviewers(), skipped for the common case of a
+    // reviewer previewing someone else's content.
+    const isOwnContent = principal.userId === v.createdBy || (!!v.lastEditedBy && principal.userId === v.lastEditedBy);
+    let othersCanApprove: boolean | null = null;
+    if (isOwnContent) {
+      const scope = await this.loadScope(versionId);
+      othersCanApprove = (await this.scopeMatchedApprovers(scope, principal.userId)).length > 0;
+    }
+
     return {
       versionId: v.id,
       lessonType: v.lesson.lessonType,
@@ -730,6 +806,8 @@ export class ContentWorkflowService {
       language: v.language,
       status: v.status,
       assets,
+      isOwnContent,
+      othersCanApprove,
     };
   }
 }

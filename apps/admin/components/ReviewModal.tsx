@@ -10,6 +10,8 @@ interface PreviewData {
   summaryEn: string | null;
   estimatedMinutes: number | null;
   assets: PreviewAsset[];
+  isOwnContent: boolean;
+  othersCanApprove: boolean | null;
 }
 
 const ROLE_LABEL: Record<string, { hi: string; en: string }> = {
@@ -58,6 +60,8 @@ export function ReviewModal({
   }, [versionId]);
 
   const allChecked = CHECKS.every((c) => checked[c.key]);
+  const selfApproveBlocked = !!preview?.isOwnContent && preview?.othersCanApprove === true;
+  const selfApproveLoneException = !!preview?.isOwnContent && preview?.othersCanApprove === false;
 
   function fail(e: unknown) {
     const err = e as ApiError;
@@ -71,7 +75,7 @@ export function ReviewModal({
   }
 
   async function approve() {
-    if (!allChecked) return;
+    if (!allChecked || selfApproveBlocked) return;
     setBusy('approve');
     setError(null);
     try {
@@ -146,6 +150,26 @@ export function ReviewModal({
           </div>
         ) : null}
 
+        {selfApproveBlocked ? (
+          <div className="mb-3">
+            <Alert tone="error">
+              {L(
+                'आप इस कंटेंट के लेखक/अंतिम संपादक हैं — कोई दूसरा अनुमोदक इसे स्वीकृत करे।',
+                'You authored or last edited this content — ask another approver to review it.',
+              )}
+            </Alert>
+          </div>
+        ) : selfApproveLoneException ? (
+          <div className="mb-3">
+            <Alert tone="warning">
+              {L(
+                'आप इस कंटेंट के लेखक/अंतिम संपादक हैं। फ़िलहाल कोई दूसरा अनुमोदक उपलब्ध नहीं है, इसलिए स्वीकृति की अनुमति है — यह स्व-अनुमोदन के रूप में लॉग होगा।',
+                "You authored or last edited this content. No other approver currently covers it, so approval is allowed — this will be logged as a self-approval.",
+              )}
+            </Alert>
+          </div>
+        ) : null}
+
         {error ? <div className="mb-3"><Alert tone="error">{error}</Alert></div> : null}
 
         <fieldset className="mb-4">
@@ -183,7 +207,7 @@ export function ReviewModal({
             variant="secondary"
             onClick={() => void approve()}
             loading={busy === 'approve'}
-            disabled={!allChecked}
+            disabled={!allChecked || selfApproveBlocked}
             className="text-sm"
           >
             {L('अनुमोदित करें', 'Approve')}

@@ -112,11 +112,12 @@ export function PasswordChecklist({ rules }: { rules: { label: string; met: bool
   );
 }
 
-export function Alert({ tone = 'info', children }: { tone?: 'info' | 'error' | 'success'; children: React.ReactNode }) {
+export function Alert({ tone = 'info', children }: { tone?: 'info' | 'error' | 'success' | 'warning'; children: React.ReactNode }) {
   const tones: Record<string, string> = {
     info: 'bg-navy-100 text-navy-900',
     error: 'bg-orange-100 text-danger',
     success: 'bg-teal-100 text-success',
+    warning: 'bg-amber-100 text-amber-900',
   };
   return (
     <div role={tone === 'error' ? 'alert' : 'status'} className={cx('rounded-md px-4 py-3 text-sm', tones[tone])}>

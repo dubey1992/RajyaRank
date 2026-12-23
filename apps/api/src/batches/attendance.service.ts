@@ -311,38 +311,48 @@ export class AttendanceService {
   }
 
   /** Basic report only — percentPresent per student across all non-cancelled
-   *  past sessions for this batch. Deliberately NOT linked to the Intervention
-   *  Radar (that extension is explicitly Phase 2 per the plan). */
+   *  past sessions for this batch. LATE counts as present; a session the
+   *  student was on approved LEAVE for is dropped from that student's own
+   *  denominator entirely (it was never a chance to be absent), so the
+   *  denominator is per-student, not a single batch-wide total. Deliberately
+   *  NOT linked to the Intervention Radar (that extension is explicitly
+   *  Phase 2 per the plan). */
   async report(principal: Principal, batchId: string): Promise<AttendanceReportRow[]> {
     const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
     if (!batch) throw AppError.notFound('Batch not found.');
     this.batches.assertScope(principal, await this.batches.courseScope(batch.courseId), 'attendance.view');
 
     const pastSessions = await this.prisma.batchSession.findMany({ where: { batchId, cancelled: false, endsAt: { lt: new Date() } }, select: { id: true } });
-    const totalSessions = pastSessions.length;
+    const sessionCount = pastSessions.length;
     const sessionIds = pastSessions.map((s) => s.id);
 
     const members = await this.prisma.batchMembership.findMany({
       where: { batchId, status: 'ACTIVE' },
       include: { student: { select: { displayName: true, studentProfile: { select: { fullName: true } } } } },
     });
-    if (!totalSessions) {
+    if (!sessionCount) {
       return members.map((m) => ({ studentId: m.studentId, studentName: m.student.studentProfile?.fullName ?? m.student.displayName ?? '—', presentCount: 0, totalSessions: 0, percentPresent: 0 }));
     }
-    const presentCounts = await this.prisma.attendanceRecord.groupBy({
-      by: ['studentId'],
-      where: { sessionId: { in: sessionIds }, status: 'PRESENT' },
-      _count: true,
+    const records = await this.prisma.attendanceRecord.findMany({
+      where: { sessionId: { in: sessionIds } },
+      select: { studentId: true, status: true },
     });
-    const presentByStudent = new Map(presentCounts.map((p) => [p.studentId, p._count]));
+    const byStudent = new Map<string, { presentOrLate: number; leave: number }>();
+    for (const r of records) {
+      const entry = byStudent.get(r.studentId) ?? { presentOrLate: 0, leave: 0 };
+      if (r.status === 'PRESENT' || r.status === 'LATE') entry.presentOrLate += 1;
+      else if (r.status === 'LEAVE') entry.leave += 1;
+      byStudent.set(r.studentId, entry);
+    }
     return members.map((m) => {
-      const presentCount = presentByStudent.get(m.studentId) ?? 0;
+      const entry = byStudent.get(m.studentId) ?? { presentOrLate: 0, leave: 0 };
+      const totalSessions = sessionCount - entry.leave;
       return {
         studentId: m.studentId,
         studentName: m.student.studentProfile?.fullName ?? m.student.displayName ?? '—',
-        presentCount,
+        presentCount: entry.presentOrLate,
         totalSessions,
-        percentPresent: Math.round((presentCount / totalSessions) * 100),
+        percentPresent: totalSessions > 0 ? Math.round((entry.presentOrLate / totalSessions) * 100) : 0,
       };
     });
   }
@@ -381,15 +391,21 @@ export class AttendanceService {
       derivedStatus: sessionDerivedStatus(s.cancelled, s.endsAt),
     }));
 
+    // LATE counts as present; a session this student was on approved LEAVE
+    // for is dropped from the denominator entirely (see report() above).
     const past = sessions.filter((s) => !s.cancelled && s.endsAt.getTime() < Date.now());
-    const totalSessions = past.length;
-    const presentCount = past.filter((s) => statusBySession.get(s.id) === 'PRESENT').length;
+    const leaveCount = past.filter((s) => statusBySession.get(s.id) === 'LEAVE').length;
+    const totalSessions = past.length - leaveCount;
+    const presentCount = past.filter((s) => {
+      const status = statusBySession.get(s.id);
+      return status === 'PRESENT' || status === 'LATE';
+    }).length;
 
     return {
       batchId,
       presentCount,
       totalSessions,
-      percentPresent: totalSessions ? Math.round((presentCount / totalSessions) * 100) : 0,
+      percentPresent: totalSessions > 0 ? Math.round((presentCount / totalSessions) * 100) : 0,
       days,
     };
   }

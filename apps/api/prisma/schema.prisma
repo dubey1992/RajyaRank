@@ -602,6 +602,7 @@ model LessonVersion {
   language         ContentLanguage? @map("content_language")
   changeSummary    String?          @map("change_summary")
   createdBy        String           @map("created_by")
+  lastEditedBy     String?          @map("last_edited_by")
   submittedAt      DateTime?        @map("submitted_at")
   reviewerId       String?          @map("reviewer_id")
   rejectionReason  String?          @map("rejection_reason")

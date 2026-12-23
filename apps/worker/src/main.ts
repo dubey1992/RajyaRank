@@ -739,9 +739,16 @@ async function computeStudentRisk(studentId: string) {
       select: { id: true },
     });
     if (endedSessions.length >= 3) {
-      const presentCount = await prisma.attendanceRecord.count({ where: { sessionId: { in: endedSessions.map((s) => s.id) }, studentId, status: 'PRESENT' } });
-      attendancePercent = Math.round((presentCount / endedSessions.length) * 100);
-      if (attendancePercent < 50) flags.push('LOW_ATTENDANCE');
+      const endedSessionIds = endedSessions.map((s) => s.id);
+      const [presentOrLateCount, leaveCount] = await Promise.all([
+        prisma.attendanceRecord.count({ where: { sessionId: { in: endedSessionIds }, studentId, status: { in: ['PRESENT', 'LATE'] } } }),
+        prisma.attendanceRecord.count({ where: { sessionId: { in: endedSessionIds }, studentId, status: 'LEAVE' } }),
+      ]);
+      const denominator = endedSessions.length - leaveCount;
+      if (denominator > 0) {
+        attendancePercent = Math.round((presentOrLateCount / denominator) * 100);
+        if (attendancePercent < 50) flags.push('LOW_ATTENDANCE');
+      }
     }
   }
 
