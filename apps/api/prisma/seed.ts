@@ -910,9 +910,9 @@ async function seedBillingPlans() {
   // institute — Pro is unchanged since bigger institutes are less price-
   // sensitive and aren't the day-one adoption blocker.
   const plans = [
-    { code: 'STARTER', nameHi: 'स्टार्टर', nameEn: 'Starter', priceMonthlyMinor: 149900, priceAnnualMinor: 149900 * 10, maxActiveStudents: 250, maxStaffSeats: 5, storageGb: 50, internalFeeBps: 300, externalFeeBps: 1800, sequence: 0 },
-    { code: 'GROWTH', nameHi: 'ग्रोथ', nameEn: 'Growth', priceMonthlyMinor: 699900, priceAnnualMinor: 699900 * 10, maxActiveStudents: 1500, maxStaffSeats: 20, storageGb: 250, internalFeeBps: 150, externalFeeBps: 1500, sequence: 1 },
-    { code: 'PRO', nameHi: 'प्रो', nameEn: 'Pro', priceMonthlyMinor: 1499900, priceAnnualMinor: 1499900 * 10, maxActiveStudents: 5000, maxStaffSeats: 200, storageGb: 1000, internalFeeBps: 50, externalFeeBps: 1200, sequence: 2 },
+    { code: 'STARTER', nameHi: 'स्टार्टर', nameEn: 'Starter', priceMonthlyMinor: 149900, priceAnnualMinor: 149900 * 10, maxActiveStudents: 250, maxStaffSeats: 5, storageGb: 50, internalFeeBps: 300, externalFeeBps: 1800, aiCreditsMonthly: 0, sequence: 0 },
+    { code: 'GROWTH', nameHi: 'ग्रोथ', nameEn: 'Growth', priceMonthlyMinor: 699900, priceAnnualMinor: 699900 * 10, maxActiveStudents: 1500, maxStaffSeats: 20, storageGb: 250, internalFeeBps: 150, externalFeeBps: 1500, aiCreditsMonthly: 5000, sequence: 1 },
+    { code: 'PRO', nameHi: 'प्रो', nameEn: 'Pro', priceMonthlyMinor: 1499900, priceAnnualMinor: 1499900 * 10, maxActiveStudents: 5000, maxStaffSeats: 200, storageGb: 1000, internalFeeBps: 50, externalFeeBps: 1200, aiCreditsMonthly: 15000, sequence: 2 },
     // Synthetic plan backing every institution's auto-started free trial —
     // hidden from the self-serve catalog (active: false) via BillingService's
     // listActivePlans(). Real production row is seeded in the
@@ -1014,6 +1014,49 @@ async function seedStudentPlans(ref: Awaited<ReturnType<typeof seedReference>>) 
   }
 }
 
+/** Self-learning subscription plan catalog (Phase 11) — real launch
+ *  pricing from the approved plan/prototype. Distinct from seedStudentPlans
+ *  above: those are one-time Plus/Pro exam-access Products; these are
+ *  recurring StudentSubscriptionPlan rows that only raise the daily tutor-
+ *  question cap (see AgentQuotaService's call site in AgentService.chat) —
+ *  self-learning content itself stays free/open either way. dailyTutor
+ *  QuestionCap/priceMonthlyMinor are proposed defaults, not yet confirmed
+ *  with the user — adjust here if real numbers differ. */
+async function seedSelfLearningPlans() {
+  const plans = [
+    { code: 'FREE', nameHi: 'निःशुल्क', nameEn: 'Free', priceMonthlyMinor: 0, priceAnnualMinor: 0, dailyTutorQuestionCap: 5, trialDays: null, maxChildren: null, sequence: 0 },
+    { code: 'SUBJECT', nameHi: 'विषय', nameEn: 'Subject', priceMonthlyMinor: 19900, priceAnnualMinor: 149900, dailyTutorQuestionCap: 25, trialDays: null, maxChildren: null, sequence: 1 },
+    { code: 'CLASS', nameHi: 'कक्षा', nameEn: 'Class', priceMonthlyMinor: 34900, priceAnnualMinor: 279900, dailyTutorQuestionCap: 50, trialDays: 7, maxChildren: null, sequence: 2 },
+    { code: 'FAMILY', nameHi: 'परिवार', nameEn: 'Family', priceMonthlyMinor: 54900, priceAnnualMinor: 449900, dailyTutorQuestionCap: 50, trialDays: null, maxChildren: 4, sequence: 3 },
+    { code: 'EARLY_YEARS', nameHi: 'प्रारंभिक वर्ष', nameEn: 'Early Years', priceMonthlyMinor: 9900, priceAnnualMinor: null, dailyTutorQuestionCap: 20, trialDays: null, maxChildren: null, sequence: 4 },
+  ];
+  for (const p of plans) {
+    await prisma.studentSubscriptionPlan.upsert({ where: { code: p.code }, update: p, create: p });
+  }
+}
+
+/** AI-credit top-up pack catalog (Phase 11) — real launch SKUs, platform-
+ *  wide (orgId null, same as the Plus/Pro Products above), bought by any
+ *  institute staff member via the normal one-time Order/Payment flow; the
+ *  purchasing user's own orgId is what gets credited (see payments.service.
+ *  ts's markPaid AI_CREDIT_PACK branch), not anything on the Product.
+ *  Credit quantities are proposed defaults (flagged in the Phase 11 plan),
+ *  not yet confirmed with the user — adjust here if real numbers differ. */
+async function seedAiCreditPacks() {
+  const packs = [
+    { id: 'seed-ai-credit-pack-small', titleHi: 'एआई क्रेडिट — छोटा पैक', titleEn: 'AI Credits — Small Pack', priceMinor: 49900, aiCreditAmount: 1000 },
+    { id: 'seed-ai-credit-pack-medium', titleHi: 'एआई क्रेडिट — मध्यम पैक', titleEn: 'AI Credits — Medium Pack', priceMinor: 249900, aiCreditAmount: 6000 },
+    { id: 'seed-ai-credit-pack-large', titleHi: 'एआई क्रेडिट — बड़ा पैक', titleEn: 'AI Credits — Large Pack', priceMinor: 899900, aiCreditAmount: 25000 },
+  ];
+  for (const p of packs) {
+    await prisma.product.upsert({
+      where: { id: p.id },
+      update: p,
+      create: { ...p, kind: 'AI_CREDIT_PACK', currency: 'INR', accessType: 'PAID', audience: 'PUBLIC', active: true },
+    });
+  }
+}
+
 /** Demo institution subscription (non-production) so the billing admin pages
  *  have something real to show without manual setup. */
 async function seedDemoSubscription() {
@@ -1077,6 +1120,10 @@ async function main() {
   await seedBillingPlans();
   console.log('Seeding student subscription plan catalog…');
   await seedStudentPlans(ref);
+  console.log('Seeding self-learning subscription plan catalog (Free/Subject/Class/Family/Early-years)…');
+  await seedSelfLearningPlans();
+  console.log('Seeding AI-credit top-up pack catalog…');
+  await seedAiCreditPacks();
   if (!isProd) {
     console.log('Seeding demo users (non-production)…');
     await seedDemoUsers(ref);

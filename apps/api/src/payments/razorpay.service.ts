@@ -59,7 +59,12 @@ export class RazorpayService {
    *  redirecting the customer there (e.g. an administrative grant, not a
    *  real self-serve purchase) must not treat the subscription as paid —
    *  creating this object alone moves no money. */
-  async createSubscription(razorpayPlanId: string, totalCount: number): Promise<{ id: string; shortUrl: string | null }> {
+  /** `trialDays` delays the first charge via Razorpay's own `start_at` —
+   *  the customer still authorizes the mandate now, but isn't charged until
+   *  the trial ends (used for the self-learning Class plan's 7-day trial;
+   *  see StudentSubscriptionsService.subscribe). Omit for an immediate
+   *  first charge, same as before this param existed. */
+  async createSubscription(razorpayPlanId: string, totalCount: number, trialDays?: number): Promise<{ id: string; shortUrl: string | null }> {
     if (!this.configured || razorpayPlanId.startsWith('plan_dev_')) {
       this.logger.warn('Razorpay Subscriptions not configured — returning a dev subscription id; the institution will not actually be charged.');
       return { id: `sub_dev_${razorpayPlanId.replace(/^plan_dev_/, '')}`, shortUrl: null };
@@ -68,6 +73,7 @@ export class RazorpayService {
       plan_id: razorpayPlanId,
       customer_notify: 1,
       total_count: totalCount,
+      ...(trialDays ? { start_at: Math.floor(Date.now() / 1000) + trialDays * 86400 } : {}),
     });
     return { id: data.id, shortUrl: data.short_url ?? null };
   }

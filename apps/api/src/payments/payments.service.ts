@@ -10,6 +10,8 @@ import { EntitlementService } from './entitlement.service';
 import { NotificationService } from '../notifications/notification.service';
 import { paymentReceiptEmail, refundApprovedEmail, refundProcessedEmail, refundRejectedEmail, refundRequestReceivedEmail } from '../notifications/email-templates/payments';
 import { BillingService } from '../billing/billing.service';
+import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
+import { AiCreditsService } from '../billing/ai-credits.service';
 import { SettlementsService } from '../settlements/settlements.service';
 import { renderOrderReceiptPdf } from '../common/pdf/pdf.util';
 import { AppError } from '../common/errors/app-error';
@@ -45,6 +47,8 @@ export class PaymentsService {
     private readonly entitlements: EntitlementService,
     private readonly notifications: NotificationService,
     private readonly billing: BillingService,
+    private readonly studentSubscriptions: StudentSubscriptionsService,
+    private readonly aiCredits: AiCreditsService,
     private readonly settlements: SettlementsService,
     private readonly paymentMethods: PaymentMethodsService,
     private readonly metaCapi: MetaConversionsApiService,
@@ -52,9 +56,14 @@ export class PaymentsService {
 
   /** Public, unauthenticated listing — PUBLIC-audience only. Institute prices
    *  must never leak here; a logged-in student's institute price is resolved
-   *  separately via student.service.ts's course-pricing lookup. */
+   *  separately via student.service.ts's course-pricing lookup. AI_CREDIT_
+   *  PACK is excluded even though it's also PUBLIC-audience (for the same
+   *  "no owning institute" reason every platform-wide Plus/Pro Product is) —
+   *  it's an institute staff purchase (AiCreditsController's own admin page
+   *  is where it's actually bought), not something to show a student
+   *  browsing the public course catalogue or pricing page. */
   async listProducts() {
-    const products = await this.prisma.product.findMany({ where: { active: true, audience: 'PUBLIC' }, orderBy: { priceMinor: 'asc' } });
+    const products = await this.prisma.product.findMany({ where: { active: true, audience: 'PUBLIC', kind: { not: 'AI_CREDIT_PACK' } }, orderBy: { priceMinor: 'asc' } });
     return products.map((p) => ({
       id: p.id,
       kind: p.kind,
@@ -260,6 +269,37 @@ export class PaymentsService {
     return { orderId: order.id, providerOrderId, amountMinor, currency: product.currency, razorpayKeyId: this.razorpay.keyId, productTitle: product.titleEn, razorpayCustomerId };
   }
 
+  /** Institute staff buying an AI-credits top-up pack (Phase 11) — a
+   *  deliberately separate, simpler path from createOrder above (which is
+   *  STUDENT-only, see its own first line) rather than relaxing that guard:
+   *  a top-up pack needs none of createOrder's student-purchase machinery
+   *  (coupons, INSTITUTE-audience access codes, the existing-entitlement
+   *  dupe guard, Meta Pixel InitiateCheckout) and AI_CREDIT_PACK products
+   *  are never AUDIENCE PUBLIC-listed to students in the first place (see
+   *  listProducts' own exclusion) — reusing createOrder would mean carrying
+   *  all of that dead weight just to reject most of it for this one kind.
+   *  The resulting Order is confirmed through the EXISTING verify() method
+   *  unchanged (it only checks order.userId === caller, not STUDENT kind),
+   *  and markPaid's own AI_CREDIT_PACK branch credits the right org. */
+  async createTopUpOrder(actor: Principal, productId: string) {
+    if (actor.kind !== 'STAFF' || !actor.orgId) throw AppError.conflict('You are not linked to an institution.');
+    const product = await this.prisma.product.findFirst({ where: { id: productId, kind: 'AI_CREDIT_PACK', active: true } });
+    if (!product) throw AppError.notFound('Top-up pack not found or inactive.');
+
+    const razorpayCustomerId = await this.paymentMethods.ensureCustomer(actor);
+    const order = await this.prisma.order.create({
+      data: { userId: actor.userId, productId: product.id, amountMinor: product.priceMinor, currency: product.currency, status: 'CREATED' },
+    });
+    const providerOrderId = await this.razorpay.createOrder(product.priceMinor, product.currency, order.id);
+    await this.prisma.$transaction([
+      this.prisma.order.update({ where: { id: order.id }, data: { providerOrderId, status: 'PENDING' } }),
+      this.prisma.payment.create({ data: { orderId: order.id, providerOrderId, status: 'CREATED', amountMinor: product.priceMinor, currency: product.currency } }),
+    ]);
+    await this.audit.record({ actorUserId: actor.userId, action: 'ai_credits.top_up_order_created', targetType: 'Order', targetId: order.id, result: 'SUCCESS', after: { productId: product.id, amountMinor: product.priceMinor } });
+
+    return { orderId: order.id, providerOrderId, amountMinor: product.priceMinor, currency: product.currency, razorpayKeyId: this.razorpay.keyId, productTitle: product.titleEn, razorpayCustomerId };
+  }
+
   /** Backend re-verifies the HMAC — the frontend callback alone is never trusted. */
   async verify(principal: Principal, dto: VerifyPayment, fbMeta?: ClientFbMeta) {
     const order = await this.prisma.order.findFirst({
@@ -312,8 +352,13 @@ export class PaymentsService {
         if (order && order.status !== 'PAID') await this.markPaid(order.id, paymentId);
       }
     } else if (event.event.startsWith('subscription.')) {
-      // Institution → platform recurring billing (distinct from student order payments above).
+      // Institution → platform recurring billing (distinct from student order
+      // payments above). Dispatched alongside the direct-to-consumer student
+      // plan handler (Phase 11) — each independently no-ops when the
+      // razorpaySubscriptionId isn't its own, and Razorpay subscription ids
+      // are globally unique, so there's no shared state to race on.
       await this.billing.handleSubscriptionEvent(event.event, event.payload ?? {});
+      await this.studentSubscriptions.handleSubscriptionEvent(event.event, event.payload ?? {});
     } else if (event.event.startsWith('account.')) {
       // Razorpay Route linked-account KYC lifecycle for an institute's payouts.
       await this.settlements.handleAccountEvent(event.event, event.payload ?? {});
@@ -663,7 +708,20 @@ export class PaymentsService {
     if (!result) return;
     const { order, payment } = result;
 
-    await this.entitlements.grantFromOrder(order, order.product, payment);
+    // AI_CREDIT_PACK (Phase 11) credits the purchasing staff member's own
+    // org's AI-credits ledger instead of granting an Entitlement — an
+    // Entitlement row has no meaning for a top-up pack (no course/lesson/
+    // test to attach it to). See AiCreditsService.creditFromTopUp.
+    if (order.product.kind === 'AI_CREDIT_PACK') {
+      const buyerOrg = await this.prisma.user.findUnique({ where: { id: order.userId }, select: { orgId: true } });
+      if (buyerOrg?.orgId && order.product.aiCreditAmount) {
+        await this.aiCredits.creditFromTopUp(buyerOrg.orgId, order.product.aiCreditAmount);
+      } else {
+        this.logger.warn(`AI_CREDIT_PACK order ${order.id} paid but has no resolvable org/credit amount — no credits granted.`);
+      }
+    } else {
+      await this.entitlements.grantFromOrder(order, order.product, payment);
+    }
     await this.notifications.emit({
       userId: order.userId,
       category: 'PAYMENT',

@@ -5,6 +5,7 @@ import { PaymentsController } from './payments.controller';
 import { WebhookController } from './webhook.controller';
 import { AdminPaymentsController } from './admin-payments.controller';
 import { AcademicPaymentsController } from './academic-payments.controller';
+import { AiCreditTopUpController } from './ai-credit-topup.controller';
 import { RazorpayModule } from './razorpay.module';
 import { BillingModule } from '../billing/billing.module';
 import { SettlementsModule } from '../settlements/settlements.module';
@@ -13,7 +14,7 @@ import { MetaConversionsApiModule } from '../integrations/meta-conversions-api.m
 
 @Module({
   imports: [RazorpayModule, BillingModule, SettlementsModule, PaymentMethodsModule, MetaConversionsApiModule],
-  controllers: [PaymentsController, WebhookController, AdminPaymentsController, AcademicPaymentsController],
+  controllers: [PaymentsController, WebhookController, AdminPaymentsController, AcademicPaymentsController, AiCreditTopUpController],
   providers: [EntitlementService, PaymentsService],
   exports: [EntitlementService],
 })

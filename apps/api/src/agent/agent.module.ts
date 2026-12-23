@@ -10,14 +10,18 @@ import { DoubtsModule } from '../doubts/doubts.module';
 import { SupportModule } from '../support/support.module';
 import { QuestionBankModule } from '../question-bank/question-bank.module';
 import { StudentTestsModule } from '../student-tests/student-tests.module';
+import { BillingModule } from '../billing/billing.module';
 
 // Each import below is here solely to re-export the one service
 // ToolRegistryService reuses for a tool — see that file's own header
-// comment for which tool maps to which service.
+// comment for which tool maps to which service. BillingModule is imported
+// for StudentSubscriptionsService (the student tutor's plan-aware daily
+// cap) and AiCreditsService (the institute staff-assistant credit gate) —
+// see both call sites in AgentService.chat.
 // AuthorizationService/PrismaService/AuditService/RedisService are all
 // @Global() modules already — no explicit import needed for those.
 @Module({
-  imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule],
+  imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule],
   controllers: [AgentController],
   providers: [AgentService, AgentQuotaService, ToolRegistryService],
 })

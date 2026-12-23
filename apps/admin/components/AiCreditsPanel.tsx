@@ -1,0 +1,189 @@
+'use client';
+import { useState } from 'react';
+import { Alert, Button, Toast } from '@rajyarank/ui';
+import { apiFetch, type ApiError } from '@/lib/api';
+import type { AiCreditsBalanceView, AiCreditsUsageView, ProductView } from '@rajyarank/contracts';
+
+// Razorpay's checkout.js attaches a global constructor — same declaration
+// and loader as BillingSelfServe.tsx (this is a separate client bundle, so
+// it can't just import that file's copy).
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+  }
+}
+
+function loadRazorpay(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+}
+
+function rupees(minor: number) {
+  return `₹${(minor / 100).toLocaleString('en-IN')}`;
+}
+
+interface TopUpOrderResult {
+  orderId: string;
+  providerOrderId: string | null;
+  amountMinor: number;
+  currency: string;
+  razorpayKeyId: string;
+  productTitle: string;
+  razorpayCustomerId?: string | null;
+}
+
+/** Inst-AI-Credits admin page (Phase 11) — balance, usage-by-action/
+ *  usage-by-batch breakdowns, top-up pack purchase, auto-top-up and "pause
+ *  the AI coach" toggles. Purchase flow mirrors BillingSelfServe.tsx's
+ *  Razorpay Checkout pattern, against the dedicated academic/ai-credits/
+ *  top-up endpoint (see PaymentsService.createTopUpOrder's own doc comment
+ *  on why it's separate from the student /orders flow) — confirmation
+ *  reuses the same kind-agnostic /payments/razorpay/verify the student
+ *  checkout flow already calls. */
+export function AiCreditsPanel({
+  initialBalance,
+  initialUsage,
+  topUpPacks,
+  locale,
+}: {
+  initialBalance: AiCreditsBalanceView;
+  initialUsage: AiCreditsUsageView;
+  topUpPacks: ProductView[];
+  locale: 'hi' | 'en';
+}) {
+  const hi = locale === 'hi';
+  const L = (h: string, e: string) => (hi ? h : e);
+  const [balance, setBalance] = useState(initialBalance);
+  const [usage] = useState(initialUsage);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [toggling, setToggling] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function refreshBalance() {
+    const refreshed = await apiFetch<AiCreditsBalanceView>('/academic/ai-credits');
+    setBalance(refreshed);
+  }
+
+  async function togglePaused() {
+    setToggling(true);
+    setError(null);
+    try {
+      await apiFetch('/academic/ai-credits/pause', { method: 'POST', body: JSON.stringify({ paused: !balance.assistantPaused }) });
+      await refreshBalance();
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setToggling(false);
+    }
+  }
+
+  async function buyPack(pack: ProductView) {
+    setBusyKey(pack.id);
+    setError(null);
+    try {
+      const res = await apiFetch<TopUpOrderResult>('/academic/ai-credits/top-up', { method: 'POST', body: JSON.stringify({ productId: pack.id }) });
+      const ok = await loadRazorpay();
+      if (!ok || !window.Razorpay) {
+        setError(hi ? 'भुगतान विंडो लोड नहीं हो सकी।' : 'Could not load the payment window.');
+        return;
+      }
+      const rzp = new window.Razorpay({
+        key: res.razorpayKeyId,
+        order_id: res.providerOrderId,
+        amount: res.amountMinor,
+        currency: res.currency,
+        name: 'RajyaRank',
+        description: res.productTitle,
+        ...(res.razorpayCustomerId ? { customer_id: res.razorpayCustomerId } : {}),
+        handler: async (resp: { razorpay_payment_id: string; razorpay_signature: string }) => {
+          try {
+            await apiFetch('/payments/razorpay/verify', {
+              method: 'POST',
+              body: JSON.stringify({ orderId: res.orderId, razorpayPaymentId: resp.razorpay_payment_id, razorpaySignature: resp.razorpay_signature }),
+            });
+            await refreshBalance();
+            setToast(L('क्रेडिट जोड़ दिए गए।', 'Credits added.'));
+          } catch (e) {
+            setError((e as ApiError).message);
+          }
+        },
+      });
+      rzp.open();
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  return (
+    <div className="grid gap-4">
+      {error ? <Alert tone="error">{error}</Alert> : null}
+
+      <div className="rounded-lg border border-line bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-muted">{L('उपलब्ध एआई क्रेडिट', 'Available AI credits')}</p>
+            <p className="text-2xl font-black text-navy-900">{balance.balance.toLocaleString('en-IN')}</p>
+          </div>
+          <Button type="button" variant={balance.assistantPaused ? 'primary' : 'secondary'} loading={toggling} onClick={() => void togglePaused()}>
+            {balance.assistantPaused ? L('एआई सहायक फिर से चालू करें', 'Resume AI assistant') : L('एआई सहायक रोकें', 'Pause AI assistant')}
+          </Button>
+        </div>
+        {balance.assistantPaused ? (
+          <p className="mt-2 text-xs text-danger">{L('एआई सहायक अभी आपके स्टाफ़ के लिए रुका हुआ है।', 'The AI assistant is currently paused for your staff.')}</p>
+        ) : balance.balance === 0 ? (
+          <p className="mt-2 text-xs text-danger">{L('क्रेडिट खत्म हो गए हैं — नीचे से टॉप-अप करें।', 'Credits are exhausted — top up below.')}</p>
+        ) : null}
+      </div>
+
+      <div className="rounded-lg border border-line bg-white p-5">
+        <p className="mb-3 text-sm font-bold text-navy-900">{L('टॉप-अप पैक खरीदें', 'Buy a top-up pack')}</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {topUpPacks.map((pack) => (
+            <div key={pack.id} className="rounded-lg border border-line p-4">
+              <p className="text-sm font-bold text-navy-900">{hi ? pack.titleHi : pack.titleEn}</p>
+              <p className="mt-1 text-lg font-black text-navy-900">{rupees(pack.priceMinor)}</p>
+              <Button type="button" className="mt-3 w-full" loading={busyKey === pack.id} onClick={() => void buyPack(pack)}>
+                {L('खरीदें', 'Buy')}
+              </Button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-line bg-white p-5">
+        <p className="mb-3 text-sm font-bold text-navy-900">{L('पिछले 30 दिनों का उपयोग', 'Usage — last 30 days')}</p>
+        {usage.byAction.length === 0 ? (
+          <p className="text-xs text-muted">{L('अभी तक कोई उपयोग दर्ज नहीं हुआ।', 'No usage recorded yet.')}</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs font-bold uppercase tracking-wide text-muted">
+                <th className="py-1">{L('कार्य', 'Action')}</th>
+                <th className="py-1 text-right">{L('क्रेडिट', 'Credits')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {usage.byAction.map((row) => (
+                <tr key={row.action} className="border-t border-line">
+                  <td className="py-1">{row.action}</td>
+                  <td className="py-1 text-right font-bold tabular-nums">{row.amount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <Toast message={toast} tone="success" onDismiss={() => setToast(null)} />
+    </div>
+  );
+}

@@ -8,6 +8,8 @@ import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
 import { ToolRegistryService } from './tools/tool-registry.service';
 import { AgentQuotaService } from './agent-quota.service';
+import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
+import { AiCreditsService } from '../billing/ai-credits.service';
 import { redactForModel } from './redaction';
 import { isCrisisMessage, CRISIS_RESPONSE_EN, CRISIS_RESPONSE_HI } from './self-harm.util';
 
@@ -44,6 +46,8 @@ export class AgentService {
     private readonly audit: AuditService,
     private readonly tools: ToolRegistryService,
     private readonly quota: AgentQuotaService,
+    private readonly studentSubscriptions: StudentSubscriptionsService,
+    private readonly aiCredits: AiCreditsService,
   ) {
     // Degrades gracefully when unconfigured — same contract as
     // MetaConversionsApiService/FcmService: no key yet, no crash at boot.
@@ -100,8 +104,35 @@ export class AgentService {
       });
       if (activeAttempt) throw AppError.conflict('The coach is off while a timed test is running.');
 
-      const allowed = await this.quota.consume(principal.userId);
-      if (!allowed) throw AppError.conflict("You've used today's tutor questions. The coach is resting until tomorrow.");
+      // Plan-aware cap (Phase 11) — undefined (no active plan) falls back to
+      // quota.consume's own DEFAULT_DAILY_STUDENT_MESSAGES (today's Free-tier
+      // cap); null (an active plan whose own cap is "unlimited") skips the
+      // quota check entirely rather than being misread as "no plan".
+      const planCap = await this.studentSubscriptions.getActiveDailyTutorCap(principal.userId);
+      if (planCap !== null) {
+        const allowed = planCap === undefined ? await this.quota.consume(principal.userId) : await this.quota.consume(principal.userId, planCap);
+        if (!allowed) throw AppError.conflict("You've used today's tutor questions. The coach is resting until tomorrow.");
+      }
+    }
+
+    // Institute AI-credits gate (Phase 11) — "pause the AI coach" and an
+    // exhausted ledger both stop the turn before the model is ever called,
+    // same pre-paid shape as the student quota above. creditTxId is threaded
+    // through to the tool-call loop below so the transaction can be
+    // annotated with the real action/batchId once known (the create-
+    // pending-then-update-after idiom AgentToolCall itself already uses a
+    // few lines away).
+    let creditTxId: string | null = null;
+    if (kind === 'STAFF_ASSISTANT' && principal.orgId) {
+      const debited = await this.aiCredits.debitOneForTurn(principal.orgId);
+      if (!debited.ok) {
+        throw AppError.conflict(
+          debited.reason === 'paused'
+            ? 'The AI assistant is paused for your institute. Resume it from AI Credits in the admin portal.'
+            : "Your institute's AI credits are used up for now. Top up from AI Credits in the admin portal.",
+        );
+      }
+      creditTxId = debited.transactionId;
     }
 
     const history = await this.prisma.agentChatMessage.findMany({
@@ -127,6 +158,8 @@ export class AgentService {
 
     const toolCallLog: { toolName: string; allowed: boolean; denyReason: string | null }[] = [];
     let finalText = '';
+    let firstToolAction: string | null = null;
+    let firstToolBatchId: string | null = null;
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const response = await this.client.messages.create({
@@ -160,6 +193,25 @@ export class AgentService {
           data: { allowed: outcome.allowed, denyReason: outcome.denyReason ?? null, outputJson: (redacted as object) ?? undefined },
         });
         toolCallLog.push({ toolName: use.name, allowed: outcome.allowed, denyReason: outcome.denyReason ?? null });
+        // Best-effort usage-by-batch attribution for the AI-credits ledger
+        // (Phase 11) — draft_nudge is the one staff tool whose input names a
+        // specific student, so it's the one case a batch is resolvable from;
+        // every other tool leaves the transaction's batchId null. Never lets
+        // a lookup failure affect the actual tool outcome above.
+        if (creditTxId && !firstToolAction) {
+          firstToolAction = use.name;
+          if (use.name === 'draft_nudge' && outcome.allowed) {
+            try {
+              const studentId = (use.input as Record<string, unknown>)?.studentId;
+              if (typeof studentId === 'string') {
+                const membership = await this.prisma.batchMembership.findFirst({ where: { studentId, status: 'ACTIVE' }, select: { batchId: true } });
+                firstToolBatchId = membership?.batchId ?? null;
+              }
+            } catch {
+              // best-effort only — see comment above
+            }
+          }
+        }
 
         toolResultBlocks.push({
           type: 'tool_result',
@@ -171,6 +223,8 @@ export class AgentService {
 
       messages = [...messages, { role: 'user', content: toolResultBlocks }];
     }
+
+    if (creditTxId) await this.aiCredits.annotateTransaction(creditTxId, { action: firstToolAction, batchId: firstToolBatchId });
 
     const reply = finalText || "Sorry, I couldn't put together an answer just now — try asking again in a moment.";
     const saved = await this.prisma.agentChatMessage.create({ data: { chatId: chatRow.id, role: 'ASSISTANT', bodyText: reply } });

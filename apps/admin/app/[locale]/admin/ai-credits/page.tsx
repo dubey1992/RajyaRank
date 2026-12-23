@@ -1,0 +1,51 @@
+import { cookies } from 'next/headers';
+import { resolveLocale } from '@/lib/i18n';
+import { getMeOrRedirect } from '@/lib/auth';
+import { apiFetchServer } from '@/lib/api';
+import { Shell } from '@/components/Shell';
+import { AccessDenied } from '@/components/AccessDenied';
+import { AiCreditsPanel } from '@/components/AiCreditsPanel';
+import type { AiCreditsBalanceView, AiCreditsUsageView, ProductView } from '@rajyarank/contracts';
+
+export const dynamic = 'force-dynamic';
+
+/** Academic Head: Inst-AI-Credits admin page (Phase 11) — same
+ *  skipSubscriptionGate + role-check shape as admin/billing/page.tsx
+ *  (reachable even with a lapsed subscription, since pausing the assistant
+ *  from here is exactly the kind of thing an institute in that state still
+ *  needs to be able to do). */
+export default async function AiCreditsPage({ params }: { params: { locale: string } }) {
+  const locale = resolveLocale(params.locale);
+  const hi = locale === 'hi';
+  const L = (h: string, e: string) => (hi ? h : e);
+  const me = await getMeOrRedirect(locale, { skipSubscriptionGate: true });
+  if (!me.roleKeys.includes('ACADEMIC_HEAD')) {
+    return (
+      <Shell me={me} locale={locale} title={L('एआई क्रेडिट', 'AI Credits')}>
+        <AccessDenied locale={locale} />
+      </Shell>
+    );
+  }
+  const cookieHeader = cookies().toString();
+  const [balance, usage, topUpPacks] = await Promise.all([
+    apiFetchServer<AiCreditsBalanceView>('/academic/ai-credits', cookieHeader),
+    apiFetchServer<AiCreditsUsageView>('/academic/ai-credits/usage', cookieHeader),
+    apiFetchServer<ProductView[]>('/academic/ai-credits/top-up-packs', cookieHeader),
+  ]);
+
+  return (
+    <Shell me={me} locale={locale} title={L('एआई क्रेडिट', 'AI Credits')}>
+      <p className="mb-4 text-sm text-muted">
+        {L(
+          'आपकी टीम के स्टाफ़-साइड एआई सहायक (सुझाव और सवाल ड्राफ़्ट) की खपत यहाँ से ट्रैक करें और नियंत्रित करें।',
+          "Track and control what your team's staff-side AI assistant (nudge and question drafts) is using.",
+        )}
+      </p>
+      {balance && usage && topUpPacks ? (
+        <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} locale={locale} />
+      ) : (
+        <p className="text-sm text-muted">{L('लोड नहीं हो सका।', 'Could not load.')}</p>
+      )}
+    </Shell>
+  );
+}

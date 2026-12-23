@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { resolveLocale } from '@/lib/i18n';
 import { PublicHeader } from '@/components/PublicHeader';
 import { DemoRequestForm } from '@/components/DemoRequestForm';
@@ -49,6 +50,11 @@ export default function RequestDemoPage({ params }: { params: { locale: string }
         <div className="mt-8">
           <DemoRequestForm locale={locale} />
         </div>
+        <p className="mt-6 text-center text-sm text-muted">
+          <Link href={`/${locale}/request-demo/ai-pricing`} className="font-bold text-teal-600 underline">
+            {L('अपनी संस्थान की AI असिस्टेंट लागत का अनुमान लगाएं →', "Estimate your institute's AI-assistant cost →")}
+          </Link>
+        </p>
       </main>
     </>
   );

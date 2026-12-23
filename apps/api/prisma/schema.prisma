@@ -329,13 +329,13 @@ model Batch {
   updatedAt DateTime         @updatedAt @map("updated_at")
   deletedAt DateTime?        @map("deleted_at")
 
-  course           Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  lessons          Lesson[]
-  assigns          StaffAssignment[]
-  liveClasses      LiveClass[]
-  schedules        BatchSchedule[]
-  memberships      BatchMembership[]
-  sessions         BatchSession[]
+  course            Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons           Lesson[]
+  assigns           StaffAssignment[]
+  liveClasses       LiveClass[]
+  schedules         BatchSchedule[]
+  memberships       BatchMembership[]
+  sessions          BatchSession[]
   // Fix-note item 9 — courseId above stays the batch's one "primary" course
   // (unchanged: still what every scope/permission check and stat keys off),
   // this is purely the additive "also covers" set (e.g. a GS batch that also
@@ -803,6 +803,7 @@ model User {
   agentChats              AgentChat[]
   placementAttempts       PlacementAttempt[]
   learningPathTopics      LearningPathTopic[]
+  studentSubscription     StudentSubscription?
 
   orgId     String?       @map("org_id")
   org       Organization? @relation("OrgMembers", fields: [orgId], references: [id])
@@ -1510,6 +1511,11 @@ enum ProductKind {
   SUBSCRIPTION
   LESSON
   TEST
+  // One-time top-up pack for an institute's AI-credits ledger (Phase 11) —
+  // see AiCreditsService.creditFromTopUp. Not org-scoped at the catalog
+  // level (same as SUBSCRIPTION's Plus/Pro); the purchasing staff user's own
+  // orgId decides which org's ledger gets credited on payment confirmation.
+  AI_CREDIT_PACK
 }
 
 /// PUBLIC = anyone; INSTITUTE = only students whose orgId matches the course's
@@ -1607,6 +1613,10 @@ model Product {
   originalPriceMinor Int?            @map("original_price_minor") // paise, MRP for strikethrough display
   currency           String          @default("INR")
   validityDays       Int?            @map("validity_days")
+  // Set only for AI_CREDIT_PACK-kind products — how many AI credits this
+  // one-time pack grants the purchasing staff user's org on payment
+  // confirmation. See AiCreditsService.creditFromTopUp.
+  aiCreditAmount     Int?            @map("ai_credit_amount")
   accessType         AccessType      @default(PAID) @map("access_type")
   audience           ProductAudience @default(PUBLIC)
   active             Boolean         @default(true)
@@ -2069,28 +2079,28 @@ enum DemoRequestReplyStatus {
 // (institution-specific fields below, no category picker). Same public,
 // anonymous, honeypot-guarded submission pattern as ContactMessage.
 model DemoRequest {
-  id              String            @id @default(uuid())
-  institutionName String            @map("institution_name")
-  contactName     String            @map("contact_name")
+  id              String             @id @default(uuid())
+  institutionName String             @map("institution_name")
+  contactName     String             @map("contact_name")
   email           String
   phone           String
   role            String?
   city            String?
-  studentCount    Int?              @map("student_count")
+  studentCount    Int?               @map("student_count")
   message         String?
-  status          DemoRequestStatus @default(NEW)
-  resolvedBy      String?           @map("resolved_by")
-  resolvedAt      DateTime?         @map("resolved_at")
-  lastRepliedAt   DateTime?         @map("last_replied_at")
-  createdAt       DateTime          @default(now()) @map("created_at")
-  updatedAt       DateTime          @updatedAt @map("updated_at")
+  status          DemoRequestStatus  @default(NEW)
+  resolvedBy      String?            @map("resolved_by")
+  resolvedAt      DateTime?          @map("resolved_at")
+  lastRepliedAt   DateTime?          @map("last_replied_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
   // See ContactMessage's identical fields for why these exist and how
   // they're captured — same attribution helper, same first-touch model.
-  utmSource       String?           @map("utm_source")
-  utmMedium       String?           @map("utm_medium")
-  utmCampaign     String?           @map("utm_campaign")
-  referrerHost    String?           @map("referrer_host")
-  landingPath     String?           @map("landing_path")
+  utmSource       String?            @map("utm_source")
+  utmMedium       String?            @map("utm_medium")
+  utmCampaign     String?            @map("utm_campaign")
+  referrerHost    String?            @map("referrer_host")
+  landingPath     String?            @map("landing_path")
   replies         DemoRequestReply[]
 
   @@index([status, createdAt])
@@ -2102,19 +2112,19 @@ model DemoRequest {
 // transport) rather than the no-reply transactional sender, so replies
 // thread naturally in that inbox and the lead can reply back.
 model DemoRequestReply {
-  id                String                  @id @default(uuid())
-  demoRequestId     String                  @map("demo_request_id")
-  demoRequest       DemoRequest             @relation(fields: [demoRequestId], references: [id], onDelete: Cascade)
-  authorUserId      String                  @map("author_user_id")
-  toEmail           String                  @map("to_email")
-  ccEmails          String[]                @map("cc_emails")
+  id                String                 @id @default(uuid())
+  demoRequestId     String                 @map("demo_request_id")
+  demoRequest       DemoRequest            @relation(fields: [demoRequestId], references: [id], onDelete: Cascade)
+  authorUserId      String                 @map("author_user_id")
+  toEmail           String                 @map("to_email")
+  ccEmails          String[]               @map("cc_emails")
   subject           String
-  bodyText          String                  @map("body_text") @db.Text
-  status            DemoRequestReplyStatus  @default(QUEUED)
-  providerMessageId String?                 @map("provider_message_id")
+  bodyText          String                 @map("body_text") @db.Text
+  status            DemoRequestReplyStatus @default(QUEUED)
+  providerMessageId String?                @map("provider_message_id")
   error             String?
-  createdAt         DateTime                @default(now()) @map("created_at")
-  sentAt            DateTime?               @map("sent_at")
+  createdAt         DateTime               @default(now()) @map("created_at")
+  sentAt            DateTime?              @map("sent_at")
 
   @@index([demoRequestId, createdAt])
   @@map("demo_request_replies")
@@ -2887,6 +2897,7 @@ model Organization {
   pyqPapers            PreviousYearPaper[]
   performanceSnapshots StudentPerformanceSnapshot[]
   subjectPerformance   StudentSubjectPerformance[]
+  aiCreditLedger       OrgAiCreditLedger?
 
   @@map("organizations")
 }
@@ -2967,6 +2978,10 @@ model SubscriptionPlan {
   // (100 bps = 1%) — lower on higher plans, matching the prototype.
   internalFeeBps    Int      @map("internal_fee_bps")
   externalFeeBps    Int      @map("external_fee_bps")
+  // AI credits granted to this plan's orgs on the 1st of each month (Phase
+  // 11) — see WorkerService.sweepMonthlyAiCreditGrant. 0 for Starter, which
+  // gets credits only via a top-up pack purchase.
+  aiCreditsMonthly  Int      @default(0) @map("ai_credits_monthly")
   active            Boolean  @default(true)
   sequence          Int      @default(0)
   createdAt         DateTime @default(now()) @map("created_at")
@@ -3032,6 +3047,108 @@ model InstitutionInvoice {
 
   @@index([subscriptionId, status])
   @@map("institution_invoices")
+}
+
+// ── Phase 11: direct-to-consumer student plans + institute AI-credits
+//    ledger. Deliberately NOT modeled through Product/Order/Entitlement —
+//    that model has no recurring-charge concept (see StudentSubscription's
+//    own comment); it mirrors SubscriptionPlan/OrganizationSubscription
+//    above instead, which already has the right shape for a Razorpay
+//    Subscriptions-backed plan. ──
+
+model StudentSubscriptionPlan {
+  id                    String   @id @default(uuid())
+  code                  String   @unique // FREE | SUBJECT | CLASS | FAMILY | EARLY_YEARS
+  nameHi                String   @map("name_hi")
+  nameEn                String   @map("name_en")
+  priceMonthlyMinor     Int      @map("price_monthly_minor")
+  priceAnnualMinor      Int?     @map("price_annual_minor")
+  // Null = unlimited tutor questions/day. See AgentQuotaService.consume's
+  // call site in AgentService.chat.
+  dailyTutorQuestionCap Int?     @map("daily_tutor_question_cap")
+  trialDays             Int?     @map("trial_days") // 7 for the Class plan today
+  maxChildren           Int?     @map("max_children") // set only on the Family plan
+  active                Boolean  @default(true)
+  sequence              Int      @default(0)
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  subscriptions StudentSubscription[]
+
+  @@map("student_subscription_plans")
+}
+
+model StudentSubscription {
+  id     String @id @default(uuid())
+  userId String @unique @map("user_id")
+  planId String @map("plan_id")
+
+  billingCycle           BillingCycle       @map("billing_cycle")
+  // Reuses the institute-subscription status enum as-is — TRIALING/ACTIVE/
+  // PAST_DUE/CANCELED/EXPIRED already fit a direct-to-consumer subscription
+  // with no changes needed.
+  status                 SubscriptionStatus @default(TRIALING)
+  // Null until the first Razorpay subscription charge succeeds (or always
+  // null for the FREE plan, which never goes through Razorpay at all).
+  razorpaySubscriptionId String?            @unique @map("razorpay_subscription_id")
+  currentPeriodStart     DateTime?          @map("current_period_start")
+  currentPeriodEnd       DateTime?          @map("current_period_end")
+  trialEndsAt            DateTime?          @map("trial_ends_at")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  updatedAt              DateTime           @updatedAt @map("updated_at")
+
+  user User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan StudentSubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@map("student_subscriptions")
+}
+
+enum AiCreditTransactionKind {
+  CREDIT
+  DEBIT
+}
+
+// One row per org — current balance plus the auto-top-up/pause toggles
+// shown on the Inst-AI-Credits admin page.
+model OrgAiCreditLedger {
+  id                     String   @id @default(uuid())
+  orgId                  String   @unique @map("org_id")
+  balance                Int      @default(0)
+  autoTopUpEnabled       Boolean  @default(false) @map("auto_top_up_enabled")
+  autoTopUpPackProductId String?  @map("auto_top_up_pack_product_id")
+  // "Pause the AI coach" toggle (prototype's own wording) — when true, every
+  // STAFF_ASSISTANT chat for this org is refused up front, same shape as the
+  // student-side test-time kill switch in AgentService.chat.
+  assistantPaused        Boolean  @default(false) @map("assistant_paused")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  organization Organization          @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  transactions AiCreditTransaction[]
+
+  @@map("org_ai_credit_ledgers")
+}
+
+// Append-only log backing both the balance (so a replay can always recompute
+// it) and the Inst-AI-Credits page's usage-by-action/usage-by-batch
+// breakdowns. Debited one per STAFF_ASSISTANT chat turn (flat — not
+// weighted by which tool the turn called, confirmed with the user).
+model AiCreditTransaction {
+  id        String                  @id @default(uuid())
+  ledgerId  String                  @map("ledger_id")
+  kind      AiCreditTransactionKind
+  amount    Int
+  reason    String // monthly_allotment | staff_assistant_turn | top_up | admin_adjustment
+  action    String? // the primary tool invoked, for a DEBIT — e.g. draft_nudge
+  batchId   String?                 @map("batch_id")
+  createdAt DateTime                @default(now()) @map("created_at")
+
+  ledger OrgAiCreditLedger @relation(fields: [ledgerId], references: [id], onDelete: Cascade)
+
+  @@index([ledgerId, createdAt])
+  @@index([ledgerId, action])
+  @@index([ledgerId, batchId])
+  @@map("ai_credit_transactions")
 }
 
 model AuditLog {

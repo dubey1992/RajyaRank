@@ -1,0 +1,171 @@
+import { Injectable, Logger } from '@nestjs/common';
+import type { Principal } from '@rajyarank/auth';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+
+/**
+ * Institute AI-credits ledger (Phase 11) — the staff-assistant-side
+ * counterpart to the student tutor's AgentQuotaService, but Postgres-backed
+ * (not a Redis counter) since this needs a real, auditable balance and the
+ * Inst-AI-Credits page's usage-by-action/usage-by-batch breakdowns, not
+ * just a rate limit. One AI credit = one STAFF_ASSISTANT chat turn, flat —
+ * confirmed with the user, not weighted by which tool the turn calls.
+ */
+@Injectable()
+export class AiCreditsService {
+  private readonly logger = new Logger('AiCredits');
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  private async getOrCreateLedger(orgId: string) {
+    const existing = await this.prisma.orgAiCreditLedger.findUnique({ where: { orgId } });
+    if (existing) return existing;
+    return this.prisma.orgAiCreditLedger.create({ data: { orgId } });
+  }
+
+  /** The Inst-AI-Credits page's top-up catalog — actual purchase goes
+   *  through PaymentsService.createTopUpOrder (payments/ai-credit-topup.
+   *  controller.ts), which this service deliberately has no dependency on:
+   *  PaymentsModule already imports BillingModule, so the reverse import
+   *  would be circular. */
+  listTopUpPacks() {
+    return this.prisma.product.findMany({ where: { kind: 'AI_CREDIT_PACK', active: true }, orderBy: { priceMinor: 'asc' } });
+  }
+
+  async getBalance(orgId: string) {
+    const ledger = await this.getOrCreateLedger(orgId);
+    return { balance: ledger.balance, autoTopUpEnabled: ledger.autoTopUpEnabled, assistantPaused: ledger.assistantPaused };
+  }
+
+  /** Inst-AI-Credits page's usage-by-action/usage-by-batch breakdowns —
+   *  aggregated from the append-only transaction log, not a separately
+   *  maintained counter, so it can never drift from the balance itself. */
+  async getUsageBreakdown(orgId: string, sinceDays = 30) {
+    const ledger = await this.getOrCreateLedger(orgId);
+    const since = new Date(Date.now() - sinceDays * 86400 * 1000);
+    const debits = await this.prisma.aiCreditTransaction.findMany({
+      where: { ledgerId: ledger.id, kind: 'DEBIT', createdAt: { gte: since } },
+      select: { amount: true, action: true, batchId: true },
+    });
+    const byAction = new Map<string, number>();
+    const byBatch = new Map<string, number>();
+    for (const d of debits) {
+      const actionKey = d.action ?? 'unspecified';
+      byAction.set(actionKey, (byAction.get(actionKey) ?? 0) + d.amount);
+      if (d.batchId) byBatch.set(d.batchId, (byBatch.get(d.batchId) ?? 0) + d.amount);
+    }
+    return {
+      balance: ledger.balance,
+      byAction: [...byAction.entries()].map(([action, amount]) => ({ action, amount })),
+      byBatch: [...byBatch.entries()].map(([batchId, amount]) => ({ batchId, amount })),
+    };
+  }
+
+  /** Called before a STAFF_ASSISTANT turn starts — mirrors
+   *  AgentQuotaService.consume's pre-paid gate (same reason: the hard cap
+   *  must hold under concurrent requests, so the check-and-decrement has to
+   *  be one atomic statement, not a separate read then write). On success,
+   *  returns the new transaction's id so AgentService can annotate it with
+   *  the real action/batchId once the turn's tool call (if any) is known —
+   *  the same create-pending-then-update-after idiom AgentToolCall itself
+   *  already uses a few lines away in AgentService.chat. `paused` is
+   *  reported separately from `exhausted` so the caller can give the staff
+   *  member a distinct, actionable message for each. */
+  async debitOneForTurn(orgId: string): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
+    const ledger = await this.getOrCreateLedger(orgId);
+    if (ledger.assistantPaused) return { ok: false, reason: 'paused' };
+    const updated = await this.prisma.orgAiCreditLedger.updateMany({
+      where: { id: ledger.id, balance: { gte: 1 } },
+      data: { balance: { decrement: 1 } },
+    });
+    if (updated.count === 0) return { ok: false, reason: 'exhausted' };
+    const tx = await this.prisma.aiCreditTransaction.create({
+      data: { ledgerId: ledger.id, kind: 'DEBIT', amount: 1, reason: 'staff_assistant_turn' },
+    });
+    return { ok: true, transactionId: tx.id };
+  }
+
+  async annotateTransaction(transactionId: string, meta: { action: string | null; batchId: string | null }) {
+    if (!meta.action && !meta.batchId) return;
+    await this.prisma.aiCreditTransaction.update({ where: { id: transactionId }, data: meta });
+  }
+
+  async creditFromTopUp(orgId: string, amount: number) {
+    const ledger = await this.getOrCreateLedger(orgId);
+    await this.prisma.$transaction([
+      this.prisma.orgAiCreditLedger.update({ where: { id: ledger.id }, data: { balance: { increment: amount } } }),
+      this.prisma.aiCreditTransaction.create({ data: { ledgerId: ledger.id, kind: 'CREDIT', amount, reason: 'top_up' } }),
+    ]);
+  }
+
+  /** Called once near the start of each UTC calendar month by the worker
+   *  sweep — grants every active-subscription org its plan's
+   *  aiCreditsMonthly. Idempotent per org per calendar month: a monthly
+   *  CREDIT transaction already logged this month means the sweep already
+   *  ran for this org, so re-running the sweep (e.g. after a worker restart)
+   *  can't double-grant. */
+  async grantMonthlyAllotment(orgId: string, amount: number) {
+    if (amount <= 0) return;
+    const ledger = await this.getOrCreateLedger(orgId);
+    const monthStart = new Date();
+    monthStart.setUTCDate(1);
+    monthStart.setUTCHours(0, 0, 0, 0);
+    const already = await this.prisma.aiCreditTransaction.findFirst({
+      where: { ledgerId: ledger.id, reason: 'monthly_allotment', createdAt: { gte: monthStart } },
+    });
+    if (already) return;
+    await this.prisma.$transaction([
+      this.prisma.orgAiCreditLedger.update({ where: { id: ledger.id }, data: { balance: { increment: amount } } }),
+      this.prisma.aiCreditTransaction.create({ data: { ledgerId: ledger.id, kind: 'CREDIT', amount, reason: 'monthly_allotment' } }),
+    ]);
+  }
+
+  async setAutoTopUp(actor: Principal, orgId: string, enabled: boolean, packProductId: string | null) {
+    const ledger = await this.getOrCreateLedger(orgId);
+    const updated = await this.prisma.orgAiCreditLedger.update({
+      where: { id: ledger.id },
+      data: { autoTopUpEnabled: enabled, autoTopUpPackProductId: enabled ? packProductId : null },
+    });
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: 'ai_credits.auto_top_up_set',
+      targetType: 'Organization',
+      targetId: orgId,
+      result: 'SUCCESS',
+      after: { enabled, packProductId },
+    });
+    return updated;
+  }
+
+  async setPaused(actor: Principal, orgId: string, paused: boolean) {
+    const ledger = await this.getOrCreateLedger(orgId);
+    const updated = await this.prisma.orgAiCreditLedger.update({ where: { id: ledger.id }, data: { assistantPaused: paused } });
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: 'ai_credits.assistant_paused_set',
+      targetType: 'Organization',
+      targetId: orgId,
+      result: 'SUCCESS',
+      after: { paused },
+    });
+    return updated;
+  }
+
+  /** Best-effort notice, NOT a real silent charge — called by AgentService
+   *  right after a debit comes back `exhausted` with autoTopUpEnabled on.
+   *  Actually charging a saved card with no customer present at checkout
+   *  needs Razorpay's recurring-charge-on-token flow, which nothing in this
+   *  codebase integrates yet (every existing saved-card use is still
+   *  customer-initiated at Checkout, per razorpay.service.ts) — building that
+   *  unreviewed here would be the highest-risk part of this feature, so this
+   *  intentionally only logs for now. The admin AI-credits page's top-up
+   *  buttons are the real, working purchase path in the meantime. */
+  async triggerAutoTopUpIfNeeded(orgId: string) {
+    const ledger = await this.getOrCreateLedger(orgId);
+    if (!ledger.autoTopUpEnabled || !ledger.autoTopUpPackProductId || ledger.balance > 0) return;
+    this.logger.warn(`Org ${orgId} AI-credit balance exhausted with auto-top-up enabled — no automatic charge was made (not yet implemented); an admin must top up manually from AI Credits.`);
+  }
+}

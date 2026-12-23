@@ -162,7 +162,20 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
       hi: ['मौजूदा योजना कार्ड देखें।', 'चालान टैब से पिछला बिल डाउनलोड करें।'],
       en: ['Check the current-plan card.', 'Download a past bill from the Invoices tab.'],
     },
-    related: ['/admin/earnings', '/admin/billing/plans'],
+    related: ['/admin/earnings', '/admin/billing/plans', '/admin/ai-credits'],
+  },
+  '/admin/ai-credits': {
+    summary: { hi: 'अपने संस्थान का एआई क्रेडिट बैलेंस देखें, टॉप-अप करें और एआई सहायक को रोकें/चालू करें।', en: "View your institution's AI-credit balance, top up, and pause/resume the AI assistant." },
+    whoUses: { hi: 'Academic Head।', en: 'Academic Head.' },
+    whatYouCanDo: {
+      hi: ['एआई क्रेडिट बैलेंस और कार्य-वार उपयोग देखें।', 'टॉप-अप पैक खरीदें।', 'एआई सहायक को रोकें या फिर से चालू करें।'],
+      en: ['See your AI-credit balance and usage by action.', 'Buy a top-up pack.', 'Pause or resume the AI assistant.'],
+    },
+    firstSteps: {
+      hi: ['बैलेंस कार्ड देखें।', 'ज़रूरत पड़ने पर टॉप-अप पैक खरीदें।'],
+      en: ['Check the balance card.', 'Buy a top-up pack if you need one.'],
+    },
+    related: ['/admin/billing'],
   },
   '/admin/referrals': {
     summary: { hi: 'अपना रेफ़रल कोड साझा करें और उससे आए नए छात्रों को ट्रैक करें।', en: 'Share your referral code and track the new students it brings in.' },

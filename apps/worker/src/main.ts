@@ -1140,6 +1140,40 @@ async function sweepParentWeeklySummary() {
   if (sent) console.log(`[worker] parent-weekly-summary sent ${sent} digest(s)`);
 }
 
+/** Phase 11 — grants every active-subscription institute its plan's monthly
+ *  AI-credit allotment on the 1st of each UTC calendar month (Starter's is
+ *  0, so this is a no-op for it; credits there only come from a top-up
+ *  pack). Idempotent per org per calendar month via the same "does this
+ *  month's grant transaction already exist" check AiCreditsService.
+ *  grantMonthlyAllotment uses from the API side — duplicated inline here
+ *  (not imported) since the worker talks to Postgres directly rather than
+ *  through the Nest DI container, same as every other sweep in this file. */
+async function sweepMonthlyAiCreditGrant() {
+  const now = new Date();
+  if (now.getUTCDate() !== 1) return;
+
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const subscriptions = await prisma.organizationSubscription.findMany({
+    where: { status: { in: ['ACTIVE', 'TRIAL'] }, plan: { aiCreditsMonthly: { gt: 0 } } },
+    select: { orgId: true, plan: { select: { aiCreditsMonthly: true } } },
+  });
+
+  let granted = 0;
+  for (const sub of subscriptions) {
+    const ledger = await prisma.orgAiCreditLedger.upsert({ where: { orgId: sub.orgId }, update: {}, create: { orgId: sub.orgId } });
+    const already = await prisma.aiCreditTransaction.findFirst({
+      where: { ledgerId: ledger.id, reason: 'monthly_allotment', createdAt: { gte: monthStart } },
+    });
+    if (already) continue;
+    await prisma.$transaction([
+      prisma.orgAiCreditLedger.update({ where: { id: ledger.id }, data: { balance: { increment: sub.plan.aiCreditsMonthly } } }),
+      prisma.aiCreditTransaction.create({ data: { ledgerId: ledger.id, kind: 'CREDIT', amount: sub.plan.aiCreditsMonthly, reason: 'monthly_allotment' } }),
+    ]);
+    granted++;
+  }
+  if (granted) console.log(`[worker] monthly-ai-credit-grant granted ${granted} institute(s)`);
+}
+
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -1158,6 +1192,7 @@ async function main() {
   const liveClassAttendanceTimer = setInterval(() => void sweepLiveClassAttendance(), 3_600_000);
   const unmarkedAttendanceTimer = setInterval(() => void sweepUnmarkedAttendanceAlert(), 3_600_000);
   const parentSummaryTimer = setInterval(() => void sweepParentWeeklySummary(), 3_600_000);
+  const aiCreditGrantTimer = setInterval(() => void sweepMonthlyAiCreditGrant(), 3_600_000);
   void sweepEntitlementExpiry();
   void sweepSubscriptionExpiry();
   void sweepTrialReminders();
@@ -1169,6 +1204,7 @@ async function main() {
   void sweepLiveClassAttendance();
   void sweepUnmarkedAttendanceAlert();
   void sweepParentWeeklySummary();
+  void sweepMonthlyAiCreditGrant();
   const shutdown = async () => {
     running = false;
     clearInterval(sweepTimer);
@@ -1183,6 +1219,7 @@ async function main() {
     clearInterval(liveClassAttendanceTimer);
     clearInterval(unmarkedAttendanceTimer);
     clearInterval(parentSummaryTimer);
+    clearInterval(aiCreditGrantTimer);
     // Let an in-progress delivery (including its retry backoff) finish rather
     // than losing the job to the deploy. Bounded well inside ECS's 30s grace.
     if (inFlight) {
