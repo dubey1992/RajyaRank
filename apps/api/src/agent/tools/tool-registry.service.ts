@@ -11,8 +11,9 @@ import { DoubtsService } from '../../doubts/doubts.service';
 import { SupportService } from '../../support/support.service';
 import { QuestionBankService } from '../../question-bank/question-bank.service';
 import { StudentTestsService } from '../../student-tests/student-tests.service';
+import { StudentService } from '../../student/student.service';
 import { AppError } from '../../common/errors/app-error';
-import type { CreateQuestion, CreateDoubt, CreateTicket, PersonalQuizQuestionInput } from '@rajyarank/contracts';
+import { qualificationSchema, type CreateQuestion, type CreateDoubt, type CreateTicket, type PersonalQuizQuestionInput, type UpdateGoals } from '@rajyarank/contracts';
 
 export type AgentChatKind = 'STUDENT_TUTOR' | 'STAFF_ASSISTANT';
 
@@ -96,6 +97,7 @@ export class ToolRegistryService {
     private readonly support: SupportService,
     private readonly questionBank: QuestionBankService,
     private readonly studentTests: StudentTestsService,
+    private readonly studentService: StudentService,
   ) {}
 
   readonly specs: ToolSpec[] = [
@@ -190,6 +192,46 @@ export class ToolRegistryService {
           examQuery: { type: 'string', description: "The exam name/code the student wrote, in their own words, e.g. 'BPSC TRE' or 'बिहार दरोगा'." },
           examId: { type: 'string', description: 'A specific exam id, if already known from an earlier candidate list.' },
           conceptQuery: { type: 'string', description: 'A topic name to narrow the syllabus to, e.g. "Reasoning".' },
+        },
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'get_exam_notices',
+      description:
+        "Get RajyaRank's own checked official notices for an exam — application/exam dates, eligibility rules, and any fee/vacancy details staff wrote into the notice, each with a link to the official PDF and the date RajyaRank last checked it. Call this before stating ANY exam fact (a date, fee, vacancy count, or eligibility rule) — never from memory, even if get_exam_syllabus or search_content mentioned something related. A null field means that fact isn't in the notice — say so plainly and point to sourceUrl, never guess a value. Omit both examQuery and examId to use the student's own target exam.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          examQuery: { type: 'string', description: "The exam name/code the student wrote, in their own words, e.g. 'BPSC TRE' or 'बिहार दरोगा'." },
+          examId: { type: 'string', description: 'A specific exam id, if already known from an earlier candidate list.' },
+        },
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'check_eligibility',
+      description:
+        "Check whether the student you're talking to (never anyone else) is eligible for one specific official notice, using RajyaRank's own rule-based matcher against their own saved profile (age, qualification, reservation category) — this is never guessed or modeled, only matched against the human-entered notice rules. Call get_exam_notices first to find the notice's id. A criterion can come back 'UNKNOWN' when the student's profile is missing that fact — then ask them for it in your reply, and only call save_eligibility_profile_field if they explicitly agree to save it.",
+      inputSchema: {
+        type: 'object',
+        properties: { noticeId: { type: 'string', description: "The official notice's id, from get_exam_notices." } },
+        required: ['noticeId'],
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'save_eligibility_profile_field',
+      description:
+        "Save the student's own qualification and/or reservation category to their profile, to fill a gap check_eligibility reported as unknown. This changes a real profile field — only call it after the student has explicitly said, in their own words in this conversation, that they want it saved. Never call it unprompted. Date of birth (needed for the age check) isn't collected through this tool — if that's the missing fact, tell the student it isn't saved on their account yet.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          qualification: { type: 'string', enum: ['10TH', '12TH', 'GRADUATE', 'POSTGRADUATE', 'TECHNICAL'], description: "The student's highest qualification, matched to the closest of these from what they told you." },
+          category: { type: 'string', description: "The student's self-reported reservation category (e.g. General/OBC/SC/ST/EWS)." },
         },
         additionalProperties: false,
       },
@@ -431,6 +473,86 @@ export class ToolRegistryService {
           }
           const result = await this.studentTests.result(principal, attemptId);
           return { allowed: true, result };
+        }
+        case 'get_exam_notices': {
+          const studentId = this.studentId(principal);
+          const examQuery = typeof input.examQuery === 'string' ? input.examQuery.trim() : '';
+          let examId = typeof input.examId === 'string' && input.examId ? input.examId : undefined;
+
+          // Same exam-resolution flow as get_exam_syllabus (AT-01), kept
+          // intentionally duplicated here rather than extracted — each tool
+          // case in this file is already self-contained, and this logic is
+          // short enough that sharing it isn't worth coupling the two tools.
+          if (!examId && examQuery) {
+            const candidates = await this.resolveExamCandidates(examQuery);
+            if (candidates.length === 0) return { allowed: true, result: { examResolved: false, candidates: [] } };
+            if (candidates.length > 1) {
+              return {
+                allowed: true,
+                result: { examResolved: false, candidates: candidates.slice(0, 5).map((c) => ({ id: c.id, nameEn: c.nameEn, nameHi: c.nameHi, state: c.state ? (c.state.nameEn || c.state.nameHi) : null })) },
+              };
+            }
+            examId = candidates[0]!.id;
+          }
+          if (!examId) {
+            const profile = await this.prisma.studentProfile.findUnique({ where: { userId: studentId }, select: { targetExamId: true } });
+            examId = profile?.targetExamId ?? undefined;
+            if (!examId) return { allowed: true, result: { examResolved: false, candidates: [], needsExam: true } };
+          }
+
+          const notices = await this.prisma.officialNotice.findMany({
+            where: { examId, status: 'PUBLISHED' },
+            orderBy: { publishedDate: 'desc' },
+            take: 10,
+          });
+          return {
+            allowed: true,
+            result: {
+              examId,
+              notices: notices.map((n) => ({
+                id: n.id,
+                noticeNumber: n.noticeNumber,
+                titleHi: n.titleHi,
+                titleEn: n.titleEn,
+                // Narrative text — any fee/vacancy figures staff wrote in are
+                // here; null structured fields below mean that fact simply
+                // isn't in the notice, never a value to guess at.
+                bodyHi: n.bodyHi,
+                bodyEn: n.bodyEn,
+                applicationDeadline: n.proposedApplicationDeadline?.toISOString() ?? null,
+                examDate: n.proposedExamDate?.toISOString() ?? null,
+                minAge: n.minAge,
+                maxAge: n.maxAge,
+                eligibleQualifications: n.eligibleQualifications,
+                eligibleCategories: n.eligibleCategories,
+                sourceUrl: n.sourceUrl,
+                // "The date RajyaRank last checked it" — when a checker
+                // actually approved and published this notice, not the
+                // notice's own (self-reported) publishedDate.
+                checkedAt: n.publishedAt?.toISOString() ?? null,
+              })),
+            },
+          };
+        }
+        case 'check_eligibility': {
+          if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };
+          const noticeId = typeof input.noticeId === 'string' ? input.noticeId : '';
+          if (!noticeId) return { allowed: false, denyReason: 'noticeId is required.' };
+          // checkNoticeEligibility derives the student id from principal
+          // itself — there is no parameter to point it at anyone else's
+          // profile, by construction (not just by convention).
+          const result = await this.studentService.checkNoticeEligibility(principal, noticeId);
+          return { allowed: true, result };
+        }
+        case 'save_eligibility_profile_field': {
+          if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };
+          const dto: UpdateGoals = {};
+          const qualificationCheck = qualificationSchema.safeParse(input.qualification);
+          if (qualificationCheck.success) dto.qualification = qualificationCheck.data;
+          if (typeof input.category === 'string' && input.category.trim()) dto.category = input.category.trim().slice(0, 30);
+          if (!dto.qualification && !dto.category) return { allowed: false, denyReason: 'Nothing to save — provide a valid qualification and/or category.' };
+          const goals = await this.studentService.updateGoals(principal, dto);
+          return { allowed: true, result: { saved: true, qualification: goals.qualification, category: goals.category } };
         }
         case 'get_readiness': {
           if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };

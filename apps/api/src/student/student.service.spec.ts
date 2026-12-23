@@ -1,0 +1,83 @@
+import type { Principal } from '@rajyarank/auth';
+import { StudentService } from './student.service';
+
+/**
+ * AT-05 — "an e2e for an eligible and a not-eligible profile" against the
+ * existing rule-based "Am I eligible?" matcher (checkNoticeEligibility,
+ * shipped in Phase 10, reused unchanged by the new check_eligibility tool —
+ * see tool-registry.spec.ts for the tool-layer passthrough tests). This is
+ * the first dedicated test for that matcher itself.
+ */
+
+function studentPrincipal(userId = 'student-1'): Principal {
+  return { userId, kind: 'STUDENT', status: 'ACTIVE', roleKeys: [], permissionCodes: new Set(), assignments: [], assurance: 'AAL1', isSuperAdmin: false } as unknown as Principal;
+}
+
+function buildService(overrides: {
+  notice?: Partial<{ minAge: number | null; maxAge: number | null; eligibleQualifications: string[]; eligibleCategories: string[]; proposedApplicationDeadline: Date | null; status: string }>;
+  profile?: Partial<{ dateOfBirth: Date | null; qualification: string | null; category: string | null }> | null;
+}) {
+  const prisma = {
+    officialNotice: {
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'notice-1',
+        minAge: 21,
+        maxAge: 37,
+        eligibleQualifications: ['GRADUATE'],
+        eligibleCategories: [],
+        proposedApplicationDeadline: new Date('2027-01-01T00:00:00.000Z'),
+        status: 'PUBLISHED',
+        ...overrides.notice,
+      }),
+    },
+    studentProfile: { findUnique: jest.fn().mockResolvedValue(overrides.profile === undefined ? null : overrides.profile) },
+  };
+  const s3 = {};
+  const entitlements = {};
+  const audit = { record: jest.fn() };
+  const authz = {};
+  const notifications = {};
+  const studyPlan = {};
+  const service = new StudentService(prisma as never, s3 as never, entitlements as never, audit as never, authz as never, notifications as never, studyPlan as never);
+  return { service };
+}
+
+describe('StudentService.checkNoticeEligibility — AT-05', () => {
+  it('an eligible profile (age in range, matching qualification, no category restriction): ELIGIBLE overall', async () => {
+    const { service } = buildService({ profile: { dateOfBirth: new Date('2000-06-15T00:00:00.000Z'), qualification: 'GRADUATE', category: null } });
+    const result = await service.checkNoticeEligibility(studentPrincipal(), 'notice-1');
+    expect(result.overall).toBe('ELIGIBLE');
+    expect(result.age.verdict).toBe('MATCH');
+    expect(result.qualification.verdict).toBe('MATCH');
+    expect(result.category.verdict).toBe('NOT_APPLICABLE');
+  });
+
+  it('a not-eligible profile (too young): NOT_ELIGIBLE overall, age MISMATCH named specifically', async () => {
+    const { service } = buildService({ profile: { dateOfBirth: new Date('2015-01-01T00:00:00.000Z'), qualification: 'GRADUATE', category: null } });
+    const result = await service.checkNoticeEligibility(studentPrincipal(), 'notice-1');
+    expect(result.overall).toBe('NOT_ELIGIBLE');
+    expect(result.age.verdict).toBe('MISMATCH');
+  });
+
+  it('a not-eligible profile (wrong qualification): NOT_ELIGIBLE overall, qualification MISMATCH named specifically', async () => {
+    const { service } = buildService({ profile: { dateOfBirth: new Date('2000-06-15T00:00:00.000Z'), qualification: '12TH', category: null } });
+    const result = await service.checkNoticeEligibility(studentPrincipal(), 'notice-1');
+    expect(result.overall).toBe('NOT_ELIGIBLE');
+    expect(result.qualification.verdict).toBe('MISMATCH');
+  });
+
+  it('a profile missing a fact the notice needs (no saved date of birth): UNKNOWN, never guessed as a match', async () => {
+    const { service } = buildService({ profile: { dateOfBirth: null, qualification: 'GRADUATE', category: null } });
+    const result = await service.checkNoticeEligibility(studentPrincipal(), 'notice-1');
+    expect(result.overall).toBe('UNKNOWN');
+    expect(result.age.verdict).toBe('UNKNOWN');
+  });
+
+  it('no profile at all: every applicable criterion is UNKNOWN, not silently skipped', async () => {
+    const { service } = buildService({ profile: null });
+    const result = await service.checkNoticeEligibility(studentPrincipal(), 'notice-1');
+    expect(result.overall).toBe('UNKNOWN');
+    expect(result.age.verdict).toBe('UNKNOWN');
+    expect(result.qualification.verdict).toBe('UNKNOWN');
+  });
+});

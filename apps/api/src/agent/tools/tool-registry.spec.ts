@@ -29,6 +29,9 @@ const STUDENT_TOOLS = [
   'open_ticket',
   'get_order_status',
   'get_exam_syllabus',
+  'get_exam_notices',
+  'check_eligibility',
+  'save_eligibility_profile_field',
 ] as const;
 
 const AUTHZ_GATED_STAFF_TOOLS = ['get_radar_alerts', 'draft_nudge', 'draft_questions'] as const;
@@ -69,6 +72,7 @@ function buildRegistry() {
     concept: { findMany: jest.fn().mockResolvedValue([]) },
     studentConceptMastery: { findMany: jest.fn().mockResolvedValue([]) },
     lessonConcept: { findMany: jest.fn().mockResolvedValue([]) },
+    officialNotice: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const readiness = { readiness: jest.fn() };
   const studyPlan = { today: jest.fn(), regenerate: jest.fn() };
@@ -79,6 +83,7 @@ function buildRegistry() {
   const support = { create: jest.fn() };
   const questionBank = { create: jest.fn() };
   const studentTests = { result: jest.fn() };
+  const studentService = { checkNoticeEligibility: jest.fn(), updateGoals: jest.fn() };
 
   const registry = new ToolRegistryService(
     authz as never,
@@ -92,9 +97,10 @@ function buildRegistry() {
     support as never,
     questionBank as never,
     studentTests as never,
+    studentService as never,
   );
 
-  return { registry, authz, analytics, questionBank, prisma, entitlements, doubts };
+  return { registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService };
 }
 
 describe('ToolRegistryService — every tool is gated (Phase 9 standing test)', () => {
@@ -259,5 +265,141 @@ describe('send_to_teacher — AT-04 respondedBy wording', () => {
     doubts.create.mockResolvedValue({ id: 'doubt-2', orgId: null });
     const result = await registry.execute('send_to_teacher', studentPrincipal(), 'STUDENT_TUTOR', { bodyText: 'help' });
     expect(result.result).toEqual({ doubtId: 'doubt-2', respondedBy: 'rajyarank_expert' });
+  });
+});
+
+describe('get_exam_notices — AT-05', () => {
+  it('a notice field the model could cite (a real deadline date and the official link) comes through verbatim', async () => {
+    const { registry, prisma } = buildRegistry();
+    prisma.officialNotice.findMany.mockResolvedValue([
+      {
+        id: 'notice-1',
+        noticeNumber: 'BPSC/2026/14',
+        titleHi: '',
+        titleEn: 'BPSC TRE Notification',
+        bodyHi: '',
+        bodyEn: 'Applications open with 5000 vacancies.',
+        proposedApplicationDeadline: new Date('2027-01-15T00:00:00.000Z'),
+        proposedExamDate: null,
+        minAge: 21,
+        maxAge: 37,
+        eligibleQualifications: ['GRADUATE'],
+        eligibleCategories: [],
+        sourceUrl: 'https://example.gov.in/notice.pdf',
+        publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+      },
+    ]);
+    const result = await registry.execute('get_exam_notices', studentPrincipal(), 'STUDENT_TUTOR', { examId: 'exam-1' });
+    const notice = (result.result as { notices: Record<string, unknown>[] }).notices[0]!;
+    expect(notice.applicationDeadline).toBe('2027-01-15T00:00:00.000Z');
+    expect(notice.sourceUrl).toBe('https://example.gov.in/notice.pdf');
+    expect(notice.checkedAt).toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it("a fact the notice doesn't mention stays null — never fabricated — so the model can say 'not in the notice'", async () => {
+    const { registry, prisma } = buildRegistry();
+    prisma.officialNotice.findMany.mockResolvedValue([
+      {
+        id: 'notice-2',
+        noticeNumber: 'JSSC/2026/02',
+        titleHi: '',
+        titleEn: 'JSSC CGL Notification',
+        bodyHi: '',
+        bodyEn: 'Notification released.',
+        proposedApplicationDeadline: null,
+        proposedExamDate: null,
+        minAge: null,
+        maxAge: null,
+        eligibleQualifications: [],
+        eligibleCategories: [],
+        sourceUrl: null,
+        publishedAt: null,
+      },
+    ]);
+    const result = await registry.execute('get_exam_notices', studentPrincipal(), 'STUDENT_TUTOR', { examId: 'exam-2' });
+    const notice = (result.result as { notices: Record<string, unknown>[] }).notices[0]!;
+    expect(notice.applicationDeadline).toBeNull();
+    expect(notice.minAge).toBeNull();
+    expect(notice.sourceUrl).toBeNull();
+  });
+
+  it('falls back to the student\'s own target exam when neither examQuery nor examId is given', async () => {
+    const { registry, prisma } = buildRegistry();
+    prisma.studentProfile.findUnique.mockResolvedValue({ targetExamId: 'exam-mine' });
+    prisma.officialNotice.findMany.mockResolvedValue([]);
+    const result = await registry.execute('get_exam_notices', studentPrincipal(), 'STUDENT_TUTOR', {});
+    expect((result.result as { examId: string }).examId).toBe('exam-mine');
+  });
+
+  it('no target exam and nothing given: needsExam, no notices fabricated', async () => {
+    const { registry, prisma } = buildRegistry();
+    prisma.studentProfile.findUnique.mockResolvedValue({ targetExamId: null });
+    const result = await registry.execute('get_exam_notices', studentPrincipal(), 'STUDENT_TUTOR', {});
+    expect(result.result).toEqual({ examResolved: false, candidates: [], needsExam: true });
+  });
+});
+
+describe('check_eligibility — AT-05', () => {
+  it("passes through the matcher's verdict untouched, and never accepts a studentId in its input (can't target anyone else)", async () => {
+    const { registry, studentService } = buildRegistry();
+    const verdict = {
+      overall: 'ELIGIBLE',
+      age: { verdict: 'MATCH', minAge: 21, maxAge: 37, studentAge: 25 },
+      qualification: { verdict: 'MATCH', eligible: ['GRADUATE'], studentQualification: 'GRADUATE' },
+      category: { verdict: 'NOT_APPLICABLE', eligible: [], studentCategory: null },
+    };
+    studentService.checkNoticeEligibility.mockResolvedValue(verdict);
+    const principal = studentPrincipal();
+    const result = await registry.execute('check_eligibility', principal, 'STUDENT_TUTOR', { noticeId: 'notice-1' });
+    expect(result.result).toEqual(verdict);
+    expect(studentService.checkNoticeEligibility).toHaveBeenCalledWith(principal, 'notice-1');
+    const spec = registry.specs.find((s) => s.name === 'check_eligibility')!;
+    expect(JSON.stringify(spec.inputSchema)).not.toContain('studentId');
+  });
+
+  it('a not-eligible verdict (age mismatch) passes through just as plainly', async () => {
+    const { registry, studentService } = buildRegistry();
+    const verdict = {
+      overall: 'NOT_ELIGIBLE',
+      age: { verdict: 'MISMATCH', minAge: 21, maxAge: 37, studentAge: 19 },
+      qualification: { verdict: 'MATCH', eligible: ['GRADUATE'], studentQualification: 'GRADUATE' },
+      category: { verdict: 'NOT_APPLICABLE', eligible: [], studentCategory: null },
+    };
+    studentService.checkNoticeEligibility.mockResolvedValue(verdict);
+    const result = await registry.execute('check_eligibility', studentPrincipal(), 'STUDENT_TUTOR', { noticeId: 'notice-1' });
+    expect((result.result as { overall: string }).overall).toBe('NOT_ELIGIBLE');
+  });
+
+  it('a missing noticeId is denied before the matcher is ever called', async () => {
+    const { registry, studentService } = buildRegistry();
+    const result = await registry.execute('check_eligibility', studentPrincipal(), 'STUDENT_TUTOR', {});
+    expect(result.allowed).toBe(false);
+    expect(studentService.checkNoticeEligibility).not.toHaveBeenCalled();
+  });
+});
+
+describe('save_eligibility_profile_field — AT-05', () => {
+  it('an invalid qualification value is dropped rather than passed through to the profile', async () => {
+    const { registry, studentService } = buildRegistry();
+    studentService.updateGoals.mockResolvedValue({ qualification: null, category: 'OBC' });
+    const principal = studentPrincipal();
+    await registry.execute('save_eligibility_profile_field', principal, 'STUDENT_TUTOR', { qualification: 'not-a-real-value', category: 'OBC' });
+    expect(studentService.updateGoals).toHaveBeenCalledWith(principal, { category: 'OBC' });
+  });
+
+  it('a valid qualification and category both save', async () => {
+    const { registry, studentService } = buildRegistry();
+    studentService.updateGoals.mockResolvedValue({ qualification: 'GRADUATE', category: 'General' });
+    const principal = studentPrincipal();
+    const result = await registry.execute('save_eligibility_profile_field', principal, 'STUDENT_TUTOR', { qualification: 'GRADUATE', category: 'General' });
+    expect(studentService.updateGoals).toHaveBeenCalledWith(principal, { qualification: 'GRADUATE', category: 'General' });
+    expect(result.result).toEqual({ saved: true, qualification: 'GRADUATE', category: 'General' });
+  });
+
+  it('nothing valid to save is denied before touching the profile', async () => {
+    const { registry, studentService } = buildRegistry();
+    const result = await registry.execute('save_eligibility_profile_field', studentPrincipal(), 'STUDENT_TUTOR', {});
+    expect(result.allowed).toBe(false);
+    expect(studentService.updateGoals).not.toHaveBeenCalled();
   });
 });

@@ -17,7 +17,9 @@ import { AuthModule } from '../auth/auth.module';
   controllers: [StudentController, ParentConsentController],
   providers: [StudentService, StudyPlanService, ReadinessService, MistakeDnaService, PersonalQuizzesService, StudentPapersService, ParentConsentService],
   // Reused as-is by the agent's get_readiness/get_study_plan/change_study_plan/
-  // create_practice_quiz tools (apps/api/src/agent).
-  exports: [ReadinessService, StudyPlanService, PersonalQuizzesService],
+  // create_practice_quiz tools (apps/api/src/agent). StudentService itself is
+  // reused by AT-05's get_exam_notices/check_eligibility/
+  // save_eligibility_profile_field tools (checkNoticeEligibility/updateGoals).
+  exports: [ReadinessService, StudyPlanService, PersonalQuizzesService, StudentService],
 })
 export class StudentModule {}
