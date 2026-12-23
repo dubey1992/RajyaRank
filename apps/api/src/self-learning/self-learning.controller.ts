@@ -7,6 +7,7 @@ import {
   type SubmitPlacement,
 } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
+import { Public } from '../common/decorators/public.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { SelfLearningService } from './self-learning.service';
 
@@ -14,6 +15,7 @@ import { SelfLearningService } from './self-learning.service';
 export class SelfLearningController {
   constructor(private readonly selfLearning: SelfLearningService) {}
 
+  @Public()
   @Get('exam-options')
   examOptions() {
     return this.selfLearning.examOptions();

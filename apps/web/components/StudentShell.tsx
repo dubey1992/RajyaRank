@@ -99,6 +99,10 @@ export function StudentShell({
     { href: '/live-classes', label: L('लाइव क्लासेस', 'Live Classes'), icon: 'video' },
     { href: '/my-batch', label: L('मेरा बैच', 'My Batch'), icon: 'users' },
     { href: '/study-plan', label: L('स्टडी प्लान', 'Study Plan'), icon: 'clipboard' },
+    // Same gap as the two below: Phase 10 shipped this whole flow with no
+    // nav entry anywhere, caught by the same live-browser walkthrough — a
+    // logged-in student had no way to ever find it.
+    { href: '/self-learning/start', label: L('सेल्फ़-लर्निंग', 'Self-learning'), icon: 'book' },
     // These two had no nav entry at all until now — only reachable via a
     // link buried on a topic card or the PYQ page, which a live-browser
     // walkthrough of the "how do students discover features" gap flagged
