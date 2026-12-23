@@ -13,6 +13,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { NotificationService } from '../notifications/notification.service';
+import { announcementEmail } from '../notifications/email-templates/engagement';
 import { BatchesService, sessionDerivedStatus } from './batches.service';
 
 /** Trailing window for the student "My batch" heatmap — comfortably covers
@@ -43,6 +45,7 @@ export class AttendanceService {
     private readonly authz: AuthorizationService,
     private readonly audit: AuditService,
     private readonly batches: BatchesService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private async loadSessionForStaff(sessionId: string) {
@@ -277,6 +280,31 @@ export class AttendanceService {
       });
     }
     const after = Object.fromEntries(dto.records.map((r) => [r.studentId, r.status]));
+
+    // Only notify on a transition into ABSENT — re-saving an unchanged roster
+    // (or correcting an already-absent student to a different status) must
+    // not re-fire the alert.
+    const newlyAbsentStudentIds = dto.records.filter((r) => r.status === 'ABSENT' && before[r.studentId] !== 'ABSENT').map((r) => r.studentId);
+    if (newlyAbsentStudentIds.length) {
+      const dateLabel = session.startsAt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      const titleHi = 'उपस्थिति: आप अनुपस्थित दर्ज किए गए';
+      const titleEn = 'Attendance: you were marked absent';
+      const bodyHi = `${session.batch.nameHi} की ${dateLabel} की कक्षा में आपको अनुपस्थित दर्ज किया गया है।`;
+      const bodyEn = `You were marked absent for your ${session.batch.nameEn} class on ${dateLabel}.`;
+      await Promise.all(
+        newlyAbsentStudentIds.map((studentId) =>
+          this.notifications.emit({
+            userId: studentId,
+            category: 'ATTENDANCE_ABSENT',
+            titleHi,
+            titleEn,
+            bodyHi,
+            bodyEn,
+            email: (locale) => announcementEmail(locale, titleHi, titleEn, bodyHi, bodyEn),
+          }),
+        ),
+      );
+    }
 
     await this.audit.record({
       actorUserId: principal.userId,

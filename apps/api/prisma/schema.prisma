@@ -2088,6 +2088,10 @@ enum NotificationCategory {
   // substitute teacher too. Distinct from STAFF_MESSAGE above (that's a
   // staff-to-student nudge; this is staff-to-staff).
   TEACHER_LEAVE_REQUEST
+  // Sent to a student the moment a teacher marks them ABSENT on a
+  // BatchSession (see AttendanceService#mark) — only on the transition into
+  // ABSENT, not on every roster re-save.
+  ATTENDANCE_ABSENT
 }
 
 // User ids are stored as indexed columns (no FK) to keep Phase 7 self-contained.
