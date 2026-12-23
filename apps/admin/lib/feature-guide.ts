@@ -465,6 +465,13 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     whatYouCanDo: { hi: ['कॉन्सेप्ट बनाएँ और उन्हें आपस में जोड़ें।'], en: ['Create concepts and link them to each other.'] },
     firstSteps: { hi: ['मौजूदा कॉन्सेप्ट ग्राफ़ देखें।'], en: ['Browse the existing concept graph.'] },
   },
+  '/admin/self-learning-readiness': {
+    summary: { hi: 'हर स्कूल कक्षा में कितने प्लेसमेंट प्रश्न प्रकाशित हैं और कौन सी कक्षा छात्रों के लिए तैयार है, यह देखें।', en: 'See how many placement questions are published per school class, and which classes are ready for students.' },
+    whoUses: { hi: 'course.manage वाला स्टाफ़।', en: 'Staff holding course.manage.' },
+    whatYouCanDo: { hi: ['हर कक्षा के हर टॉपिक पर प्रकाशित प्रश्नों की संख्या देखें।', 'देखें कि कौन सी कक्षा /self-learning/start पर छात्रों को दिखेगी।'], en: ['See the published question count on every topic of every class.', 'See which class will actually appear to students on /self-learning/start.'] },
+    firstSteps: { hi: ['कम प्रश्नों वाले टॉपिक के लिए प्रश्न बैंक में प्रश्न लिखें और प्रकाशित करें।'], en: ['Author and publish more questions in the question bank for any topic that is short.'] },
+    related: ['/admin/question-bank'],
+  },
   '/admin/content-packs': {
     summary: { hi: 'कई पाठ और टेस्ट एक साथ एक कीमत पर बेचें।', en: 'Sell several lessons and tests together at one price.' },
     whoUses: { hi: 'course.manage वाला स्टाफ़।', en: 'Staff holding course.manage.' },

@@ -24,6 +24,30 @@ export interface SelfLearningExamOption {
   classLevel: number;
   nameHi: string;
   nameEn: string;
+  /** True once every topic in this class has at least 2 published placement
+   *  questions and the class has at least 20 in total (SL-02) — the start
+   *  screen's class picker only lets a student choose a ready class. */
+  ready: boolean;
+}
+
+export interface SelfLearningTopicReadiness {
+  id: string;
+  nameHi: string;
+  nameEn: string;
+  publishedCount: number;
+}
+
+/** Super Admin / Content Admin view of how close each school class is to
+ *  having real placement content (SL-02) — same readiness rule as
+ *  SelfLearningExamOption.ready, broken down per topic. */
+export interface SelfLearningReadinessView {
+  examId: string;
+  classLevel: number;
+  nameHi: string;
+  nameEn: string;
+  totalPublished: number;
+  ready: boolean;
+  topics: SelfLearningTopicReadiness[];
 }
 
 export interface SelfLearningGoalsView {

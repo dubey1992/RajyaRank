@@ -21,6 +21,7 @@ on:
           - bootstrap-super-admin
           - fix-super-admin-placeholder-email
           - remove-default-exams
+          - seed-school-content
 
 permissions:
   id-token: write
@@ -68,6 +69,9 @@ jobs:
               ;;
             remove-default-exams)
               echo 'command=["node","apps/api/scripts/remove-default-exams.js"]' >> "$GITHUB_OUTPUT"
+              ;;
+            seed-school-content)
+              echo 'command=["node","apps/api/scripts/seed-school-content.js"]' >> "$GITHUB_OUTPUT"
               ;;
             *)
               echo "::error::Unknown operation ${{ inputs.operation }}"

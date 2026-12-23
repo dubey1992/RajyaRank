@@ -237,12 +237,25 @@ export default function SelfLearningStartForm() {
 
         {error ? <div className="mb-4"><Alert tone="error">{error}</Alert></div> : null}
 
+        {!examOptions.some((o) => o.ready) ? (
+          <div className="mb-4 rounded-md border border-line bg-surface-soft p-3 text-sm text-muted">
+            {L(
+              'अभी कोई कक्षा पढ़ाई के लिए तैयार नहीं है — टीम जल्द ही जोड़ेगी। तब तक ',
+              'No class is ready to start yet — the team is adding content soon. In the meantime, ',
+            )}
+            <a href={`/${locale}/courses`} className="font-bold text-orange-600 hover:underline">
+              {L('हमारे कोर्स देखें', 'browse our courses')}
+            </a>
+            .
+          </div>
+        ) : null}
+
         <form noValidate onSubmit={(e) => { e.preventDefault(); void submitSetup(); }}>
           <span className="mb-2 block text-sm font-extrabold text-ink">{L('कक्षा', 'Class')}</span>
           <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
             {CLASS_LABELS.map((label) => {
               const classLevel = /^\d+$/.test(label) ? Number(label) : null;
-              const option = classLevel != null ? examOptions.find((o) => o.classLevel === classLevel) : undefined;
+              const option = classLevel != null ? examOptions.find((o) => o.classLevel === classLevel && o.ready) : undefined;
               const selected = Boolean(option) && targetExamId === option?.examId;
               return (
                 <button

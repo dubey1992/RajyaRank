@@ -8,6 +8,7 @@ import type {
   SelfLearningExamOption,
   SelfLearningGoalsView,
   SelfLearningOnboarding,
+  SelfLearningReadinessView,
   SubmitPlacement,
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
@@ -19,6 +20,12 @@ const PLACEMENT_DURATION_MINUTES = 15;
 const MAX_PLACEMENT_QUESTIONS = 20;
 const QUESTIONS_PER_TOPIC = 2;
 const CLASS_LEVELS_BELOW_TARGET = 2;
+
+// SL-02 "ready for students" rule: every topic in the class needs at least
+// this many published placement questions, and the class needs at least
+// this many in total.
+const MIN_PUBLISHED_PER_TOPIC = 2;
+const MIN_PUBLISHED_PER_CLASS = 20;
 
 /**
  * Self-learning (Phase 10): school-track onboarding, the adaptive placement
@@ -70,19 +77,82 @@ export class SelfLearningService {
     }
   }
 
-  async examOptions(): Promise<SelfLearningExamOption[]> {
-    const courses = await this.prisma.course.findMany({
+  /** Published-question count per topic for every school-track course, keyed
+   *  by courseId — the shared lookup behind both examOptions()'s `ready` flag
+   *  and adminReadiness()'s per-topic breakdown (SL-02). */
+  private async topicReadinessByCourse(courseIds: string[]) {
+    const topics = courseIds.length
+      ? await this.prisma.topic.findMany({
+          where: { deletedAt: null, chapter: { subject: { courseId: { in: courseIds } } } },
+          orderBy: { sequence: 'asc' },
+          select: { id: true, nameHi: true, nameEn: true, chapter: { select: { subject: { select: { courseId: true } } } } },
+        })
+      : [];
+    const topicIds = topics.map((t) => t.id);
+    const counts = topicIds.length
+      ? await this.prisma.question.groupBy({
+          by: ['topicId'],
+          where: { topicId: { in: topicIds }, currentVersion: { status: 'PUBLISHED' } },
+          _count: { topicId: true },
+        })
+      : [];
+    const countByTopic = new Map(counts.map((c) => [c.topicId, c._count.topicId]));
+
+    const byCourse = new Map<string, SelfLearningReadinessView['topics']>();
+    for (const t of topics) {
+      const courseId = t.chapter.subject.courseId;
+      const arr = byCourse.get(courseId) ?? [];
+      arr.push({ id: t.id, nameHi: t.nameHi, nameEn: t.nameEn, publishedCount: countByTopic.get(t.id) ?? 0 });
+      byCourse.set(courseId, arr);
+    }
+    return byCourse;
+  }
+
+  private isReady(topics: SelfLearningReadinessView['topics']): boolean {
+    if (!topics.length) return false;
+    const total = topics.reduce((sum, t) => sum + t.publishedCount, 0);
+    return topics.every((t) => t.publishedCount >= MIN_PUBLISHED_PER_TOPIC) && total >= MIN_PUBLISHED_PER_CLASS;
+  }
+
+  private async schoolCourses() {
+    return this.prisma.course.findMany({
       where: { classLevel: { not: null }, status: 'ACTIVE', deletedAt: null },
       distinct: ['examId'],
       orderBy: { classLevel: 'asc' },
-      select: { classLevel: true, exam: { select: { id: true, nameHi: true, nameEn: true } } },
+      select: { id: true, classLevel: true, exam: { select: { id: true, nameHi: true, nameEn: true } } },
     });
+  }
+
+  async examOptions(): Promise<SelfLearningExamOption[]> {
+    const courses = await this.schoolCourses();
+    const topicsByCourse = await this.topicReadinessByCourse(courses.map((c) => c.id));
     return courses.map((c) => ({
       examId: c.exam.id,
       classLevel: c.classLevel!,
       nameHi: c.exam.nameHi,
       nameEn: c.exam.nameEn,
+      ready: this.isReady(topicsByCourse.get(c.id) ?? []),
     }));
+  }
+
+  /** Super Admin / Content Admin view (SL-02): how many published placement
+   *  questions each school-class topic has, and whether the class is ready
+   *  for students to pick on the start screen. */
+  async adminReadiness(): Promise<SelfLearningReadinessView[]> {
+    const courses = await this.schoolCourses();
+    const topicsByCourse = await this.topicReadinessByCourse(courses.map((c) => c.id));
+    return courses.map((c) => {
+      const topics = topicsByCourse.get(c.id) ?? [];
+      return {
+        examId: c.exam.id,
+        classLevel: c.classLevel!,
+        nameHi: c.exam.nameHi,
+        nameEn: c.exam.nameEn,
+        totalPublished: topics.reduce((sum, t) => sum + t.publishedCount, 0),
+        ready: this.isReady(topics),
+        topics,
+      };
+    });
   }
 
   async goals(p: Principal): Promise<SelfLearningGoalsView> {
