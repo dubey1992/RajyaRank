@@ -27,6 +27,14 @@ export class RedisService implements OnModuleDestroy {
     return count <= limit;
   }
 
+  /** AT-03 — reads a fixed-window counter's current value without
+   *  incrementing it, for a status display (e.g. "3 of 50 used today"). 0
+   *  for a key that was never touched this window — same as a fresh allow(). */
+  async peek(key: string): Promise<number> {
+    const raw = await this.client.get(key);
+    return raw ? parseInt(raw, 10) : 0;
+  }
+
   async onModuleDestroy() {
     await this.client.quit();
   }

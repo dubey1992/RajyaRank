@@ -6,8 +6,9 @@ import type { ApiEnv } from '@rajyarank/config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import type { TutorStatusView } from '@rajyarank/contracts';
 import { ToolRegistryService } from './tools/tool-registry.service';
-import { AgentQuotaService } from './agent-quota.service';
+import { AgentQuotaService, DEFAULT_DAILY_STUDENT_MESSAGES } from './agent-quota.service';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AiCreditsService } from '../billing/ai-credits.service';
 import { redactForModel } from './redaction';
@@ -80,6 +81,21 @@ export class AgentService {
 
   isEnabled(): boolean {
     return this.client !== null;
+  }
+
+  /** AT-03 — the student's own personal-cap standing (self-learning plan,
+   *  or a flat Plus/Pro cap, or the Free-tier default), for the session page
+   *  and the account page. Deliberately independent of AT-02's institute
+   *  credits: an institute-paid turn never touches this personal quota key,
+   *  so this is what the student would fall back to if the institute's
+   *  credits ran out today, not "how many turns are left right now". */
+  async getTutorStatus(principal: Principal): Promise<TutorStatusView> {
+    if (principal.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
+    const planCap = await this.studentSubscriptions.getActiveDailyTutorCap(principal.userId);
+    const dailyCap = planCap === undefined ? DEFAULT_DAILY_STUDENT_MESSAGES : planCap;
+    const usedToday = await this.quota.usedToday(principal.userId);
+    const remainingToday = dailyCap === null ? null : Math.max(0, dailyCap - usedToday);
+    return { dailyCap, usedToday, remainingToday };
   }
 
   async chat(principal: Principal, input: { chatId?: string; message: string }) {

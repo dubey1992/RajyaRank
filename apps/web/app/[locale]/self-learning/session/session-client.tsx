@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Alert, Button, Card } from '@rajyarank/ui';
-import type { PlanItemView, StudyPlanDay } from '@rajyarank/contracts';
+import type { PlanItemView, StudyPlanDay, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 
@@ -36,7 +36,12 @@ export default function SelfLearningSessionClient() {
   const [chatLang, setChatLang] = useState<ChatLang>(hi ? 'hi' : 'en');
   const [sending, setSending] = useState(false);
   const [marking, setMarking] = useState(false);
+  const [tutorStatus, setTutorStatus] = useState<TutorStatusView | null>(null);
   const transcriptEnd = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    void apiFetch<TutorStatusView>('/agent/tutor-status').then(setTutorStatus).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     void apiFetch<StudyPlanDay>('/student/study-plan/today')
@@ -85,6 +90,7 @@ export default function SelfLearningSessionClient() {
       });
       setChatId(res.chatId);
       setMessages((m) => (silent ? [...m, { role: 'assistant', text: res.reply }] : [...m, { role: 'user', text: message }, { role: 'assistant', text: res.reply }]));
+      void apiFetch<TutorStatusView>('/agent/tutor-status').then(setTutorStatus).catch(() => undefined);
     } catch (e) {
       setError((e as ApiError).message);
     } finally {
@@ -195,6 +201,14 @@ export default function SelfLearningSessionClient() {
         </div>
         <Link href={`/${locale}/self-learning/path`} className="text-xs font-semibold text-muted underline">{L('रास्ता', 'Path')}</Link>
       </div>
+
+      {tutorStatus ? (
+        <p className="mb-2 text-xs text-muted">
+          {tutorStatus.remainingToday === null
+            ? L('आज के लिए असीमित सवाल', 'Unlimited questions today')
+            : L(`आज ${tutorStatus.remainingToday} / ${tutorStatus.dailyCap} सवाल बचे हैं`, `${tutorStatus.remainingToday} of ${tutorStatus.dailyCap} questions left today`)}
+        </p>
+      ) : null}
 
       <div className="mb-3 flex gap-2">
         {(['hi', 'hinglish', 'en'] as ChatLang[]).map((lg) => (

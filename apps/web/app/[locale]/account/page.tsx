@@ -13,7 +13,7 @@ import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { formatDate } from '@rajyarank/ui';
 import { DeleteAccountSection } from '@/components/DeleteAccountSection';
 import { PaymentMethodsManager } from '@/components/PaymentMethodsManager';
-import type { EntitlementView, ProfileResponse, StudyGoals, SavedPaymentMethodView, MyStudentSubscriptionView } from '@rajyarank/contracts';
+import type { EntitlementView, ProfileResponse, StudyGoals, SavedPaymentMethodView, MyStudentSubscriptionView, TutorStatusView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,13 +28,14 @@ export default async function AccountPage({ params }: { params: { locale: string
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);
 
-  const [entitlements, orders, profile, goals, paymentMethods, selfLearningPlan] = await Promise.all([
+  const [entitlements, orders, profile, goals, paymentMethods, selfLearningPlan, tutorStatus] = await Promise.all([
     apiFetchServer<EntitlementView[]>('/student/entitlements', cookie),
     apiFetchServer<OrderView[]>('/student/orders', cookie),
     apiFetchServer<ProfileResponse>('/auth/me/profile', cookie),
     apiFetchServer<StudyGoals>('/student/profile/goals', cookie),
     apiFetchServer<SavedPaymentMethodView[]>('/payment-methods', cookie),
     apiFetchServer<MyStudentSubscriptionView | null>('/self-learning/plans/mine', cookie),
+    apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie),
   ]);
   // For the small profile-card badge: most recent entitlement regardless of
   // whether it's still live — its own status label ("EXPIRED" etc.) already
@@ -164,6 +165,25 @@ export default async function AccountPage({ params }: { params: { locale: string
                 <p className="text-sm text-muted">{L('अभी कोई सेल्फ-लर्निंग प्लान नहीं।', 'No self-learning plan yet.')}</p>
                 <Link href={`/${locale}/self-learning/plans`} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white">{L('प्लान देखें', 'Browse plans')}</Link>
               </div>
+            )}
+          </section>
+
+          <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
+            <h2 className="mb-1 text-base font-black tracking-tight text-navy-950">{L('एआई ट्यूटर', 'AI tutor')}</h2>
+            {tutorStatus ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted">
+                  {tutorStatus.remainingToday === null
+                    ? L('आज के लिए असीमित सवाल', 'Unlimited questions today')
+                    : L(
+                        `आज ${tutorStatus.remainingToday} / ${tutorStatus.dailyCap} सवाल बचे हैं`,
+                        `${tutorStatus.remainingToday} of ${tutorStatus.dailyCap} questions left today`,
+                      )}
+                </p>
+                <Link href={`/${locale}/pricing`} className="rounded-lg border border-line px-3 py-2 text-xs font-black text-navy-900">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link>
+              </div>
+            ) : (
+              <p className="text-sm text-muted">{L('ट्यूटर की जानकारी लोड नहीं हो सकी।', 'Could not load tutor status.')}</p>
             )}
           </section>
 

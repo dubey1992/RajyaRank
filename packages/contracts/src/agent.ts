@@ -28,3 +28,12 @@ export interface AgentChatResponse {
   messageId: string;
   toolCalls: AgentToolCallView[];
 }
+
+// AT-03 — shown on the session page and the account page so a student knows
+// their current tutor cap and how much of it is left today. null (either
+// field) means unlimited.
+export interface TutorStatusView {
+  dailyCap: number | null;
+  usedToday: number;
+  remainingToday: number | null;
+}

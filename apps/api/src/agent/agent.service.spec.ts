@@ -39,6 +39,7 @@ function buildService(overrides: {
   debitOneForStudentTurn?: { ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' };
   planCap?: number | null | undefined;
   personalQuotaAllowed?: boolean;
+  usedToday?: number;
 }) {
   const env = { ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5' };
   const prisma = {
@@ -53,6 +54,7 @@ function buildService(overrides: {
   const quota = {
     consume: jest.fn().mockResolvedValue(overrides.personalQuotaAllowed ?? true),
     consumeOrgStudentDaily: jest.fn().mockResolvedValue(overrides.consumeOrgStudentDaily ?? true),
+    usedToday: jest.fn().mockResolvedValue(overrides.usedToday ?? 0),
   };
   const studentSubscriptions = { getActiveDailyTutorCap: jest.fn().mockResolvedValue(overrides.planCap === undefined ? undefined : overrides.planCap) };
   const aiCredits = {
@@ -165,5 +167,31 @@ describe('AgentService.chat — AT-02 institute AI-credits gate for STUDENT_TUTO
     const result = await service.chat(studentPrincipal('org-1'), { message: 'hello' });
     expect(result.reply).toBe('ok');
     expect(quota.consume).not.toHaveBeenCalled();
+  });
+});
+
+describe('AgentService.getTutorStatus — AT-03', () => {
+  it('no plan, no Plus/Pro: shows the Free-tier default cap', async () => {
+    const { service } = buildService({ planCap: undefined, usedToday: 2 });
+    const status = await service.getTutorStatus(studentPrincipal(null));
+    expect(status).toEqual({ dailyCap: 5, usedToday: 2, remainingToday: 3 });
+  });
+
+  it('an active Plus/Pro entitlement: shows the flat 50/day cap', async () => {
+    const { service } = buildService({ planCap: 50, usedToday: 6 });
+    const status = await service.getTutorStatus(studentPrincipal(null));
+    expect(status).toEqual({ dailyCap: 50, usedToday: 6, remainingToday: 44 });
+  });
+
+  it('an unlimited self-learning plan: remainingToday is also unlimited (null)', async () => {
+    const { service } = buildService({ planCap: null, usedToday: 12 });
+    const status = await service.getTutorStatus(studentPrincipal(null));
+    expect(status).toEqual({ dailyCap: null, usedToday: 12, remainingToday: null });
+  });
+
+  it("never reports below zero once today's usage exceeds a since-lowered cap", async () => {
+    const { service } = buildService({ planCap: 5, usedToday: 9 });
+    const status = await service.getTutorStatus(studentPrincipal(null));
+    expect(status.remainingToday).toBe(0);
   });
 });
