@@ -7,6 +7,7 @@ import { can } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AttendanceStatusPill } from '@/components/AttendanceStatusPill';
+import { ExportCsvButton } from '@/components/ExportCsvButton';
 import type { BatchSessionView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -73,6 +74,14 @@ export default async function AttendanceRegisterPage({
           <Link href={`?weekStart=${nextWeek}`} className="text-sm font-bold text-navy-900 underline">
             {L('अगला सप्ताह →', 'Next week →')}
           </Link>
+        </div>
+
+        <div className="flex justify-end">
+          <ExportCsvButton
+            path={`/admin/attendance/batches/${params.id}/register/export?weekStart=${toParam(weekStart)}`}
+            filename={`register-${toParam(weekStart)}.csv`}
+            label={L('CSV निर्यात करें', 'Export CSV')}
+          />
         </div>
 
         <div className="overflow-x-auto rounded-lg border border-line bg-white">

@@ -6,6 +6,7 @@ import { can } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AttendanceReportChart } from '@/components/AttendanceReportChart';
+import { ExportCsvButton } from '@/components/ExportCsvButton';
 import type { AttendanceReportRow } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,14 @@ export default async function AttendanceReportPage({ params }: { params: { local
   return (
     <Shell me={me} locale={locale} title={title}>
       <div className="grid gap-4">
+        <div className="flex justify-end">
+          <ExportCsvButton
+            path={`/admin/attendance/batches/${params.id}/report/export`}
+            filename="attendance-report.csv"
+            label={L('CSV निर्यात करें', 'Export CSV')}
+          />
+        </div>
+
         <AttendanceReportChart rows={rows} locale={locale} />
 
         <div className="rounded-lg border border-line bg-white p-4">

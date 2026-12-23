@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import type { Principal } from '@rajyarank/auth';
 import { addClassNoteSchema, markAttendanceSchema, type AddClassNoteInput, type MarkAttendanceInput } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
@@ -49,6 +50,26 @@ export class AdminAttendanceController {
   @RequirePermission('attendance.view')
   report(@CurrentPrincipal() principal: Principal, @Param('id') id: string) {
     return this.attendance.report(principal, id);
+  }
+
+  /** CSV exports (fix-note item 8). @Res bypasses the global envelope
+   *  interceptor so the response body is the raw CSV, not {data: csv}. */
+  @Get('batches/:id/register/export')
+  @RequirePermission('attendance.view')
+  async registerExport(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Query('weekStart') weekStart: string, @Res() res: Response) {
+    const csv = await this.attendance.registerCsv(principal, id, weekStart);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="register-${weekStart}.csv"`);
+    res.send(csv);
+  }
+
+  @Get('batches/:id/report/export')
+  @RequirePermission('attendance.view')
+  async reportExport(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Res() res: Response) {
+    const csv = await this.attendance.reportCsv(principal, id);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="attendance-report.csv"');
+    res.send(csv);
   }
 
   /** Head-facing per-teacher activity summary (fix-note item 7c). */

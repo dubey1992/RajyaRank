@@ -596,6 +596,68 @@ export class AttendanceService {
     });
   }
 
+  /** CSV export of the Attendance Register for one week (fix-note item 8).
+   *  The register page itself is session-level (one row per session), but an
+   *  institute's actual paper register is per-student-per-day — so this
+   *  export builds that grid instead of just re-serializing the page's own
+   *  rows. Cancelled sessions are dropped as columns, same exclusion
+   *  report() uses for its denominator. */
+  async registerCsv(principal: Principal, batchId: string, weekStart: string): Promise<string> {
+    const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
+    if (!batch) throw AppError.notFound('Batch not found.');
+    this.batches.assertScope(principal, await this.batches.courseScope(batch.courseId), 'attendance.view');
+
+    const start = new Date(weekStart);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+
+    const sessions = await this.prisma.batchSession.findMany({
+      where: { batchId, startsAt: { gte: start, lt: end }, cancelled: false },
+      orderBy: { startsAt: 'asc' },
+      select: { id: true, startsAt: true, subject: { select: { nameEn: true } } },
+    });
+    const members = await this.prisma.batchMembership.findMany({
+      where: { batchId, status: 'ACTIVE' },
+      include: { student: { select: { displayName: true, studentProfile: { select: { fullName: true } } } } },
+    });
+    const records = await this.prisma.attendanceRecord.findMany({
+      where: { sessionId: { in: sessions.map((s) => s.id) } },
+      select: { sessionId: true, studentId: true, status: true },
+    });
+    const byKey = new Map<string, AttendanceStatusValue>();
+    for (const r of records) byKey.set(`${r.sessionId}:${r.studentId}`, r.status as AttendanceStatusValue);
+    const statusCode: Record<AttendanceStatusValue, string> = { PRESENT: 'P', ABSENT: 'A', LATE: 'L', LEAVE: 'Lv' };
+
+    const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const header = [
+      'Student',
+      ...sessions.map((s) => `${s.startsAt.toISOString().slice(0, 10)}${s.subject?.nameEn ? ` (${s.subject.nameEn})` : ''}`),
+    ];
+    const lines = members.map((m) => {
+      const name = m.student.studentProfile?.fullName ?? m.student.displayName ?? '—';
+      const cells = sessions.map((s) => {
+        const status = byKey.get(`${s.id}:${m.studentId}`);
+        return status ? statusCode[status] : '—';
+      });
+      return [escape(name), ...cells].join(',');
+    });
+    return [header.map(escape).join(','), ...lines].join('\n');
+  }
+
+  /** CSV export of the attendance Report (fix-note item 8). Note: the
+   *  fix-note calls this a "monthly report," but report() has always been
+   *  all-time, not month-scoped — this export mirrors report()'s actual
+   *  (all-time) data rather than introducing month-filtering, which would be
+   *  a separate, unrequested scope change. */
+  async reportCsv(principal: Principal, batchId: string): Promise<string> {
+    const rows = await this.report(principal, batchId);
+    const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const header = ['Student', 'Present', 'Total Sessions', 'Percent Present'];
+    const lines = rows.map((r) => [escape(r.studentName), r.presentCount, r.totalSessions, r.percentPresent].join(','));
+    return [header.join(','), ...lines].join('\n');
+  }
+
   // ── Student-facing ───────────────────────────────────────────────────
 
   /** "My batch" screen's heatmap — this student's own status per session
