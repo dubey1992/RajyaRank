@@ -32,7 +32,10 @@ export default async function DashboardPage({ params }: { params: { locale: stri
   if (!me) redirect(`/${locale}/login`);
   const data = await apiFetchServer<DashboardResponse>('/student/dashboard', cookie);
   if (!data) notFound();
-  if (!data.onboarded) redirect(`/${locale}/onboarding`);
+  // The goal-picker at self-learning/start is now the universal first stop
+  // for new students — it forwards to /onboarding itself for the
+  // "Government job exams" goal (see start-form.tsx).
+  if (!data.onboarded) redirect(`/${locale}/self-learning/start`);
 
   const weakTopics = (await apiFetchServer<WeakTopic[]>('/student/weak-topics', cookie)) ?? [];
   const readiness = (await apiFetchServer<ReadinessView>('/student/readiness', cookie)) ?? { available: false, reason: 'ONBOARDING_INCOMPLETE' as const };

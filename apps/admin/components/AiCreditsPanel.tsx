@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { Alert, Button, Toast } from '@rajyarank/ui';
-import { apiFetch, type ApiError } from '@/lib/api';
-import type { AiCreditsBalanceView, AiCreditsUsageView, ProductView } from '@rajyarank/contracts';
+import { apiFetch, apiDownload, type ApiError } from '@/lib/api';
+import type { AiCreditsBalanceView, AiCreditsUsageView, ProductView, AiCreditPurchaseView } from '@rajyarank/contracts';
 
 // Razorpay's checkout.js attaches a global constructor — same declaration
 // and loader as BillingSelfServe.tsx (this is a separate client bundle, so
@@ -50,11 +50,13 @@ export function AiCreditsPanel({
   initialBalance,
   initialUsage,
   topUpPacks,
+  purchases,
   locale,
 }: {
   initialBalance: AiCreditsBalanceView;
   initialUsage: AiCreditsUsageView;
   topUpPacks: ProductView[];
+  purchases: AiCreditPurchaseView[];
   locale: 'hi' | 'en';
 }) {
   const hi = locale === 'hi';
@@ -65,6 +67,18 @@ export function AiCreditsPanel({
   const [toggling, setToggling] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  async function downloadInvoice(purchase: AiCreditPurchaseView) {
+    setDownloadingId(purchase.id);
+    try {
+      await apiDownload(`/academic/ai-credits/purchases/${purchase.id}/receipt`, `receipt-${purchase.id.slice(0, 8)}.pdf`);
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setDownloadingId(null);
+    }
+  }
 
   async function refreshBalance() {
     const refreshed = await apiFetch<AiCreditsBalanceView>('/academic/ai-credits');
@@ -157,6 +171,47 @@ export function AiCreditsPanel({
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="rounded-lg border border-line bg-white p-5">
+        <p className="mb-3 text-sm font-bold text-navy-900">{L('टॉप-अप खरीद और चालान', 'Top-up purchases & invoices')}</p>
+        {purchases.length === 0 ? (
+          <p className="text-xs text-muted">{L('अभी तक कोई खरीद नहीं।', 'No purchases yet.')}</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs font-bold uppercase tracking-wide text-muted">
+                <th className="py-1">{L('पैक', 'Pack')}</th>
+                <th className="py-1">{L('राशि', 'Amount')}</th>
+                <th className="py-1">{L('स्थिति', 'Status')}</th>
+                <th className="py-1 text-right">{L('चालान', 'Invoice')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {purchases.map((p) => (
+                <tr key={p.id} className="border-t border-line">
+                  <td className="py-1">{hi ? p.productTitleHi : p.productTitleEn}</td>
+                  <td className="py-1 tabular-nums">{rupees(p.amountMinor)}</td>
+                  <td className="py-1">{p.status}</td>
+                  <td className="py-1 text-right">
+                    {p.status === 'PAID' ? (
+                      <button
+                        type="button"
+                        disabled={downloadingId === p.id}
+                        className="rounded-md border border-line px-2 py-1 text-xs font-bold hover:bg-surface-soft disabled:opacity-50"
+                        onClick={() => void downloadInvoice(p)}
+                      >
+                        {downloadingId === p.id ? L('डाउनलोड हो रहा है…', 'Downloading…') : L('PDF', 'PDF')}
+                      </button>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       <div className="rounded-lg border border-line bg-white p-5">

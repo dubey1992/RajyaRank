@@ -222,6 +222,10 @@ export async function renderOrderReceiptPdf(input: {
   amountMinor: number;
   paidAt: Date;
   providerPaymentId: string | null;
+  // Defaults to the original course-purchase wording — set for other
+  // one-time Order/Payment purchases this same renderer now also serves,
+  // e.g. an institute's AI-credit top-up (PaymentsService.renderReceiptPdf).
+  kindLabel?: string;
 }): Promise<Buffer> {
   const doc = new PDFDocument({ size: 'A4', margin: 50 });
   const LEFT = 50;
@@ -230,7 +234,7 @@ export async function renderOrderReceiptPdf(input: {
   // ── Brand header ──
   doc.font('Helvetica-Bold').fontSize(22).fillColor('#0b2f4f').text('RajyaRank', LEFT, doc.y);
   doc.font('Helvetica').fontSize(10).fillColor('#65798c').text('Government Exam Learning Platform', LEFT, doc.y + 1);
-  doc.fontSize(9).fillColor('#65798c').text('Course purchase receipt  ·  support@rajyarank.com', LEFT);
+  doc.fontSize(9).fillColor('#65798c').text(`${input.kindLabel ?? 'Course purchase receipt'}  ·  support@rajyarank.com`, LEFT);
   doc.moveDown(1.1);
 
   // ── Title + PAID badge ──

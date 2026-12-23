@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
+import type { UpsertAiCreditPack } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { AppError } from '../common/errors/app-error';
 
 /**
  * Institute AI-credits ledger (Phase 11) — the staff-assistant-side
@@ -167,5 +169,51 @@ export class AiCreditsService {
     const ledger = await this.getOrCreateLedger(orgId);
     if (!ledger.autoTopUpEnabled || !ledger.autoTopUpPackProductId || ledger.balance > 0) return;
     this.logger.warn(`Org ${orgId} AI-credit balance exhausted with auto-top-up enabled — no automatic charge was made (not yet implemented); an admin must top up manually from AI Credits.`);
+  }
+
+  // ── Super Admin: top-up pack catalog (Manage Plans → AI Credits tab) ──
+  // Previously only settable via prisma/seed.ts's seedAiCreditPacks(); these
+  // Product rows (kind AI_CREDIT_PACK) are the same ones listTopUpPacks()
+  // above shows an Academic Head, just without the active:true filter.
+
+  adminListPacks() {
+    return this.prisma.product.findMany({ where: { kind: 'AI_CREDIT_PACK' }, orderBy: { priceMinor: 'asc' } });
+  }
+
+  async adminCreatePack(actor: Principal, dto: UpsertAiCreditPack) {
+    const pack = await this.prisma.product.create({ data: { kind: 'AI_CREDIT_PACK', ...dto } });
+    await this.audit.record({ actorUserId: actor.userId, action: 'ai_credits.pack_created', targetType: 'Product', targetId: pack.id, result: 'SUCCESS', after: dto });
+    return pack;
+  }
+
+  async adminUpdatePack(actor: Principal, id: string, dto: Partial<UpsertAiCreditPack>) {
+    const pack = await this.prisma.product.findFirst({ where: { id, kind: 'AI_CREDIT_PACK' } });
+    if (!pack) throw AppError.notFound('Top-up pack not found.');
+    const updated = await this.prisma.product.update({ where: { id }, data: dto });
+    await this.audit.record({ actorUserId: actor.userId, action: 'ai_credits.pack_updated', targetType: 'Product', targetId: id, result: 'SUCCESS', after: dto });
+    return updated;
+  }
+
+  // ── Super Admin: platform-wide transaction ledger (same screen) ──
+  // Every org's CREDIT/DEBIT history, not just the calling org's own — the
+  // org-scoped equivalent an Academic Head sees is getUsageBreakdown above.
+  async adminListTransactions(orgId?: string) {
+    const transactions = await this.prisma.aiCreditTransaction.findMany({
+      where: orgId ? { ledger: { orgId } } : {},
+      include: { ledger: { select: { orgId: true, organization: { select: { name: true } } } } },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    return transactions.map((t) => ({
+      id: t.id,
+      orgId: t.ledger.orgId,
+      orgName: t.ledger.organization.name,
+      kind: t.kind,
+      amount: t.amount,
+      reason: t.reason,
+      action: t.action,
+      batchId: t.batchId,
+      createdAt: t.createdAt.toISOString(),
+    }));
   }
 }

@@ -36,6 +36,33 @@ export class AcademicPaymentsController {
     res.send(pdf);
   }
 
+  /** The institute's own AI-credit top-up purchase history (Phase 11) —
+   *  distinct from `orders` above, which is "orders for courses THIS
+   *  institute sold" (product.orgId), not "purchases THIS institute made".
+   *  AI_CREDIT_PACK products are platform-wide (product.orgId is null), so
+   *  they're invisible to that query by design — scoped here by the
+   *  buyer's own orgId instead. */
+  @Get('ai-credits/purchases')
+  @RequirePermission('course.manage', { bypassSubscriptionGate: true, roles: ['ACADEMIC_HEAD'] })
+  aiCreditPurchases(@CurrentPrincipal() p: Principal) {
+    if (!p.orgId) throw AppError.permissionDenied('No institution assigned.');
+    return this.payments.academicListAiCreditPurchases(p.orgId);
+  }
+
+  @Get('ai-credits/purchases/:id/receipt')
+  @RequirePermission('course.manage', { bypassSubscriptionGate: true, roles: ['ACADEMIC_HEAD'] })
+  async aiCreditPurchaseReceipt(@CurrentPrincipal() p: Principal, @Param('id') id: string, @Res() res: Response) {
+    if (!p.orgId) throw AppError.permissionDenied('No institution assigned.');
+    const order = await this.payments.getOrderForReceipt(id);
+    if (order.product.kind !== 'AI_CREDIT_PACK' || order.user.orgId !== p.orgId) {
+      throw AppError.permissionDenied('This order is not part of your institution.');
+    }
+    const pdf = await this.payments.renderReceiptPdf(order);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="receipt-${order.id.slice(0, 8)}.pdf"`);
+    res.send(pdf);
+  }
+
   @Post('refunds')
   @RequirePermission('course.manage', { roles: ['ACADEMIC_HEAD'] })
   requestRefund(

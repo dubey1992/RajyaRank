@@ -436,6 +436,27 @@ export class PaymentsService {
     }));
   }
 
+  /** The institute's own AI-credit top-up purchase history — see the doc
+   *  comment on AcademicPaymentsController.aiCreditPurchases for why this
+   *  is scoped by the buyer's orgId, not product.orgId like the method
+   *  above. */
+  async academicListAiCreditPurchases(orgId: string) {
+    const orders = await this.prisma.order.findMany({
+      where: { user: { orgId }, product: { kind: 'AI_CREDIT_PACK' } },
+      include: { product: { select: { titleHi: true, titleEn: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return orders.map((o) => ({
+      id: o.id,
+      status: o.status,
+      amountMinor: o.amountMinor,
+      productTitleHi: o.product.titleHi,
+      productTitleEn: o.product.titleEn,
+      createdAt: o.createdAt.toISOString(),
+    }));
+  }
+
   /** Shared lookup for receipt PDFs — callers enforce their own scope check
    *  (self, org-owning-the-course, or platform-wide for Super Admin) before
    *  rendering, since this returns full buyer/payment details. */
@@ -444,7 +465,7 @@ export class PaymentsService {
       where: { id: orderId },
       include: {
         product: true,
-        user: { select: { displayName: true, email: true, phone: true } },
+        user: { select: { displayName: true, email: true, phone: true, orgId: true } },
         payments: { where: { status: 'PAID' }, orderBy: { paidAt: 'desc' }, take: 1 },
       },
     });
@@ -465,6 +486,7 @@ export class PaymentsService {
       amountMinor: order.amountMinor,
       paidAt: payment?.paidAt ?? order.updatedAt,
       providerPaymentId: payment?.providerPaymentId ?? null,
+      kindLabel: order.product.kind === 'AI_CREDIT_PACK' ? 'AI-credit top-up receipt' : undefined,
     });
   }
 

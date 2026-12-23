@@ -16,6 +16,7 @@ export function SubscriptionPlansManager({ initial, locale }: { initial: Subscri
   const [toast, setToast] = useState<string | null>(null);
   const [toastTone, setToastTone] = useState<'success' | 'error'>('success');
   const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const [editingCredits, setEditingCredits] = useState<Record<string, string>>({});
 
   const [code, setCode] = useState('');
   const [nameHi, setNameHi] = useState('');
@@ -26,6 +27,7 @@ export function SubscriptionPlansManager({ initial, locale }: { initial: Subscri
   const [storageGb, setStorageGb] = useState('');
   const [internalFeePct, setInternalFeePct] = useState('');
   const [externalFeePct, setExternalFeePct] = useState('');
+  const [aiCreditsMonthly, setAiCreditsMonthly] = useState('');
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -34,6 +36,29 @@ export function SubscriptionPlansManager({ initial, locale }: { initial: Subscri
     try {
       await apiFetch(`/admin/billing/plans/${row.id}`, { method: 'PATCH', body: JSON.stringify({ active: !row.active }) });
       setRows((r) => r.map((x) => (x.id === row.id ? { ...x, active: !x.active } : x)));
+    } catch (e) {
+      setToastTone('error');
+      setToast((e as ApiError).message);
+    } finally {
+      setRowBusy(null);
+    }
+  }
+
+  async function saveAiCreditsMonthly(row: SubscriptionPlanView) {
+    const draft = editingCredits[row.id];
+    if (draft === undefined) return;
+    setRowBusy(row.id);
+    try {
+      const updated = await apiFetch<SubscriptionPlanView>(`/admin/billing/plans/${row.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ aiCreditsMonthly: Number(draft) }),
+      });
+      setRows((r) => r.map((x) => (x.id === row.id ? updated : x)));
+      setEditingCredits((e) => {
+        const next = { ...e };
+        delete next[row.id];
+        return next;
+      });
     } catch (e) {
       setToastTone('error');
       setToast((e as ApiError).message);
@@ -67,11 +92,12 @@ export function SubscriptionPlansManager({ initial, locale }: { initial: Subscri
           storageGb: Number(storageGb) || 10,
           internalFeeBps: Math.round((Number(internalFeePct) || 0) * 100),
           externalFeeBps: Math.round((Number(externalFeePct) || 0) * 100),
+          aiCreditsMonthly: Number(aiCreditsMonthly) || 0,
           sequence: rows.length,
         }),
       });
       setRows((r) => [...r, created]);
-      setCode(''); setNameHi(''); setNameEn(''); setPriceMonthly(''); setMaxStudents(''); setMaxStaff(''); setStorageGb(''); setInternalFeePct(''); setExternalFeePct(''); setErrors({});
+      setCode(''); setNameHi(''); setNameEn(''); setPriceMonthly(''); setMaxStudents(''); setMaxStaff(''); setStorageGb(''); setInternalFeePct(''); setExternalFeePct(''); setAiCreditsMonthly(''); setErrors({});
       setToastTone('success');
       setToast(L('योजना बनाई गई।', 'Plan created.'));
     } catch (e) {
@@ -98,6 +124,7 @@ export function SubscriptionPlansManager({ initial, locale }: { initial: Subscri
                 <th className="px-3 py-2">{L('छात्र सीमा', 'Student cap')}</th>
                 <th className="px-3 py-2">{L('आंतरिक शुल्क', 'Internal fee')}</th>
                 <th className="px-3 py-2">{L('बाहरी शुल्क', 'External fee')}</th>
+                <th className="px-3 py-2">{L('मासिक एआई क्रेडिट', 'Monthly AI credits')}</th>
                 <th className="px-3 py-2">{L('स्थिति', 'Status')}</th>
                 <th className="px-3 py-2 text-right">{L('कार्रवाई', 'Actions')}</th>
               </tr>
@@ -110,11 +137,32 @@ export function SubscriptionPlansManager({ initial, locale }: { initial: Subscri
                   <td className="px-3 py-2">{p.maxActiveStudents.toLocaleString('en-IN')}</td>
                   <td className="px-3 py-2">{(p.internalFeeBps / 100).toFixed(1)}%</td>
                   <td className="px-3 py-2">{(p.externalFeeBps / 100).toFixed(1)}%</td>
+                  <td className="px-3 py-2">
+                    {editingCredits[p.id] !== undefined ? (
+                      <input
+                        className="w-20 rounded border border-line px-2 py-1"
+                        inputMode="numeric"
+                        value={editingCredits[p.id]}
+                        onChange={(e) => setEditingCredits((s) => ({ ...s, [p.id]: e.target.value.replace(/\D/g, '') }))}
+                      />
+                    ) : (
+                      p.aiCreditsMonthly.toLocaleString('en-IN')
+                    )}
+                  </td>
                   <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${p.active ? 'bg-teal-100 text-success' : 'bg-orange-100 text-danger'}`}>{p.active ? L('सक्रिय', 'Active') : L('निष्क्रिय', 'Inactive')}</span></td>
                   <td className="px-3 py-2 text-right">
-                    <button type="button" disabled={rowBusy === p.id} className={mini} onClick={() => void togglePlanActive(p)}>
-                      {p.active ? L('निष्क्रिय करें', 'Deactivate') : L('सक्रिय करें', 'Activate')}
-                    </button>
+                    <div className="flex justify-end gap-2">
+                      {editingCredits[p.id] !== undefined ? (
+                        <button type="button" disabled={rowBusy === p.id} className={mini} onClick={() => void saveAiCreditsMonthly(p)}>{L('सहेजें', 'Save')}</button>
+                      ) : (
+                        <button type="button" disabled={rowBusy === p.id} className={mini} onClick={() => setEditingCredits((s) => ({ ...s, [p.id]: String(p.aiCreditsMonthly) }))}>
+                          {L('एआई क्रेडिट संपादित करें', 'Edit AI credits')}
+                        </button>
+                      )}
+                      <button type="button" disabled={rowBusy === p.id} className={mini} onClick={() => void togglePlanActive(p)}>
+                        {p.active ? L('निष्क्रिय करें', 'Deactivate') : L('सक्रिय करें', 'Activate')}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -135,6 +183,7 @@ export function SubscriptionPlansManager({ initial, locale }: { initial: Subscri
         <Field label={L('स्टोरेज (GB)', 'Storage (GB)')} name="storageGb" inputMode="numeric" value={storageGb} onChange={(e) => setStorageGb(e.target.value.replace(/\D/g, ''))} />
         <Field label={L('आंतरिक शुल्क %', 'Internal fee %')} name="internalFeePct" inputMode="numeric" value={internalFeePct} onChange={(e) => setInternalFeePct(e.target.value.replace(/[^\d.]/g, ''))} />
         <Field label={L('बाहरी शुल्क %', 'External fee %')} name="externalFeePct" inputMode="numeric" value={externalFeePct} onChange={(e) => setExternalFeePct(e.target.value.replace(/[^\d.]/g, ''))} />
+        <Field label={L('मासिक एआई क्रेडिट', 'Monthly AI credits')} name="aiCreditsMonthly" inputMode="numeric" value={aiCreditsMonthly} onChange={(e) => setAiCreditsMonthly(e.target.value.replace(/\D/g, ''))} />
         <div className="sm:col-span-3">
           <Button type="submit" loading={busy} className="w-full">{L('योजना बनाएँ', 'Create plan')}</Button>
         </div>

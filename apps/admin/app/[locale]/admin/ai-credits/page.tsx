@@ -5,7 +5,7 @@ import { apiFetchServer } from '@/lib/api';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AiCreditsPanel } from '@/components/AiCreditsPanel';
-import type { AiCreditsBalanceView, AiCreditsUsageView, ProductView } from '@rajyarank/contracts';
+import type { AiCreditsBalanceView, AiCreditsUsageView, ProductView, AiCreditPurchaseView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,10 +27,11 @@ export default async function AiCreditsPage({ params }: { params: { locale: stri
     );
   }
   const cookieHeader = cookies().toString();
-  const [balance, usage, topUpPacks] = await Promise.all([
+  const [balance, usage, topUpPacks, purchases] = await Promise.all([
     apiFetchServer<AiCreditsBalanceView>('/academic/ai-credits', cookieHeader),
     apiFetchServer<AiCreditsUsageView>('/academic/ai-credits/usage', cookieHeader),
     apiFetchServer<ProductView[]>('/academic/ai-credits/top-up-packs', cookieHeader),
+    apiFetchServer<AiCreditPurchaseView[]>('/academic/ai-credits/purchases', cookieHeader),
   ]);
 
   return (
@@ -42,7 +43,7 @@ export default async function AiCreditsPage({ params }: { params: { locale: stri
         )}
       </p>
       {balance && usage && topUpPacks ? (
-        <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} locale={locale} />
+        <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} purchases={purchases ?? []} locale={locale} />
       ) : (
         <p className="text-sm text-muted">{L('लोड नहीं हो सका।', 'Could not load.')}</p>
       )}

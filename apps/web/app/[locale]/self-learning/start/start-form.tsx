@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { Alert, Button } from '@rajyarank/ui';
 import type {
   PlacementQuestionView,
@@ -10,18 +10,27 @@ import type {
 } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
 
-type Step = 'setup' | 'consent' | 'placement';
+type Step = 'goal' | 'setup' | 'consent' | 'placement';
+type Goal = 'school' | 'exam' | 'parent';
+
+// Matches the product prototype's "App 1: Start" screen exactly. Nur/LKG/UKG
+// never resolve to a real classLevel today (no content), so they always
+// render as the disabled "coming soon" chip below — no special-casing needed.
+const CLASS_LABELS = ['Nur', 'LKG', 'UKG', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 
 const selectCls = 'mb-4 w-full rounded-md border border-line bg-white px-3 py-3 outline-none focus:border-orange-500';
 
 export default function SelfLearningStartForm() {
   const params = useParams<{ locale: string }>();
+  const router = useRouter();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
 
-  const [step, setStep] = useState<Step>('setup');
+  const [step, setStep] = useState<Step>('goal');
+  const [goal, setGoal] = useState<Goal>('school');
   const [examOptions, setExamOptions] = useState<SelfLearningExamOption[]>([]);
   const [targetExamId, setTargetExamId] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -128,29 +137,96 @@ export default function SelfLearningStartForm() {
     }
   }
 
+  if (step === 'goal') {
+    const cards: { id: Goal; titleHi: string; titleEn: string; subHi: string; subEn: string }[] = [
+      { id: 'school', titleHi: 'स्कूल विषय', titleEn: 'School subjects', subHi: 'नर्सरी से कक्षा 12 तक', subEn: 'Nursery to Class 12' },
+      { id: 'exam', titleHi: 'सरकारी नौकरी परीक्षा', titleEn: 'Government job exams', subHi: 'कोर्स, मॉक टेस्ट और नौकरी अलर्ट', subEn: 'Courses, mocks and job alerts' },
+      { id: 'parent', titleHi: 'मैं एक अभिभावक हूँ', titleEn: "I'm a parent", subHi: 'अपने बच्चे के लिए सीखना शुरू करें', subEn: 'Set up learning for my child' },
+    ];
+    return (
+      <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+        <h1 className="mb-1 text-2xl font-black text-navy-950">{L('आप यहाँ किसलिए आए हैं?', "What brings you here?")}</h1>
+        <p className="mb-6 text-sm text-muted">{L('अपना उद्देश्य चुनें ताकि हम सही अनुभव दिखा सकें।', "Pick what fits best so we can set things up right.")}</p>
+
+        <div className="flex flex-col gap-3">
+          {cards.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => {
+                if (c.id === 'exam') {
+                  router.push(`/${locale}/onboarding`);
+                  return;
+                }
+                setGoal(c.id);
+                setStep('setup');
+              }}
+              className={`w-full rounded-lg border-2 px-4 py-4 text-left ${
+                goal === c.id ? 'border-orange-500 bg-orange-50' : 'border-line bg-white'
+              }`}
+            >
+              <span className="block font-extrabold text-navy-950">{L(c.titleHi, c.titleEn)}</span>
+              <span className="block text-sm text-muted">{L(c.subHi, c.subEn)}</span>
+            </button>
+          ))}
+        </div>
+      </main>
+    );
+  }
+
   if (step === 'setup') {
     return (
       <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+        <button type="button" onClick={() => setStep('goal')} className="mb-4 w-fit text-xs font-bold text-muted">
+          {L('← वापस', '← Back')}
+        </button>
         <h1 className="mb-1 text-2xl font-black text-navy-950">{L('आप क्या सीखना चाहते हैं?', 'What do you want to learn?')}</h1>
         <p className="mb-6 text-sm text-muted">{L('अपनी कक्षा चुनें — हम एक छोटा प्लेसमेंट टेस्ट लेंगे ताकि सही जगह से शुरुआत हो सके।', "Pick your class — we'll run a short placement test to find the right starting point.")}</p>
 
         {error ? <div className="mb-4"><Alert tone="error">{error}</Alert></div> : null}
 
         <form noValidate onSubmit={(e) => { e.preventDefault(); void submitSetup(); }}>
-          <label className="block">
-            <span className="mb-1 block text-sm font-extrabold text-ink">{L('कक्षा', 'Class')}</span>
-            <select className={selectCls} value={targetExamId} onChange={(e) => setTargetExamId(e.target.value)} required>
-              <option value="">{L('चुनें', 'Select')}</option>
-              {examOptions.map((o) => (
-                <option key={o.examId} value={o.examId}>
-                  {L(`कक्षा ${o.classLevel}`, `Class ${o.classLevel}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <span className="mb-2 block text-sm font-extrabold text-ink">{L('कक्षा', 'Class')}</span>
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
+            {CLASS_LABELS.map((label) => {
+              const classLevel = /^\d+$/.test(label) ? Number(label) : null;
+              const option = classLevel != null ? examOptions.find((o) => o.classLevel === classLevel) : undefined;
+              const selected = Boolean(option) && targetExamId === option?.examId;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={!option}
+                  onClick={() => option && setTargetExamId(option.examId)}
+                  className={`flex shrink-0 flex-col items-center rounded-md border px-3 py-2 text-sm font-bold ${
+                    selected
+                      ? 'border-orange-500 bg-orange-50 text-orange-700'
+                      : option
+                        ? 'border-line bg-white text-navy-900'
+                        : 'border-line bg-white text-muted opacity-60'
+                  }`}
+                >
+                  {label}
+                  {!option ? <span className="text-[10px] font-semibold uppercase">{L('जल्द', 'soon')}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="mb-2 block text-sm font-extrabold text-ink">{L('विषय और भाषा', 'Subject and language')}</span>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="rounded-md bg-navy-900 px-3 py-2 text-sm font-bold text-white">{L('गणित', 'Maths')}</span>
+            <span className="flex flex-col items-center rounded-md border border-line bg-white px-3 py-2 text-sm font-bold text-muted opacity-60">
+              {L('विज्ञान', 'Science')}
+              <span className="text-[10px] font-semibold uppercase">{L('जल्द', 'soon')}</span>
+            </span>
+            <LanguageSwitch locale={locale} />
+          </div>
 
           <label className="block">
-            <span className="mb-1 block text-sm font-extrabold text-ink">{L('जन्मतिथि', 'Date of birth')}</span>
+            <span className="mb-1 block text-sm font-extrabold text-ink">
+              {goal === 'parent' ? L('बच्चे की जन्मतिथि', "Child's date of birth") : L('जन्मतिथि', 'Date of birth')}
+            </span>
             <input
               type="date"
               className={selectCls}
@@ -160,9 +236,11 @@ export default function SelfLearningStartForm() {
               required
             />
           </label>
-          <p className="-mt-2 mb-4 text-xs text-muted">
-            {L('18 वर्ष से कम? सीखना शुरू होने से पहले माता-पिता फ़ोन OTP से पुष्टि करेंगे।', 'Under 18? A parent confirms by phone OTP before learning starts.')}
-          </p>
+          {goal !== 'parent' ? (
+            <p className="-mt-2 mb-4 text-xs text-muted">
+              {L('18 वर्ष से कम? सीखना शुरू होने से पहले माता-पिता फ़ोन OTP से पुष्टि करेंगे।', 'Under 18? A parent confirms by phone OTP before learning starts.')}
+            </p>
+          ) : null}
 
           <Button type="submit" loading={busy} className="w-full" disabled={!targetExamId || !dateOfBirth}>
             {L('15 मिनट का प्लेसमेंट टेस्ट शुरू करें', 'Start 15-minute placement test')}

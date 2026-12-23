@@ -15,6 +15,9 @@ export interface SubscriptionPlanView {
   storageGb: number;
   internalFeeBps: number;
   externalFeeBps: number;
+  // AI credits granted to this plan's orgs on the 1st of each month — see
+  // WorkerService.sweepMonthlyAiCreditGrant. 0 for Starter.
+  aiCreditsMonthly: number;
   active: boolean;
   sequence: number;
 }
@@ -30,6 +33,7 @@ export const upsertSubscriptionPlanSchema = z.object({
   storageGb: z.number().int().min(1),
   internalFeeBps: z.number().int().min(0).max(10000),
   externalFeeBps: z.number().int().min(0).max(10000),
+  aiCreditsMonthly: z.number().int().min(0).default(0),
   active: z.boolean().default(true),
   sequence: z.number().int().min(0).default(0),
 });
