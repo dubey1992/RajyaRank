@@ -43,6 +43,13 @@ const env = {
   SMS_API_KEY: process.env.SMS_API_KEY ?? '',
   MSG91_TEMPLATE_ID: process.env.MSG91_TEMPLATE_ID ?? '',
   MSG91_SENDER_ID: process.env.MSG91_SENDER_ID ?? '',
+  ADMIN_PUBLIC_URL: process.env.ADMIN_PUBLIC_URL ?? 'http://localhost:3001',
+  // AT-04 — inbox for the "RajyaRank experts" queue's lead, alerted when an
+  // independent student's doubt (orgId: null) goes >24h without a reply.
+  // Same optional pattern as CONTACT_NOTIFY_EMAIL/DEMO_NOTIFY_EMAIL — unset
+  // means the sweep is a no-op, doubts are still just as answerable from the
+  // admin queue, nobody is just silently paged.
+  EXPERT_DOUBTS_LEAD_EMAIL: process.env.EXPERT_DOUBTS_LEAD_EMAIL ?? '',
 };
 const redis = new Redis(env.REDIS_URL);
 const prisma = new PrismaClient();
@@ -854,6 +861,48 @@ async function sweepInstituteRisk() {
   if (newlyHigh) console.log(`[worker] institute-risk: ${newlyHigh} student(s) newly flagged HIGH`);
 }
 
+/** English-only, internal-ops template — same convention as
+ *  contactMessageNotifyEmail/demo-request's own notify email: the reader is
+ *  RajyaRank's own staff, not a bilingual student. */
+function staleDoubtAlertHtml(bodyText: string, createdAt: Date, adminUrl: string): { subject: string; html: string } {
+  const subject = 'RajyaRank — an independent student\u2019s doubt has gone unanswered for 24h';
+  const preview = bodyText.length > 160 ? `${bodyText.slice(0, 160)}\u2026` : bodyText;
+  const body = `A doubt from an independent student (no institute) has had no reply since it was asked on ${createdAt.toUTCString()} — over 24 hours ago now. It's in the RajyaRank-experts queue, not any institute's: <br/><br/><em>\u201C${preview}\u201D</em><br/><br/>Open the <a href="${adminUrl}">doubts queue</a> to answer it.`;
+  const html = `<!doctype html><html lang="en"><body style="margin:0;padding:0;background:#F4F6F8;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6F8;padding:24px 12px;"><tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;">
+<tr><td style="background:#0B2F4F;padding:20px 28px;"><span style="font-size:20px;font-weight:900;color:#ffffff;">Rajya<span style="color:#F97316;">Rank</span></span></td></tr>
+<tr><td style="padding:32px 28px;"><h1 style="margin:0 0 16px;font-size:19px;font-weight:900;color:#0B2F4F;">A doubt is waiting on a reply</h1><p style="margin:0;font-size:14px;line-height:1.6;color:#334155;">${body}</p></td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject, html };
+}
+
+/** AT-04 — alerts the RajyaRank-experts queue's lead when an independent
+ *  student's doubt (orgId: null) has gone >24h with no reply — the doc's
+ *  "no independent student's doubt sits in a queue that only Super Admin
+ *  can see" guarantee needs someone to actually be watching it. Institute
+ *  doubts aren't included: that's the matching institute's own staff
+ *  responsibility already (Intervention Radar-style alerts are an institute
+ *  concern, not this one). One alert per doubt ever (Redis SETNX, same idiom
+ *  as sweepInstituteRisk's dedup), not a repeat every hour it stays open. */
+async function sweepExpertDoubtsSla() {
+  if (!env.EXPERT_DOUBTS_LEAD_EMAIL) return;
+  const cutoff = new Date(Date.now() - 24 * 3_600_000);
+  const stale = await prisma.doubt.findMany({
+    where: { orgId: null, status: { in: ['OPEN', 'ASSIGNED', 'REOPENED'] }, createdAt: { lt: cutoff } },
+    select: { id: true, bodyText: true, createdAt: true },
+  });
+  let alerted = 0;
+  for (const doubt of stale) {
+    const claimed = await redis.set(`rr:doubtsla:${doubt.id}`, '1', 'EX', 30 * 86_400, 'NX');
+    if (!claimed) continue;
+    const { subject, html } = staleDoubtAlertHtml(doubt.bodyText, doubt.createdAt, `${env.ADMIN_PUBLIC_URL}/en/admin/doubts`);
+    await mailer.sendMail({ from: env.EMAIL_FROM, to: env.EXPERT_DOUBTS_LEAD_EMAIL, subject, html });
+    alerted++;
+  }
+  if (alerted) console.log(`[worker] expert-doubts-sla: ${alerted} doubt(s) past 24h, lead alerted`);
+}
+
 /** Ensures BatchSession rows exist 14 days out for every active weekly
  *  BatchSchedule slot. Check-then-create (no unique constraint spans
  *  batchId+scheduleId+startsAt) keeps this idempotent, so no Redis dedup is
@@ -1193,6 +1242,7 @@ async function main() {
   const unmarkedAttendanceTimer = setInterval(() => void sweepUnmarkedAttendanceAlert(), 3_600_000);
   const parentSummaryTimer = setInterval(() => void sweepParentWeeklySummary(), 3_600_000);
   const aiCreditGrantTimer = setInterval(() => void sweepMonthlyAiCreditGrant(), 3_600_000);
+  const expertDoubtsSlaTimer = setInterval(() => void sweepExpertDoubtsSla(), 3_600_000);
   void sweepEntitlementExpiry();
   void sweepSubscriptionExpiry();
   void sweepTrialReminders();
@@ -1205,6 +1255,7 @@ async function main() {
   void sweepUnmarkedAttendanceAlert();
   void sweepParentWeeklySummary();
   void sweepMonthlyAiCreditGrant();
+  void sweepExpertDoubtsSla();
   const shutdown = async () => {
     running = false;
     clearInterval(sweepTimer);
@@ -1220,6 +1271,7 @@ async function main() {
     clearInterval(unmarkedAttendanceTimer);
     clearInterval(parentSummaryTimer);
     clearInterval(aiCreditGrantTimer);
+    clearInterval(expertDoubtsSlaTimer);
     // Let an in-progress delivery (including its retry backoff) finish rather
     // than losing the job to the deploy. Bounded well inside ECS's 30s grace.
     if (inFlight) {

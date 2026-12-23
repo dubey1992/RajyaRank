@@ -86,11 +86,25 @@ export class DoubtsService {
   }
 
   // ── Staff (doubt.respond) ──
+  // AT-04 — three-way scope, not two: Super Admin sees everything; an
+  // institute's own staff (orgId set) sees only their own institute's
+  // doubts (unchanged); a platform staff member who belongs to no
+  // institute (orgId null — e.g. a RajyaRank-staff Teacher/Content
+  // Admin/Support Agent/Reviewer, same doubt.respond permission, no new
+  // role needed) is the "RajyaRank experts" queue and must see ONLY
+  // independent students' doubts (orgId: null) — never bundled with every
+  // institute's doubts, which the old two-way `orgScoped` check let happen
+  // (it only special-cased staff WITH an orgId, leaving a platform staffer
+  // with no filter at all).
+  private scopeWhere(p: Principal): { orgId?: string | null } {
+    if (p.isSuperAdmin) return {};
+    return { orgId: p.orgId ?? null };
+  }
+
   async staffQueue(p: Principal) {
-    const orgScoped = !p.isSuperAdmin && !!p.orgId;
     return this.prisma.doubt
       .findMany({
-        where: { status: { in: ['OPEN', 'ASSIGNED', 'REOPENED'] }, ...(orgScoped ? { orgId: p.orgId } : {}) },
+        where: { status: { in: ['OPEN', 'ASSIGNED', 'REOPENED'] }, ...this.scopeWhere(p) },
         orderBy: { createdAt: 'asc' },
         include: { replies: { orderBy: { createdAt: 'asc' } } },
         take: 100,
@@ -135,8 +149,7 @@ export class DoubtsService {
   }
 
   private async requireDoubt(p: Principal, id: string) {
-    const orgScoped = !p.isSuperAdmin && !!p.orgId;
-    const doubt = await this.prisma.doubt.findFirst({ where: { id, ...(orgScoped ? { orgId: p.orgId } : {}) } });
+    const doubt = await this.prisma.doubt.findFirst({ where: { id, ...this.scopeWhere(p) } });
     if (!doubt) throw AppError.notFound('Doubt not found.');
     return doubt;
   }
@@ -153,6 +166,7 @@ function toView(d: {
   status: string;
   subjectId: string | null;
   lessonId: string | null;
+  orgId: string | null;
   assignedToUserId: string | null;
   createdAt: Date;
   replies: { id: string; authorUserId: string; bodyText: string; createdAt: Date }[];
@@ -163,6 +177,7 @@ function toView(d: {
     status: d.status,
     subjectId: d.subjectId,
     lessonId: d.lessonId,
+    orgId: d.orgId,
     assignedToUserId: d.assignedToUserId,
     createdAt: d.createdAt.toISOString(),
     replies: d.replies.map((r) => ({ id: r.id, authorUserId: r.authorUserId, bodyText: r.bodyText, createdAt: r.createdAt.toISOString() })),

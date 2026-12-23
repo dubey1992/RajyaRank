@@ -94,7 +94,7 @@ function buildRegistry() {
     studentTests as never,
   );
 
-  return { registry, authz, analytics, questionBank, prisma, entitlements };
+  return { registry, authz, analytics, questionBank, prisma, entitlements, doubts };
 }
 
 describe('ToolRegistryService — every tool is gated (Phase 9 standing test)', () => {
@@ -243,5 +243,21 @@ describe('search_content word-level matching', () => {
     const result = await registry.execute('search_content', studentPrincipal(), 'STUDENT_TUTOR', { query: 'Reasoning syllabus' });
     const titles = (result.result as { title: string }[]).map((r) => r.title);
     expect(titles).toEqual(['Reasoning: seating arrangement']);
+  });
+});
+
+describe('send_to_teacher — AT-04 respondedBy wording', () => {
+  it("an institute-routed doubt (orgId set) tells the model to say 'teacher'", async () => {
+    const { registry, doubts } = buildRegistry();
+    doubts.create.mockResolvedValue({ id: 'doubt-1', orgId: 'org-1' });
+    const result = await registry.execute('send_to_teacher', studentPrincipal(), 'STUDENT_TUTOR', { bodyText: 'help' });
+    expect(result.result).toEqual({ doubtId: 'doubt-1', respondedBy: 'teacher' });
+  });
+
+  it("an independent student's doubt (orgId null) tells the model to say 'rajyarank_expert'", async () => {
+    const { registry, doubts } = buildRegistry();
+    doubts.create.mockResolvedValue({ id: 'doubt-2', orgId: null });
+    const result = await registry.execute('send_to_teacher', studentPrincipal(), 'STUDENT_TUTOR', { bodyText: 'help' });
+    expect(result.result).toEqual({ doubtId: 'doubt-2', respondedBy: 'rajyarank_expert' });
   });
 });

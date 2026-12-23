@@ -149,7 +149,8 @@ export class ToolRegistryService {
     },
     {
       name: 'send_to_teacher',
-      description: "Post the student's doubt to their own teacher's queue, when you can't resolve it yourself or the student asks for a human. This is the student's own action on their own account, same as them filing it themselves — it does not notify you of a reply, the student sees it in their own doubts list.",
+      description:
+        "Post the student's doubt to be answered by a human — their own institute's teacher if they belong to one, a RajyaRank expert if they study independently — when you can't resolve it yourself or the student asks for a human. This is the student's own action on their own account, same as them filing it themselves — it does not notify you of a reply, the student sees it in their own doubts list. The result's respondedBy says which it actually is ('teacher' or 'rajyarank_expert') — always name that one when you tell the student who will answer, never assume from their orgId or anything else in this conversation.",
       inputSchema: {
         type: 'object',
         properties: { bodyText: { type: 'string' }, lessonId: { type: 'string' }, subjectId: { type: 'string' } },
@@ -457,7 +458,13 @@ export class ToolRegistryService {
           if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };
           const dto = input as unknown as CreateDoubt;
           const result = await this.doubts.create(principal, dto);
-          return { allowed: true, result: { doubtId: (result as { id: string }).id } };
+          const { id, orgId } = result as { id: string; orgId: string | null };
+          // AT-04 — grounded in the DOUBT's own resolved orgId (DoubtsService.create's
+          // own lesson/course-ownership routing), not principal.orgId: a student can buy
+          // an institute's course without joining it, and that doubt still routes to the
+          // institute's queue even though the student has no orgId of their own.
+          const respondedBy: 'teacher' | 'rajyarank_expert' = orgId ? 'teacher' : 'rajyarank_expert';
+          return { allowed: true, result: { doubtId: id, respondedBy } };
         }
         case 'open_ticket': {
           if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };

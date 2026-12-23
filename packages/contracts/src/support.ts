@@ -31,6 +31,9 @@ export interface DoubtView {
   status: string;
   subjectId: string | null;
   lessonId: string | null;
+  // AT-04 — which queue this doubt routed to: an institute's own (the course
+  // or the student's own org), or null for the "RajyaRank experts" queue.
+  orgId: string | null;
   assignedToUserId: string | null;
   createdAt: string;
   replies: { id: string; authorUserId: string; bodyText: string; createdAt: string }[];

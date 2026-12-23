@@ -34,6 +34,11 @@ export default async function DoubtsPage({ params }: { params: { locale: string 
       <div className="mb-6">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('मेरे सवाल', 'My Doubts')}</h1>
         <p className="mt-1 text-sm text-muted">{L('अपने शिक्षकों से पूछें और हर उत्तर को ट्रैक करें।', 'Ask your educators and track every response.')}</p>
+        <p className="mt-1 text-xs text-muted">
+          {me.orgId
+            ? L('आपके शिक्षक आमतौर पर 24 घंटे के अंदर जवाब देते हैं।', 'Your teacher usually replies within 24 hours.')
+            : L('RajyaRank का एक विशेषज्ञ आमतौर पर 24 घंटे के अंदर जवाब देता है।', 'A RajyaRank expert usually replies within 24 hours.')}
+        </p>
       </div>
 
       <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
