@@ -39,7 +39,12 @@ export class AiCreditsService {
 
   async getBalance(orgId: string) {
     const ledger = await this.getOrCreateLedger(orgId);
-    return { balance: ledger.balance, autoTopUpEnabled: ledger.autoTopUpEnabled, assistantPaused: ledger.assistantPaused };
+    return {
+      balance: ledger.balance,
+      autoTopUpEnabled: ledger.autoTopUpEnabled,
+      assistantPaused: ledger.assistantPaused,
+      studentDailyTutorLimit: ledger.studentDailyTutorLimit,
+    };
   }
 
   /** Inst-AI-Credits page's usage-by-action/usage-by-batch breakdowns —
@@ -59,11 +64,28 @@ export class AiCreditsService {
       byAction.set(actionKey, (byAction.get(actionKey) ?? 0) + d.amount);
       if (d.batchId) byBatch.set(d.batchId, (byBatch.get(d.batchId) ?? 0) + d.amount);
     }
+    const batchIds = [...byBatch.keys()];
+    const batches = batchIds.length ? await this.prisma.batch.findMany({ where: { id: { in: batchIds } }, select: { id: true, nameHi: true, nameEn: true } }) : [];
+    const batchById = new Map(batches.map((b) => [b.id, b]));
     return {
       balance: ledger.balance,
       byAction: [...byAction.entries()].map(([action, amount]) => ({ action, amount })),
-      byBatch: [...byBatch.entries()].map(([batchId, amount]) => ({ batchId, amount })),
+      byBatch: [...byBatch.entries()].map(([batchId, amount]) => ({
+        batchId,
+        nameHi: batchById.get(batchId)?.nameHi ?? batchId,
+        nameEn: batchById.get(batchId)?.nameEn ?? batchId,
+        amount,
+      })),
     };
+  }
+
+  /** AT-02 — read-only settings AgentService.chat needs before an
+   *  institute-paid STUDENT_TUTOR turn: whether the assistant is paused, and
+   *  the Academic Head's own per-student daily cap (checked separately from
+   *  the ledger balance, via AgentQuotaService.consumeOrgStudentDaily). */
+  async getStudentTutorSettings(orgId: string): Promise<{ assistantPaused: boolean; studentDailyLimit: number }> {
+    const ledger = await this.getOrCreateLedger(orgId);
+    return { assistantPaused: ledger.assistantPaused, studentDailyLimit: ledger.studentDailyTutorLimit };
   }
 
   /** Called before a STAFF_ASSISTANT turn starts — mirrors
@@ -88,6 +110,41 @@ export class AiCreditsService {
       data: { ledgerId: ledger.id, kind: 'DEBIT', amount: 1, reason: 'staff_assistant_turn' },
     });
     return { ok: true, transactionId: tx.id };
+  }
+
+  /** AT-02 — the STUDENT_TUTOR counterpart to debitOneForTurn: same atomic
+   *  conditional decrement (safe under concurrent turns), but the
+   *  action/batchId are known upfront (the caller IS the student, so their
+   *  own active batch membership resolves immediately) rather than needing
+   *  the create-pending-then-annotate-after idiom the staff-assistant path
+   *  uses once its tool call's target student becomes known. */
+  async debitOneForStudentTurn(orgId: string, studentId: string): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
+    const ledger = await this.getOrCreateLedger(orgId);
+    if (ledger.assistantPaused) return { ok: false, reason: 'paused' };
+    const updated = await this.prisma.orgAiCreditLedger.updateMany({
+      where: { id: ledger.id, balance: { gte: 1 } },
+      data: { balance: { decrement: 1 } },
+    });
+    if (updated.count === 0) return { ok: false, reason: 'exhausted' };
+    const membership = await this.prisma.batchMembership.findFirst({ where: { studentId, status: 'ACTIVE' }, select: { batchId: true } });
+    const tx = await this.prisma.aiCreditTransaction.create({
+      data: { ledgerId: ledger.id, kind: 'DEBIT', amount: 1, reason: 'student_tutor_turn', action: 'student_tutor', batchId: membership?.batchId ?? null },
+    });
+    return { ok: true, transactionId: tx.id };
+  }
+
+  async setStudentDailyLimit(actor: Principal, orgId: string, limit: number) {
+    const ledger = await this.getOrCreateLedger(orgId);
+    const updated = await this.prisma.orgAiCreditLedger.update({ where: { id: ledger.id }, data: { studentDailyTutorLimit: limit } });
+    await this.audit.record({
+      actorUserId: actor.userId,
+      action: 'ai_credits.student_daily_limit_set',
+      targetType: 'Organization',
+      targetId: orgId,
+      result: 'SUCCESS',
+      after: { limit },
+    });
+    return updated;
   }
 
   async annotateTransaction(transactionId: string, meta: { action: string | null; batchId: string | null }) {

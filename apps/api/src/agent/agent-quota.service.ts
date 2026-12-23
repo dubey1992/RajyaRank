@@ -18,4 +18,13 @@ export class AgentQuotaService {
     const day = new Date().toISOString().slice(0, 10);
     return this.redis.allow(`agent:quota:${userId}:${day}`, limit, DAY_SECONDS);
   }
+
+  /** AT-02 — the Academic Head's own per-student daily cap on
+   *  institute-paid STUDENT_TUTOR turns, scoped per org per student so one
+   *  institute's limit never shares a counter with another (or with the
+   *  student's own personal plan cap above, which is a separate key). */
+  async consumeOrgStudentDaily(orgId: string, studentId: string, limit: number): Promise<boolean> {
+    const day = new Date().toISOString().slice(0, 10);
+    return this.redis.allow(`agent:org-quota:${orgId}:${studentId}:${day}`, limit, DAY_SECONDS);
+  }
 }

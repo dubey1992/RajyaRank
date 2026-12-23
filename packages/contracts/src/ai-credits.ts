@@ -7,12 +7,15 @@ export interface AiCreditsBalanceView {
   balance: number;
   autoTopUpEnabled: boolean;
   assistantPaused: boolean;
+  /** AT-02 — Academic Head's own per-student daily cap on institute-paid
+   *  STUDENT_TUTOR turns, separate from the ledger balance above. */
+  studentDailyTutorLimit: number;
 }
 
 export interface AiCreditsUsageView {
   balance: number;
   byAction: { action: string; amount: number }[];
-  byBatch: { batchId: string; amount: number }[];
+  byBatch: { batchId: string; nameHi: string; nameEn: string; amount: number }[];
 }
 
 export const setAutoTopUpSchema = z.object({
@@ -25,6 +28,11 @@ export const setAssistantPausedSchema = z.object({
   paused: z.boolean(),
 });
 export type SetAssistantPaused = z.infer<typeof setAssistantPausedSchema>;
+
+export const setStudentDailyLimitSchema = z.object({
+  limit: z.number().int().min(1).max(200),
+});
+export type SetStudentDailyLimit = z.infer<typeof setStudentDailyLimitSchema>;
 
 /** Super Admin's AI-credit top-up pack catalog (Manage Plans → AI Credits
  *  tab) — these are Product rows of kind AI_CREDIT_PACK. Previously only

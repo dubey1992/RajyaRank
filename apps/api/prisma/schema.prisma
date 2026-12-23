@@ -3120,6 +3120,11 @@ model OrgAiCreditLedger {
   // STAFF_ASSISTANT chat for this org is refused up front, same shape as the
   // student-side test-time kill switch in AgentService.chat.
   assistantPaused        Boolean  @default(false) @map("assistant_paused")
+  // AT-02 — Academic Head's own per-student daily cap on institute-paid
+  // STUDENT_TUTOR turns (separate from the ledger's own balance, which caps
+  // the whole institute). Default 10 per the backlog doc; exceeding it falls
+  // back to the student's own plan cap, same as a paused/exhausted ledger.
+  studentDailyTutorLimit Int      @default(10) @map("student_daily_tutor_limit")
   createdAt              DateTime @default(now()) @map("created_at")
   updatedAt              DateTime @updatedAt @map("updated_at")
 
@@ -3138,7 +3143,7 @@ model AiCreditTransaction {
   ledgerId  String                  @map("ledger_id")
   kind      AiCreditTransactionKind
   amount    Int
-  reason    String // monthly_allotment | staff_assistant_turn | top_up | admin_adjustment
+  reason    String // monthly_allotment | staff_assistant_turn | student_tutor_turn | top_up | admin_adjustment
   action    String? // the primary tool invoked, for a DEBIT — e.g. draft_nudge
   batchId   String?                 @map("batch_id")
   createdAt DateTime                @default(now()) @map("created_at")

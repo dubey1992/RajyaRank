@@ -1,0 +1,169 @@
+import type { Principal } from '@rajyarank/auth';
+
+/**
+ * AT-02 — the institute-AI-credits gate on a STUDENT_TUTOR turn: paid from
+ * the institute's ledger first when the student has an orgId, falling back
+ * to the student's own plan cap on every other outcome (paused, exhausted,
+ * over the Academic Head's per-student daily limit) — and the fallback-ONLY
+ * blocked message, which must never fire for an ordinary Free-cap block.
+ *
+ * The Anthropic SDK is mocked so these branches — all resolved before the
+ * model is ever called — can be asserted without a network call.
+ */
+
+const mockMessagesCreate = jest.fn().mockResolvedValue({ content: [{ type: 'text', text: 'ok' }] });
+jest.mock('@anthropic-ai/sdk', () => ({
+  __esModule: true,
+  default: jest.fn().mockImplementation(() => ({ messages: { create: mockMessagesCreate } })),
+}));
+
+import { AgentService } from './agent.service';
+
+function studentPrincipal(orgId: string | null): Principal {
+  return {
+    userId: 'student-1',
+    kind: 'STUDENT',
+    orgId,
+    status: 'ACTIVE',
+    roleKeys: [],
+    permissionCodes: new Set(),
+    assignments: [],
+    assurance: 'AAL1',
+    isSuperAdmin: false,
+  } as unknown as Principal;
+}
+
+function buildService(overrides: {
+  orgSettings?: { assistantPaused: boolean; studentDailyLimit: number };
+  consumeOrgStudentDaily?: boolean;
+  debitOneForStudentTurn?: { ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' };
+  planCap?: number | null | undefined;
+  personalQuotaAllowed?: boolean;
+}) {
+  const env = { ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5' };
+  const prisma = {
+    agentChat: { findFirst: jest.fn(), create: jest.fn().mockResolvedValue({ id: 'chat-1' }), update: jest.fn() },
+    agentChatMessage: { create: jest.fn().mockResolvedValue({ id: 'msg-1' }), findMany: jest.fn().mockResolvedValue([]) },
+    attempt: { findFirst: jest.fn().mockResolvedValue(null) },
+    studentProfile: { findUnique: jest.fn().mockResolvedValue({ isMinor: false }) },
+    agentToolCall: { create: jest.fn(), update: jest.fn() },
+  };
+  const audit = { record: jest.fn() };
+  const tools = { specsFor: jest.fn().mockReturnValue([]), execute: jest.fn() };
+  const quota = {
+    consume: jest.fn().mockResolvedValue(overrides.personalQuotaAllowed ?? true),
+    consumeOrgStudentDaily: jest.fn().mockResolvedValue(overrides.consumeOrgStudentDaily ?? true),
+  };
+  const studentSubscriptions = { getActiveDailyTutorCap: jest.fn().mockResolvedValue(overrides.planCap === undefined ? undefined : overrides.planCap) };
+  const aiCredits = {
+    getStudentTutorSettings: jest.fn().mockResolvedValue(overrides.orgSettings ?? { assistantPaused: false, studentDailyLimit: 10 }),
+    debitOneForStudentTurn: jest.fn().mockResolvedValue(overrides.debitOneForStudentTurn ?? { ok: true, transactionId: 'tx-1' }),
+    debitOneForTurn: jest.fn(),
+    annotateTransaction: jest.fn(),
+  };
+  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never);
+  return { service, prisma, quota, studentSubscriptions, aiCredits };
+}
+
+describe('AgentService.chat — AT-02 institute AI-credits gate for STUDENT_TUTOR', () => {
+  it('an independent student (no orgId) is unaffected — institute path is never touched', async () => {
+    const { service, aiCredits, studentSubscriptions } = buildService({ planCap: undefined, personalQuotaAllowed: true });
+    const result = await service.chat(studentPrincipal(null), { message: 'hello' });
+    expect(result.reply).toBe('ok');
+    expect(aiCredits.getStudentTutorSettings).not.toHaveBeenCalled();
+    expect(aiCredits.debitOneForStudentTurn).not.toHaveBeenCalled();
+    expect(studentSubscriptions.getActiveDailyTutorCap).toHaveBeenCalled();
+  });
+
+  it('credits used: an institute student with an active, unpaused balance is debited and the personal cap is never consulted', async () => {
+    const { service, aiCredits, quota, studentSubscriptions } = buildService({
+      orgSettings: { assistantPaused: false, studentDailyLimit: 10 },
+      consumeOrgStudentDaily: true,
+      debitOneForStudentTurn: { ok: true, transactionId: 'tx-1' },
+    });
+    const result = await service.chat(studentPrincipal('org-1'), { message: 'hello' });
+    expect(result.reply).toBe('ok');
+    expect(aiCredits.debitOneForStudentTurn).toHaveBeenCalledWith('org-1', 'student-1');
+    expect(quota.consume).not.toHaveBeenCalled();
+    expect(studentSubscriptions.getActiveDailyTutorCap).not.toHaveBeenCalled();
+  });
+
+  it('paused: falls back to the personal plan cap, and succeeds there', async () => {
+    const { service, quota } = buildService({
+      orgSettings: { assistantPaused: true, studentDailyLimit: 10 },
+      planCap: undefined,
+      personalQuotaAllowed: true,
+    });
+    const result = await service.chat(studentPrincipal('org-1'), { message: 'hello' });
+    expect(result.reply).toBe('ok');
+    expect(quota.consume).toHaveBeenCalledWith('student-1');
+  });
+
+  it('paused, and the personal plan cap is ALSO exhausted: names the institute reason, never the generic Free-cap message', async () => {
+    const { service } = buildService({ orgSettings: { assistantPaused: true, studentDailyLimit: 10 }, planCap: undefined, personalQuotaAllowed: false });
+    await expect(service.chat(studentPrincipal('org-1'), { message: 'hello' })).rejects.toThrow('paused for your institute');
+  });
+
+  it('empty (exhausted balance): falls back to the personal plan cap, and succeeds there', async () => {
+    const { service, aiCredits } = buildService({
+      orgSettings: { assistantPaused: false, studentDailyLimit: 10 },
+      consumeOrgStudentDaily: true,
+      debitOneForStudentTurn: { ok: false, reason: 'exhausted' },
+      planCap: undefined,
+      personalQuotaAllowed: true,
+    });
+    const result = await service.chat(studentPrincipal('org-1'), { message: 'hello' });
+    expect(result.reply).toBe('ok');
+    expect(aiCredits.debitOneForStudentTurn).toHaveBeenCalled();
+  });
+
+  it('empty, and the personal plan cap is ALSO exhausted: names the institute reason', async () => {
+    const { service } = buildService({
+      orgSettings: { assistantPaused: false, studentDailyLimit: 10 },
+      consumeOrgStudentDaily: true,
+      debitOneForStudentTurn: { ok: false, reason: 'exhausted' },
+      planCap: undefined,
+      personalQuotaAllowed: false,
+    });
+    await expect(service.chat(studentPrincipal('org-1'), { message: 'hello' })).rejects.toThrow('AI credits are used up');
+  });
+
+  it("daily limit: the Academic Head's per-student cap blocks before any debit is attempted, then falls back to the personal plan cap", async () => {
+    const { service, aiCredits } = buildService({
+      orgSettings: { assistantPaused: false, studentDailyLimit: 10 },
+      consumeOrgStudentDaily: false,
+      planCap: undefined,
+      personalQuotaAllowed: true,
+    });
+    const result = await service.chat(studentPrincipal('org-1'), { message: 'hello' });
+    expect(result.reply).toBe('ok');
+    expect(aiCredits.debitOneForStudentTurn).not.toHaveBeenCalled();
+  });
+
+  it('daily limit reached, and the personal plan cap is ALSO exhausted: names the institute reason', async () => {
+    const { service } = buildService({
+      orgSettings: { assistantPaused: false, studentDailyLimit: 10 },
+      consumeOrgStudentDaily: false,
+      planCap: undefined,
+      personalQuotaAllowed: false,
+    });
+    await expect(service.chat(studentPrincipal('org-1'), { message: 'hello' })).rejects.toThrow("institute's daily tutor limit");
+  });
+
+  it('an independent student with an exhausted personal cap gets the plain Free-cap message, never institute wording', async () => {
+    const { service } = buildService({ planCap: undefined, personalQuotaAllowed: false });
+    await expect(service.chat(studentPrincipal(null), { message: 'hello' })).rejects.toThrow("used today's tutor questions");
+  });
+
+  it('an active Plus/Pro entitlement (planCap null) skips the personal quota check entirely once institute credits are also unavailable', async () => {
+    const { service, quota } = buildService({
+      orgSettings: { assistantPaused: false, studentDailyLimit: 10 },
+      consumeOrgStudentDaily: true,
+      debitOneForStudentTurn: { ok: false, reason: 'exhausted' },
+      planCap: null,
+    });
+    const result = await service.chat(studentPrincipal('org-1'), { message: 'hello' });
+    expect(result.reply).toBe('ok');
+    expect(quota.consume).not.toHaveBeenCalled();
+  });
+});

@@ -68,6 +68,8 @@ export function AiCreditsPanel({
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [dailyLimitInput, setDailyLimitInput] = useState(String(initialBalance.studentDailyTutorLimit));
+  const [savingDailyLimit, setSavingDailyLimit] = useState(false);
 
   async function downloadInvoice(purchase: AiCreditPurchaseView) {
     setDownloadingId(purchase.id);
@@ -95,6 +97,25 @@ export function AiCreditsPanel({
       setError((e as ApiError).message);
     } finally {
       setToggling(false);
+    }
+  }
+
+  async function saveDailyLimit() {
+    const limit = Number(dailyLimitInput);
+    if (!Number.isInteger(limit) || limit < 1) {
+      setError(L('सीमा 1 या उससे अधिक की पूर्ण संख्या होनी चाहिए।', 'The limit must be a whole number of 1 or more.'));
+      return;
+    }
+    setSavingDailyLimit(true);
+    setError(null);
+    try {
+      await apiFetch('/academic/ai-credits/student-daily-limit', { method: 'POST', body: JSON.stringify({ limit }) });
+      await refreshBalance();
+      setToast(L('सीमा सहेज दी गई।', 'Limit saved.'));
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setSavingDailyLimit(false);
     }
   }
 
@@ -156,6 +177,30 @@ export function AiCreditsPanel({
         ) : balance.balance === 0 ? (
           <p className="mt-2 text-xs text-danger">{L('क्रेडिट खत्म हो गए हैं — नीचे से टॉप-अप करें।', 'Credits are exhausted — top up below.')}</p>
         ) : null}
+        <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-muted" htmlFor="student-daily-limit">
+              {L('प्रति छात्र प्रतिदिन ट्यूटर सीमा', 'Per-student daily tutor limit')}
+            </label>
+            <input
+              id="student-daily-limit"
+              type="number"
+              min={1}
+              className="w-28 rounded-md border border-line px-3 py-1.5 text-sm"
+              value={dailyLimitInput}
+              onChange={(e) => setDailyLimitInput(e.target.value)}
+            />
+          </div>
+          <Button type="button" variant="secondary" loading={savingDailyLimit} onClick={() => void saveDailyLimit()}>
+            {L('सहेजें', 'Save')}
+          </Button>
+          <p className="w-full text-xs text-muted">
+            {L(
+              'आपके संस्थान के छात्र एआई ट्यूटर से प्रतिदिन इतने ही संस्थान-भुगतान वाले प्रश्न पूछ सकते हैं; इसके बाद वे अपने निजी प्लान की सीमा पर चले जाते हैं।',
+              "Your institute's students get this many institute-paid tutor questions a day; beyond that, they fall back to their own personal plan's limit.",
+            )}
+          </p>
+        </div>
       </div>
 
       <div className="rounded-lg border border-line bg-white p-5">
@@ -230,6 +275,30 @@ export function AiCreditsPanel({
               {usage.byAction.map((row) => (
                 <tr key={row.action} className="border-t border-line">
                   <td className="py-1">{row.action}</td>
+                  <td className="py-1 text-right font-bold tabular-nums">{row.amount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-line bg-white p-5">
+        <p className="mb-3 text-sm font-bold text-navy-900">{L('बैच के अनुसार उपयोग — पिछले 30 दिन', 'Usage by batch — last 30 days')}</p>
+        {usage.byBatch.length === 0 ? (
+          <p className="text-xs text-muted">{L('अभी तक कोई उपयोग दर्ज नहीं हुआ।', 'No usage recorded yet.')}</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs font-bold uppercase tracking-wide text-muted">
+                <th className="py-1">{L('बैच', 'Batch')}</th>
+                <th className="py-1 text-right">{L('क्रेडिट', 'Credits')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {usage.byBatch.map((row) => (
+                <tr key={row.batchId} className="border-t border-line">
+                  <td className="py-1">{hi ? row.nameHi : row.nameEn}</td>
                   <td className="py-1 text-right font-bold tabular-nums">{row.amount}</td>
                 </tr>
               ))}
