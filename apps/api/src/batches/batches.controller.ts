@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import {
+  addBatchCourseSchema,
   addMembersSchema,
   addScheduleSchema,
   applyMatchRuleSchema,
@@ -14,6 +15,7 @@ import {
   reviewLeaveRequestSchema,
   updateBatchSchema,
   updateScheduleSchema,
+  type AddBatchCourseInput,
   type AddMembersInput,
   type AddScheduleInput,
   type ApplyMatchRuleInput,
@@ -62,6 +64,18 @@ export class AdminBatchesController {
   @RequirePermission('batch.manage')
   update(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Body(new ZodValidationPipe(updateBatchSchema)) dto: UpdateBatchInput) {
     return this.batches.update(principal, id, dto);
+  }
+
+  @Post(':id/courses')
+  @RequirePermission('batch.manage')
+  addCourse(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Body(new ZodValidationPipe(addBatchCourseSchema)) dto: AddBatchCourseInput) {
+    return this.batches.addCourse(principal, id, dto.courseId);
+  }
+
+  @Delete(':id/courses/:courseId')
+  @RequirePermission('batch.manage')
+  removeCourse(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Param('courseId') courseId: string) {
+    return this.batches.removeCourse(principal, id, courseId);
   }
 
   @Post(':id/schedules')

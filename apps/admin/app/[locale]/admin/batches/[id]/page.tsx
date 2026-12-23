@@ -10,6 +10,7 @@ import { TabbedSections, type TabSection } from '@/components/TabbedSections';
 import { BatchMembersManager } from '@/components/BatchMembersManager';
 import { BatchTimetableManager } from '@/components/BatchTimetableManager';
 import { BatchAttendanceSummary } from '@/components/BatchAttendanceSummary';
+import { BatchCoursesManager } from '@/components/BatchCoursesManager';
 import { CopyJoinCodeButton } from '@/components/CopyJoinCodeButton';
 import type { CatalogRef } from '@/components/AssignmentsEditor';
 import type { BatchScheduleView, BatchView } from '@rajyarank/contracts';
@@ -48,6 +49,7 @@ export default async function BatchDetailPage({ params }: { params: { locale: st
     { key: 'students', label: hi ? 'छात्र' : 'Students', content: <BatchMembersManager batchId={batch.id} locale={locale} states={states} exams={exams} /> },
     { key: 'timetable', label: hi ? 'समय-सारणी' : 'Timetable', content: <BatchTimetableManager batchId={batch.id} courseId={batch.courseId} locale={locale} /> },
     { key: 'attendance', label: hi ? 'उपस्थिति' : 'Attendance', content: <BatchAttendanceSummary batchId={batch.id} locale={locale} /> },
+    { key: 'courses', label: hi ? 'कोर्स' : 'Courses', content: <BatchCoursesManager batchId={batch.id} locale={locale} /> },
   ];
 
   return (
@@ -57,7 +59,10 @@ export default async function BatchDetailPage({ params }: { params: { locale: st
           <h1 className="text-lg font-black text-navy-950">{hi ? batch.nameHi : batch.nameEn}</h1>
           <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-extrabold ${STATUS_TONE[batch.status]}`}>{batch.status}</span>
         </div>
-        <div className="mb-3 text-sm text-muted">{batch.code} · {hi ? batch.courseTitleHi : batch.courseTitleEn}</div>
+        <div className="mb-3 text-sm text-muted">
+          {batch.code} · {hi ? batch.courseTitleHi : batch.courseTitleEn}
+          {batch.additionalCourses.length ? ` + ${batch.additionalCourses.map((c) => (hi ? c.courseTitleHi : c.courseTitleEn)).join(', ')}` : ''}
+        </div>
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <span className="font-bold text-ink">{hi ? `${batch.studentCount} छात्र` : `${batch.studentCount} student(s)`}</span>
           {batch.waitlistCount ? <span className="font-bold text-warning">{hi ? `${batch.waitlistCount} वेटलिस्ट` : `${batch.waitlistCount} waitlisted`}</span> : null}

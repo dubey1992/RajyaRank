@@ -130,13 +130,17 @@ export class BatchesService {
 
   // ── View mapping ─────────────────────────────────────────────────────
 
-  private static readonly BATCH_INCLUDE = { course: { select: { titleHi: true, titleEn: true } } } as const;
+  private static readonly BATCH_INCLUDE = {
+    course: { select: { titleHi: true, titleEn: true } },
+    additionalCourses: { include: { course: { select: { titleHi: true, titleEn: true } } } },
+  } as const;
 
   private toBatchView(
     row: {
       id: string;
       courseId: string;
       course: { titleHi: string; titleEn: string };
+      additionalCourses: { courseId: string; course: { titleHi: string; titleEn: string } }[];
       code: string;
       nameHi: string;
       nameEn: string;
@@ -173,6 +177,11 @@ export class BatchesService {
       studentCount: counts.active,
       waitlistCount: counts.waitlisted,
       createdAt: row.createdAt.toISOString(),
+      additionalCourses: row.additionalCourses.map((ac) => ({
+        courseId: ac.courseId,
+        courseTitleHi: ac.course.titleHi,
+        courseTitleEn: ac.course.titleEn,
+      })),
     };
   }
 
@@ -425,10 +434,13 @@ export class BatchesService {
       where: {
         deletedAt: null,
         ...this.orgVisibility(principal),
-        ...(filters.courseId ? { courseId: filters.courseId } : {}),
+        // Matches a batch whose PRIMARY course is courseId, or that merely
+        // additionally covers it (fix-note item 9) — either way the batch
+        // is relevant when staff filters the list by that course.
+        ...(filters.courseId ? { OR: [{ courseId: filters.courseId }, { additionalCourses: { some: { courseId: filters.courseId } } }] } : {}),
         ...(filters.status ? { status: filters.status as BatchView['status'] } : {}),
         ...(filters.search
-          ? { OR: [{ nameHi: { contains: filters.search, mode: 'insensitive' } }, { nameEn: { contains: filters.search, mode: 'insensitive' } }, { code: { contains: filters.search, mode: 'insensitive' } }] }
+          ? { AND: [{ OR: [{ nameHi: { contains: filters.search, mode: 'insensitive' } }, { nameEn: { contains: filters.search, mode: 'insensitive' } }, { code: { contains: filters.search, mode: 'insensitive' } }] }] }
           : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -468,6 +480,44 @@ export class BatchesService {
     await this.audit.record({ actorUserId: principal.userId, action: 'batch.update', targetType: 'Batch', targetId: id, result: 'SUCCESS' });
     const counts = await this.membershipCounts([id]);
     return this.toBatchView(updated, counts.get(id)!);
+  }
+
+  // ── Additional courses (fix-note item 9) ────────────────────────────
+
+  /** Attaches another course this batch also covers (e.g. a GS batch that
+   *  also covers Maths). Requires scope over BOTH the batch's existing
+   *  (primary) course and the course being attached — otherwise staff
+   *  scoped to one course could pull an unrelated course's batch into their
+   *  reach by attaching it to a batch they already manage. */
+  async addCourse(principal: Principal, batchId: string, courseId: string): Promise<BatchView> {
+    const batch = await this.loadBatchForStaff(batchId);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
+    if (courseId === batch.courseId) throw AppError.conflict('This is already the batch\u2019s primary course.');
+    this.assertScope(principal, await this.courseScope(courseId));
+
+    const existing = await this.prisma.batchCourse.findUnique({ where: { batchId_courseId: { batchId, courseId } } });
+    if (existing) throw AppError.conflict('This course is already attached to the batch.');
+
+    await this.prisma.batchCourse.create({ data: { batchId, courseId } });
+    await this.audit.record({ actorUserId: principal.userId, action: 'batch.course.add', targetType: 'Batch', targetId: batchId, result: 'SUCCESS', after: { courseId } });
+
+    const full = await this.prisma.batch.findUniqueOrThrow({ where: { id: batchId }, include: BatchesService.BATCH_INCLUDE });
+    const counts = await this.membershipCounts([batchId]);
+    return this.toBatchView(full, counts.get(batchId)!);
+  }
+
+  async removeCourse(principal: Principal, batchId: string, courseId: string): Promise<BatchView> {
+    const batch = await this.loadBatchForStaff(batchId);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
+
+    const existing = await this.prisma.batchCourse.findUnique({ where: { batchId_courseId: { batchId, courseId } } });
+    if (!existing) throw AppError.notFound('This course is not attached to the batch.');
+    await this.prisma.batchCourse.delete({ where: { id: existing.id } });
+    await this.audit.record({ actorUserId: principal.userId, action: 'batch.course.remove', targetType: 'Batch', targetId: batchId, result: 'SUCCESS', before: { courseId } });
+
+    const full = await this.prisma.batch.findUniqueOrThrow({ where: { id: batchId }, include: BatchesService.BATCH_INCLUDE });
+    const counts = await this.membershipCounts([batchId]);
+    return this.toBatchView(full, counts.get(batchId)!);
   }
 
   // ── Schedule management ─────────────────────────────────────────────

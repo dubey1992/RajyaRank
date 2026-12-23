@@ -295,6 +295,9 @@ model Course {
   ratings      CourseRating[]
   wishlistedBy Wishlist[]
   liveClasses  LiveClass[]
+  // Fix-note item 9 — batches that additionally cover this course (beyond
+  // whichever batches have it as their primary Batch.courseId).
+  batchCourses BatchCourse[]
 
   @@index([stateId, examId, status])
   @@index([orgId])
@@ -326,18 +329,42 @@ model Batch {
   updatedAt DateTime         @updatedAt @map("updated_at")
   deletedAt DateTime?        @map("deleted_at")
 
-  course      Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  lessons     Lesson[]
-  assigns     StaffAssignment[]
-  liveClasses LiveClass[]
-  schedules   BatchSchedule[]
-  memberships BatchMembership[]
-  sessions    BatchSession[]
+  course           Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons          Lesson[]
+  assigns          StaffAssignment[]
+  liveClasses      LiveClass[]
+  schedules        BatchSchedule[]
+  memberships      BatchMembership[]
+  sessions         BatchSession[]
+  // Fix-note item 9 — courseId above stays the batch's one "primary" course
+  // (unchanged: still what every scope/permission check and stat keys off),
+  // this is purely the additive "also covers" set (e.g. a GS batch that also
+  // covers Maths). Never contains courseId itself — enforced in
+  // BatchesService#addCourse, not the DB, since a cross-column check against
+  // another column on the same row needs no constraint here but validating
+  // against a sibling row (this join table) does.
+  additionalCourses BatchCourse[]
 
   @@unique([courseId, code])
   @@index([courseId])
   @@index([orgId, status])
   @@map("batches")
+}
+
+// Fix-note item 9 — lets a batch cover more than one course. See
+// Batch.additionalCourses' doc comment for why courseId stays singular there.
+model BatchCourse {
+  id        String   @id @default(uuid())
+  batchId   String   @map("batch_id")
+  courseId  String   @map("course_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  batch  Batch  @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, courseId])
+  @@index([courseId])
+  @@map("batch_courses")
 }
 
 // Weekly recurring slot for a batch — BatchSession rows are generated 14 days

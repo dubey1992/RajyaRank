@@ -51,7 +51,14 @@ export interface BatchView {
   studentCount: number;
   waitlistCount: number;
   createdAt: string;
+  // Fix-note item 9 — courses this batch covers in addition to its one
+  // primary course above (e.g. a GS batch that also covers Maths). Every
+  // scope/permission check still keys off courseId alone; this is additive.
+  additionalCourses: { courseId: string; courseTitleHi: string; courseTitleEn: string }[];
 }
+
+export const addBatchCourseSchema = z.object({ courseId: z.string().uuid() });
+export type AddBatchCourseInput = z.infer<typeof addBatchCourseSchema>;
 
 export interface BatchScheduleView {
   id: string;
