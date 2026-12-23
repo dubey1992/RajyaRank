@@ -32,12 +32,38 @@ export interface DemoRequestView {
   city: string | null;
   studentCount: number | null;
   message: string | null;
-  status: 'NEW' | 'RESOLVED';
+  status: 'NEW' | 'CONTACTED' | 'RESOLVED';
   createdAt: string;
   resolvedAt: string | null;
+  lastRepliedAt: string | null;
   utmSource: string | null;
   utmMedium: string | null;
   utmCampaign: string | null;
   referrerHost: string | null;
   landingPath: string | null;
+  replies: DemoRequestReplyView[];
+}
+
+// ── Demo request replies ─────────────────────────────────────────────────────
+// Up to 5 Cc addresses, any domain — staff pick the right people per reply,
+// no fixed allow-list (decided 2026-12-23).
+export const demoRequestReplySchema = z.object({
+  subject: z.string().min(1).max(200),
+  bodyText: z.string().min(1).max(5000),
+  ccEmails: z.array(z.string().email()).max(5).optional(),
+  markResolved: z.boolean().optional(),
+});
+export type DemoRequestReplyInput = z.infer<typeof demoRequestReplySchema>;
+
+export interface DemoRequestReplyView {
+  id: string;
+  authorUserId: string;
+  toEmail: string;
+  ccEmails: string[];
+  subject: string;
+  bodyText: string;
+  status: 'QUEUED' | 'SENT' | 'FAILED';
+  error: string | null;
+  createdAt: string;
+  sentAt: string | null;
 }

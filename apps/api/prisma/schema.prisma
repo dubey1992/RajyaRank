@@ -2053,7 +2053,14 @@ model ContactMessage {
 
 enum DemoRequestStatus {
   NEW
+  CONTACTED
   RESOLVED
+}
+
+enum DemoRequestReplyStatus {
+  QUEUED
+  SENT
+  FAILED
 }
 
 // "Request a Demo" submissions from the landing page's "For Institutions"
@@ -2074,6 +2081,7 @@ model DemoRequest {
   status          DemoRequestStatus @default(NEW)
   resolvedBy      String?           @map("resolved_by")
   resolvedAt      DateTime?         @map("resolved_at")
+  lastRepliedAt   DateTime?         @map("last_replied_at")
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
   // See ContactMessage's identical fields for why these exist and how
@@ -2083,9 +2091,33 @@ model DemoRequest {
   utmCampaign     String?           @map("utm_campaign")
   referrerHost    String?           @map("referrer_host")
   landingPath     String?           @map("landing_path")
+  replies         DemoRequestReply[]
 
   @@index([status, createdAt])
   @@map("demo_requests")
+}
+
+// A staff member's own reply to a demo request lead, sent through the
+// rajyarank@gmail.com sales mailbox (see apps/worker's `sales` SMTP
+// transport) rather than the no-reply transactional sender, so replies
+// thread naturally in that inbox and the lead can reply back.
+model DemoRequestReply {
+  id                String                  @id @default(uuid())
+  demoRequestId     String                  @map("demo_request_id")
+  demoRequest       DemoRequest             @relation(fields: [demoRequestId], references: [id], onDelete: Cascade)
+  authorUserId      String                  @map("author_user_id")
+  toEmail           String                  @map("to_email")
+  ccEmails          String[]                @map("cc_emails")
+  subject           String
+  bodyText          String                  @map("body_text") @db.Text
+  status            DemoRequestReplyStatus  @default(QUEUED)
+  providerMessageId String?                 @map("provider_message_id")
+  error             String?
+  createdAt         DateTime                @default(now()) @map("created_at")
+  sentAt            DateTime?               @map("sent_at")
+
+  @@index([demoRequestId, createdAt])
+  @@map("demo_request_replies")
 }
 
 enum NotificationCategory {

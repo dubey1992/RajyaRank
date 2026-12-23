@@ -21,6 +21,15 @@ export interface EmailJob {
   html: string;
   locale: 'hi' | 'en';
   attachments?: EmailAttachment[];
+  cc?: string[];
+  replyTo?: string;
+  /** Which SMTP transport the worker delivers through — 'default' is the
+   *  existing transactional sender; 'sales' is the rajyarank@gmail.com
+   *  mailbox used for demo-request replies (see apps/worker's mailers map). */
+  sender?: 'default' | 'sales';
+  /** Lets the worker write the delivery outcome (SENT/FAILED) back onto a
+   *  specific row once the job finishes, instead of the usual fire-and-forget. */
+  track?: { demoRequestReplyId: string };
 }
 
 /**

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Principal } from '@rajyarank/auth';
-import { submitDemoRequestSchema, type SubmitDemoRequest } from '@rajyarank/contracts';
+import { demoRequestReplySchema, submitDemoRequestSchema, type DemoRequestReplyInput, type SubmitDemoRequest } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -29,5 +29,23 @@ export class DemoRequestsController {
   @RequirePermission('support.manage')
   resolve(@CurrentPrincipal() p: Principal, @Param('id') id: string) {
     return this.demoRequests.resolve(p, id);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('staff/demo-requests/:id/replies')
+  @RequirePermission('support.manage')
+  reply(
+    @CurrentPrincipal() p: Principal,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(demoRequestReplySchema)) body: DemoRequestReplyInput,
+  ) {
+    return this.demoRequests.reply(p, id, body);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('staff/demo-requests/:id/replies/:replyId/retry')
+  @RequirePermission('support.manage')
+  retryReply(@CurrentPrincipal() p: Principal, @Param('id') id: string, @Param('replyId') replyId: string) {
+    return this.demoRequests.retryReply(p, id, replyId);
   }
 }

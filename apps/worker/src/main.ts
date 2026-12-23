@@ -28,6 +28,17 @@ const env = {
   SMTP_USER: process.env.SMTP_USER ?? '',
   SMTP_PASS: process.env.SMTP_PASS ?? '',
   EMAIL_FROM: process.env.EMAIL_FROM ?? 'RajyaRank <no-reply@rajyarank.dev>',
+  // Second mailbox used only for demo-request replies, so they send as (and
+  // thread in) rajyarank@gmail.com's own Sent folder rather than the
+  // no-reply transactional sender. SALES_SMTP_PASS is a Gmail app password
+  // (needs 2-step verification enabled on that account first) — until it's
+  // set, 'sales'-sender jobs fail delivery and dead-letter like any other
+  // misconfigured transport.
+  SALES_SMTP_HOST: process.env.SALES_SMTP_HOST ?? 'smtp.gmail.com',
+  SALES_SMTP_PORT: Number(process.env.SALES_SMTP_PORT ?? 587),
+  SALES_SMTP_USER: process.env.SALES_SMTP_USER ?? '',
+  SALES_SMTP_PASS: process.env.SALES_SMTP_PASS ?? '',
+  SALES_EMAIL_FROM: process.env.SALES_EMAIL_FROM ?? 'RajyaRank <rajyarank@gmail.com>',
   SMS_PROVIDER: process.env.SMS_PROVIDER ?? 'log',
   SMS_API_KEY: process.env.SMS_API_KEY ?? '',
   MSG91_TEMPLATE_ID: process.env.MSG91_TEMPLATE_ID ?? '',
@@ -42,6 +53,15 @@ const mailer = nodemailer.createTransport({
   secure: false,
   auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
 });
+
+const salesMailer = nodemailer.createTransport({
+  host: env.SALES_SMTP_HOST,
+  port: env.SALES_SMTP_PORT,
+  secure: false, // STARTTLS on 587, same as Gmail's own setup guide
+  auth: env.SALES_SMTP_USER ? { user: env.SALES_SMTP_USER, pass: env.SALES_SMTP_PASS } : undefined,
+});
+
+const mailers = { default: mailer, sales: salesMailer } as const;
 
 const EMAIL_QUEUE = 'rr:queue:email';
 const SMS_QUEUE = 'rr:queue:sms';
@@ -124,6 +144,20 @@ async function deadLetter(queue: string, payload: string, reason: string): Promi
     // Redis itself is unhealthy; the payload is lost, so make that explicit.
     console.error(`[worker] DEAD-LETTER WRITE FAILED, job lost from ${queue}:`, err);
   }
+  if (queue === EMAIL_QUEUE) await markReplyFailed(payload, reason);
+}
+
+/** A tracked email job (currently only demo-request replies) carries its own
+ *  DB row id so the admin UI can show Sent/Failed without polling the queue. */
+async function markReplyFailed(payload: string, reason: string): Promise<void> {
+  try {
+    const job = JSON.parse(payload) as { track?: { demoRequestReplyId?: string } };
+    const replyId = job.track?.demoRequestReplyId;
+    if (!replyId) return;
+    await prisma.demoRequestReply.update({ where: { id: replyId }, data: { status: 'FAILED', error: reason } });
+  } catch (err) {
+    console.error('[worker] failed to mark demo request reply FAILED:', err);
+  }
 }
 
 async function handleEmail(raw: string) {
@@ -131,16 +165,28 @@ async function handleEmail(raw: string) {
     to: string;
     subject: string;
     html: string;
+    cc?: string[];
+    replyTo?: string;
+    sender?: keyof typeof mailers;
+    track?: { demoRequestReplyId?: string };
     attachments?: { filename: string; contentBase64: string; contentType?: string }[];
   };
-  await mailer.sendMail({
-    from: env.EMAIL_FROM,
+  const transport = mailers[job.sender ?? 'default'];
+  const from = job.sender === 'sales' ? env.SALES_EMAIL_FROM : env.EMAIL_FROM;
+  const info = await transport.sendMail({
+    from,
     to: job.to,
+    cc: job.cc?.length ? job.cc : undefined,
+    replyTo: job.replyTo,
     subject: job.subject,
     html: job.html,
     attachments: job.attachments?.map((a) => ({ filename: a.filename, content: a.contentBase64, encoding: 'base64' as const, contentType: a.contentType })),
   });
   console.log(`[worker] email sent → ${job.to}`);
+  const replyId = job.track?.demoRequestReplyId;
+  if (replyId) {
+    await prisma.demoRequestReply.update({ where: { id: replyId }, data: { status: 'SENT', providerMessageId: info.messageId, sentAt: new Date() } });
+  }
 }
 
 // Real gateway: MSG91 v5 flow API (India DLT). The referenced template must
