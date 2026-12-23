@@ -900,6 +900,82 @@ async function sweepLiveClassAttendance() {
   if (synced) console.log(`[worker] live-class-attendance: ${synced} class(es) synced`);
 }
 
+/** Same duplicated-shell convention as atRiskAlertHtml above. */
+function unmarkedAttendanceAlertHtml(locale: 'hi' | 'en', batchName: string, teacherName: string, startsAt: Date): { subject: string; html: string } {
+  const hi = locale === 'hi';
+  const heading = hi ? 'उपस्थिति दर्ज नहीं हुई' : 'Attendance not marked';
+  const subject = hi ? 'RajyaRank — उपस्थिति दर्ज नहीं हुई' : 'RajyaRank — attendance not marked';
+  const time = startsAt.toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' });
+  const body = hi
+    ? `<strong>${batchName}</strong> की कक्षा (${time}, शिक्षक: ${teacherName}) 2 घंटे से अधिक पहले समाप्त हुई, लेकिन अभी तक उपस्थिति दर्ज नहीं की गई है।`
+    : `<strong>${batchName}</strong>'s class (${time}, teacher: ${teacherName}) ended more than 2 hours ago with attendance still not marked.`;
+  const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F4F6F8;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6F8;padding:24px 12px;"><tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;">
+<tr><td style="background:#0B2F4F;padding:20px 28px;"><span style="font-size:20px;font-weight:900;color:#ffffff;">Rajya<span style="color:#F97316;">Rank</span></span></td></tr>
+<tr><td style="padding:32px 28px;"><h1 style="margin:0 0 16px;font-size:19px;font-weight:900;color:#0B2F4F;">${heading}</h1><p style="margin:0;font-size:14px;line-height:1.6;color:#334155;">${body}</p></td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject, html };
+}
+
+const UNMARKED_ALERT_AFTER_MS = 2 * 3600_000;
+
+/** 2-hours-unmarked attendance alert to the Head (fix-note item 7d). Runs
+ *  hourly; the Redis SETNX key is per-session with a 30-day TTL (not
+ *  day-keyed like sweepInstituteRisk's alert) so this stays safe even if a
+ *  sweep tick is missed — each session is alerted on exactly once, whenever
+ *  the worker next notices it's gone 2+ hours unmarked. Platform-wide
+ *  courses (no orgId, so no Head) are skipped. */
+async function sweepUnmarkedAttendanceAlert() {
+  const cutoff = new Date(Date.now() - UNMARKED_ALERT_AFTER_MS);
+  const candidates = await prisma.batchSession.findMany({
+    where: { cancelled: false, endsAt: { lt: cutoff }, teacherId: { not: null } },
+    select: {
+      id: true,
+      startsAt: true,
+      batch: { select: { nameHi: true, nameEn: true, course: { select: { orgId: true } } } },
+      teacher: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
+    },
+  });
+  if (!candidates.length) return;
+
+  let alerted = 0;
+  for (const s of candidates) {
+    const orgId = s.batch.course.orgId;
+    if (!orgId) continue;
+    const recorded = await prisma.attendanceRecord.count({ where: { sessionId: s.id } });
+    if (recorded > 0) continue;
+    const claimed = await redis.set(`rr:unmarkedalert:${s.id}`, '1', 'EX', 30 * 86_400, 'NX');
+    if (!claimed) continue;
+
+    const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { headUserId: true } });
+    if (!org?.headUserId) continue;
+    const head = await prisma.user.findUnique({ where: { id: org.headUserId }, select: { email: true, locale: true } });
+    if (!head?.email) continue;
+    const pref = await prisma.notificationPreference.findUnique({ where: { userId: org.headUserId } });
+    if (pref?.mutedCategories?.includes('UNMARKED_ATTENDANCE_ALERT') || pref?.emailEnabled === false) continue;
+
+    const locale: 'hi' | 'en' = head.locale === 'hi' ? 'hi' : 'en';
+    const batchName = locale === 'hi' ? s.batch.nameHi : s.batch.nameEn;
+    const teacherName = s.teacher ? (s.teacher.staffProfile?.fullName ?? s.teacher.displayName ?? '—') : '—';
+
+    const { subject, html } = unmarkedAttendanceAlertHtml(locale, batchName, teacherName, s.startsAt);
+    await mailer.sendMail({ from: env.EMAIL_FROM, to: head.email, subject, html });
+    await prisma.notification.create({
+      data: {
+        userId: org.headUserId,
+        category: 'UNMARKED_ATTENDANCE_ALERT',
+        titleHi: 'उपस्थिति दर्ज नहीं हुई',
+        titleEn: 'Attendance not marked',
+        bodyHi: `${s.batch.nameHi} की कक्षा 2 घंटे पहले समाप्त हुई लेकिन उपस्थिति दर्ज नहीं हुई।`,
+        bodyEn: `${s.batch.nameEn}'s class ended 2 hours ago with no attendance marked.`,
+      },
+    });
+    alerted++;
+  }
+  if (alerted) console.log(`[worker] unmarked-attendance-alert: ${alerted} Head(s) notified`);
+}
+
 /** Same duplicated-shell convention as entitlementExpiringHtml above. */
 function parentWeeklySummaryHtml(
   locale: 'hi' | 'en',
@@ -1034,6 +1110,7 @@ async function main() {
   const riskTimer = setInterval(() => void sweepInstituteRisk(), 3_600_000);
   const batchSessionTimer = setInterval(() => void sweepBatchSessionGeneration(), 3_600_000);
   const liveClassAttendanceTimer = setInterval(() => void sweepLiveClassAttendance(), 3_600_000);
+  const unmarkedAttendanceTimer = setInterval(() => void sweepUnmarkedAttendanceAlert(), 3_600_000);
   const parentSummaryTimer = setInterval(() => void sweepParentWeeklySummary(), 3_600_000);
   void sweepEntitlementExpiry();
   void sweepSubscriptionExpiry();
@@ -1044,6 +1121,7 @@ async function main() {
   void sweepInstituteRisk();
   void sweepBatchSessionGeneration();
   void sweepLiveClassAttendance();
+  void sweepUnmarkedAttendanceAlert();
   void sweepParentWeeklySummary();
   const shutdown = async () => {
     running = false;
@@ -1057,6 +1135,7 @@ async function main() {
     clearInterval(riskTimer);
     clearInterval(batchSessionTimer);
     clearInterval(liveClassAttendanceTimer);
+    clearInterval(unmarkedAttendanceTimer);
     clearInterval(parentSummaryTimer);
     // Let an in-progress delivery (including its retry backoff) finish rather
     // than losing the job to the deploy. Bounded well inside ECS's 30s grace.

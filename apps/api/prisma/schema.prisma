@@ -2092,6 +2092,10 @@ enum NotificationCategory {
   // BatchSession (see AttendanceService#mark) — only on the transition into
   // ABSENT, not on every roster re-save.
   ATTENDANCE_ABSENT
+  // Sent to an org's Head when one of its sessions ended 2+ hours ago with
+  // zero AttendanceRecord rows (fix-note item 7d) — see the worker's
+  // sweepUnmarkedAttendanceAlert.
+  UNMARKED_ATTENDANCE_ALERT
 }
 
 // User ids are stored as indexed columns (no FK) to keep Phase 7 self-contained.

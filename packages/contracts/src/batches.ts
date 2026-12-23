@@ -67,6 +67,47 @@ export interface BatchScheduleView {
   room: string | null;
 }
 
+/** Teacher's own weekly timetable row — AttendanceService#myTimetable. One
+ *  row per recurring BatchSchedule slot, not per session instance. */
+export interface TeacherTimetableRow {
+  scheduleId: string;
+  batchId: string;
+  batchNameHi: string;
+  batchNameEn: string;
+  dayOfWeek: number;
+  startMinute: number;
+  endMinute: number;
+  subjectNameHi: string | null;
+  subjectNameEn: string | null;
+  room: string | null;
+}
+
+/** Teacher's own "My batches" list — AttendanceService#myBatches.
+ *  `attendancePercent` is null until the batch has at least one past,
+ *  marked session. `lowAttendance` flags the <75% threshold the fix-note
+ *  asked for; there is no `latestTestAveragePercent` field here — tests
+ *  aren't batch-scoped yet (tracked separately), so that sort criterion
+ *  isn't available until that ships. */
+export interface TeacherBatchSummaryRow {
+  batchId: string;
+  batchNameHi: string;
+  batchNameEn: string;
+  studentCount: number;
+  attendancePercent: number | null;
+  lowAttendance: boolean;
+}
+
+/** Head-facing per-teacher activity summary — AttendanceService#
+ *  teacherActivitySummary. Trailing-30-day window, same LATE-counts-as-
+ *  present/LEAVE-excluded math as AttendanceReportRow. */
+export interface TeacherActivitySummaryRow {
+  teacherId: string;
+  teacherName: string;
+  classesHeld: number;
+  classesNotMarked: number;
+  avgAttendancePercent: number | null;
+}
+
 export interface BatchMembershipView {
   id: string;
   batchId: string;

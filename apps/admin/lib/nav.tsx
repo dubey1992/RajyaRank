@@ -49,6 +49,9 @@ const NAV: NavItem[] = [
   { href: '/admin/at-risk-students', label: { hi: 'इंटरवेंशन रडार', en: 'Intervention Radar' }, category: 'students', description: { hi: 'जो छात्र पिछड़ रहे हैं उन्हें पहले से पहचानें, इससे पहले कि वे छोड़ दें।', en: 'Spot students falling behind before they drop off, so staff can step in early.' }, show: (me) => can(me, 'user.manage') && !!me.orgId },
   { href: '/admin/reports', label: { hi: 'रिपोर्ट व एनालिटिक्स', en: 'Reports & Analytics' }, category: 'students', description: { hi: 'विषयवार प्रदर्शन, रुझान और लीडरबोर्ड के साथ गहरी रिपोर्ट।', en: 'Deep performance reports by subject, trend over time, and leaderboards.' }, show: (me) => can(me, 'reports.view') },
   { href: '/admin/reports/test-records', label: { hi: 'टेस्ट रिकॉर्ड', en: 'Test Records' }, category: 'tests', description: { hi: 'हर छात्र द्वारा दिए गए हर टेस्ट का पूरा, फ़िल्टर करने योग्य रिकॉर्ड।', en: 'A full, filterable record of every test every student has taken.' }, show: (me) => can(me, 'reports.view') },
+  // Org-scoped (the backend throws for a caller with no orgId) — same gate
+  // style as Intervention Radar above.
+  { href: '/admin/reports/teachers', label: { hi: 'शिक्षक गतिविधि', en: 'Teacher Activity' }, category: 'students', description: { hi: 'हर शिक्षक की कक्षाएँ, छूटी हुई उपस्थिति और औसत उपस्थिति — पिछले 30 दिन।', en: "Every teacher's classes held, unmarked attendance, and average attendance — last 30 days." }, show: (me) => can(me, 'reports.view') && !!me.orgId },
   // These three are financial/institution-billing screens — deliberately
   // role-checked (ACADEMIC_HEAD, covers a co-Head too — they carry the same
   // role key) rather than permission-checked on course.manage, which Content
@@ -70,6 +73,8 @@ const NAV: NavItem[] = [
   // Payments/Earnings/Billing entries above, since Content Admin/Academic Head
   // also hold attendance.view but have the full Attendance Today page instead.
   { href: '/admin/teacher/today', label: { hi: 'आज', en: 'Today' }, category: 'core', description: { hi: 'आपकी आज की कक्षाएँ, रोल-कॉल और बैच — एक नज़र में।', en: 'Your classes, roll calls, and batches for today, at a glance.' }, show: (me) => me.roleKeys.includes('TEACHER') },
+  { href: '/admin/teacher/timetable', label: { hi: 'मेरी समय-सारणी', en: 'My timetable' }, category: 'core', description: { hi: 'आपकी साप्ताहिक समय-सारणी, दिन के अनुसार।', en: 'Your weekly class schedule, grouped by day.' }, show: (me) => me.roleKeys.includes('TEACHER') },
+  { href: '/admin/teacher/batches', label: { hi: 'मेरे बैच', en: 'My batches' }, category: 'core', description: { hi: 'आपके बैच, उपस्थिति के अनुसार क्रमबद्ध — सबसे कम उपस्थिति वाले पहले।', en: 'Your batches, sorted by attendance — lowest first.' }, show: (me) => me.roleKeys.includes('TEACHER') },
   { href: '/admin/teacher/leave-requests', label: { hi: 'अवकाश अनुरोध', en: 'Leave Requests' }, category: 'core', description: { hi: 'अपनी आगामी कक्षाओं के लिए अवकाश का अनुरोध करें।', en: 'Request leave on your upcoming classes.' }, show: (me) => me.roleKeys.includes('TEACHER') },
   { href: '/admin/manage-exams', label: { hi: 'परीक्षा प्रबंधन', en: 'Manage Exams' }, category: 'content', description: { hi: 'परीक्षाएँ/राज्य सेट करें और उनसे जुड़ी आधिकारिक सूचनाएँ प्रबंधित करें।', en: 'Set up exams and states, and manage the official notices linked to them.' }, show: showsMergedExams },
   { href: '/admin/exams', label: { hi: 'परीक्षाएँ', en: 'Exams & States' }, category: 'content', description: { hi: 'आपके कोर्स जिन परीक्षाओं और राज्यों को लक्षित करते हैं, उनकी सूची।', en: 'The list of exams and states your courses target.' }, show: (me) => can(me, 'course.manage') },

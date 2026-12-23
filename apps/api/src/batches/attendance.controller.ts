@@ -50,6 +50,13 @@ export class AdminAttendanceController {
   report(@CurrentPrincipal() principal: Principal, @Param('id') id: string) {
     return this.attendance.report(principal, id);
   }
+
+  /** Head-facing per-teacher activity summary (fix-note item 7c). */
+  @Get('teachers/summary')
+  @RequirePermission('reports.view')
+  teacherActivitySummary(@CurrentPrincipal() principal: Principal) {
+    return this.attendance.teacherActivitySummary(principal);
+  }
 }
 
 /** TeacherHome / Teacher "Today" screen — a teacher's own sessions today.
@@ -69,6 +76,18 @@ export class TeacherController {
   @RequirePermission('attendance.view')
   upcoming(@CurrentPrincipal() principal: Principal) {
     return this.attendance.myUpcoming(principal);
+  }
+
+  @Get('timetable')
+  @RequirePermission('attendance.view')
+  timetable(@CurrentPrincipal() principal: Principal) {
+    return this.attendance.myTimetable(principal);
+  }
+
+  @Get('batches')
+  @RequirePermission('attendance.view')
+  myBatches(@CurrentPrincipal() principal: Principal) {
+    return this.attendance.myBatches(principal);
   }
 }
 

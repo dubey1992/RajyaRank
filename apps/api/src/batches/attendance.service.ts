@@ -10,6 +10,9 @@ import type {
   ClassNoteView,
   MarkAttendanceInput,
   StudentBatchAttendanceView,
+  TeacherActivitySummaryRow,
+  TeacherBatchSummaryRow,
+  TeacherTimetableRow,
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
@@ -225,6 +228,157 @@ export class AttendanceService {
       });
     }
     return rows;
+  }
+
+  /** Teacher's own weekly timetable (fix-note item 7a) — recurring
+   *  BatchSchedule slots, not session instances. Always the caller's own
+   *  data, same "no scope check beyond the permission" reasoning as
+   *  myToday/myUpcoming above. */
+  async myTimetable(principal: Principal): Promise<TeacherTimetableRow[]> {
+    const schedules = await this.prisma.batchSchedule.findMany({
+      where: { teacherId: principal.userId, deletedAt: null, batch: { deletedAt: null, status: { not: 'ARCHIVED' } } },
+      orderBy: [{ dayOfWeek: 'asc' }, { startMinute: 'asc' }],
+      include: { batch: { select: { nameHi: true, nameEn: true } }, subject: { select: { nameHi: true, nameEn: true } } },
+    });
+    return schedules.map((s) => ({
+      scheduleId: s.id,
+      batchId: s.batchId,
+      batchNameHi: s.batch.nameHi,
+      batchNameEn: s.batch.nameEn,
+      dayOfWeek: s.dayOfWeek,
+      startMinute: s.startMinute,
+      endMinute: s.endMinute,
+      subjectNameHi: s.subject?.nameHi ?? null,
+      subjectNameEn: s.subject?.nameEn ?? null,
+      room: s.room,
+    }));
+  }
+
+  /** Teacher's own "My batches" list (fix-note item 7b) — every batch this
+   *  teacher has a session or schedule slot in, with that batch's overall
+   *  attendance % (same LATE-counts-as-present/LEAVE-excluded math as
+   *  report() above, just aggregated across the whole batch instead of per
+   *  student). Sorted so batches under the 75% threshold surface first —
+   *  there's no `latestTestAveragePercent` sort key yet since tests aren't
+   *  batch-scoped (see TeacherBatchSummaryRow's own comment). */
+  async myBatches(principal: Principal): Promise<TeacherBatchSummaryRow[]> {
+    const [sessionBatches, scheduleBatches] = await Promise.all([
+      this.prisma.batchSession.findMany({ where: { teacherId: principal.userId }, distinct: ['batchId'], select: { batchId: true } }),
+      this.prisma.batchSchedule.findMany({ where: { teacherId: principal.userId, deletedAt: null }, distinct: ['batchId'], select: { batchId: true } }),
+    ]);
+    const batchIds = [...new Set([...sessionBatches.map((s) => s.batchId), ...scheduleBatches.map((s) => s.batchId)])];
+    if (!batchIds.length) return [];
+
+    const [batchRows, membershipCounts, pastSessions] = await Promise.all([
+      this.prisma.batch.findMany({ where: { id: { in: batchIds }, deletedAt: null }, select: { id: true, nameHi: true, nameEn: true } }),
+      this.prisma.batchMembership.groupBy({ by: ['batchId'], where: { batchId: { in: batchIds }, status: 'ACTIVE' }, _count: true }),
+      this.prisma.batchSession.findMany({ where: { batchId: { in: batchIds }, cancelled: false, endsAt: { lt: new Date() } }, select: { id: true, batchId: true } }),
+    ]);
+
+    const studentCountByBatch = new Map(membershipCounts.map((c) => [c.batchId, c._count]));
+    const sessionIdsByBatch = new Map<string, string[]>();
+    for (const s of pastSessions) sessionIdsByBatch.set(s.batchId, [...(sessionIdsByBatch.get(s.batchId) ?? []), s.id]);
+
+    const allSessionIds = pastSessions.map((s) => s.id);
+    const records = allSessionIds.length
+      ? await this.prisma.attendanceRecord.findMany({ where: { sessionId: { in: allSessionIds } }, select: { sessionId: true, status: true } })
+      : [];
+    const bySession = new Map<string, { presentOrLate: number; leave: number; total: number }>();
+    for (const r of records) {
+      const entry = bySession.get(r.sessionId) ?? { presentOrLate: 0, leave: 0, total: 0 };
+      entry.total += 1;
+      if (r.status === 'PRESENT' || r.status === 'LATE') entry.presentOrLate += 1;
+      else if (r.status === 'LEAVE') entry.leave += 1;
+      bySession.set(r.sessionId, entry);
+    }
+
+    const rows: TeacherBatchSummaryRow[] = batchRows.map((b) => {
+      let presentOrLateSum = 0;
+      let totalSum = 0;
+      for (const sessionId of sessionIdsByBatch.get(b.id) ?? []) {
+        const entry = bySession.get(sessionId);
+        if (!entry) continue;
+        presentOrLateSum += entry.presentOrLate;
+        totalSum += entry.total - entry.leave;
+      }
+      const attendancePercent = totalSum > 0 ? Math.round((presentOrLateSum / totalSum) * 100) : null;
+      return {
+        batchId: b.id,
+        batchNameHi: b.nameHi,
+        batchNameEn: b.nameEn,
+        studentCount: studentCountByBatch.get(b.id) ?? 0,
+        attendancePercent,
+        lowAttendance: attendancePercent !== null && attendancePercent < 75,
+      };
+    });
+
+    return rows.sort((a, b) => {
+      if (a.lowAttendance !== b.lowAttendance) return a.lowAttendance ? -1 : 1;
+      if (a.attendancePercent === b.attendancePercent) return a.batchNameEn.localeCompare(b.batchNameEn);
+      if (a.attendancePercent === null) return 1;
+      if (b.attendancePercent === null) return -1;
+      return a.attendancePercent - b.attendancePercent;
+    });
+  }
+
+  /** Head-facing per-teacher activity summary (fix-note item 7c) — trailing
+   *  30 days, org-scoped like AnalyticsService#institutionOverview. Only
+   *  counts sessions that have actually ended, so "classes held" never
+   *  includes a class still scheduled later today. */
+  async teacherActivitySummary(principal: Principal): Promise<TeacherActivitySummaryRow[]> {
+    const orgId = principal.orgId;
+    if (!orgId) throw AppError.permissionDenied('This view is only available to institution staff.');
+
+    const windowStart = new Date();
+    windowStart.setDate(windowStart.getDate() - 30);
+
+    const sessions = await this.prisma.batchSession.findMany({
+      where: { teacherId: { not: null }, cancelled: false, startsAt: { gte: windowStart }, endsAt: { lt: new Date() }, batch: { course: { orgId } } },
+      select: { id: true, teacherId: true },
+    });
+    if (!sessions.length) return [];
+
+    const teacherIds = [...new Set(sessions.map((s) => s.teacherId!))];
+    const sessionIdsByTeacher = new Map<string, string[]>();
+    for (const s of sessions) sessionIdsByTeacher.set(s.teacherId!, [...(sessionIdsByTeacher.get(s.teacherId!) ?? []), s.id]);
+
+    const [teachers, attendanceCounts] = await Promise.all([
+      this.prisma.user.findMany({ where: { id: { in: teacherIds } }, select: { id: true, displayName: true, staffProfile: { select: { fullName: true } } } }),
+      this.prisma.attendanceRecord.groupBy({ by: ['sessionId', 'status'], where: { sessionId: { in: sessions.map((s) => s.id) } }, _count: true }),
+    ]);
+    const nameById = new Map(teachers.map((t) => [t.id, t.staffProfile?.fullName ?? t.displayName ?? '—']));
+
+    const bySession = new Map<string, { presentOrLate: number; leave: number; total: number }>();
+    for (const c of attendanceCounts) {
+      const entry = bySession.get(c.sessionId) ?? { presentOrLate: 0, leave: 0, total: 0 };
+      entry.total += c._count;
+      if (c.status === 'PRESENT' || c.status === 'LATE') entry.presentOrLate += c._count;
+      else if (c.status === 'LEAVE') entry.leave += c._count;
+      bySession.set(c.sessionId, entry);
+    }
+
+    const rows: TeacherActivitySummaryRow[] = teacherIds.map((teacherId) => {
+      const sessionIds = sessionIdsByTeacher.get(teacherId)!;
+      let markedSessions = 0;
+      let presentOrLateSum = 0;
+      let totalSum = 0;
+      for (const sessionId of sessionIds) {
+        const entry = bySession.get(sessionId);
+        if (!entry || entry.total === 0) continue;
+        markedSessions++;
+        presentOrLateSum += entry.presentOrLate;
+        totalSum += entry.total - entry.leave;
+      }
+      return {
+        teacherId,
+        teacherName: nameById.get(teacherId) ?? '—',
+        classesHeld: sessionIds.length,
+        classesNotMarked: sessionIds.length - markedSessions,
+        avgAttendancePercent: totalSum > 0 ? Math.round((presentOrLateSum / totalSum) * 100) : null,
+      };
+    });
+
+    return rows.sort((a, b) => b.classesNotMarked - a.classesNotMarked || a.teacherName.localeCompare(b.teacherName));
   }
 
   async sessionDetail(principal: Principal, sessionId: string): Promise<{ session: BatchSessionView; roster: AttendanceRecordRow[] }> {
