@@ -29,6 +29,10 @@ export const updateGoalsSchema = z
     targetExamId: z.string().uuid().nullable().optional(),
     customExamName: z.string().trim().min(2).max(200).nullable().optional(),
     qualification: qualificationSchema.optional(),
+    // Self-reported reservation category (e.g. General/OBC/SC/ST/EWS) — only
+    // used by the "Am I eligible?" rule-based job check. Free-text, not an
+    // enum: see StudentProfile.category's doc comment in schema.prisma.
+    category: z.string().trim().max(30).nullable().optional(),
     dailyStudyMinutes: z.number().int().min(15).max(720).optional(),
     targetDate: z.string().datetime().nullable().optional(),
   })
@@ -82,6 +86,7 @@ export interface StudyGoals {
   /** Free-text exam name when the student isn't preparing for a catalog exam. */
   customExamName: string | null;
   qualification: string | null;
+  category: string | null;
   dailyStudyMinutes: number | null;
   targetDate: string | null;
 }

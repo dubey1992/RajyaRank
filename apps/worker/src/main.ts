@@ -143,17 +143,16 @@ async function handleEmail(raw: string) {
   console.log(`[worker] email sent → ${job.to}`);
 }
 
-async function handleSms(raw: string) {
-  const job = JSON.parse(raw) as { phone: string; text: string };
-  const mobile = `91${job.phone.replace(/\D/g, '').slice(-10)}`;
-
-  // Real gateway: MSG91 v5 flow API (India DLT). The referenced template must
-  // define a `body` variable that carries the message/OTP text. Falls back to
-  // logging when not configured (dev / SMS_PROVIDER=log).
-  // Failures throw so deliver() retries and ultimately dead-letters them; a
-  // swallowed error here dropped the OTP exactly as the email path used to.
-  // Delivery is therefore at-least-once: a send that succeeded at the gateway
-  // but answered non-2xx will be retried, so a duplicate SMS is possible.
+// Real gateway: MSG91 v5 flow API (India DLT). The referenced template must
+// define a `body` variable that carries the message/OTP text — already
+// reused for any free-text SMS today (notification.service.ts's generic
+// sendSms, not just OTP), so a weekly-digest sweep needs no new DLT
+// template. Falls back to logging when not configured (dev / SMS_PROVIDER=log).
+// Failures throw so a queue-driven caller's deliver() retries and ultimately
+// dead-letters them; a direct sweep caller should catch per-recipient so one
+// bad number doesn't abort the whole sweep.
+async function sendSmsDirect(phone: string, text: string): Promise<void> {
+  const mobile = `91${phone.replace(/\D/g, '').slice(-10)}`;
   if (env.SMS_PROVIDER === 'msg91' && env.SMS_API_KEY && env.MSG91_TEMPLATE_ID) {
     const res = await fetch('https://control.msg91.com/api/v5/flow/', {
       method: 'POST',
@@ -161,15 +160,21 @@ async function handleSms(raw: string) {
       body: JSON.stringify({
         template_id: env.MSG91_TEMPLATE_ID,
         ...(env.MSG91_SENDER_ID ? { sender: env.MSG91_SENDER_ID } : {}),
-        recipients: [{ mobiles: mobile, body: job.text }],
+        recipients: [{ mobiles: mobile, body: text }],
       }),
     });
     if (!res.ok) throw new Error(`MSG91 send failed: HTTP ${res.status}`);
     console.log(`[worker] sms sent via MSG91 → ••••${mobile.slice(-4)}`);
     return;
   }
+  console.log(`[worker] sms (log) → ••••${mobile.slice(-4)}: ${text}`);
+}
 
-  console.log(`[worker] sms (log) → ••••${mobile.slice(-4)}: ${job.text}`);
+async function handleSms(raw: string) {
+  const job = JSON.parse(raw) as { phone: string; text: string };
+  // Delivery is therefore at-least-once: a send that succeeded at the gateway
+  // but answered non-2xx will be retried, so a duplicate SMS is possible.
+  await sendSmsDirect(job.phone, job.text);
 }
 
 async function scheduledSweeps() {
@@ -888,6 +893,124 @@ async function sweepLiveClassAttendance() {
   if (synced) console.log(`[worker] live-class-attendance: ${synced} class(es) synced`);
 }
 
+/** Same duplicated-shell convention as entitlementExpiringHtml above. */
+function parentWeeklySummaryHtml(
+  locale: 'hi' | 'en',
+  studentName: string,
+  topicsCompleted: number,
+  activeDays: number,
+  dailyGoalMinutes: number,
+  needsPractice: { nameHi: string; nameEn: string } | null,
+  sampleQuestion: { textHi: string | null; textEn: string | null } | null,
+): { subject: string; html: string; smsText: string } {
+  const hi = locale === 'hi';
+  const heading = hi ? `${studentName} की इस हफ़्ते की प्रगति` : `${studentName}'s week in learning`;
+  const subject = hi ? `RajyaRank — साप्ताहिक सारांश: ${studentName}` : `RajyaRank — weekly summary for ${studentName}`;
+  const statsLine = hi
+    ? `इस हफ़्ते <strong>${topicsCompleted}</strong> टॉपिक पूरे किए, <strong>${activeDays}</strong> दिन सीखा। रोज़ाना लक्ष्य: ${dailyGoalMinutes} मिनट।`
+    : `Completed <strong>${topicsCompleted}</strong> topic(s) this week, active on <strong>${activeDays}</strong> day(s). Daily goal: ${dailyGoalMinutes} minutes.`;
+  const practiceLine = needsPractice
+    ? hi
+      ? `<p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:#334155;">अभी अभ्यास ज़रूरत है: <strong>${needsPractice.nameHi}</strong></p>`
+      : `<p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:#334155;">Needs more practice right now: <strong>${needsPractice.nameEn}</strong></p>`
+    : '';
+  const questionText = sampleQuestion ? (hi ? sampleQuestion.textHi : sampleQuestion.textEn) : null;
+  const askLine = questionText
+    ? hi
+      ? `<p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:#334155;">आज रात पूछने के लिए एक सवाल: <em>${questionText}</em></p>`
+      : `<p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:#334155;">One to ask tonight: <em>${questionText}</em></p>`
+    : '';
+  const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F4F6F8;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6F8;padding:24px 12px;"><tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;">
+<tr><td style="background:#0B2F4F;padding:20px 28px;"><span style="font-size:20px;font-weight:900;color:#ffffff;">Rajya<span style="color:#F97316;">Rank</span></span></td></tr>
+<tr><td style="padding:32px 28px;"><h1 style="margin:0 0 16px;font-size:19px;font-weight:900;color:#0B2F4F;">${heading}</h1><p style="margin:0;font-size:14px;line-height:1.6;color:#334155;">${statsLine}</p>${practiceLine}${askLine}</td></tr>
+</table></td></tr></table></body></html>`;
+  const smsText = hi
+    ? `RajyaRank: ${studentName} ने इस हफ़्ते ${topicsCompleted} टॉपिक पूरे किए (${activeDays} दिन)।${needsPractice ? ` अभ्यास ज़रूरत: ${needsPractice.nameHi}.` : ''}`
+    : `RajyaRank: ${studentName} completed ${topicsCompleted} topic(s) this week (${activeDays} day(s) active).${needsPractice ? ` Needs practice: ${needsPractice.nameEn}.` : ''}`;
+  return { subject, html, smsText };
+}
+
+const PARENT_SUMMARY_LOOKBACK_DAYS = 7;
+
+/** Weekly progress digest to a verified parent contact (Phase 10, App-5) —
+ *  SMS + email only for now; the WhatsApp leg is deferred pending a WhatsApp
+ *  Business account decision (see the approved phasewise plan's open
+ *  decisions). Runs on the hourly sweep timer like everything else here, but
+ *  only does anything on its own designated day — Sunday, UTC day-of-week,
+ *  consistent with this file's existing date math being UTC-based — and
+ *  dedupes per consent row per calendar date via the same Redis SETNX idiom
+ *  the other sweeps use, so a restart mid-sweep can't double-send.
+ *  Self-learning only: a job-exam student's parent has no personal path to
+ *  summarize (see StudentProfile.learningGoal's own doc comment). */
+async function sweepParentWeeklySummary() {
+  const now = new Date();
+  if (now.getUTCDay() !== 0) return;
+  const dateKey = now.toISOString().slice(0, 10);
+  const weekAgo = new Date(now.getTime() - PARENT_SUMMARY_LOOKBACK_DAYS * 86_400_000);
+
+  const consents = await prisma.parentConsent.findMany({
+    where: { otpVerifiedAt: { not: null }, revokedAt: null },
+    include: { student: { select: { id: true, userId: true, fullName: true, dailyStudyMinutes: true, learningGoal: true, user: { select: { locale: true } } } } },
+  });
+
+  let sent = 0;
+  for (const consent of consents) {
+    if (consent.student.learningGoal !== 'SELF_LEARNING') continue;
+    const claimed = await redis.set(`rr:parent-summary:${consent.id}:${dateKey}`, '1', 'EX', 10 * 86_400, 'NX');
+    if (!claimed) continue;
+
+    const userId = consent.student.userId;
+    const doneThisWeek = await prisma.planItem.findMany({
+      where: { kind: 'WEAK_TOPIC_DRILL', status: 'DONE', completedAt: { gte: weekAgo }, plan: { studentId: userId } },
+      select: { completedAt: true },
+    });
+    const topicsCompleted = doneThisWeek.length;
+    const activeDays = new Set(doneThisWeek.map((i) => i.completedAt!.toISOString().slice(0, 10))).size;
+
+    const pending = await prisma.learningPathTopic.findFirst({
+      where: { studentId: userId, status: { not: 'COMPLETED' } },
+      orderBy: { sequence: 'asc' },
+      include: { topic: { select: { nameHi: true, nameEn: true } } },
+    });
+    let sampleQuestion: { textHi: string | null; textEn: string | null } | null = null;
+    if (pending) {
+      const q = await prisma.question.findFirst({
+        where: { topicId: pending.topicId, deletedAt: null, currentVersion: { status: 'PUBLISHED' } },
+        include: { currentVersion: { select: { textHi: true, textEn: true } } },
+      });
+      if (q?.currentVersion) sampleQuestion = { textHi: q.currentVersion.textHi, textEn: q.currentVersion.textEn };
+    }
+
+    // Nothing happened and nothing's pending — not worth a notification.
+    if (topicsCompleted === 0 && !pending) continue;
+
+    const locale: 'hi' | 'en' = consent.student.user.locale === 'hi' ? 'hi' : 'en';
+    const studentName = consent.student.fullName || (locale === 'hi' ? 'आपका बच्चा' : 'your child');
+    const { subject, html, smsText } = parentWeeklySummaryHtml(
+      locale,
+      studentName,
+      topicsCompleted,
+      activeDays,
+      consent.student.dailyStudyMinutes ?? 15,
+      pending ? pending.topic : null,
+      sampleQuestion,
+    );
+
+    if (consent.parentEmail) {
+      await mailer.sendMail({ from: env.EMAIL_FROM, to: consent.parentEmail, subject, html });
+    }
+    try {
+      await sendSmsDirect(consent.parentPhone, smsText);
+    } catch (err) {
+      console.error(`[worker] parent-summary SMS failed for consent ${consent.id}:`, err);
+    }
+    sent++;
+  }
+  if (sent) console.log(`[worker] parent-weekly-summary sent ${sent} digest(s)`);
+}
+
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -904,6 +1027,7 @@ async function main() {
   const riskTimer = setInterval(() => void sweepInstituteRisk(), 3_600_000);
   const batchSessionTimer = setInterval(() => void sweepBatchSessionGeneration(), 3_600_000);
   const liveClassAttendanceTimer = setInterval(() => void sweepLiveClassAttendance(), 3_600_000);
+  const parentSummaryTimer = setInterval(() => void sweepParentWeeklySummary(), 3_600_000);
   void sweepEntitlementExpiry();
   void sweepSubscriptionExpiry();
   void sweepTrialReminders();
@@ -913,6 +1037,7 @@ async function main() {
   void sweepInstituteRisk();
   void sweepBatchSessionGeneration();
   void sweepLiveClassAttendance();
+  void sweepParentWeeklySummary();
   const shutdown = async () => {
     running = false;
     clearInterval(sweepTimer);
@@ -925,6 +1050,7 @@ async function main() {
     clearInterval(riskTimer);
     clearInterval(batchSessionTimer);
     clearInterval(liveClassAttendanceTimer);
+    clearInterval(parentSummaryTimer);
     // Let an in-progress delivery (including its retry backoff) finish rather
     // than losing the job to the deploy. Bounded well inside ECS's 30s grace.
     if (inFlight) {

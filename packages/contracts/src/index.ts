@@ -36,3 +36,4 @@ export * from './batches';
 export * from './attendance';
 export * from './agent';
 export * from './parent-consent';
+export * from './self-learning';

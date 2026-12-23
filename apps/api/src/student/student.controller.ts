@@ -179,6 +179,11 @@ export class StudentController {
     return this.student.examNotices(p);
   }
 
+  @Get('exam-notices/:id/eligibility')
+  examNoticeEligibility(@CurrentPrincipal() p: Principal, @Param('id') id: string) {
+    return this.student.checkNoticeEligibility(p, id);
+  }
+
   @Get('weak-topics')
   weakTopics(@CurrentPrincipal() p: Principal) {
     return this.student.weakTopics(p);

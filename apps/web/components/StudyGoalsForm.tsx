@@ -9,6 +9,7 @@ interface Exam { id: string; nameHi: string; nameEn: string; stateId: string | n
 interface State { id: string; code: string; nameHi: string; nameEn: string }
 
 const QUALS = ['10TH', '12TH', 'GRADUATE', 'POSTGRADUATE', 'TECHNICAL'] as const;
+const CATEGORIES = ['General', 'OBC', 'SC', 'ST', 'EWS'] as const;
 
 /** Lets a student revisit (or, if they skipped onboarding, fill in for the
  *  first time) their state/exam/qualification/daily-minutes/target-date —
@@ -21,6 +22,7 @@ export function StudyGoalsForm({ initial, locale }: { initial: StudyGoals; local
   const [stateId, setStateId] = useState(initial.stateId ?? '');
   const [targetExamId, setTargetExamId] = useState(initial.targetExamId ?? '');
   const [qualification, setQualification] = useState(initial.qualification ?? '');
+  const [category, setCategory] = useState(initial.category ?? '');
   const [dailyStudyMinutes, setDaily] = useState(initial.dailyStudyMinutes ?? 120);
   const [targetDate, setTargetDate] = useState(initial.targetDate ? initial.targetDate.slice(0, 10) : '');
   const [busy, setBusy] = useState(false);
@@ -48,6 +50,7 @@ export function StudyGoalsForm({ initial, locale }: { initial: StudyGoals; local
           stateId: stateId || undefined,
           targetExamId: targetExamId || undefined,
           qualification: qualification || undefined,
+          category: category || null,
           dailyStudyMinutes,
           targetDate: targetDate ? new Date(targetDate).toISOString() : null,
         }),
@@ -84,6 +87,14 @@ export function StudyGoalsForm({ initial, locale }: { initial: StudyGoals; local
             <option value="">{L('चुनें', 'Select')}</option>
             {QUALS.map((q) => <option key={q} value={q}>{q}</option>)}
           </select>
+        </label>
+        <label className="mb-4 block">
+          <span className="mb-1 block text-sm font-extrabold text-ink">{L('श्रेणी (वैकल्पिक)', 'Category (optional)')}</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-md border border-line bg-white px-3 py-3 text-sm outline-none focus:border-orange-500">
+            <option value="">{L('चुनें', 'Select')}</option>
+            {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <p className="mt-1 text-xs text-muted">{L('केवल "क्या मैं पात्र हूँ?" जाँच के लिए उपयोग होता है।', 'Only used for the "Am I eligible?" check.')}</p>
         </label>
         <Field
           label={L('रोज़ कितने मिनट पढ़ेंगे?', 'Daily study minutes')}

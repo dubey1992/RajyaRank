@@ -16,6 +16,11 @@ import { AppError } from '../common/errors/app-error';
 import { EntitlementService } from '../payments/entitlement.service';
 
 const DEFAULT_HORIZON_DAYS = 14;
+/** Flat per-topic session length for a self-learner's path — the prototype's
+ *  own "15 minutes a day" framing, not derived from dailyStudyMinutes (that
+ *  field belongs to the job-exam onboarding flow; see generate()'s
+ *  learningGoal branch). */
+const SELF_LEARNING_SESSION_MINUTES = 15;
 const DEFAULT_LESSON_MINUTES = 20;
 const MISTAKE_DRILL_MIN_EVIDENCE = 3;
 /** Free-tier cap on student-authored topics — the independent-study-plan
@@ -115,6 +120,14 @@ export class StudyPlanService {
       where: { id: itemId },
       data: { status, completedAt: status === 'DONE' ? new Date() : null },
     });
+    // A self-learner's WEAK_TOPIC_DRILL item IS their personal path's entry
+    // for this topic (see generate()'s learningGoal branch) — mark the
+    // durable LearningPathTopic row done too, so a later regenerate doesn't
+    // re-schedule it. No-op for every job-exam student: they have no
+    // LearningPathTopic rows, so this matches zero.
+    if (status === 'DONE' && item.kind === 'WEAK_TOPIC_DRILL' && item.topicId) {
+      await this.prisma.learningPathTopic.updateMany({ where: { studentId, topicId: item.topicId }, data: { status: 'COMPLETED' } });
+    }
     const day = await this.dayView(item.planId, item.scheduledFor);
     const view = day.items.find((i) => i.id === itemId);
     if (!view) throw AppError.notFound('Plan item not found.');
@@ -565,6 +578,14 @@ export class StudyPlanService {
       data: { studentId, targetExamId, dailyMinutesGoal, targetDate, status: 'ACTIVE' },
     });
 
+    // Self-learning (Phase 10): the plan is the placement engine's computed
+    // LearningPathTopic queue, not lesson-sequence/weak-topic logic below —
+    // the two tracks only share this StudyPlan/PlanItem shell. See
+    // self-learning.service.ts for how the queue itself gets built.
+    if (profile?.learningGoal === 'SELF_LEARNING') {
+      return this.generateSelfLearningPlanItems(plan.id, studentId);
+    }
+
     const { allAccess, examIds: entitledExamIds } = await this.entitlements.accessibleExamIds(studentId);
     const examIds = new Set(entitledExamIds);
     if (targetExamId) examIds.add(targetExamId);
@@ -677,6 +698,36 @@ export class StudyPlanService {
     }
     if (rows.length) await this.prisma.planItem.createMany({ data: rows });
     return plan;
+  }
+
+  /** All of a self-learner's not-yet-completed path topics, scheduled as
+   *  one flat queue on `today` rather than spread across calendar days —
+   *  this is a self-paced app with no class schedule, so a student who
+   *  finishes 3 topics in one sitting should see a 4th immediately rather
+   *  than wait for tomorrow's date. `today()`/`week()`/`markItem()` need no
+   *  changes: they already render WEAK_TOPIC_DRILL items generically. */
+  private async generateSelfLearningPlanItems(planId: string, studentId: string): Promise<{ id: string }> {
+    const pathTopics = await this.prisma.learningPathTopic.findMany({
+      where: { studentId, status: { not: 'COMPLETED' } },
+      orderBy: { sequence: 'asc' },
+    });
+    if (pathTopics.length) {
+      await this.prisma.planItem.createMany({
+        data: pathTopics.map((t, i) => ({
+          planId,
+          scheduledFor: startOfDay(new Date()),
+          sequence: i,
+          lessonId: null,
+          topicId: t.topicId,
+          conceptId: null,
+          customTopicId: null,
+          triggerMistakeType: null,
+          kind: 'WEAK_TOPIC_DRILL' as const,
+          estimatedMinutes: SELF_LEARNING_SESSION_MINUTES,
+        })),
+      });
+    }
+    return { id: planId };
   }
 
   private async dayView(planId: string, date: Date): Promise<StudyPlanDay> {

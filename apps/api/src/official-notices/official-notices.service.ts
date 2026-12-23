@@ -24,6 +24,10 @@ type NoticeRow = {
   proposedExamDate: Date | null;
   affectedConceptIds: string[];
   syllabusVersionTag: string | null;
+  minAge: number | null;
+  maxAge: number | null;
+  eligibleQualifications: string[];
+  eligibleCategories: string[];
   status: string;
   publishedAt: Date | null;
   correctionReason: string | null;
@@ -68,6 +72,10 @@ export class OfficialNoticesService {
       proposedExamDate: row.proposedExamDate?.toISOString() ?? null,
       affectedConceptIds: row.affectedConceptIds,
       syllabusVersionTag: row.syllabusVersionTag,
+      minAge: row.minAge,
+      maxAge: row.maxAge,
+      eligibleQualifications: row.eligibleQualifications,
+      eligibleCategories: row.eligibleCategories,
       status: row.status,
       publishedAt: row.publishedAt?.toISOString() ?? null,
       correctionReason: row.correctionReason,
@@ -122,6 +130,10 @@ export class OfficialNoticesService {
         proposedExamDate: dto.proposedExamDate ? new Date(dto.proposedExamDate) : null,
         affectedConceptIds: dto.affectedConceptIds,
         syllabusVersionTag: dto.syllabusVersionTag ?? null,
+        minAge: dto.minAge ?? null,
+        maxAge: dto.maxAge ?? null,
+        eligibleQualifications: dto.eligibleQualifications,
+        eligibleCategories: dto.eligibleCategories,
         status: 'DRAFT',
         createdBy: principal.userId,
       },
@@ -165,6 +177,10 @@ export class OfficialNoticesService {
         ...(dto.proposedExamDate !== undefined ? { proposedExamDate: dto.proposedExamDate ? new Date(dto.proposedExamDate) : null } : {}),
         ...(dto.affectedConceptIds !== undefined ? { affectedConceptIds: dto.affectedConceptIds } : {}),
         ...(dto.syllabusVersionTag !== undefined ? { syllabusVersionTag: dto.syllabusVersionTag } : {}),
+        ...(dto.minAge !== undefined ? { minAge: dto.minAge ?? null } : {}),
+        ...(dto.maxAge !== undefined ? { maxAge: dto.maxAge ?? null } : {}),
+        ...(dto.eligibleQualifications !== undefined ? { eligibleQualifications: dto.eligibleQualifications } : {}),
+        ...(dto.eligibleCategories !== undefined ? { eligibleCategories: dto.eligibleCategories } : {}),
       },
       include: { exam: { select: { nameHi: true, nameEn: true } } },
     });

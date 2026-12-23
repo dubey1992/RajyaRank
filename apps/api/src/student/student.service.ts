@@ -3,6 +3,8 @@ import type { Principal } from '@rajyarank/auth';
 import type {
   CoursePricingResolved,
   DashboardResponse,
+  EligibilityCheckResult,
+  EligibilityVerdict,
   InstituteCourseSummary,
   JoinInstitution,
   JoinInstitutionResponse,
@@ -113,6 +115,7 @@ export class StudentService {
       targetExamNameEn: profile?.targetExam?.nameEn ?? null,
       customExamName: profile?.customExamName ?? null,
       qualification: profile?.qualification ?? null,
+      category: profile?.category ?? null,
       dailyStudyMinutes: profile?.dailyStudyMinutes ?? null,
       targetDate: profile?.targetDate ? profile.targetDate.toISOString() : null,
     };
@@ -132,6 +135,7 @@ export class StudentService {
         ...(dto.targetExamId !== undefined ? { targetExamId: dto.targetExamId, ...(dto.targetExamId ? { customExamName: null } : {}) } : {}),
         ...(dto.customExamName !== undefined ? { customExamName: dto.customExamName, ...(dto.customExamName ? { targetExamId: null } : {}) } : {}),
         ...(dto.qualification !== undefined ? { qualification: dto.qualification } : {}),
+        ...(dto.category !== undefined ? { category: dto.category } : {}),
         ...(dto.dailyStudyMinutes !== undefined ? { dailyStudyMinutes: dto.dailyStudyMinutes } : {}),
         ...(dto.targetDate !== undefined ? { targetDate: dto.targetDate ? new Date(dto.targetDate) : null } : {}),
       },
@@ -745,6 +749,60 @@ export class StudentService {
       bodyHi: n.bodyHi,
       bodyEn: n.bodyEn,
     }));
+  }
+
+  /** "Am I eligible?" — plain rule-based match against the notice's
+   *  human-entered eligibility fields, never an LLM call (see
+   *  OfficialNotice.minAge's doc comment). UNKNOWN on a criterion means the
+   *  student's own profile is missing the fact needed to decide — never
+   *  guessed as a MATCH or MISMATCH. */
+  async checkNoticeEligibility(p: Principal, noticeId: string): Promise<EligibilityCheckResult> {
+    const userId = this.studentId(p);
+    const notice = await this.prisma.officialNotice.findFirst({ where: { id: noticeId, status: 'PUBLISHED' } });
+    if (!notice) throw AppError.notFound('Official notice not found.');
+    const profile = await this.prisma.studentProfile.findUnique({ where: { userId } });
+
+    const asOf = notice.proposedApplicationDeadline ?? new Date();
+    let studentAge: number | null = null;
+    if (profile?.dateOfBirth) {
+      studentAge = asOf.getFullYear() - profile.dateOfBirth.getFullYear();
+      const hadBirthdayYet =
+        asOf.getMonth() > profile.dateOfBirth.getMonth() ||
+        (asOf.getMonth() === profile.dateOfBirth.getMonth() && asOf.getDate() >= profile.dateOfBirth.getDate());
+      if (!hadBirthdayYet) studentAge -= 1;
+    }
+
+    let ageVerdict: EligibilityVerdict;
+    if (notice.minAge == null && notice.maxAge == null) ageVerdict = 'NOT_APPLICABLE';
+    else if (studentAge == null) ageVerdict = 'UNKNOWN';
+    else if ((notice.minAge != null && studentAge < notice.minAge) || (notice.maxAge != null && studentAge > notice.maxAge)) ageVerdict = 'MISMATCH';
+    else ageVerdict = 'MATCH';
+
+    const qualificationVerdict: EligibilityVerdict = !notice.eligibleQualifications.length
+      ? 'NOT_APPLICABLE'
+      : !profile?.qualification
+        ? 'UNKNOWN'
+        : notice.eligibleQualifications.includes(profile.qualification)
+          ? 'MATCH'
+          : 'MISMATCH';
+
+    const categoryVerdict: EligibilityVerdict = !notice.eligibleCategories.length
+      ? 'NOT_APPLICABLE'
+      : !profile?.category
+        ? 'UNKNOWN'
+        : notice.eligibleCategories.includes(profile.category)
+          ? 'MATCH'
+          : 'MISMATCH';
+
+    const verdicts = [ageVerdict, qualificationVerdict, categoryVerdict];
+    const overall = verdicts.includes('MISMATCH') ? 'NOT_ELIGIBLE' : verdicts.includes('UNKNOWN') ? 'UNKNOWN' : 'ELIGIBLE';
+
+    return {
+      overall,
+      age: { verdict: ageVerdict, minAge: notice.minAge, maxAge: notice.maxAge, studentAge },
+      qualification: { verdict: qualificationVerdict, eligible: notice.eligibleQualifications, studentQualification: profile?.qualification ?? null },
+      category: { verdict: categoryVerdict, eligible: notice.eligibleCategories, studentCategory: profile?.category ?? null },
+    };
   }
 
   /** Require engagedSeconds to cover most of the lesson's staff-estimated

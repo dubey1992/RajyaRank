@@ -31,11 +31,12 @@ export class ParentConsentService {
 
   async status(principal: Principal): Promise<ParentConsentStatus> {
     const profile = await this.requireProfile(principal);
-    if (!profile.isMinor) return { required: false, parentPhone: null, verified: false, verifiedAt: null };
+    if (!profile.isMinor) return { required: false, parentPhone: null, parentEmail: null, verified: false, verifiedAt: null };
     const consent = await this.prisma.parentConsent.findUnique({ where: { studentId: profile.id } });
     return {
       required: true,
       parentPhone: consent?.parentPhone ?? null,
+      parentEmail: consent?.parentEmail ?? null,
       verified: !!consent?.otpVerifiedAt && !consent.revokedAt,
       verifiedAt: consent?.otpVerifiedAt?.toISOString() ?? null,
     };
@@ -47,8 +48,8 @@ export class ParentConsentService {
 
     await this.prisma.parentConsent.upsert({
       where: { studentId: profile.id },
-      create: { studentId: profile.id, parentPhone: dto.parentPhone, parentName: dto.parentName ?? null, otpSentAt: new Date() },
-      update: { parentPhone: dto.parentPhone, parentName: dto.parentName ?? null, otpSentAt: new Date(), otpVerifiedAt: null, revokedAt: null },
+      create: { studentId: profile.id, parentPhone: dto.parentPhone, parentName: dto.parentName ?? null, parentEmail: dto.parentEmail ?? null, otpSentAt: new Date() },
+      update: { parentPhone: dto.parentPhone, parentName: dto.parentName ?? null, parentEmail: dto.parentEmail ?? null, otpSentAt: new Date(), otpVerifiedAt: null, revokedAt: null },
     });
     await this.otp.request(dto.parentPhone, 'SMS', 'PARENT_CONSENT', ip);
   }
@@ -60,6 +61,6 @@ export class ParentConsentService {
 
     await this.otp.verify(consent.parentPhone, 'PARENT_CONSENT', code);
     const updated = await this.prisma.parentConsent.update({ where: { studentId: profile.id }, data: { otpVerifiedAt: new Date() } });
-    return { required: true, parentPhone: updated.parentPhone, verified: true, verifiedAt: updated.otpVerifiedAt!.toISOString() };
+    return { required: true, parentPhone: updated.parentPhone, parentEmail: updated.parentEmail, verified: true, verifiedAt: updated.otpVerifiedAt!.toISOString() };
   }
 }

@@ -24,7 +24,14 @@ const emptyForm = {
   proposedExamDate: '',
   affectedConceptIds: [] as string[],
   syllabusVersionTag: '',
+  minAge: '',
+  maxAge: '',
+  eligibleQualifications: [] as string[],
+  eligibleCategories: [] as string[],
 };
+
+const QUALIFICATION_OPTIONS = ['10TH', '12TH', 'GRADUATE', 'POSTGRADUATE', 'TECHNICAL'];
+const CATEGORY_OPTIONS = ['General', 'OBC', 'SC', 'ST', 'EWS'];
 
 export function OfficialNoticesManager({
   initial,
@@ -80,6 +87,10 @@ export function OfficialNoticesManager({
       proposedExamDate: row.proposedExamDate?.slice(0, 10) ?? '',
       affectedConceptIds: row.affectedConceptIds,
       syllabusVersionTag: row.syllabusVersionTag ?? '',
+      minAge: row.minAge != null ? String(row.minAge) : '',
+      maxAge: row.maxAge != null ? String(row.maxAge) : '',
+      eligibleQualifications: row.eligibleQualifications,
+      eligibleCategories: row.eligibleCategories,
     });
     setErrors({});
   }
@@ -140,6 +151,10 @@ export function OfficialNoticesManager({
         proposedExamDate: form.proposedExamDate || undefined,
         affectedConceptIds: form.affectedConceptIds,
         syllabusVersionTag: form.syllabusVersionTag.trim() || undefined,
+        minAge: form.minAge.trim() ? Number(form.minAge) : undefined,
+        maxAge: form.maxAge.trim() ? Number(form.maxAge) : undefined,
+        eligibleQualifications: form.eligibleQualifications,
+        eligibleCategories: form.eligibleCategories,
       };
       if (editingId) {
         const updated = await apiFetch<OfficialNoticeView>(`/admin/official-notices/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
@@ -193,6 +208,20 @@ export function OfficialNoticesManager({
     setForm((f) => ({
       ...f,
       affectedConceptIds: f.affectedConceptIds.includes(id) ? f.affectedConceptIds.filter((x) => x !== id) : [...f.affectedConceptIds, id],
+    }));
+  }
+
+  function toggleQualification(q: string) {
+    setForm((f) => ({
+      ...f,
+      eligibleQualifications: f.eligibleQualifications.includes(q) ? f.eligibleQualifications.filter((x) => x !== q) : [...f.eligibleQualifications, q],
+    }));
+  }
+
+  function toggleCategory(c: string) {
+    setForm((f) => ({
+      ...f,
+      eligibleCategories: f.eligibleCategories.includes(c) ? f.eligibleCategories.filter((x) => x !== c) : [...f.eligibleCategories, c],
     }));
   }
 
@@ -329,6 +358,35 @@ export function OfficialNoticesManager({
             <Field label={L('प्रस्तावित आवेदन अंतिम तिथि (वैकल्पिक)', 'Proposed application deadline (optional)')} name="proposedApplicationDeadline" type="date" value={form.proposedApplicationDeadline} onChange={(e) => set('proposedApplicationDeadline', e.target.value)} />
             <Field label={L('प्रस्तावित परीक्षा तिथि (वैकल्पिक)', 'Proposed exam date (optional)')} name="proposedExamDate" type="date" value={form.proposedExamDate} onChange={(e) => set('proposedExamDate', e.target.value)} />
             <Field label={L('सिलेबस संस्करण टैग (वैकल्पिक)', 'Syllabus version tag (optional)')} name="syllabusVersionTag" value={form.syllabusVersionTag} onChange={(e) => set('syllabusVersionTag', e.target.value)} placeholder={L('जैसे: 2026-सूचना-3', 'e.g. 2026-Notice-3')} />
+            <div className="sm:col-span-2 rounded-md border border-line p-3">
+              <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-muted">{L('"क्या मैं पात्र हूँ?" मानदंड (वैकल्पिक)', '"Am I eligible?" criteria (optional)')}</p>
+              <div className="mb-3 grid gap-3 sm:grid-cols-2">
+                <Field label={L('न्यूनतम आयु', 'Minimum age')} name="minAge" type="number" value={form.minAge} onChange={(e) => set('minAge', e.target.value)} />
+                <Field label={L('अधिकतम आयु', 'Maximum age')} name="maxAge" type="number" value={form.maxAge} onChange={(e) => set('maxAge', e.target.value)} />
+              </div>
+              <div className="mb-3">
+                <label className="mb-1 block text-xs font-bold text-muted">{L('पात्र योग्यताएँ (खाली = कोई प्रतिबंध नहीं)', 'Eligible qualifications (empty = no restriction)')}</label>
+                <div className="flex flex-wrap gap-3">
+                  {QUALIFICATION_OPTIONS.map((q) => (
+                    <label key={q} className="flex items-center gap-1.5 text-xs">
+                      <input type="checkbox" checked={form.eligibleQualifications.includes(q)} onChange={() => toggleQualification(q)} />
+                      {q}
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-muted">{L('पात्र श्रेणियाँ (खाली = कोई प्रतिबंध नहीं)', 'Eligible categories (empty = no restriction)')}</label>
+                <div className="flex flex-wrap gap-3">
+                  {CATEGORY_OPTIONS.map((c) => (
+                    <label key={c} className="flex items-center gap-1.5 text-xs">
+                      <input type="checkbox" checked={form.eligibleCategories.includes(c)} onChange={() => toggleCategory(c)} />
+                      {c}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
             <div className="sm:col-span-2">
               <label className="mb-1 block text-sm font-extrabold text-ink">{L('आधिकारिक PDF (वैकल्पिक)', 'Official PDF (optional)')}</label>
               <input type="file" accept="application/pdf" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPdf(f); }} className="w-full rounded-md border border-line px-3 py-2 text-sm" />

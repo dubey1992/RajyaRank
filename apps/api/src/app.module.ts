@@ -53,6 +53,7 @@ import { MonitoringModule } from './monitoring/monitoring.module';
 import { MetricsInterceptor } from './monitoring/metrics.interceptor';
 import { HealthModule } from './health/health.module';
 import { AgentModule } from './agent/agent.module';
+import { SelfLearningModule } from './self-learning/self-learning.module';
 
 import { CorrelationMiddleware } from './common/correlation/correlation.middleware';
 import { ResponseInterceptor } from './common/envelope/response.interceptor';
@@ -120,6 +121,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     MonitoringModule,
     HealthModule,
     AgentModule,
+    SelfLearningModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

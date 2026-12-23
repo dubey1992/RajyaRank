@@ -277,6 +277,14 @@ model Course {
   prerequisitesHi              String?  @map("prerequisites_hi")
   prerequisitesEn              String?  @map("prerequisites_en")
 
+  // Self-learning (Phase 10) — set only for a school-track course (e.g. "CBSE
+  // Class 7"), where it's the class/grade number (1-12; Nursery/LKG/UKG are
+  // not yet supported — see self-learning.service.ts). Null for every
+  // existing job-exam course and left null there forever; this is how
+  // StudyPlanService.generate() tells the two tracks apart, not a new
+  // StudentProfile flag duplicated onto Course.
+  classLevel Int? @map("class_level")
+
   state        State             @relation(fields: [stateId], references: [id])
   exam         Exam              @relation(fields: [examId], references: [id])
   organization Organization?     @relation(fields: [orgId], references: [id])
@@ -531,10 +539,20 @@ model Topic {
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
-  chapter Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  lessons Lesson[]
+  // Self-learning (Phase 10) — a skill-chain tag (e.g. "fractions",
+  // "integers") shared by the topics across different classes/courses that
+  // teach the same strand at increasing difficulty. The placement engine
+  // groups topics by this to find how far below the student's target class
+  // their mastery actually starts. Null for every existing job-exam topic
+  // (no strand concept there) and for any self-learning topic not yet tagged.
+  strand String?
+
+  chapter            Chapter             @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  lessons            Lesson[]
+  learningPathTopics LearningPathTopic[]
 
   @@index([chapterId])
+  @@index([strand])
   @@map("topics")
 }
 
@@ -755,6 +773,8 @@ model User {
   substituteLeaveRequests TeacherLeaveRequest[]       @relation("TeacherLeaveRequestSubstitute")
   reviewedLeaveRequests   TeacherLeaveRequest[]       @relation("TeacherLeaveRequestReviewer")
   agentChats              AgentChat[]
+  placementAttempts       PlacementAttempt[]
+  learningPathTopics      LearningPathTopic[]
 
   orgId     String?       @map("org_id")
   org       Organization? @relation("OrgMembers", fields: [orgId], references: [id])
@@ -839,6 +859,12 @@ model StudentProfile {
   // plain-nullable-column style elsewhere on this model.
   customExamName    String?        @map("custom_exam_name")
   qualification     String?
+  // Self-reported reservation category (e.g. General/OBC/SC/ST/EWS) — only
+  // used as one more input to the "Am I eligible?" rule-based job check
+  // (OfficialNotice.eligibleCategories); free-text, not an enum, since the
+  // category set itself isn't RajyaRank's to define. Null means "not told
+  // us" and is surfaced to the student as "can't tell" rather than guessed.
+  category          String?
   dailyStudyMinutes Int?           @map("daily_study_minutes")
   targetDate        DateTime?      @map("target_date")
   preferredSubjects String[]       @map("preferred_subjects")
@@ -855,6 +881,12 @@ model StudentProfile {
   // requires a verified ParentConsent row before the account is usable.
   dateOfBirth       DateTime?      @map("date_of_birth")
   isMinor           Boolean        @default(false) @map("is_minor")
+  // Self-learning (Phase 10) — null for every existing (job-exam) student and
+  // treated as EXAM_PREP by app code; set explicitly at self-learning
+  // onboarding time. This, not classLevel/strand presence, is what
+  // StudyPlanService.generate() branches on, so there's exactly one place
+  // that decides which track a student is on.
+  learningGoal      LearningGoal?  @map("learning_goal")
   createdAt         DateTime       @default(now()) @map("created_at")
   updatedAt         DateTime       @updatedAt @map("updated_at")
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -863,6 +895,11 @@ model StudentProfile {
   parentConsent     ParentConsent?
 
   @@map("student_profiles")
+}
+
+enum LearningGoal {
+  EXAM_PREP
+  SELF_LEARNING
 }
 
 enum ProgressStatus {
@@ -1271,9 +1308,10 @@ model QuestionVersion {
   createdAt     DateTime      @default(now()) @map("created_at")
   updatedAt     DateTime      @updatedAt @map("updated_at")
 
-  question   Question       @relation("QuestionVersions", fields: [questionId], references: [id], onDelete: Cascade)
-  currentFor Question?      @relation("QuestionCurrentVersion")
-  testLinks  TestQuestion[]
+  question         Question          @relation("QuestionVersions", fields: [questionId], references: [id], onDelete: Cascade)
+  currentFor       Question?         @relation("QuestionCurrentVersion")
+  testLinks        TestQuestion[]
+  placementAnswers PlacementAnswer[]
 
   @@unique([questionId, versionNumber])
   @@index([status])
@@ -2551,22 +2589,23 @@ model ExamBody {
 }
 
 model Exam {
-  id         String              @id @default(uuid())
-  code       String
-  nameEn     String              @map("name_en")
-  nameHi     String              @map("name_hi")
-  examBodyId String              @map("exam_body_id")
-  stateId    String?             @map("state_id")
-  createdAt  DateTime            @default(now()) @map("created_at")
-  examBody   ExamBody            @relation(fields: [examBodyId], references: [id])
-  state      State?              @relation(fields: [stateId], references: [id])
-  assigns    StaffAssignment[]
-  students   StudentProfile[]
-  courses    Course[]
-  tests      Test[]
-  concepts   Concept[]
-  notices    OfficialNotice[]
-  pyqPapers  PreviousYearPaper[]
+  id                String              @id @default(uuid())
+  code              String
+  nameEn            String              @map("name_en")
+  nameHi            String              @map("name_hi")
+  examBodyId        String              @map("exam_body_id")
+  stateId           String?             @map("state_id")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  examBody          ExamBody            @relation(fields: [examBodyId], references: [id])
+  state             State?              @relation(fields: [stateId], references: [id])
+  assigns           StaffAssignment[]
+  students          StudentProfile[]
+  courses           Course[]
+  tests             Test[]
+  concepts          Concept[]
+  notices           OfficialNotice[]
+  pyqPapers         PreviousYearPaper[]
+  placementAttempts PlacementAttempt[]
 
   // Official exam-body calendar (Phase 4 Notification-to-Action) — written
   // ONLY by OfficialNotice.publish(), never a separate manual edit form, so
@@ -2608,6 +2647,16 @@ model OfficialNotice {
   proposedExamDate            DateTime?     @map("proposed_exam_date")
   affectedConceptIds          String[]      @map("affected_concept_ids") // tag list, validated against examId at write time — not a join table, matches NotificationPreference.mutedCategories' existing denormalized-array convention
   syllabusVersionTag          String?       @map("syllabus_version_tag")
+  // "Am I eligible?" job check (Phase 10) — plain rule-based match against the
+  // student's own profile, never an LLM call (eligibility facts must never be
+  // model-generated). An empty array / null range means "not restricted by
+  // this criterion", not "nobody qualifies" — matches affectedConceptIds'
+  // own empty-means-unrestricted convention. All human-entered, same as every
+  // other field on this model.
+  minAge                      Int?          @map("min_age")
+  maxAge                      Int?          @map("max_age")
+  eligibleQualifications      String[]      @map("eligible_qualifications")
+  eligibleCategories          String[]      @map("eligible_categories")
   status                      ContentStatus @default(DRAFT)
   publishedAt                 DateTime?     @map("published_at")
   correctionReason            String?       @map("correction_reason")
@@ -3083,6 +3132,10 @@ model ParentConsent {
   studentId     String    @unique @map("student_id")
   parentName    String?   @map("parent_name")
   parentPhone   String    @map("parent_phone")
+  // Optional — OTP verification only ever needs the phone. Collected solely
+  // so the weekly summary (Phase 10, App-5) has an email leg; SMS still goes
+  // out regardless of whether this is set.
+  parentEmail   String?   @map("parent_email")
   otpSentAt     DateTime? @map("otp_sent_at")
   otpVerifiedAt DateTime? @map("otp_verified_at")
   revokedAt     DateTime? @map("revoked_at")
@@ -3180,4 +3233,88 @@ model AgentFeedback {
 
   @@index([chatId])
   @@map("agent_feedback")
+}
+
+// --- Self-learning placement + personal path (Phase 10) -----------------
+// Deliberately NOT the existing Test/TestVersion/Attempt machinery: that
+// engine assumes one fixed, human-authored, single-exam question set per
+// Test, but a placement battery spans several classes' Subjects/Topics at
+// once (see PlacementAttempt.examId's own comment) and is scored per-strand
+// rather than as one pass/fail mark. Reusing it would mean either violating
+// its single-exam-per-Test convention or building a parallel "cross-exam
+// Test" concept just for this — a small purpose-built pair of models is
+// simpler and keeps the real Test engine's invariants intact. Questions
+// themselves still come from the existing Question/QuestionVersion catalog
+// (same authoring + review pipeline, same duplicate-fingerprint checks).
+enum PlacementStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EVALUATED
+}
+
+model PlacementAttempt {
+  id            String          @id @default(uuid())
+  studentId     String          @map("student_id")
+  // The student's target self-learning Exam (e.g. "CBSE Class 7") — the
+  // battery samples topics at and below this class via Topic.strand, not
+  // only this exam's own Course, which is why this isn't testVersionId.
+  examId        String          @map("exam_id")
+  status        PlacementStatus @default(IN_PROGRESS)
+  startedAt     DateTime        @default(now()) @map("started_at")
+  expiresAt     DateTime        @map("expires_at")
+  submittedAt   DateTime?       @map("submitted_at")
+  // Per-strand scoring + the resulting ordered topic ids, kept for display
+  // ("Your path starts with 4 topics...") and support debugging — the
+  // authoritative path itself is written to LearningPathTopic rows, not read
+  // back from here.
+  resultSummary Json?           @map("result_summary")
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  student User              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  exam    Exam              @relation(fields: [examId], references: [id])
+  answers PlacementAnswer[]
+
+  @@index([studentId, status])
+  @@map("placement_attempts")
+}
+
+model PlacementAnswer {
+  id                 String   @id @default(uuid())
+  placementAttemptId String   @map("placement_attempt_id")
+  questionVersionId  String   @map("question_version_id")
+  response           Json?
+  isCorrect          Boolean  @default(false) @map("is_correct")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  attempt         PlacementAttempt @relation(fields: [placementAttemptId], references: [id], onDelete: Cascade)
+  questionVersion QuestionVersion  @relation(fields: [questionVersionId], references: [id])
+
+  @@unique([placementAttemptId, questionVersionId])
+  @@index([placementAttemptId])
+  @@map("placement_answers")
+}
+
+// A self-learner's personal, ordered curriculum queue — computed once by the
+// placement engine (source: 'PLACEMENT') and extendable later by direct
+// student choice (source: 'MANUAL', not built yet). This is what
+// StudyPlanService.generate()'s self-learning branch schedules into
+// PlanItem rows (kind: WEAK_TOPIC_DRILL, in `sequence` order) instead of its
+// existing lesson-sequence logic — the two tracks share PlanItem/StudyPlan
+// end-to-end, only how the queue of topics is decided differs.
+model LearningPathTopic {
+  id        String         @id @default(uuid())
+  studentId String         @map("student_id")
+  topicId   String         @map("topic_id")
+  sequence  Int
+  status    ProgressStatus @default(NOT_STARTED)
+  source    String         @default("PLACEMENT")
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topic   Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, topicId])
+  @@index([studentId, sequence])
+  @@map("learning_path_topics")
 }

@@ -482,6 +482,289 @@ async function seedDemoCourse(ref: Awaited<ReturnType<typeof seedReference>>) {
   }
 }
 
+function fingerprint(type: string, textEn: string | null, textHi: string | null): string {
+  const norm = `${type}:${(textEn ?? textHi ?? '').toLowerCase().replace(/\s+/g, ' ').trim()}`;
+  return createHash('sha256').update(norm).digest('hex');
+}
+
+/**
+ * Self-learning (Phase 10) SAMPLE content — NOT production curriculum.
+ * Seeds just enough of a real "fractions" strand across CBSE Classes 5-7 to
+ * exercise the placement engine end-to-end (SelfLearningService), using the
+ * exact same topic names as the prototype's App-2 example for continuity.
+ * The production-scale Maths Classes 3-8 catalog (~5,000 questions) the plan
+ * calls for needs real teacher authorship + review through the existing
+ * content pipeline before it ships — this is deliberately small (3 classes,
+ * 5 topics, 10 questions) and seeded only in non-production so no fabricated
+ * question ever reaches a real student.
+ */
+async function seedSelfLearningSample() {
+  const allIndia = await prisma.state.upsert({ where: { code: 'ALL_INDIA' }, update: {}, create: { code: 'ALL_INDIA', nameEn: 'All India', nameHi: 'अखिल भारत' } });
+  const admin = await prisma.user.findUnique({ where: { id: 'seed-content_admin' } });
+  const examBody = await prisma.examBody.upsert({
+    where: { code: 'CBSE' },
+    update: {},
+    create: { code: 'CBSE', nameEn: 'Central Board of Secondary Education', nameHi: 'केंद्रीय माध्यमिक शिक्षा बोर्ड' },
+  });
+
+  type TopicSeed = { id: string; nameHi: string; nameEn: string; sequence: number; questions: { textHi: string; textEn: string; options: { key: string; hi: string; en: string }[]; correct: string }[] };
+  type ClassSeed = { classLevel: number; chapterNameHi: string; chapterNameEn: string; topics: TopicSeed[] };
+
+  const classes: ClassSeed[] = [
+    {
+      classLevel: 5,
+      chapterNameHi: 'भिन्न',
+      chapterNameEn: 'Fractions',
+      topics: [
+        {
+          id: 'seed-sl-topic-fraction-basics',
+          nameHi: 'भिन्न का परिचय',
+          nameEn: 'Fraction basics',
+          sequence: 1,
+          questions: [
+            {
+              textHi: 'इनमें से कौन सी उचित भिन्न (proper fraction) है?',
+              textEn: 'Which of these is a proper fraction?',
+              options: [
+                { key: 'A', hi: '3/4', en: '3/4' },
+                { key: 'B', hi: '5/4', en: '5/4' },
+                { key: 'C', hi: '4/4', en: '4/4' },
+                { key: 'D', hi: '7/3', en: '7/3' },
+              ],
+              correct: 'A',
+            },
+            {
+              textHi: '1/2 + 1/4 कितना होता है?',
+              textEn: 'What is 1/2 + 1/4?',
+              options: [
+                { key: 'A', hi: '3/4', en: '3/4' },
+                { key: 'B', hi: '1/4', en: '1/4' },
+                { key: 'C', hi: '2/6', en: '2/6' },
+                { key: 'D', hi: '1/2', en: '1/2' },
+              ],
+              correct: 'A',
+            },
+          ],
+        },
+        {
+          id: 'seed-sl-topic-equivalent-fractions',
+          nameHi: 'समतुल्य भिन्न',
+          nameEn: 'Equivalent fractions',
+          sequence: 2,
+          questions: [
+            {
+              textHi: '1/2 के समतुल्य भिन्न कौन सी है?',
+              textEn: 'Which fraction is equivalent to 1/2?',
+              options: [
+                { key: 'A', hi: '2/4', en: '2/4' },
+                { key: 'B', hi: '1/3', en: '1/3' },
+                { key: 'C', hi: '3/5', en: '3/5' },
+                { key: 'D', hi: '2/5', en: '2/5' },
+              ],
+              correct: 'A',
+            },
+            {
+              textHi: '6/8 को सरलतम रूप में लिखें।',
+              textEn: 'Simplify 6/8 to its lowest terms.',
+              options: [
+                { key: 'A', hi: '3/4', en: '3/4' },
+                { key: 'B', hi: '2/3', en: '2/3' },
+                { key: 'C', hi: '4/5', en: '4/5' },
+                { key: 'D', hi: '6/8', en: '6/8' },
+              ],
+              correct: 'A',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      classLevel: 6,
+      chapterNameHi: 'भिन्न और दशमलव',
+      chapterNameEn: 'Fractions and Decimals',
+      topics: [
+        {
+          id: 'seed-sl-topic-add-subtract-fractions',
+          nameHi: 'भिन्नों का जोड़ और घटाव',
+          nameEn: 'Adding and subtracting fractions',
+          sequence: 1,
+          questions: [
+            {
+              textHi: '1/3 + 1/6 कितना होता है?',
+              textEn: 'What is 1/3 + 1/6?',
+              options: [
+                { key: 'A', hi: '1/2', en: '1/2' },
+                { key: 'B', hi: '2/9', en: '2/9' },
+                { key: 'C', hi: '1/9', en: '1/9' },
+                { key: 'D', hi: '2/6', en: '2/6' },
+              ],
+              correct: 'A',
+            },
+            {
+              textHi: '3/5 - 1/5 कितना होता है?',
+              textEn: 'What is 3/5 - 1/5?',
+              options: [
+                { key: 'A', hi: '2/5', en: '2/5' },
+                { key: 'B', hi: '4/5', en: '4/5' },
+                { key: 'C', hi: '1/5', en: '1/5' },
+                { key: 'D', hi: '3/5', en: '3/5' },
+              ],
+              correct: 'A',
+            },
+          ],
+        },
+        {
+          id: 'seed-sl-topic-fractions-decimals',
+          nameHi: 'भिन्न और दशमलव',
+          nameEn: 'Fractions and decimals',
+          sequence: 2,
+          questions: [
+            {
+              textHi: '1/4 को दशमलव में लिखें।',
+              textEn: 'What is 1/4 as a decimal?',
+              options: [
+                { key: 'A', hi: '0.25', en: '0.25' },
+                { key: 'B', hi: '0.4', en: '0.4' },
+                { key: 'C', hi: '0.14', en: '0.14' },
+                { key: 'D', hi: '1.4', en: '1.4' },
+              ],
+              correct: 'A',
+            },
+            {
+              textHi: '0.5 को सरलतम भिन्न में लिखें।',
+              textEn: 'What is 0.5 as a fraction in simplest form?',
+              options: [
+                { key: 'A', hi: '1/2', en: '1/2' },
+                { key: 'B', hi: '5/10', en: '5/10' },
+                { key: 'C', hi: '1/5', en: '1/5' },
+                { key: 'D', hi: '5/100', en: '5/100' },
+              ],
+              correct: 'A',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      classLevel: 7,
+      chapterNameHi: 'भिन्न और दशमलव',
+      chapterNameEn: 'Fractions and Decimals',
+      topics: [
+        {
+          id: 'seed-sl-topic-class7-fractions',
+          nameHi: 'कक्षा 7 भिन्न',
+          nameEn: 'Class 7 fractions',
+          sequence: 1,
+          questions: [
+            {
+              textHi: '1/2 का 2/3 कितना होता है?',
+              textEn: 'What is 2/3 of 1/2?',
+              options: [
+                { key: 'A', hi: '1/3', en: '1/3' },
+                { key: 'B', hi: '2/5', en: '2/5' },
+                { key: 'C', hi: '3/6', en: '3/6' },
+                { key: 'D', hi: '1/2', en: '1/2' },
+              ],
+              correct: 'A',
+            },
+            {
+              textHi: '3/4 ÷ 1/2 कितना होता है?',
+              textEn: 'What is 3/4 ÷ 1/2?',
+              options: [
+                { key: 'A', hi: '3/2', en: '3/2' },
+                { key: 'B', hi: '3/8', en: '3/8' },
+                { key: 'C', hi: '2/3', en: '2/3' },
+                { key: 'D', hi: '1/4', en: '1/4' },
+              ],
+              correct: 'A',
+            },
+          ],
+        },
+      ],
+    },
+  ];
+
+  for (const cls of classes) {
+    const examCode = `CBSE_CLASS_${cls.classLevel}`;
+    const existingExam = await prisma.exam.findFirst({ where: { code: examCode, orgId: null } });
+    const exam =
+      existingExam ??
+      // stateId: null, same convention every other national (non-state-specific)
+      // exam uses — CBSE isn't tied to one state. allIndia only backs
+      // Course.stateId below, which (unlike Exam.stateId) is NOT nullable.
+      (await prisma.exam.create({
+        data: { code: examCode, nameEn: `CBSE Class ${cls.classLevel}`, nameHi: `सीबीएसई कक्षा ${cls.classLevel}`, examBodyId: examBody.id, stateId: null },
+      }));
+    const course = await prisma.course.upsert({
+      where: { code: `CBSE_CLASS_${cls.classLevel}_SELF` },
+      update: { classLevel: cls.classLevel },
+      create: {
+        code: `CBSE_CLASS_${cls.classLevel}_SELF`,
+        stateId: allIndia.id,
+        examId: exam.id,
+        titleHi: `सीबीएसई कक्षा ${cls.classLevel}`,
+        titleEn: `CBSE Class ${cls.classLevel}`,
+        status: 'ACTIVE',
+        visibility: 'PUBLIC',
+        classLevel: cls.classLevel,
+        createdBy: admin?.id,
+      },
+    });
+    const subject = await prisma.subject.upsert({
+      where: { id: `seed-sl-subject-maths-${cls.classLevel}` },
+      update: {},
+      create: { id: `seed-sl-subject-maths-${cls.classLevel}`, courseId: course.id, nameHi: 'गणित', nameEn: 'Mathematics', sequence: 1 },
+    });
+    const chapter = await prisma.chapter.upsert({
+      where: { id: `seed-sl-chapter-fractions-${cls.classLevel}` },
+      update: {},
+      create: { id: `seed-sl-chapter-fractions-${cls.classLevel}`, subjectId: subject.id, nameHi: cls.chapterNameHi, nameEn: cls.chapterNameEn, sequence: 1 },
+    });
+
+    for (const t of cls.topics) {
+      const topic = await prisma.topic.upsert({
+        where: { id: t.id },
+        update: { strand: 'fractions' },
+        create: { id: t.id, chapterId: chapter.id, nameHi: t.nameHi, nameEn: t.nameEn, sequence: t.sequence, strand: 'fractions' },
+      });
+
+      for (const [i, q] of t.questions.entries()) {
+        const existing = await prisma.question.findFirst({ where: { topicId: topic.id, duplicateFingerprint: fingerprint('SINGLE_CHOICE', q.textEn, q.textHi) } });
+        if (existing) continue;
+        const question = await prisma.question.create({
+          data: {
+            subjectId: subject.id,
+            chapterId: chapter.id,
+            topicId: topic.id,
+            examId: exam.id,
+            duplicateFingerprint: fingerprint('SINGLE_CHOICE', q.textEn, q.textHi),
+            createdBy: admin?.id ?? 'seed',
+          },
+        });
+        const version = await prisma.questionVersion.create({
+          data: {
+            questionId: question.id,
+            versionNumber: 1,
+            status: 'PUBLISHED',
+            type: 'SINGLE_CHOICE',
+            textHi: q.textHi,
+            textEn: q.textEn,
+            options: q.options,
+            correctAnswer: [q.correct],
+            difficulty: 'EASY',
+            marks: 1,
+            negativeMarks: 0,
+            createdBy: admin?.id ?? 'seed',
+            approvedBy: admin?.id ?? 'seed',
+          },
+        });
+        await prisma.question.update({ where: { id: question.id }, data: { currentVersionId: version.id } });
+        void i;
+      }
+    }
+  }
+}
+
 async function seedDemoCommerce() {
   const course = await prisma.course.findUnique({ where: { code: 'BPSC_PT_FULL' } });
   if (!course) return;
@@ -807,6 +1090,8 @@ async function main() {
     await seedDemoSubscription();
     console.log('Seeding demo institute linked account (non-production)…');
     await seedDemoLinkedAccount();
+    console.log('Seeding self-learning SAMPLE content — CBSE Classes 5-7 Maths fractions strand (non-production)…');
+    await seedSelfLearningSample();
   } else {
     console.log('Production seed: reference data only (no demo users).');
   }

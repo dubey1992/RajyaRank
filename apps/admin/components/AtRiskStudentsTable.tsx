@@ -35,6 +35,43 @@ export function AtRiskStudentsTable({ students, locale }: { students: AtRiskStud
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [aiDrafting, setAiDrafting] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  // Draft-only — the assistant never sends anything itself. It's fed exactly
+  // the same signal facts already shown in this row (nothing it has to go
+  // looking for), and the draft lands back in the editable fields above,
+  // which still go through the human "Send" action.
+  async function aiDraft() {
+    if (!messageFor) return;
+    setAiDrafting(true);
+    setAiError(null);
+    try {
+      const flagsText = messageFor.flags.map((f) => (hi ? FLAG_LABEL[f].hi : FLAG_LABEL[f].en)).join(', ');
+      const facts = [
+        `Student: ${messageFor.name || messageFor.phone}`,
+        `Risk level: ${messageFor.riskLevel}`,
+        `Flags: ${flagsText}`,
+        messageFor.inactiveDays != null ? `Inactive days: ${messageFor.inactiveDays}` : null,
+        messageFor.planAdherencePercent != null ? `Study plan adherence: ${messageFor.planAdherencePercent}%` : null,
+        messageFor.attendancePercent != null ? `Attendance: ${messageFor.attendancePercent}%` : null,
+        messageFor.avgScorePriorPercent != null && messageFor.avgScoreRecentPercent != null
+          ? `Score trend: ${messageFor.avgScorePriorPercent}% to ${messageFor.avgScoreRecentPercent}%`
+          : null,
+        messageFor.dominantMistakeType ? `Dominant mistake: ${messageFor.dominantMistakeType}` : null,
+      ].filter(Boolean).join('; ');
+      const prompt = `Draft a short, caring nudge message (2-3 sentences) to send this student, based on these facts: ${facts}. Reply in EXACTLY this format and nothing else:\nHI: <the message in Hindi>\nEN: <the same message in English>`;
+      const res = await apiFetch<{ reply: string }>('/agent/chat', { method: 'POST', body: JSON.stringify({ message: prompt }) });
+      const hiMatch = res.reply.match(/HI:\s*([\s\S]*?)(?:\nEN:|$)/i);
+      const enMatch = res.reply.match(/EN:\s*([\s\S]*)/i);
+      setBodyHi(hiMatch?.[1]?.trim() || res.reply.trim());
+      setBodyEn(enMatch?.[1]?.trim() || res.reply.trim());
+    } catch (e) {
+      setAiError((e as ApiError).message);
+    } finally {
+      setAiDrafting(false);
+    }
+  }
 
   async function send() {
     if (!messageFor) return;
@@ -130,6 +167,16 @@ export function AtRiskStudentsTable({ students, locale }: { students: AtRiskStud
             <h3 className="mb-1 text-lg font-black text-navy-900">{L('संदेश भेजें', 'Send a message')}</h3>
             <p className="mb-3 text-xs text-muted">{messageFor.name || messageFor.phone}</p>
             {error ? <Alert tone="error">{error}</Alert> : null}
+            {aiError ? <Alert tone="error">{aiError}</Alert> : null}
+            <button
+              type="button"
+              onClick={() => void aiDraft()}
+              disabled={aiDrafting}
+              className="mb-3 rounded-md border border-orange-500 px-2.5 py-1.5 text-xs font-extrabold text-orange-600 hover:bg-orange-50 disabled:opacity-50"
+            >
+              {aiDrafting ? L('ड्राफ्ट तैयार हो रहा है…', 'Drafting…') : L('✨ AI से ड्राफ्ट कराएँ', '✨ AI draft')}
+            </button>
+            <p className="-mt-2 mb-3 text-[11px] text-muted">{L('आप इसे भेजते हैं — AI कभी भी छात्रों को खुद संदेश नहीं भेजता।', 'You send it. The assistant never messages students on its own.')}</p>
             <div className="grid gap-3">
               <Field label={L('संदेश (हिंदी)', 'Message (Hindi)')} name="bodyHi" value={bodyHi} onChange={(e) => setBodyHi(e.target.value)} />
               <Field label={L('संदेश (English)', 'Message (English)')} name="bodyEn" value={bodyEn} onChange={(e) => setBodyEn(e.target.value)} />

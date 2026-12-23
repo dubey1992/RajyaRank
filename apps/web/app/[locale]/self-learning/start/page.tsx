@@ -1,0 +1,271 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { Alert, Button } from '@rajyarank/ui';
+import type {
+  PlacementQuestionView,
+  PlacementStartResponse,
+  SelfLearningExamOption,
+  SelfLearningGoalsView,
+} from '@rajyarank/contracts';
+import { apiFetch, type ApiError } from '@/lib/api';
+import { resolveLocale } from '@/lib/i18n';
+
+type Step = 'setup' | 'consent' | 'placement';
+
+const selectCls = 'mb-4 w-full rounded-md border border-line bg-white px-3 py-3 outline-none focus:border-orange-500';
+
+export default function SelfLearningStartPage() {
+  const params = useParams<{ locale: string }>();
+  const router = useRouter();
+  const locale = resolveLocale(params.locale);
+  const hi = locale === 'hi';
+  const L = (h: string, e: string) => (hi ? h : e);
+
+  const [step, setStep] = useState<Step>('setup');
+  const [examOptions, setExamOptions] = useState<SelfLearningExamOption[]>([]);
+  const [targetExamId, setTargetExamId] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Parent consent (minor accounts only — see onboard()'s isMinor gate).
+  const [parentPhone, setParentPhone] = useState('');
+  const [parentEmail, setParentEmail] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+
+  // Placement battery.
+  const [placementAttemptId, setPlacementAttemptId] = useState('');
+  const [questions, setQuestions] = useState<PlacementQuestionView[]>([]);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [questionIndex, setQuestionIndex] = useState(0);
+
+  useEffect(() => {
+    void apiFetch<SelfLearningExamOption[]>('/self-learning/exam-options').then(setExamOptions).catch(() => undefined);
+    void apiFetch<SelfLearningGoalsView>('/self-learning/goals').then((goals) => {
+      if (goals.targetExamId) setTargetExamId(goals.targetExamId);
+      if (goals.dateOfBirth) setDateOfBirth(goals.dateOfBirth);
+    }).catch(() => undefined);
+  }, []);
+
+  async function beginPlacement() {
+    try {
+      const res = await apiFetch<PlacementStartResponse>('/self-learning/placement/start', { method: 'POST' });
+      setPlacementAttemptId(res.placementAttemptId);
+      setQuestions(res.questions);
+      setAnswers({});
+      setQuestionIndex(0);
+      setStep('placement');
+    } catch (e) {
+      const err = e as ApiError;
+      // The one conflict a minor can hit here: no verified parent consent yet.
+      if (err.code === 'CONFLICT' && /parent/i.test(err.message)) {
+        setStep('consent');
+      } else {
+        setError(err.message);
+      }
+    }
+  }
+
+  async function submitSetup() {
+    setError(null);
+    if (!targetExamId || !dateOfBirth) {
+      setError(L('कक्षा और जन्मतिथि दोनों भरें।', 'Select a class and enter a date of birth.'));
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiFetch('/self-learning/onboard', { method: 'POST', body: JSON.stringify({ dateOfBirth, targetExamId, locale }) });
+      await beginPlacement();
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestConsentOtp() {
+    setError(null);
+    setBusy(true);
+    try {
+      await apiFetch('/student/parent-consent/request', { method: 'POST', body: JSON.stringify({ parentPhone, parentEmail: parentEmail.trim() || undefined }) });
+      setOtpSent(true);
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyConsentOtp() {
+    setError(null);
+    setBusy(true);
+    try {
+      await apiFetch('/student/parent-consent/verify', { method: 'POST', body: JSON.stringify({ code: otpCode }) });
+      await beginPlacement();
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function finishPlacement() {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/self-learning/placement/${placementAttemptId}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({ answers: Object.entries(answers).map(([questionVersionId, response]) => ({ questionVersionId, response: [response] })) }),
+      });
+      // Hard navigation — same Router Cache staleness reason as onboarding's
+      // own goToDashboard(): the path page's server fetch must see the
+      // just-submitted result, not a cached pre-placement response.
+      window.location.href = `/${locale}/self-learning/path`;
+    } catch (e) {
+      setError((e as ApiError).message);
+      setBusy(false);
+    }
+  }
+
+  if (step === 'setup') {
+    return (
+      <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+        <h1 className="mb-1 text-2xl font-black text-navy-950">{L('आप क्या सीखना चाहते हैं?', 'What do you want to learn?')}</h1>
+        <p className="mb-6 text-sm text-muted">{L('अपनी कक्षा चुनें — हम एक छोटा प्लेसमेंट टेस्ट लेंगे ताकि सही जगह से शुरुआत हो सके।', "Pick your class — we'll run a short placement test to find the right starting point.")}</p>
+
+        {error ? <div className="mb-4"><Alert tone="error">{error}</Alert></div> : null}
+
+        <form noValidate onSubmit={(e) => { e.preventDefault(); void submitSetup(); }}>
+          <label className="block">
+            <span className="mb-1 block text-sm font-extrabold text-ink">{L('कक्षा', 'Class')}</span>
+            <select className={selectCls} value={targetExamId} onChange={(e) => setTargetExamId(e.target.value)} required>
+              <option value="">{L('चुनें', 'Select')}</option>
+              {examOptions.map((o) => (
+                <option key={o.examId} value={o.examId}>
+                  {L(`कक्षा ${o.classLevel}`, `Class ${o.classLevel}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-sm font-extrabold text-ink">{L('जन्मतिथि', 'Date of birth')}</span>
+            <input
+              type="date"
+              className={selectCls}
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              max={new Date().toISOString().slice(0, 10)}
+              required
+            />
+          </label>
+          <p className="-mt-2 mb-4 text-xs text-muted">
+            {L('18 वर्ष से कम? सीखना शुरू होने से पहले माता-पिता फ़ोन OTP से पुष्टि करेंगे।', 'Under 18? A parent confirms by phone OTP before learning starts.')}
+          </p>
+
+          <Button type="submit" loading={busy} className="w-full" disabled={!targetExamId || !dateOfBirth}>
+            {L('15 मिनट का प्लेसमेंट टेस्ट शुरू करें', 'Start 15-minute placement test')}
+          </Button>
+        </form>
+      </main>
+    );
+  }
+
+  if (step === 'consent') {
+    return (
+      <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+        <h1 className="mb-1 text-2xl font-black text-navy-950">{L('माता-पिता की पुष्टि', 'Parent confirmation')}</h1>
+        <p className="mb-6 text-sm text-muted">
+          {L('सीखना शुरू करने से पहले, माता-पिता के फ़ोन नंबर पर भेजा गया कोड दर्ज करें।', "Before learning starts, a parent needs to confirm with a code sent to their phone.")}
+        </p>
+        {error ? <div className="mb-4"><Alert tone="error">{error}</Alert></div> : null}
+
+        {!otpSent ? (
+          <form noValidate onSubmit={(e) => { e.preventDefault(); void requestConsentOtp(); }}>
+            <label className="block">
+              <span className="mb-1 block text-sm font-extrabold text-ink">{L('माता-पिता का मोबाइल नंबर', "Parent's mobile number")}</span>
+              <input
+                className={selectCls}
+                value={parentPhone}
+                onChange={(e) => setParentPhone(e.target.value)}
+                placeholder="98XXXXXXXX"
+                required
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-extrabold text-ink">{L('माता-पिता का ईमेल (वैकल्पिक)', "Parent's email (optional)")}</span>
+              <input
+                type="email"
+                className={selectCls}
+                value={parentEmail}
+                onChange={(e) => setParentEmail(e.target.value)}
+                placeholder="parent@example.com"
+              />
+            </label>
+            <p className="-mt-2 mb-4 text-xs text-muted">{L('साप्ताहिक प्रगति सारांश भेजने के लिए उपयोग होता है।', "Used to send a weekly progress summary.")}</p>
+            <Button type="submit" loading={busy} className="w-full" disabled={parentPhone.length < 10}>
+              {L('कोड भेजें', 'Send code')}
+            </Button>
+          </form>
+        ) : (
+          <form noValidate onSubmit={(e) => { e.preventDefault(); void verifyConsentOtp(); }}>
+            <label className="block">
+              <span className="mb-1 block text-sm font-extrabold text-ink">{L('OTP कोड', 'OTP code')}</span>
+              <input className={selectCls} value={otpCode} onChange={(e) => setOtpCode(e.target.value)} required />
+            </label>
+            <Button type="submit" loading={busy} className="w-full" disabled={otpCode.length < 4}>
+              {L('पुष्टि करें', 'Confirm')}
+            </Button>
+          </form>
+        )}
+      </main>
+    );
+  }
+
+  // step === 'placement'
+  const current = questions[questionIndex];
+  const isLast = questionIndex === questions.length - 1;
+  const answered = current ? Boolean(answers[current.questionVersionId]) : false;
+  const options = (current?.options as { key: string; hi: string; en: string }[] | undefined) ?? [];
+
+  return (
+    <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-600">
+        {L(`प्रश्न ${questionIndex + 1} / ${questions.length}`, `Question ${questionIndex + 1} of ${questions.length}`)}
+      </p>
+      {error ? <div className="mb-4"><Alert tone="error">{error}</Alert></div> : null}
+      {current ? (
+        <>
+          <h1 className="mb-5 text-xl font-bold text-navy-950">{hi ? current.textHi : current.textEn}</h1>
+          <div className="mb-6 flex flex-col gap-2">
+            {options.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setAnswers((a) => ({ ...a, [current.questionVersionId]: opt.key }))}
+                className={`w-full rounded-md border px-4 py-3 text-left font-semibold ${
+                  answers[current.questionVersionId] === opt.key ? 'border-orange-500 bg-orange-50 text-orange-700' : 'border-line bg-white text-navy-900'
+                }`}
+              >
+                {hi ? opt.hi : opt.en}
+              </button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            loading={busy}
+            className="w-full"
+            disabled={!answered}
+            onClick={() => (isLast ? void finishPlacement() : setQuestionIndex((i) => i + 1))}
+          >
+            {isLast ? L('पूरा करें', 'Finish') : L('अगला', 'Next')}
+          </Button>
+        </>
+      ) : (
+        <p className="text-sm text-muted">{L('कोई प्रश्न उपलब्ध नहीं है।', 'No questions available.')}</p>
+      )}
+    </main>
+  );
+}

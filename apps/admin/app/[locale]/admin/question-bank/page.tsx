@@ -8,6 +8,7 @@ import { AccessDenied } from '@/components/AccessDenied';
 import { QuickQuestionForm } from '@/components/QuickQuestionForm';
 import { QuestionImport } from '@/components/QuestionImport';
 import { QuestionBankBrowser, type QuestionItem } from '@/components/QuestionBankBrowser';
+import { AiQuestionDraftPanel } from '@/components/AiQuestionDraftPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,7 @@ export default async function QuestionBankPage({ params }: { params: { locale: s
     <Shell me={me} locale={locale} title={hi ? 'प्रश्न बैंक' : 'Question Bank'}>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="grid gap-6">
+          <AiQuestionDraftPanel locale={locale} />
           <QuickQuestionForm locale={locale} />
           {can(me, 'question.import') ? <QuestionImport locale={locale} /> : null}
         </div>

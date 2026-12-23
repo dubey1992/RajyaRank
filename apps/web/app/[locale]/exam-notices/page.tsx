@@ -4,6 +4,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
+import { ExamNoticeEligibility } from '@/components/ExamNoticeEligibility';
 import { formatDate } from '@rajyarank/ui';
 
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,7 @@ export default async function ExamNoticesPage({ params }: { params: { locale: st
               </div>
               <h2 className="text-lg font-black text-navy-900">{hi ? n.titleHi : n.titleEn}</h2>
               <p className="mt-1 text-sm text-ink">{hi ? n.bodyHi : n.bodyEn}</p>
+              <ExamNoticeEligibility noticeId={n.id} locale={locale} />
             </li>
           ))}
         </ul>
