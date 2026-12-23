@@ -96,8 +96,25 @@ export interface BatchSessionView {
   topicCoveredEn: string | null;
   homeworkHi: string | null;
   homeworkEn: string | null;
+  noteFileId: string | null;
+  noteFileName: string | null;
   derivedStatus: BatchSessionDerivedStatus;
   attendanceSummary: { present: number; absent: number; late: number; leave: number; total: number };
+}
+
+/** Student-facing "Class notes" list row — AttendanceService#myClassNotes. */
+export interface ClassNoteView {
+  sessionId: string;
+  batchId: string;
+  startsAt: string;
+  subjectNameHi: string | null;
+  subjectNameEn: string | null;
+  topicCoveredHi: string | null;
+  topicCoveredEn: string | null;
+  homeworkHi: string | null;
+  homeworkEn: string | null;
+  noteFileId: string | null;
+  noteFileName: string | null;
 }
 
 export interface AttendanceRecordRow {
@@ -203,6 +220,20 @@ export const markAttendanceSchema = z.object({
   overrideReason: z.string().min(1).optional(),
 });
 export type MarkAttendanceInput = z.infer<typeof markAttendanceSchema>;
+
+// Empty string clears a field (the UI prefills the form with whatever's
+// already saved, so submitting the whole form each time — not a per-field
+// patch — matches how markAttendanceSchema's roster save already works).
+export const addClassNoteSchema = z.object({
+  topicCoveredHi: z.string().trim().max(500).optional(),
+  topicCoveredEn: z.string().trim().max(500).optional(),
+  homeworkHi: z.string().trim().max(1000).optional(),
+  homeworkEn: z.string().trim().max(1000).optional(),
+  // Omitted leaves whatever file is already attached untouched — there's no
+  // "remove file" affordance yet, only "attach/replace".
+  noteFileId: z.string().uuid().optional(),
+});
+export type AddClassNoteInput = z.infer<typeof addClassNoteSchema>;
 
 export interface AddMembersResponse {
   added: BatchMembershipView[];

@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import type { BatchView, BatchMembershipView, StudentBatchAttendanceView } from '@rajyarank/contracts';
+import type { BatchView, BatchMembershipView, ClassNoteView, StudentBatchAttendanceView } from '@rajyarank/contracts';
 import { Button, Card, Field } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { AttendanceHeatmap } from './AttendanceHeatmap';
+import { ClassNotesList } from './ClassNotesList';
 
 const MODE_LABEL: Record<BatchView['mode'], { hi: string; en: string }> = {
   OFFLINE: { hi: 'ऑफ़लाइन', en: 'Offline' },
@@ -86,6 +87,9 @@ export function MyBatchView({ initialBatches, locale }: { initialBatches: BatchV
   const [attendance, setAttendance] = useState<StudentBatchAttendanceView | null>(null);
   const [loadingAttendance, setLoadingAttendance] = useState(false);
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
+  const [classNotes, setClassNotes] = useState<ClassNoteView[]>([]);
+  const [loadingNotes, setLoadingNotes] = useState(false);
+  const [notesError, setNotesError] = useState<string | null>(null);
   const [joinMessage, setJoinMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -109,6 +113,33 @@ export function MyBatchView({ initialBatches, locale }: { initialBatches: BatchV
       })
       .finally(() => {
         if (!cancelled) setLoadingAttendance(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setClassNotes([]);
+      setNotesError(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingNotes(true);
+    setNotesError(null);
+    apiFetch<ClassNoteView[]>(`/student/batches/${selectedId}/class-notes`)
+      .then((res) => {
+        if (!cancelled) setClassNotes(res);
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setClassNotes([]);
+          setNotesError((e as ApiError).message ?? L('कक्षा नोट लोड नहीं हो सके।', 'Could not load class notes.'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingNotes(false);
       });
     return () => {
       cancelled = true;
@@ -198,6 +229,19 @@ export function MyBatchView({ initialBatches, locale }: { initialBatches: BatchV
             <p className="text-sm font-bold text-danger">{attendanceError}</p>
           ) : (
             <AttendanceHeatmap days={attendance?.days ?? []} locale={locale} />
+          )}
+        </Card>
+      ) : null}
+
+      {selected ? (
+        <Card>
+          <h3 className="mb-3 text-sm font-extrabold text-navy-900">{L('कक्षा नोट', 'Class notes')}</h3>
+          {loadingNotes ? (
+            <p className="text-sm text-muted">{L('लोड हो रहा है…', 'Loading…')}</p>
+          ) : notesError ? (
+            <p className="text-sm font-bold text-danger">{notesError}</p>
+          ) : (
+            <ClassNotesList notes={classNotes} locale={locale} />
           )}
         </Card>
       ) : null}

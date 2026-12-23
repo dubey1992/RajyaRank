@@ -271,10 +271,12 @@ export class BatchesService {
     topicCoveredEn: string | null;
     homeworkHi: string | null;
     homeworkEn: string | null;
+    noteFileId: string | null;
   }): Promise<BatchSessionView> {
-    const [attendanceCounts, activeTotal] = await Promise.all([
+    const [attendanceCounts, activeTotal, noteFile] = await Promise.all([
       this.prisma.attendanceRecord.groupBy({ by: ['status'], where: { sessionId: row.id }, _count: true }),
       this.prisma.batchMembership.count({ where: { batchId: row.batchId, status: 'ACTIVE' } }),
+      row.noteFileId ? this.prisma.mediaAsset.findUnique({ where: { id: row.noteFileId }, select: { storageKey: true } }) : null,
     ]);
     const summary = { present: 0, absent: 0, late: 0, leave: 0, total: activeTotal };
     for (const c of attendanceCounts) {
@@ -300,6 +302,8 @@ export class BatchesService {
       topicCoveredEn: row.topicCoveredEn,
       homeworkHi: row.homeworkHi,
       homeworkEn: row.homeworkEn,
+      noteFileId: row.noteFileId,
+      noteFileName: noteFile?.storageKey ? decodeURIComponent(noteFile.storageKey.split('/').pop()!) : null,
       derivedStatus: sessionDerivedStatus(row.cancelled, row.endsAt),
       attendanceSummary: summary,
     };

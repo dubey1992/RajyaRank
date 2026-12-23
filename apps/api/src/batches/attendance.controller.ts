@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { markAttendanceSchema, type MarkAttendanceInput } from '@rajyarank/contracts';
+import { addClassNoteSchema, markAttendanceSchema, type AddClassNoteInput, type MarkAttendanceInput } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -31,6 +31,12 @@ export class AdminAttendanceController {
   @RequirePermission('attendance.mark')
   mark(@CurrentPrincipal() principal: Principal, @Param('sessionId') sessionId: string, @Body(new ZodValidationPipe(markAttendanceSchema)) dto: MarkAttendanceInput) {
     return this.attendance.mark(principal, sessionId, dto);
+  }
+
+  @Post('sessions/:sessionId/note')
+  @RequirePermission('attendance.mark')
+  addNote(@CurrentPrincipal() principal: Principal, @Param('sessionId') sessionId: string, @Body(new ZodValidationPipe(addClassNoteSchema)) dto: AddClassNoteInput) {
+    return this.attendance.addNote(principal, sessionId, dto);
   }
 
   @Get('batches/:id/register')
@@ -75,5 +81,15 @@ export class StudentAttendanceController {
   @Get(':id/attendance')
   myAttendance(@CurrentPrincipal() principal: Principal, @Param('id') id: string) {
     return this.attendance.myAttendance(principal, id);
+  }
+
+  @Get(':id/class-notes')
+  myClassNotes(@CurrentPrincipal() principal: Principal, @Param('id') id: string) {
+    return this.attendance.myClassNotes(principal, id);
+  }
+
+  @Get(':id/class-notes/:sessionId/file')
+  downloadClassNoteFile(@CurrentPrincipal() principal: Principal, @Param('id') id: string, @Param('sessionId') sessionId: string) {
+    return this.attendance.downloadClassNoteFile(principal, id, sessionId);
   }
 }

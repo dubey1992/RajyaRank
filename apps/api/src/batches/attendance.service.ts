@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import type {
+  AddClassNoteInput,
   AttendanceRecordRow,
   AttendanceReportRow,
   AttendanceStatusValue,
   AttendanceTodayRow,
   BatchSessionView,
+  ClassNoteView,
   MarkAttendanceInput,
   StudentBatchAttendanceView,
 } from '@rajyarank/contracts';
@@ -15,6 +17,7 @@ import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
 import { NotificationService } from '../notifications/notification.service';
 import { announcementEmail } from '../notifications/email-templates/engagement';
+import { S3Service } from '../s3/s3.service';
 import { BatchesService, sessionDerivedStatus } from './batches.service';
 
 /** Trailing window for the student "My batch" heatmap — comfortably covers
@@ -46,6 +49,7 @@ export class AttendanceService {
     private readonly audit: AuditService,
     private readonly batches: BatchesService,
     private readonly notifications: NotificationService,
+    private readonly s3: S3Service,
   ) {}
 
   private async loadSessionForStaff(sessionId: string) {
@@ -320,6 +324,59 @@ export class AttendanceService {
     return { session: await this.batches.toSessionView(full) };
   }
 
+  /** Teacher's "Add class note" action — same scope/permission as mark()
+   *  since it's the same session, gated by attendance.mark rather than a
+   *  separate permission. Submitting the whole form each time (not a
+   *  per-field patch) mirrors mark()'s own roster-replace semantics; an
+   *  omitted noteFileId leaves whatever file is already attached untouched
+   *  (there's no "remove file" affordance yet). */
+  async addNote(principal: Principal, sessionId: string, dto: AddClassNoteInput): Promise<{ session: BatchSessionView }> {
+    const session = await this.loadSessionForStaff(sessionId);
+    this.batches.assertScope(principal, await this.batches.courseScope(session.batch.courseId), 'attendance.mark');
+
+    if (dto.noteFileId) {
+      const asset = await this.prisma.mediaAsset.findUnique({ where: { id: dto.noteFileId } });
+      if (!asset || asset.status !== 'READY') throw AppError.conflict('Attached file not found or not ready.');
+    }
+
+    const before = {
+      topicCoveredHi: session.topicCoveredHi,
+      topicCoveredEn: session.topicCoveredEn,
+      homeworkHi: session.homeworkHi,
+      homeworkEn: session.homeworkEn,
+      noteFileId: session.noteFileId,
+    };
+    const updated = await this.prisma.batchSession.update({
+      where: { id: sessionId },
+      data: {
+        topicCoveredHi: dto.topicCoveredHi || null,
+        topicCoveredEn: dto.topicCoveredEn || null,
+        homeworkHi: dto.homeworkHi || null,
+        homeworkEn: dto.homeworkEn || null,
+        ...(dto.noteFileId ? { noteFileId: dto.noteFileId } : {}),
+      },
+      include: BatchesService.SESSION_INCLUDE,
+    });
+
+    await this.audit.record({
+      actorUserId: principal.userId,
+      action: 'batch_session.note_saved',
+      targetType: 'BatchSession',
+      targetId: sessionId,
+      result: 'SUCCESS',
+      before,
+      after: {
+        topicCoveredHi: updated.topicCoveredHi,
+        topicCoveredEn: updated.topicCoveredEn,
+        homeworkHi: updated.homeworkHi,
+        homeworkEn: updated.homeworkEn,
+        noteFileId: updated.noteFileId,
+      },
+    });
+
+    return { session: await this.batches.toSessionView(updated) };
+  }
+
   async register(principal: Principal, batchId: string, weekStart: string): Promise<BatchSessionView[]> {
     const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
     if (!batch) throw AppError.notFound('Batch not found.');
@@ -436,5 +493,62 @@ export class AttendanceService {
       percentPresent: totalSessions > 0 ? Math.round((presentCount / totalSessions) * 100) : 0,
       days,
     };
+  }
+
+  /** "Class notes" list — past sessions for this batch that actually have a
+   *  topic/homework/file note, most recent first. Same real-membership gate
+   *  as myAttendance() so a student can't read another batch's notes by
+   *  guessing a batchId. */
+  async myClassNotes(principal: Principal, batchId: string): Promise<ClassNoteView[]> {
+    const studentId = this.batches.studentId(principal);
+    const membership = await this.prisma.batchMembership.findUnique({ where: { batchId_studentId: { batchId, studentId } } });
+    if (!membership || membership.status === 'REMOVED') throw AppError.notFound('Batch not found.');
+
+    const sessions = await this.prisma.batchSession.findMany({
+      where: {
+        batchId,
+        cancelled: false,
+        endsAt: { lt: new Date() },
+        OR: [{ topicCoveredHi: { not: null } }, { topicCoveredEn: { not: null } }, { homeworkHi: { not: null } }, { homeworkEn: { not: null } }, { noteFileId: { not: null } }],
+      },
+      orderBy: { startsAt: 'desc' },
+      take: 30,
+      include: { subject: { select: { nameHi: true, nameEn: true } } },
+    });
+
+    const assetIds = [...new Set(sessions.map((s) => s.noteFileId).filter((id): id is string => !!id))];
+    const assets = assetIds.length ? await this.prisma.mediaAsset.findMany({ where: { id: { in: assetIds } }, select: { id: true, storageKey: true } }) : [];
+    const fileNameById = new Map(assets.map((a) => [a.id, a.storageKey ? decodeURIComponent(a.storageKey.split('/').pop()!) : null]));
+
+    return sessions.map((s) => ({
+      sessionId: s.id,
+      batchId: s.batchId,
+      startsAt: s.startsAt.toISOString(),
+      subjectNameHi: s.subject?.nameHi ?? null,
+      subjectNameEn: s.subject?.nameEn ?? null,
+      topicCoveredHi: s.topicCoveredHi,
+      topicCoveredEn: s.topicCoveredEn,
+      homeworkHi: s.homeworkHi,
+      homeworkEn: s.homeworkEn,
+      noteFileId: s.noteFileId,
+      noteFileName: s.noteFileId ? (fileNameById.get(s.noteFileId) ?? null) : null,
+    }));
+  }
+
+  /** Presigned download for a class note's attached file — gated by the same
+   *  real-membership check as myClassNotes(), not just "is a student." */
+  async downloadClassNoteFile(principal: Principal, batchId: string, sessionId: string): Promise<{ url: string; expiresInSeconds: number }> {
+    const studentId = this.batches.studentId(principal);
+    const membership = await this.prisma.batchMembership.findUnique({ where: { batchId_studentId: { batchId, studentId } } });
+    if (!membership || membership.status === 'REMOVED') throw AppError.notFound('Batch not found.');
+
+    const session = await this.prisma.batchSession.findFirst({ where: { id: sessionId, batchId } });
+    if (!session || !session.noteFileId) throw AppError.notFound('No file attached to this class.');
+    const asset = await this.prisma.mediaAsset.findUnique({ where: { id: session.noteFileId } });
+    if (!asset || !asset.storageKey) throw AppError.notFound('File not found.');
+
+    const expiresInSeconds = 300;
+    const url = await this.s3.presignGet(asset.storageKey, expiresInSeconds);
+    return { url, expiresInSeconds };
   }
 }

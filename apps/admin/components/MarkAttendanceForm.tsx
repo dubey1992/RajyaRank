@@ -1,10 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Alert, Button } from '@rajyarank/ui';
+import { Alert, Button, Field } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { AttendanceStatusPill } from './AttendanceStatusPill';
-import type { AttendanceRecordRow, AttendanceStatusValue, BatchSessionView } from '@rajyarank/contracts';
+import type { AttendanceRecordRow, AttendanceStatusValue, BatchSessionView, UploadIntentResponse } from '@rajyarank/contracts';
 import type { Locale } from '@/lib/i18n';
 import { formatDateMedium } from '@/lib/format-date';
 
@@ -59,8 +59,21 @@ export function MarkAttendanceForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
+  const [topicHi, setTopicHi] = useState(session.topicCoveredHi ?? '');
+  const [topicEn, setTopicEn] = useState(session.topicCoveredEn ?? '');
+  const [homeworkHi, setHomeworkHi] = useState(session.homeworkHi ?? '');
+  const [homeworkEn, setHomeworkEn] = useState(session.homeworkEn ?? '');
+  const [noteFile, setNoteFile] = useState<File | null>(null);
+  const [noteFileName, setNoteFileName] = useState(session.noteFileName);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [noteSaved, setNoteSaved] = useState(false);
+
   const locked = session.derivedStatus === 'LOCKED';
   const readOnly = session.derivedStatus === 'CANCELLED' || !canMark || (locked && !canOverride);
+  // Notes aren't attendance records, so they're never subject to the 24h
+  // lock — only gated by permission and by the session not being cancelled.
+  const noteReadOnly = session.derivedStatus === 'CANCELLED' || !canMark;
 
   function cycle(studentId: string) {
     if (readOnly) return;
@@ -95,6 +108,44 @@ export function MarkAttendanceForm({
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveNote() {
+    setNoteBusy(true);
+    setNoteError(null);
+    setNoteSaved(false);
+    try {
+      let noteFileId: string | undefined;
+      if (noteFile) {
+        const intent = await apiFetch<UploadIntentResponse>('/staff/assets/upload-intents', {
+          method: 'POST',
+          body: JSON.stringify({ assetType: 'DOCUMENT', fileName: noteFile.name, mimeType: noteFile.type, sizeBytes: noteFile.size }),
+        });
+        const put = await fetch(intent.uploadUrl, { method: 'PUT', headers: { 'content-type': noteFile.type }, body: noteFile });
+        if (!put.ok) throw new Error(L('फ़ाइल अपलोड विफल रही।', 'File upload to storage failed.'));
+        const completed = await apiFetch<{ id: string; status: string }>(`/staff/assets/${intent.assetId}/complete`, { method: 'POST', body: JSON.stringify({}) });
+        noteFileId = completed.id;
+      }
+      await apiFetch(`/admin/attendance/sessions/${session.id}/note`, {
+        method: 'POST',
+        body: JSON.stringify({
+          topicCoveredHi: topicHi.trim(),
+          topicCoveredEn: topicEn.trim(),
+          homeworkHi: homeworkHi.trim(),
+          homeworkEn: homeworkEn.trim(),
+          ...(noteFileId ? { noteFileId } : {}),
+        }),
+      });
+      if (noteFileId) {
+        setNoteFileName(noteFile?.name ?? null);
+        setNoteFile(null);
+      }
+      setNoteSaved(true);
+    } catch (e) {
+      setNoteError((e as ApiError | Error).message ?? L('सहेजना विफल रहा।', 'Failed to save.'));
+    } finally {
+      setNoteBusy(false);
     }
   }
 
@@ -150,6 +201,40 @@ export function MarkAttendanceForm({
           })}
         </ul>
       )}
+
+      <div className="mt-5 rounded-lg border border-line bg-white p-3">
+        <h3 className="mb-2 text-sm font-extrabold text-ink">{L('कक्षा नोट', 'Class note')}</h3>
+        {noteError ? <div className="mb-2"><Alert tone="error">{noteError}</Alert></div> : null}
+        {noteSaved ? <div className="mb-2"><Alert tone="success">{L('नोट सहेजा गया।', 'Note saved.')}</Alert></div> : null}
+        {noteReadOnly ? (
+          <div className="grid gap-2 text-sm">
+            <p><span className="font-bold text-ink">{L('विषय: ', 'Topic: ')}</span>{(hi ? topicHi : topicEn) || L('—', '—')}</p>
+            <p><span className="font-bold text-ink">{L('गृहकार्य: ', 'Homework: ')}</span>{(hi ? homeworkHi : homeworkEn) || L('—', '—')}</p>
+            {noteFileName ? <p className="font-bold text-navy-900">{L('अनुलग्नक: ', 'Attachment: ')}{noteFileName}</p> : null}
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            <Field name="topicHi" label={L('कवर किया गया विषय (हिन्दी)', 'Topic covered (Hindi)')} value={topicHi} onChange={(e) => setTopicHi(e.target.value)} />
+            <Field name="topicEn" label={L('कवर किया गया विषय (English)', 'Topic covered (English)')} value={topicEn} onChange={(e) => setTopicEn(e.target.value)} />
+            <div>
+              <label className="mb-1 block text-sm font-extrabold text-ink" htmlFor="homeworkHi">{L('गृहकार्य (हिन्दी)', 'Homework (Hindi)')}</label>
+              <textarea id="homeworkHi" value={homeworkHi} onChange={(e) => setHomeworkHi(e.target.value)} rows={2} className="w-full rounded-md border border-line px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-extrabold text-ink" htmlFor="homeworkEn">{L('गृहकार्य (English)', 'Homework (English)')}</label>
+              <textarea id="homeworkEn" value={homeworkEn} onChange={(e) => setHomeworkEn(e.target.value)} rows={2} className="w-full rounded-md border border-line px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-extrabold text-ink" htmlFor="noteFile">{L('अनुलग्नक (वैकल्पिक)', 'Attachment (optional)')}</label>
+              {noteFileName && !noteFile ? <p className="mb-1 text-xs text-muted">{L('वर्तमान में: ', 'Currently: ')}{noteFileName}</p> : null}
+              <input id="noteFile" type="file" onChange={(e) => setNoteFile(e.target.files?.[0] ?? null)} className="w-full text-sm" />
+            </div>
+            <Button onClick={() => void saveNote()} loading={noteBusy} className="w-fit text-sm">
+              {L('नोट सहेजें', 'Save note')}
+            </Button>
+          </div>
+        )}
+      </div>
 
       {locked && canOverride ? (
         <div className="mt-4">
