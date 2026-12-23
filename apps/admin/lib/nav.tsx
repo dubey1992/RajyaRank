@@ -37,7 +37,7 @@ export const showsMergedExams = (me: MeResponse) => can(me, 'course.manage') && 
 // test.create/content.approve) — Academic Reviewer holds only content.approve.
 export const showsMergedTests = (me: MeResponse) => can(me, 'question.create') && (can(me, 'test.create') || can(me, 'content.approve'));
 
-const NAV: NavItem[] = [
+const NAV = [
   { href: '/admin/dashboard', label: { hi: 'डैशबोर्ड', en: 'Dashboard' }, category: 'core', description: { hi: 'आपके संस्थान का सारांश — नामांकन, प्रगति और कमाई एक नज़र में।', en: 'Your institution at a glance — enrolments, progress, and earnings.' }, show: (me) => can(me, 'user.manage') || can(me, 'content.edit_all') || can(me, 'content.review') || me.roleKeys.includes('SUPER_ADMIN') || (can(me, 'course.manage') && !!me.orgId) },
   { href: '/admin/organizations', label: { hi: 'संस्थान प्रबंधन', en: 'Manage Institutions' }, category: 'platform', description: { hi: 'मंच पर हर संस्थान बनाएँ, निलंबित करें और निपटान देखें।', en: 'Create, suspend, and review settlements for every institution on the platform.' }, show: (me) => can(me, 'org.manage') },
   { href: '/admin/billing/plans', label: { hi: 'योजना प्रबंधन', en: 'Manage Plans' }, category: 'platform', description: { hi: 'संस्थानों के लिए सदस्यता योजनाएँ और बिलिंग नियम बनाएँ।', en: 'Define subscription plans and billing rules offered to institutions.' }, show: (me) => can(me, 'org.manage') || can(me, 'payment.manage') },
@@ -114,7 +114,13 @@ const NAV: NavItem[] = [
   { href: '/admin/ratings', label: { hi: 'रेटिंग मॉडरेशन', en: 'Ratings Moderation' }, category: 'support', description: { hi: 'कोर्स रेटिंग और रिव्यू को मॉडरेट करें।', en: 'Moderate course ratings and reviews.' }, show: (me) => can(me, 'support.manage') },
   { href: '/admin/refunds', label: { hi: 'धनवापसी प्रबंधन', en: 'Refund Management' }, category: 'finance', description: { hi: 'धनवापसी के अनुरोधों की समीक्षा करें और संसाधित करें।', en: 'Review and process refund requests.' }, show: (me) => can(me, 'payment.manage') },
   { href: '/admin/activities', label: { hi: 'हाल की गतिविधियाँ', en: 'Recent Activities' }, category: 'platform', description: { hi: 'मंच पर हाल की स्टाफ़ कार्रवाइयों का ऑडिट लॉग।', en: 'An audit log of recent staff actions across the platform.' }, show: (me) => can(me, 'audit.view') },
-];
+] as const satisfies readonly NavItem[];
+
+/** Literal union of every nav href — lets `feature-guide.ts` type its guide
+ *  map as `Record<NavHref, FeatureGuide>` so a new link here with no
+ *  matching guide entry fails the build instead of silently showing a blank
+ *  "Read more" panel. */
+export type NavHref = (typeof NAV)[number]['href'];
 
 /** Super Admin is intentionally limited to platform-oversight sections only. */
 const SUPER_ADMIN_NAV = new Set([
