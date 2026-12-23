@@ -22,6 +22,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
 import { CatalogueAdminService } from './catalogue-admin.service';
 import { CoursesService } from '../courses/courses.service';
+import { ConceptsService } from '../concepts/concepts.service';
 
 /** Read-only reference catalogue used by admin assignment UI and public pages. */
 @Controller()
@@ -29,6 +30,7 @@ export class CatalogueController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly coursesService: CoursesService,
+    private readonly concepts: ConceptsService,
   ) {}
 
   @Public()
@@ -47,6 +49,21 @@ export class CatalogueController {
   @Get('exams')
   exams() {
     return this.prisma.exam.findMany({ orderBy: { code: 'asc' } });
+  }
+
+  /** Public syllabus page (AT-01) — SEO surface, no auth, no per-student data. */
+  @Public()
+  @Get('exams/:examId/syllabus')
+  syllabus(@Param('examId') examId: string) {
+    return this.concepts.publicSyllabus(examId);
+  }
+
+  /** Which exams have a syllabus to show at all — sitemap.ts only lists
+   *  /exams/:id/syllabus once there's real content there. */
+  @Public()
+  @Get('syllabus-exam-ids')
+  syllabusExamIds() {
+    return this.concepts.syllabusExamIds();
   }
 
   /** Public free resource (§8.5): published current affairs, newest first. */

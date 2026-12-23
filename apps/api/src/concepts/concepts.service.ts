@@ -6,6 +6,9 @@ import type {
   ConceptQuestionLink,
   ConceptQuestionSearchResult,
   ConceptView,
+  ExamSyllabusCoverage,
+  PublicSyllabusNode,
+  PublicSyllabusView,
   UpsertConcept,
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
@@ -196,5 +199,95 @@ export class ConceptsService {
     await this.prisma.questionConcept.deleteMany({ where: { conceptId, questionId } });
     await this.audit.record({ actorUserId: principal.userId, action: 'concept.question_unlinked', targetType: 'Concept', targetId: conceptId, result: 'SUCCESS', after: { questionId } });
     return { ok: true };
+  }
+
+  /** Public, unauthenticated syllabus page (AT-01) — every published lesson
+   *  linked to a concept is listed by title (no per-visitor entitlement
+   *  check: the lesson page itself enforces access when actually opened),
+   *  and nothing about any one student is ever included here. */
+  async publicSyllabus(examId: string): Promise<PublicSyllabusView> {
+    if (!examId) throw AppError.notFound('examId is required.');
+    const concepts = await this.prisma.concept.findMany({
+      where: { examId },
+      orderBy: { sequence: 'asc' },
+      select: { id: true, parentConceptId: true, code: true, nameHi: true, nameEn: true, syllabusVersion: true, updatedAt: true },
+    });
+    if (concepts.length === 0) return { examId, syllabusAvailable: false, latestSyllabusVersion: null, lastUpdatedAt: null, totalConcepts: 0, concepts: [] };
+
+    const conceptIds = concepts.map((c) => c.id);
+    const links = await this.prisma.lessonConcept.findMany({
+      where: { conceptId: { in: conceptIds } },
+      select: { conceptId: true, lesson: { select: { id: true, currentVersion: { select: { titleHi: true, titleEn: true, status: true } } } } },
+    });
+    const lessonsByConcept = new Map<string, PublicSyllabusNode['lessons']>();
+    for (const l of links) {
+      if (l.lesson.currentVersion?.status !== 'PUBLISHED') continue;
+      const list = lessonsByConcept.get(l.conceptId) ?? [];
+      list.push({ lessonId: l.lesson.id, titleHi: l.lesson.currentVersion.titleHi, titleEn: l.lesson.currentVersion.titleEn });
+      lessonsByConcept.set(l.conceptId, list);
+    }
+
+    const byParent = new Map<string, typeof concepts>();
+    const roots: typeof concepts = [];
+    for (const c of concepts) {
+      if (c.parentConceptId) {
+        const list = byParent.get(c.parentConceptId) ?? [];
+        list.push(c);
+        byParent.set(c.parentConceptId, list);
+      } else {
+        roots.push(c);
+      }
+    }
+    const toNode = (c: (typeof concepts)[number]): PublicSyllabusNode => ({
+      id: c.id,
+      code: c.code,
+      nameHi: c.nameHi,
+      nameEn: c.nameEn,
+      syllabusVersion: c.syllabusVersion,
+      lessons: lessonsByConcept.get(c.id) ?? [],
+      children: (byParent.get(c.id) ?? []).map(toNode),
+    });
+
+    const latestSyllabusVersion = concepts.reduce<string | null>((latest, c) => {
+      if (!c.syllabusVersion) return latest;
+      return !latest || c.syllabusVersion > latest ? c.syllabusVersion : latest;
+    }, null);
+    const lastUpdatedAt = concepts.reduce<Date | null>((latest, c) => (!latest || c.updatedAt > latest ? c.updatedAt : latest), null);
+
+    return {
+      examId,
+      syllabusAvailable: true,
+      latestSyllabusVersion,
+      lastUpdatedAt: lastUpdatedAt ? lastUpdatedAt.toISOString() : null,
+      totalConcepts: concepts.length,
+      concepts: roots.map(toNode),
+    };
+  }
+
+  /** Exam ids that have at least one concept — drives the sitemap, which
+   *  must only list /exams/:id/syllabus once there's real content there. */
+  async syllabusExamIds(): Promise<string[]> {
+    const rows = await this.prisma.concept.findMany({ distinct: ['examId'], select: { examId: true } });
+    return rows.map((r) => r.examId);
+  }
+
+  /** Admin "syllabus coverage" summary (AT-01 item 8) — one row per exam
+   *  that has any concepts at all, showing how many still have no lesson
+   *  linked, so an authoring gap is visible without opening every exam's
+   *  Concept Graph by hand. */
+  async coverageByExam(): Promise<ExamSyllabusCoverage[]> {
+    const concepts = await this.prisma.concept.findMany({
+      select: { id: true, examId: true, exam: { select: { nameHi: true, nameEn: true } }, _count: { select: { lessons: true } } },
+    });
+    const byExam = new Map<string, { nameHi: string; nameEn: string; conceptCount: number; conceptsWithNoLessonCount: number }>();
+    for (const c of concepts) {
+      const entry = byExam.get(c.examId) ?? { nameHi: c.exam.nameHi, nameEn: c.exam.nameEn, conceptCount: 0, conceptsWithNoLessonCount: 0 };
+      entry.conceptCount += 1;
+      if (c._count.lessons === 0) entry.conceptsWithNoLessonCount += 1;
+      byExam.set(c.examId, entry);
+    }
+    return [...byExam.entries()]
+      .map(([examId, v]) => ({ examId, ...v }))
+      .sort((a, b) => b.conceptsWithNoLessonCount - a.conceptsWithNoLessonCount);
   }
 }

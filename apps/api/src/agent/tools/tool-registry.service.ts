@@ -43,6 +43,15 @@ const optionSchema = {
   required: ['key', 'text'],
 };
 
+// Dropped before word-level matching in search_content/get_exam_syllabus —
+// too common in either language to carry any signal on their own.
+const SEARCH_STOP_WORDS = new Set([
+  'the', 'a', 'an', 'of', 'for', 'and', 'is', 'in', 'to', 'on', 'what', 'how', 'are',
+  'ka', 'ki', 'ke', 'kya', 'hai', 'mein', 'ko', 'kaise', 'kyun', 'aur', 'se', 'hi', 'liye', 'wala',
+]);
+
+const MAX_SYLLABUS_CONCEPTS = 60;
+
 const practiceQuestionSchema = {
   type: 'object',
   properties: {
@@ -170,6 +179,21 @@ export class ToolRegistryService {
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       allowedFor: ['STUDENT_TUTOR'],
     },
+    {
+      name: 'get_exam_syllabus',
+      description:
+        "Get the official concept/topic tree for an exam, with the student's own mastery per concept and up to 3 lessons they can open per concept. Call this FIRST for any syllabus or topic question — never list topics from memory. Omit both examQuery and examId to use the student's own target exam.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          examQuery: { type: 'string', description: "The exam name/code the student wrote, in their own words, e.g. 'BPSC TRE' or 'बिहार दरोगा'." },
+          examId: { type: 'string', description: 'A specific exam id, if already known from an earlier candidate list.' },
+          conceptQuery: { type: 'string', description: 'A topic name to narrow the syllabus to, e.g. "Reasoning".' },
+        },
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
 
     // ── Staff-facing (STAFF_ASSISTANT) ──────────────────────────────────
     {
@@ -217,6 +241,21 @@ export class ToolRegistryService {
     return principal.userId;
   }
 
+  /** Word-by-word, case-insensitive exam match (code/nameEn/nameHi) — every
+   *  query word must appear somewhere in the exam's own text, in any order,
+   *  so "TRE BPSC" matches "BPSC Teacher Recruitment Examination (TRE)". */
+  private async resolveExamCandidates(query: string) {
+    const words = query.toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+    if (!words.length) return [];
+    const exams = await this.prisma.exam.findMany({
+      select: { id: true, code: true, nameHi: true, nameEn: true, state: { select: { nameHi: true, nameEn: true } } },
+    });
+    return exams.filter((e) => {
+      const haystack = `${e.code} ${e.nameEn} ${e.nameHi}`.toLowerCase();
+      return words.every((w) => haystack.includes(w));
+    });
+  }
+
   /** Never throws for a permission denial — that's a normal ToolResult the
    *  model is told about, so it can say "I can't see that" rather than the
    *  request crashing. */
@@ -240,26 +279,142 @@ export class ToolRegistryService {
           this.studentId(principal);
           const query = String(input.query ?? '').trim();
           if (query.length < 2) return { allowed: true, result: [] };
+          const words = query
+            .split(/\s+/)
+            .map((w) => w.trim())
+            .filter((w) => w.length >= 2 && !SEARCH_STOP_WORDS.has(w.toLowerCase()));
+          if (!words.length) return { allowed: true, result: [] };
           const candidates = await this.prisma.lessonVersion.findMany({
             where: {
               status: 'PUBLISHED',
-              OR: [
-                { titleEn: { contains: query, mode: 'insensitive' } },
-                { titleHi: { contains: query } },
-                { summaryEn: { contains: query, mode: 'insensitive' } },
-                { summaryHi: { contains: query } },
-              ],
+              OR: words.flatMap((w) => [
+                { titleEn: { contains: w, mode: 'insensitive' as const } },
+                { titleHi: { contains: w } },
+                { summaryEn: { contains: w, mode: 'insensitive' as const } },
+                { summaryHi: { contains: w } },
+              ]),
             },
-            select: { titleEn: true, titleHi: true, summaryEn: true, lessonId: true, lesson: { select: { freePreview: true } } },
-            take: 15,
+            select: { titleEn: true, titleHi: true, summaryEn: true, summaryHi: true, lessonId: true, lesson: { select: { freePreview: true } } },
+            take: 40,
           });
+          const ranked = candidates
+            .map((c) => {
+              const haystack = `${c.titleEn} ${c.titleHi} ${c.summaryEn ?? ''} ${c.summaryHi ?? ''}`.toLowerCase();
+              const score = words.filter((w) => haystack.includes(w.toLowerCase())).length;
+              return { c, score };
+            })
+            .filter((x) => x.score > 0)
+            .sort((a, b) => b.score - a.score);
           const accessible: { title: string; summary: string | null; lessonId: string }[] = [];
-          for (const c of candidates) {
+          for (const { c } of ranked) {
             if (accessible.length >= 5) break;
             const ok = c.lesson.freePreview || (await this.entitlements.hasLessonAccess(principal.userId, c.lessonId));
             if (ok) accessible.push({ title: c.titleEn || c.titleHi, summary: c.summaryEn, lessonId: c.lessonId });
           }
           return { allowed: true, result: accessible };
+        }
+        case 'get_exam_syllabus': {
+          const studentId = this.studentId(principal);
+          const examQuery = typeof input.examQuery === 'string' ? input.examQuery.trim() : '';
+          const conceptQuery = typeof input.conceptQuery === 'string' ? input.conceptQuery.trim() : '';
+          let examId = typeof input.examId === 'string' && input.examId ? input.examId : undefined;
+
+          if (!examId && examQuery) {
+            const candidates = await this.resolveExamCandidates(examQuery);
+            if (candidates.length === 0) return { allowed: true, result: { examResolved: false, candidates: [] } };
+            if (candidates.length > 1) {
+              return {
+                allowed: true,
+                result: { examResolved: false, candidates: candidates.slice(0, 5).map((c) => ({ id: c.id, nameEn: c.nameEn, nameHi: c.nameHi, state: c.state ? (c.state.nameEn || c.state.nameHi) : null })) },
+              };
+            }
+            examId = candidates[0]!.id;
+          }
+          if (!examId) {
+            const profile = await this.prisma.studentProfile.findUnique({ where: { userId: studentId }, select: { targetExamId: true } });
+            examId = profile?.targetExamId ?? undefined;
+            if (!examId) return { allowed: true, result: { examResolved: false, candidates: [], needsExam: true } };
+          }
+
+          const concepts = await this.prisma.concept.findMany({ where: { examId }, orderBy: { sequence: 'asc' } });
+          if (concepts.length === 0) return { allowed: true, result: { examId, syllabusAvailable: false } };
+
+          const conceptIds = concepts.map((c) => c.id);
+          const masteries = await this.prisma.studentConceptMastery.findMany({ where: { studentId, conceptId: { in: conceptIds } } });
+          const masteryByConcept = new Map(
+            masteries.filter((m) => m.attemptsCount > 0).map((m) => [m.conceptId, Math.round((m.correctCount / m.attemptsCount) * 100)]),
+          );
+
+          const links = await this.prisma.lessonConcept.findMany({
+            where: { conceptId: { in: conceptIds } },
+            select: { conceptId: true, lesson: { select: { id: true, freePreview: true, currentVersion: { select: { titleHi: true, titleEn: true, status: true } } } } },
+          });
+          const lessonsByConcept = new Map<string, typeof links>();
+          for (const l of links) {
+            if (l.lesson.currentVersion?.status !== 'PUBLISHED') continue;
+            const list = lessonsByConcept.get(l.conceptId) ?? [];
+            list.push(l);
+            lessonsByConcept.set(l.conceptId, list);
+          }
+
+          const byParent = new Map<string, typeof concepts>();
+          const roots: typeof concepts = [];
+          for (const c of concepts) {
+            if (c.parentConceptId) {
+              const list = byParent.get(c.parentConceptId) ?? [];
+              list.push(c);
+              byParent.set(c.parentConceptId, list);
+            } else {
+              roots.push(c);
+            }
+          }
+
+          let topLevel = roots;
+          if (conceptQuery) {
+            const q = conceptQuery.toLowerCase();
+            topLevel = concepts.filter((c) => c.nameEn.toLowerCase().includes(q) || c.nameHi.includes(conceptQuery) || c.code.toLowerCase().includes(q));
+          }
+
+          let budget = MAX_SYLLABUS_CONCEPTS;
+          const buildNode = async (c: (typeof concepts)[number]): Promise<Record<string, unknown> | null> => {
+            if (budget <= 0) return null;
+            budget -= 1;
+            const lessonRows = lessonsByConcept.get(c.id) ?? [];
+            const accessible: { lessonId: string; title: string }[] = [];
+            let lockedLessonCount = 0;
+            for (const l of lessonRows) {
+              const ok = l.lesson.freePreview || (await this.entitlements.hasLessonAccess(studentId, l.lesson.id));
+              if (ok && accessible.length < 3) accessible.push({ lessonId: l.lesson.id, title: l.lesson.currentVersion!.titleEn || l.lesson.currentVersion!.titleHi });
+              else if (!ok) lockedLessonCount += 1;
+            }
+            const childRows = conceptQuery ? [] : (byParent.get(c.id) ?? []);
+            const children: Record<string, unknown>[] = [];
+            for (const child of childRows) {
+              if (budget <= 0) break;
+              const node = await buildNode(child);
+              if (node) children.push(node);
+            }
+            return {
+              id: c.id,
+              code: c.code,
+              nameEn: c.nameEn,
+              nameHi: c.nameHi,
+              syllabusVersion: c.syllabusVersion,
+              masteryPercent: masteryByConcept.get(c.id) ?? null,
+              lessons: accessible,
+              lockedLessonCount,
+              children,
+            };
+          };
+
+          const tree: Record<string, unknown>[] = [];
+          for (const root of topLevel) {
+            if (budget <= 0) break;
+            const node = await buildNode(root);
+            if (node) tree.push(node);
+          }
+
+          return { allowed: true, result: { examId, syllabusAvailable: true, concepts: tree } };
         }
         case 'get_test_attempt': {
           const studentId = this.studentId(principal);

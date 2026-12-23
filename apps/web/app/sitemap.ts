@@ -56,7 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Dynamic exam + course + blog post + current-affairs URLs (best-effort —
   // skipped if the API is unreachable at build).
-  const [exams, courses, posts, currentAffairs] = await Promise.all([
+  const [exams, courses, posts, currentAffairs, syllabusExamIds] = await Promise.all([
     apiFetchServer<Ref[]>('/exams', ''),
     apiFetchServer<Ref[]>('/courses', ''),
     apiFetchServer<BlogRef[]>('/blog', ''),
@@ -64,11 +64,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // the live page; sitemap-ids is unbounded so older published items don't
     // silently age out of the sitemap while their detail pages stay live.
     apiFetchServer<CurrentAffairRef[]>('/current-affairs/sitemap-ids', ''),
+    // AT-01 — only exams with an authored concept tree get a /syllabus page;
+    // listing one that 404s would be the same contradictory signal as /pyq above.
+    apiFetchServer<string[]>('/syllabus-exam-ids', ''),
   ]);
   for (const e of exams ?? []) result.push(...entries(`/exams/${e.id}`, 0.7));
   for (const c of courses ?? []) result.push(...entries(`/courses/${c.id}`, 0.7));
   for (const p of posts ?? []) result.push(...entries(`/blog/${p.slug}`, 0.6, p.updatedAt));
   for (const c of currentAffairs ?? []) result.push(...entries(`/current-affairs/${c.id}`, 0.6, c.publishedAt ?? undefined));
+  for (const examId of syllabusExamIds ?? []) result.push(...entries(`/exams/${examId}/syllabus`, 0.7));
 
   return result;
 }

@@ -66,3 +66,45 @@ export interface ConceptQuestionSearchResult {
   textHi: string | null;
   textEn: string | null;
 }
+
+/** Public, unauthenticated syllabus view (AT-01) — every published lesson
+ *  linked to a concept is listed (no entitlement check here: the lesson page
+ *  itself enforces access when a visitor actually opens one), never a
+ *  question's text, and never anything about any one student. */
+export interface PublicSyllabusLesson {
+  lessonId: string;
+  titleHi: string;
+  titleEn: string;
+}
+
+export interface PublicSyllabusNode {
+  id: string;
+  code: string;
+  nameHi: string;
+  nameEn: string;
+  syllabusVersion: string | null;
+  lessons: PublicSyllabusLesson[];
+  children: PublicSyllabusNode[];
+}
+
+export interface PublicSyllabusView {
+  examId: string;
+  syllabusAvailable: boolean;
+  latestSyllabusVersion: string | null;
+  /** Most recent Concept.updatedAt across the tree, ISO string — the one
+   *  real "last updated" date this data actually carries. */
+  lastUpdatedAt: string | null;
+  totalConcepts: number;
+  concepts: PublicSyllabusNode[];
+}
+
+/** Admin "syllabus coverage" view (AT-01 item 8) — per exam, how much of the
+ *  concept graph still has no linked lesson, so Content Admin/Academic Head
+ *  can see authoring gaps without opening every exam's Concept Graph by hand. */
+export interface ExamSyllabusCoverage {
+  examId: string;
+  nameHi: string;
+  nameEn: string;
+  conceptCount: number;
+  conceptsWithNoLessonCount: number;
+}
