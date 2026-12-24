@@ -18,7 +18,7 @@ function buildService(overrides: {
   };
   const audit = { record: jest.fn() };
   const razorpay = {};
-  const service = new StudentSubscriptionsService(prisma as never, audit as never, razorpay as never);
+  const service = new StudentSubscriptionsService(prisma as never, audit as never, razorpay as never, { isOn: async () => false } as never);
   return { service, prisma };
 }
 

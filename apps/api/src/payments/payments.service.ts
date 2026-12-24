@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import type { Order, Prisma, Product } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import type { CreateOrder, CreateOrderResponse, PreviewCoupon, PreviewCouponResponse, VerifyPayment } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,6 +16,8 @@ import { SettlementsService } from '../settlements/settlements.service';
 import { renderOrderReceiptPdf } from '../common/pdf/pdf.util';
 import { AppError } from '../common/errors/app-error';
 import { MetaConversionsApiService } from '../integrations/meta-conversions-api.service';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { parentMustPay } from '../student/parent-consent.util';
 
 /** Browser-side identifiers threaded from the controller for a specific
  *  checkout/payment call, so the matching server-side Meta Conversions API
@@ -30,6 +32,9 @@ export interface ClientFbMeta {
   clientIp?: string;
   userAgent?: string;
 }
+
+/** Whose account an order is for. Usually the signed-in student. */
+type Buyer = Pick<Principal, 'userId' | 'orgId'>;
 
 // Academic Head refund requests at or below this auto-approve; above it (or
 // on an already-settled order) always escalates to Super Admin — matches the
@@ -52,6 +57,7 @@ export class PaymentsService {
     private readonly settlements: SettlementsService,
     private readonly paymentMethods: PaymentMethodsService,
     private readonly metaCapi: MetaConversionsApiService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   /** Public, unauthenticated listing — PUBLIC-audience only. Institute prices
@@ -82,6 +88,27 @@ export class PaymentsService {
 
   async createOrder(principal: Principal, dto: CreateOrder, fbMeta?: ClientFbMeta): Promise<CreateOrderResponse> {
     if (principal.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
+    return this.placeOrder(principal, dto, { fbMeta });
+  }
+
+  /** The order for a parent's payment link (SS-02). One link has one order,
+   *  however often the parent opens it. */
+  createOrderForParentLink(child: Buyer, linkId: string, dto: CreateOrder): Promise<CreateOrderResponse> {
+    return this.placeOrder(child, { ...dto, idempotencyKey: parentLinkKey(linkId) }, { byParent: true });
+  }
+
+  /** What a purchase would cost now, or the reason it can't be made. Creates
+   *  nothing and reserves no coupon. */
+  async quote(buyer: Buyer, dto: CreateOrder) {
+    const product = await this.checkPurchase(buyer, dto);
+    const amountMinor = dto.couponCode ? (await this.couponPrice(buyer.userId, product, dto.couponCode)).finalPriceMinor : product.priceMinor;
+    return { product, amountMinor };
+  }
+
+  private async placeOrder(principal: Buyer, dto: CreateOrder, opts: { fbMeta?: ClientFbMeta; byParent?: boolean }): Promise<CreateOrderResponse> {
+    const { fbMeta, byParent } = opts;
+    // Thrown only where there is something to pay, so free items still work.
+    const refusal = byParent ? null : await parentMustPay(this.prisma, this.features, principal.userId);
 
     // Ensured (not just looked up) and threaded into every return below —
     // Checkout only offers "your saved cards" AND only lets the buyer check
@@ -89,7 +116,9 @@ export class PaymentsService {
     // first-time buyer's card silently couldn't be saved even if they
     // checked that box during Checkout — there was no customer for the
     // resulting token to be saved against.
-    const razorpayCustomerId = await this.paymentMethods.ensureCustomer(principal);
+    // A parent pays without one: their card must not end up in the child's
+    // account.
+    const razorpayCustomerId = byParent || refusal ? null : await this.paymentMethods.ensureCustomer(principal);
 
     // Idempotency: reuse an existing order for the same key — but only the
     // caller's own. idempotencyKey is globally unique in the schema, so a
@@ -103,6 +132,11 @@ export class PaymentsService {
       if (existing) {
         if (existing.userId !== principal.userId) {
           throw AppError.conflict('This idempotency key is already in use.');
+        }
+        if (refusal && existing.status !== 'PAID') throw refusal;
+        // Razorpay didn't answer last time, so ask again for the same order.
+        if (byParent && !existing.providerOrderId && existing.status === 'CREATED') {
+          return this.openAtRazorpay(existing, existing.product);
         }
         if (existing.providerOrderId || existing.status === 'PAID') {
           return {
@@ -119,6 +153,90 @@ export class PaymentsService {
       }
     }
 
+    const product = await this.checkPurchase(principal, dto);
+
+    // Coupon validation + redemption-slot reservation happen atomically with
+    // order creation, inside one transaction holding a row lock on the
+    // coupon — closes a TOCTOU race where concurrent checkouts could all
+    // pass the maxRedemptions/perUserLimit check before any of them had
+    // actually claimed a slot (previously only incremented at payment-
+    // success time, in markPaid, with nothing serializing the check).
+    const { order, amountMinor } = await this.prisma.$transaction(async (tx) => {
+      const { amountMinor, coupon } = await this.applyCoupon(tx, principal.userId, product.priceMinor, dto.couponCode, product.courseId);
+      if (amountMinor > 0 && refusal) throw refusal; // also gives the coupon back
+      const order = await tx.order.create({
+        data: {
+          userId: principal.userId,
+          productId: product.id,
+          amountMinor,
+          currency: product.currency,
+          // A free product (or a coupon discounting it to zero) is PAID the
+          // instant it's created — there's no payment to wait on.
+          status: amountMinor <= 0 ? 'PAID' : 'CREATED',
+          couponId: coupon?.id ?? null,
+          idempotencyKey: dto.idempotencyKey ?? null,
+        },
+      });
+      return { order, amountMinor };
+    });
+
+    // Razorpay rejects an order below its minimum amount outright (a real
+    // ₹0 checkout attempt on staging hit exactly this — "Order amount less
+    // than minimum amount allowed", surfaced as an unhandled 500). A free
+    // product has no payment to collect in the first place, so skip the
+    // gateway entirely rather than special-casing its rejection.
+    if (amountMinor <= 0) {
+      const payment = await this.prisma.payment.create({
+        data: { orderId: order.id, status: 'PAID', amountMinor: 0, currency: product.currency, paidAt: new Date() },
+      });
+      await this.entitlements.grantFromOrder(order, product, payment);
+      await this.notifications.emit({
+        userId: order.userId,
+        category: 'PAYMENT',
+        titleHi: 'नामांकन सफल',
+        titleEn: 'Enrollment successful',
+        bodyHi: `${product.titleHi} अब आपके खाते में सक्रिय है।`,
+        bodyEn: `${product.titleEn} is now active in your account.`,
+        data: { orderId: order.id },
+        email: (locale) => paymentReceiptEmail(locale, product.titleHi, product.titleEn, 0, product.currency),
+      });
+      await this.audit.record({ actorUserId: principal.userId, action: 'order.created', targetType: 'Order', targetId: order.id, result: 'SUCCESS', after: { amountMinor: 0, productId: product.id, free: true } });
+      await this.audit.record({ actorUserId: principal.userId, action: 'payment.paid', targetType: 'Order', targetId: order.id, result: 'SUCCESS' });
+      return {
+        orderId: order.id,
+        providerOrderId: null,
+        amountMinor: 0,
+        currency: product.currency,
+        razorpayKeyId: this.razorpay.keyId,
+        productTitle: product.titleEn,
+        alreadyPaid: true,
+      };
+    }
+
+    const placed = await this.openAtRazorpay(order, product);
+
+    // "Checkout started" — fires here, not earlier, because a real Razorpay
+    // order now exists and the buyer is about to see the payment sheet.
+    // Never thrown on failure (send() itself never throws) — a Pixel outage
+    // must not block a real checkout. Never fires at all for a minor's own
+    // account (DPDP Act — no ads/behavioural tracking on children).
+    if (!byParent && !(await this.isMinorBuyer(principal.userId))) {
+      void this.metaCapi.send({
+        eventName: 'InitiateCheckout',
+        eventId: fbMeta?.eventId,
+        user: { fbp: fbMeta?.fbp, fbc: fbMeta?.fbc, clientIp: fbMeta?.clientIp, userAgent: fbMeta?.userAgent },
+        value: amountMinor / 100,
+        currency: product.currency,
+        contentIds: [product.id],
+        contentName: product.titleEn,
+      });
+    }
+
+    return { ...placed, razorpayCustomerId };
+  }
+
+  /** Every reason to refuse a purchase, apart from the coupon's own rules. */
+  private async checkPurchase(principal: Buyer, dto: CreateOrder): Promise<Product> {
     const product = await this.prisma.product.findFirst({ where: { id: dto.productId, active: true } });
     if (!product) throw AppError.notFound('Product not available.');
     // Resolved once, lazily — most checkouts are PUBLIC-audience platform
@@ -182,91 +300,23 @@ export class PaymentsService {
     if (dto.couponCode && product.kind === 'SUBSCRIPTION') {
       throw AppError.couponInvalid('Coupons are not available for subscription plans.');
     }
+    return product;
+  }
 
-    // Coupon validation + redemption-slot reservation happen atomically with
-    // order creation, inside one transaction holding a row lock on the
-    // coupon — closes a TOCTOU race where concurrent checkouts could all
-    // pass the maxRedemptions/perUserLimit check before any of them had
-    // actually claimed a slot (previously only incremented at payment-
-    // success time, in markPaid, with nothing serializing the check).
-    const { order, amountMinor } = await this.prisma.$transaction(async (tx) => {
-      const { amountMinor, coupon } = await this.applyCoupon(tx, principal.userId, product.priceMinor, dto.couponCode, product.courseId);
-      const order = await tx.order.create({
-        data: {
-          userId: principal.userId,
-          productId: product.id,
-          amountMinor,
-          currency: product.currency,
-          // A free product (or a coupon discounting it to zero) is PAID the
-          // instant it's created — there's no payment to wait on.
-          status: amountMinor <= 0 ? 'PAID' : 'CREATED',
-          couponId: coupon?.id ?? null,
-          idempotencyKey: dto.idempotencyKey ?? null,
-        },
-      });
-      return { order, amountMinor };
+  /** Two people can open the same parent link at once. Only one Razorpay order
+   *  may be kept, or a payment on the other would match nothing. */
+  private async openAtRazorpay(order: Order, product: Product): Promise<CreateOrderResponse> {
+    const made = await this.razorpay.createOrder(order.amountMinor, order.currency, order.id);
+    const providerOrderId = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.order.updateMany({ where: { id: order.id, providerOrderId: null }, data: { providerOrderId: made, status: 'PENDING' } });
+      if (!count) return (await tx.order.findUniqueOrThrow({ where: { id: order.id } })).providerOrderId;
+      await tx.payment.create({ data: { orderId: order.id, providerOrderId: made, status: 'CREATED', amountMinor: order.amountMinor, currency: order.currency } });
+      return made;
     });
-
-    // Razorpay rejects an order below its minimum amount outright (a real
-    // ₹0 checkout attempt on staging hit exactly this — "Order amount less
-    // than minimum amount allowed", surfaced as an unhandled 500). A free
-    // product has no payment to collect in the first place, so skip the
-    // gateway entirely rather than special-casing its rejection.
-    if (amountMinor <= 0) {
-      const payment = await this.prisma.payment.create({
-        data: { orderId: order.id, status: 'PAID', amountMinor: 0, currency: product.currency, paidAt: new Date() },
-      });
-      await this.entitlements.grantFromOrder(order, product, payment);
-      await this.notifications.emit({
-        userId: order.userId,
-        category: 'PAYMENT',
-        titleHi: 'नामांकन सफल',
-        titleEn: 'Enrollment successful',
-        bodyHi: `${product.titleHi} अब आपके खाते में सक्रिय है।`,
-        bodyEn: `${product.titleEn} is now active in your account.`,
-        data: { orderId: order.id },
-        email: (locale) => paymentReceiptEmail(locale, product.titleHi, product.titleEn, 0, product.currency),
-      });
-      await this.audit.record({ actorUserId: principal.userId, action: 'order.created', targetType: 'Order', targetId: order.id, result: 'SUCCESS', after: { amountMinor: 0, productId: product.id, free: true } });
-      await this.audit.record({ actorUserId: principal.userId, action: 'payment.paid', targetType: 'Order', targetId: order.id, result: 'SUCCESS' });
-      return {
-        orderId: order.id,
-        providerOrderId: null,
-        amountMinor: 0,
-        currency: product.currency,
-        razorpayKeyId: this.razorpay.keyId,
-        productTitle: product.titleEn,
-        alreadyPaid: true,
-      };
+    if (providerOrderId === made) {
+      await this.audit.record({ actorUserId: order.userId, action: 'order.created', targetType: 'Order', targetId: order.id, result: 'SUCCESS', after: { amountMinor: order.amountMinor, productId: product.id } });
     }
-
-    const providerOrderId = await this.razorpay.createOrder(amountMinor, product.currency, order.id);
-    await this.prisma.$transaction([
-      this.prisma.order.update({ where: { id: order.id }, data: { providerOrderId, status: 'PENDING' } }),
-      this.prisma.payment.create({
-        data: { orderId: order.id, providerOrderId, status: 'CREATED', amountMinor, currency: product.currency },
-      }),
-    ]);
-    await this.audit.record({ actorUserId: principal.userId, action: 'order.created', targetType: 'Order', targetId: order.id, result: 'SUCCESS', after: { amountMinor, productId: product.id } });
-
-    // "Checkout started" — fires here, not earlier, because a real Razorpay
-    // order now exists and the buyer is about to see the payment sheet.
-    // Never thrown on failure (send() itself never throws) — a Pixel outage
-    // must not block a real checkout. Never fires at all for a minor's own
-    // account (DPDP Act — no ads/behavioural tracking on children).
-    if (!(await this.isMinorBuyer(principal.userId))) {
-      void this.metaCapi.send({
-        eventName: 'InitiateCheckout',
-        eventId: fbMeta?.eventId,
-        user: { fbp: fbMeta?.fbp, fbc: fbMeta?.fbc, clientIp: fbMeta?.clientIp, userAgent: fbMeta?.userAgent },
-        value: amountMinor / 100,
-        currency: product.currency,
-        contentIds: [product.id],
-        contentName: product.titleEn,
-      });
-    }
-
-    return { orderId: order.id, providerOrderId, amountMinor, currency: product.currency, razorpayKeyId: this.razorpay.keyId, productTitle: product.titleEn, razorpayCustomerId };
+    return { orderId: order.id, providerOrderId, amountMinor: order.amountMinor, currency: order.currency, razorpayKeyId: this.razorpay.keyId, productTitle: product.titleEn };
   }
 
   /** Institute staff buying an AI-credits top-up pack (Phase 11) — a
@@ -301,7 +351,7 @@ export class PaymentsService {
   }
 
   /** Backend re-verifies the HMAC — the frontend callback alone is never trusted. */
-  async verify(principal: Principal, dto: VerifyPayment, fbMeta?: ClientFbMeta) {
+  async verify(principal: Pick<Principal, 'userId'>, dto: VerifyPayment, fbMeta?: ClientFbMeta) {
     const order = await this.prisma.order.findFirst({
       where: { id: dto.orderId, userId: principal.userId },
       include: { product: true, payments: true },
@@ -813,8 +863,11 @@ export class PaymentsService {
     const product = await this.prisma.product.findFirst({ where: { id: dto.productId, active: true } });
     if (!product) throw AppError.notFound('Product not available.');
     if (product.kind === 'SUBSCRIPTION') throw AppError.couponInvalid('Coupons are not available for subscription plans.');
+    return this.couponPrice(principal.userId, product, dto.couponCode);
+  }
 
-    const code = dto.couponCode.trim();
+  private async couponPrice(userId: string, product: Product, couponCode: string): Promise<PreviewCouponResponse> {
+    const code = couponCode.trim();
     const coupon = await this.prisma.coupon.findUnique({ where: { code } });
     if (!coupon) throw AppError.couponInvalid();
     const now = new Date();
@@ -823,7 +876,7 @@ export class PaymentsService {
     if (coupon.validTo && coupon.validTo < now) throw AppError.couponInvalid('Coupon expired.');
     if (coupon.courseId && product.courseId && coupon.courseId !== product.courseId) throw AppError.couponInvalid('Coupon not valid for this course.');
     if (coupon.maxRedemptions && coupon.redeemedCount >= coupon.maxRedemptions) throw AppError.couponInvalid('Coupon fully redeemed.');
-    const usedByUser = await this.prisma.order.count({ where: { userId: principal.userId, couponId: coupon.id, status: 'PAID' } });
+    const usedByUser = await this.prisma.order.count({ where: { userId, couponId: coupon.id, status: 'PAID' } });
     if (usedByUser >= coupon.perUserLimit) throw AppError.couponInvalid('Coupon usage limit reached.');
 
     const discount = coupon.type === 'PERCENT' ? Math.round((product.priceMinor * coupon.value) / 100) : coupon.value;
@@ -867,3 +920,6 @@ export class PaymentsService {
     return profile?.isMinor ?? false;
   }
 }
+
+/** Ties a parent's payment link to its one order. */
+export const parentLinkKey = (linkId: string) => `parent-link:${linkId}`;

@@ -12,6 +12,10 @@ export function L(locale: EmailLocale, hi: string, en: string): string {
   return locale === 'hi' ? hi : en;
 }
 
+export function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 export interface EmailLayoutInput {
   locale: EmailLocale;
   /** Short preview text most inboxes show next to the subject; not otherwise visible. */

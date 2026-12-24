@@ -805,6 +805,7 @@ model User {
   learningPathTopics      LearningPathTopic[]
   studentSubscription     StudentSubscription?
   studentPlanCheckouts    StudentPlanCheckout[]
+  parentPaymentLinks      ParentPaymentLink[]
   mistakeRetests          MistakeRetest[]
 
   orgId     String?       @map("org_id")
@@ -1674,6 +1675,7 @@ model Product {
   // double as the entitlement anchor a pack grants, instead of inventing a
   // second identity for the same content.
   partOfBundles ProductBundleItem[] @relation("BundleItemOf")
+  parentLinks   ParentPaymentLink[]
 
   // Partial unique indexes (hand-added in the migration — Prisma's schema DSL
   // can't express a WHERE clause) prevent duplicate LESSON/TEST products for
@@ -3114,6 +3116,7 @@ model StudentSubscriptionPlan {
 
   subscriptions StudentSubscription[]
   checkouts     StudentPlanCheckout[]
+  parentLinks   ParentPaymentLink[]
 
   @@map("student_subscription_plans")
 }
@@ -3157,13 +3160,47 @@ model StudentPlanCheckout {
   /// Set for a plan with a free trial: when the first charge is due.
   trialEndsAt            DateTime?    @map("trial_ends_at")
   startedAt              DateTime?    @map("started_at")
+  /// Set when a parent opened it from a payment link (SS-02).
+  parentLinkId           String?      @map("parent_link_id")
   createdAt              DateTime     @default(now()) @map("created_at")
 
-  user User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan StudentSubscriptionPlan @relation(fields: [planId], references: [id])
+  user       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan       StudentSubscriptionPlan @relation(fields: [planId], references: [id])
+  parentLink ParentPaymentLink?      @relation(fields: [parentLinkId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+  @@index([parentLinkId])
   @@map("student_plan_checkouts")
+}
+
+/// A payment link emailed to the parent of a student under 18 (SS-02), for one
+/// product or one self-learning plan. Whether it was paid is read from its
+/// order (idempotencyKey "parent-link:<id>") or its plan checkout.
+model ParentPaymentLink {
+  id           String        @id @default(uuid())
+  /// SHA-256 of the token. The token itself is only in the email.
+  tokenHash    String        @unique @map("token_hash")
+  userId       String        @map("user_id")
+  productId    String?       @map("product_id")
+  couponCode   String?       @map("coupon_code")
+  accessCode   String?       @map("access_code")
+  planId       String?       @map("plan_id")
+  billingCycle BillingCycle? @map("billing_cycle")
+  /// The price when the child asked. The parent is shown the current one.
+  amountMinor  Int           @map("amount_minor")
+  currency     String        @default("INR")
+  expiresAt    DateTime      @map("expires_at")
+  /// Set when the child sends a newer link for the same thing.
+  cancelledAt  DateTime?     @map("cancelled_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  user      User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product?                 @relation(fields: [productId], references: [id], onDelete: Cascade)
+  plan      StudentSubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: Cascade)
+  checkouts StudentPlanCheckout[]
+
+  @@index([userId, createdAt])
+  @@map("parent_payment_links")
 }
 
 enum AiCreditTransactionKind {

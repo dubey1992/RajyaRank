@@ -1,4 +1,4 @@
-import { renderEmailLayout } from './layout';
+import { escapeHtml, renderEmailLayout } from './layout';
 
 /** Internal staff notifications for the public site's "Contact Us" and
  *  "Request a demo" forms — always English (the recipient is RajyaRank's own
@@ -7,10 +7,6 @@ import { renderEmailLayout } from './layout';
  *  were raw, un-escaped HTML strings assembled inline in the two services —
  *  standardized here for consistent styling and to close the HTML-injection
  *  gap (a submitter's name/message went straight into the email unescaped). */
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
 function fieldRow(label: string, value: string): string {
   return `<tr><td style="padding:4px 12px 4px 0;font-size:13px;color:#64748B;white-space:nowrap;vertical-align:top;">${label}</td><td style="padding:4px 0;font-size:13px;color:#0B2F4F;font-weight:700;">${value}</td></tr>`;

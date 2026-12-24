@@ -16,6 +16,6 @@ import { MetaConversionsApiModule } from '../integrations/meta-conversions-api.m
   imports: [RazorpayModule, BillingModule, SettlementsModule, PaymentMethodsModule, MetaConversionsApiModule],
   controllers: [PaymentsController, WebhookController, AdminPaymentsController, AcademicPaymentsController, AiCreditTopUpController],
   providers: [EntitlementService, PaymentsService],
-  exports: [EntitlementService],
+  exports: [EntitlementService, PaymentsService],
 })
 export class PaymentsModule {}

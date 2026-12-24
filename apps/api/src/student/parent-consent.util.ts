@@ -1,9 +1,21 @@
 import type { Prisma } from '@prisma/client';
 import type { ConsentState } from '@rajyarank/contracts';
 import type { PrismaService } from '../prisma/prisma.service';
+import type { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { AppError } from '../common/errors/app-error';
 
 export function isUnder18(dateOfBirth: Date): boolean {
   return (Date.now() - dateOfBirth.getTime()) / (365.25 * 24 * 60 * 60 * 1000) < 18;
+}
+
+/** With the switch on, a student under 18 can't pay: a parent does (SS-02).
+ *  Gives the error to throw, or null when this student may pay. The date is
+ *  checked too, because isMinor stays set after an 18th birthday. */
+export async function parentMustPay(prisma: PrismaService, features: FeatureFlagsService, userId: string): Promise<AppError | null> {
+  if (!(await features.isOn('parent_pays'))) return null;
+  const profile = await prisma.studentProfile.findUnique({ where: { userId }, select: { isMinor: true, dateOfBirth: true, user: { select: { locale: true } } } });
+  const child = profile?.isMinor && (!profile.dateOfBirth || isUnder18(profile.dateOfBirth));
+  return child ? AppError.parentPaymentRequired(profile.user.locale === 'hi') : null;
 }
 
 /** Everything consentState needs. */

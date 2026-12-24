@@ -1,4 +1,4 @@
-import { renderEmailLayout, L, type EmailLocale } from './layout';
+import { escapeHtml, renderEmailLayout, L, type EmailLocale } from './layout';
 
 function money(amountMinor: number, currency: string): string {
   const amount = (amountMinor / 100).toFixed(2);
@@ -70,5 +70,40 @@ export function institutionInvoiceEmail(locale: EmailLocale, orgName: string, in
     <p style="margin:0;color:#64748B;">${L(locale, 'कुल राशि', 'Total amount')}: <strong style="color:#0B2F4F;">${money(totalMinor, 'INR')}</strong> · ${L(locale, 'देय तिथि', 'Due')}: <strong style="color:#0B2F4F;">${due}</strong></p>
   `;
   const html = renderEmailLayout({ locale, heading, bodyHtml, preheader: heading });
+  return { subject, html };
+}
+
+export interface ParentPaymentEmailInput {
+  /** Letters only: the child typed it. */
+  childFirstName: string | null;
+  title: string;
+  amountMinor: number;
+  billingCycle: 'MONTHLY' | 'ANNUAL' | null;
+  trialDays: number | null;
+  days: number;
+  url: string;
+}
+
+/** A child under 18 asks their parent to pay (SS-02). */
+export function parentPaymentEmail(locale: EmailLocale, p: ParentPaymentEmailInput) {
+  const child = p.childFirstName ?? L(locale, 'आपके बच्चे', 'Your child');
+  const heading = L(locale, `${child} ने आपसे भुगतान करने को कहा है`, `${child} asked you to pay for something`);
+  const subject = L(locale, 'RajyaRank: आपके बच्चे का भुगतान अनुरोध', 'RajyaRank: a payment request from your child');
+  const price = money(p.amountMinor, 'INR');
+  const each = p.billingCycle === 'ANNUAL' ? L(locale, 'हर साल', 'every year') : L(locale, 'हर महीने', 'every month');
+  const terms = !p.billingCycle
+    ? L(locale, 'यह एक बार का भुगतान है। यह अपने आप दोबारा नहीं कटेगा।', 'This is a one-time payment. It won’t renew by itself.')
+    : p.trialDays
+      ? L(locale, `पहले ${p.trialDays} दिन मुफ़्त हैं। उसके बाद ${price} ${each} अपने आप कटेंगे, जब तक प्लान रद्द न हो।`, `The first ${p.trialDays} days are free. After that, ${price} is taken ${each} until the plan is cancelled.`)
+      : L(locale, `${price} ${each} अपने आप कटेंगे, जब तक प्लान रद्द न हो।`, `${price} is taken ${each} until the plan is cancelled.`);
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">${L(locale, 'आपका बच्चा RajyaRank पर पढ़ता है। 18 साल से कम उम्र के छात्र खुद भुगतान नहीं कर सकते, इसलिए यह लिंक आपको भेजा गया है।', 'Your child studies on RajyaRank. Students under 18 can’t pay by themselves, so we’re sending this to you.')}</p>
+    <p style="margin:0 0 4px;font-size:16px;color:#0B2F4F;"><strong>${escapeHtml(p.title)}</strong></p>
+    <p style="margin:0 0 12px;font-size:16px;color:#0B2F4F;"><strong>${price}</strong></p>
+    <p style="margin:0 0 12px;">${terms}</p>
+    <p style="margin:0 0 12px;color:#64748B;">${L(locale, `यह लिंक ${p.days} दिन चलेगा और इससे एक ही बार भुगतान हो सकता है।`, `The link works for ${p.days} days and can be paid once.`)}</p>
+    <p style="margin:0;color:#64748B;">${L(locale, 'अगर आप भुगतान नहीं करना चाहते या इस बच्चे को नहीं जानते, तो इस ईमेल को अनदेखा करें। कोई पैसा नहीं कटेगा।', 'If you don’t want to pay, or don’t know this child, ignore this email. Nothing will be charged.')}</p>
+  `;
+  const html = renderEmailLayout({ locale, heading, bodyHtml, cta: { label: L(locale, 'देखें और भुगतान करें', 'Review and pay'), href: p.url }, preheader: heading });
   return { subject, html };
 }

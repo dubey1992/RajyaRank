@@ -102,6 +102,17 @@ export class AppError extends HttpException {
         : 'A parent needs to agree first. Open the AI Tutor on rajyarank.com and enter your parent’s email.',
     );
   }
+  /** The message is for apps with no "Ask my parent" button; the website shows
+   *  its own screen for this code. */
+  static parentPaymentRequired(hi = false) {
+    return new AppError(
+      'PARENT_PAYMENT_REQUIRED',
+      HttpStatus.CONFLICT,
+      hi
+        ? 'आपकी उम्र 18 साल से कम है, इसलिए भुगतान अभिभावक करेंगे। rajyarank.com पर यही चीज़ खोलें और उन्हें भुगतान का लिंक भेजें।'
+        : 'You’re under 18, so a parent needs to pay. Open this on rajyarank.com and send them a payment link.',
+    );
+  }
   static lessonEngagementInsufficient(message = 'Spend a bit more time on this lesson before marking it complete.') {
     return new AppError('LESSON_ENGAGEMENT_INSUFFICIENT', HttpStatus.CONFLICT, message);
   }
