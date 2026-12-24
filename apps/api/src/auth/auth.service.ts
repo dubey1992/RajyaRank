@@ -14,7 +14,8 @@ import { MfaService } from './mfa.service';
 import { SessionService } from './session.service';
 import { TrustedDeviceService } from './trusted-device.service';
 import { TokenService } from './token.service';
-import { clearAuthCookies, clearTrustedDeviceCookie, refreshCookieName, setAuthCookies, setTrustedDeviceCookie } from './cookies';
+import { refreshCookieFrom } from './access-token';
+import { clearAuthCookies, clearTrustedDeviceCookie, setAuthCookies, setTrustedDeviceCookie } from './cookies';
 import { NotificationService } from '../notifications/notification.service';
 import { passwordChangedEmail } from '../notifications/email-templates/auth';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
@@ -516,11 +517,8 @@ export class AuthService {
     // Bearer-only clients (no cookie jar — the Flutter app) have nowhere to
     // carry a refresh cookie, so they send it back in the body instead; the
     // web app never populates this field and keeps using the cookie above.
-    const raw =
-      req.cookies?.[refreshCookieName('STAFF')] ??
-      req.cookies?.[refreshCookieName('STUDENT')] ??
-      req.body?.refreshToken ??
-      null;
+    const cookie = refreshCookieFrom(req, this.env);
+    const raw = cookie?.token ?? req.body?.refreshToken ?? null;
     if (!raw) throw AppError.sessionExpired();
 
     const ip = req.ip;
@@ -534,11 +532,9 @@ export class AuthService {
       // and the still-valid access cookie shouldn't be destroyed just because
       // this one redundant attempt lost the race. Only a genuinely dead
       // session (never existed / actually expired) or confirmed theft earns
-      // a full cookie wipe.
-      if (verdict !== 'benign-race') {
-        clearAuthCookies(res, this.env, 'STUDENT');
-        clearAuthCookies(res, this.env, 'STAFF');
-      }
+      // a cookie wipe, and only of the session that is dead: the browser may
+      // also hold a working one for the other site.
+      if (cookie && verdict !== 'benign-race') clearAuthCookies(res, this.env, cookie.kind);
       if (verdict === 'theft') {
         const user = await this.userForRefresh(raw);
         if (user) {

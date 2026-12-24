@@ -102,6 +102,9 @@ async function maybeRefresh(req: NextRequest): Promise<{ setCookies: string[]; c
       method: 'POST',
       headers: {
         cookie: req.headers.get('cookie') ?? '',
+        // Tells the API to renew the student's session, not a staff one that
+        // the same browser may hold (see apps/api/src/auth/access-token.ts).
+        origin: process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
         ...(csrf ? { 'x-csrf-token': csrf } : {}),
       },
     });
