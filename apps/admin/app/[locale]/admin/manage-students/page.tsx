@@ -69,7 +69,7 @@ export default async function ManageStudentsPage({ params }: { params: { locale:
               ? 'अपने संस्थान के छात्रों को नामांकित व प्रबंधित करें। नामांकित छात्र ईमेल व पासवर्ड से लॉगिन करते हैं।'
               : 'Enroll and manage your institution’s students. Enrolled students sign in with their email & password.'}
           </p>
-          <StudentsManager initial={students ?? []} locale={locale} canDisable={can(me, 'user.disable')} />
+          <StudentsManager initial={students ?? []} locale={locale} canDisable={can(me, 'user.disable')} canRecordConsent={!!me.orgId && !isPaused(me, 'institute_parent_consent')} />
         </>
       ),
     });

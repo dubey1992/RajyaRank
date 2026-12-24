@@ -13,7 +13,7 @@ import type {
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
-import { lacksParentConsent } from '../student/parent-consent.util';
+import { isUnder18, lacksParentConsent } from '../student/parent-consent.util';
 import { isResponseCorrect } from '../question-bank/answer-shape';
 import { StudyPlanService } from '../student/study-plan.service';
 
@@ -180,8 +180,7 @@ export class SelfLearningService {
     if (!exam || !exam.courses.length) throw AppError.notFound('Select a valid class.');
 
     const dob = new Date(dto.dateOfBirth);
-    const ageMs = Date.now() - dob.getTime();
-    const isMinor = ageMs / (365.25 * 24 * 60 * 60 * 1000) < 18;
+    const isMinor = isUnder18(dob);
 
     // A child can't drop the consent rule by typing an adult's birth date. The
     // same date still works once they really turn 18.

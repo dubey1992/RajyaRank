@@ -50,7 +50,7 @@ function buildService(overrides: {
     agentChat: { findFirst: jest.fn(), create: jest.fn().mockResolvedValue({ id: 'chat-1' }), update: jest.fn() },
     agentChatMessage: { create: jest.fn().mockResolvedValue({ id: 'msg-1' }), findMany: jest.fn().mockResolvedValue([]) },
     attempt: { findFirst: jest.fn().mockResolvedValue(null) },
-    studentProfile: { findUnique: jest.fn().mockResolvedValue(overrides.profile ?? { isMinor: false }) },
+    studentProfile: { findUnique: jest.fn().mockResolvedValue({ instituteConsents: [], user: { orgId: null }, ...(overrides.profile ?? { isMinor: false }) }) },
     user: { findUnique: jest.fn().mockResolvedValue({ locale: overrides.locale ?? 'en' }) },
     agentToolCall: { create: jest.fn(), update: jest.fn() },
   };

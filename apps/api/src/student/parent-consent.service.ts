@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { OtpService } from '../auth/otp.service';
 import { parentConsentEmail } from '../notifications/email-templates/auth';
 import { AppError } from '../common/errors/app-error';
+import { lacksParentConsent } from './parent-consent.util';
 
 /** Longer than a login code: the parent may not be next to the child. */
 const CONSENT_CODE_TTL_SECONDS = 30 * 60;
@@ -42,7 +43,8 @@ export class ParentConsentService {
       required: true,
       parentPhone: consent?.parentPhone ?? null,
       parentEmail: consent?.parentEmail ?? null,
-      verified: !!consent?.otpVerifiedAt && !consent.revokedAt,
+      // Also true when the student's institute has recorded consent.
+      verified: !(await lacksParentConsent(this.prisma, principal.userId)),
       verifiedAt: consent?.otpVerifiedAt?.toISOString() ?? null,
     };
   }
@@ -70,17 +72,21 @@ export class ParentConsentService {
     await this.prisma.parentConsent.upsert({
       where: { studentId: profile.id },
       create: { studentId: profile.id, ...contact },
-      update: { ...contact, otpVerifiedAt: null, verifiedBy: null, revokedAt: null },
+      // revokedAt stays until the parent confirms again, so asking for a code
+      // doesn't hide that consent was withdrawn.
+      update: { ...contact, otpVerifiedAt: null, verifiedBy: null },
     });
   }
 
   async verify(principal: Principal, code: string): Promise<ParentConsentStatus> {
     const profile = await this.requireProfile(principal);
     const consent = await this.prisma.parentConsent.findUnique({ where: { studentId: profile.id } });
-    if (!consent?.parentEmail) throw AppError.conflict('Request a code first.');
+    // A code sent before consent was withdrawn no longer counts.
+    const stale = !!consent?.revokedAt && !!consent.otpSentAt && consent.otpSentAt < consent.revokedAt;
+    if (!consent?.parentEmail || stale) throw AppError.conflict('Request a code first.');
 
     await this.otp.verify(consent.parentEmail, 'PARENT_CONSENT', code);
-    const updated = await this.prisma.parentConsent.update({ where: { studentId: profile.id }, data: { otpVerifiedAt: new Date(), verifiedBy: 'EMAIL' } });
+    const updated = await this.prisma.parentConsent.update({ where: { studentId: profile.id }, data: { otpVerifiedAt: new Date(), verifiedBy: 'EMAIL', revokedAt: null } });
     // The proof that consent was given. Contact details stay out of the log.
     await this.audit.record({ actorUserId: principal.userId, action: 'parent_consent.verified', targetType: 'ParentConsent', targetId: consent.id, result: 'SUCCESS', after: { verifiedBy: 'EMAIL' } });
     return { required: true, parentPhone: updated.parentPhone, parentEmail: updated.parentEmail, verified: true, verifiedAt: updated.otpVerifiedAt!.toISOString() };

@@ -924,6 +924,7 @@ model StudentProfile {
   state             State?         @relation(fields: [stateId], references: [id])
   targetExam        Exam?          @relation(fields: [targetExamId], references: [id])
   parentConsent     ParentConsent?
+  instituteConsents InstituteParentConsent[]
 
   @@map("student_profiles")
 }
@@ -3427,6 +3428,24 @@ model ParentConsent {
   student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@map("parent_consents")
+}
+
+/// An institute's statement that it holds a parent's consent for its student
+/// (SS-01). Counts only while the student belongs to that institute. Kept
+/// apart from ParentConsent because it proves no contact details.
+model InstituteParentConsent {
+  id         String    @id @default(uuid())
+  studentId  String    @map("student_id")
+  // Plain ids, like Batch.orgId.
+  orgId      String    @map("org_id")
+  recordedBy String    @map("recorded_by")
+  recordedAt DateTime  @default(now()) @map("recorded_at")
+  revokedAt  DateTime? @map("revoked_at")
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, orgId])
+  @@map("institute_parent_consents")
 }
 
 enum AgentChatKind {
