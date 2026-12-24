@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { resolveLocale, getT } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe } from '@/lib/student';
+import { WaitingForParent } from '@/components/WaitingForParent';
 import { BuyButton } from '@/components/BuyButton';
 import { PublicHeader } from '@/components/PublicHeader';
 import type { ProductView, EntitlementView } from '@rajyarank/contracts';
@@ -125,6 +126,7 @@ export default async function PricingPage({ params }: { params: { locale: string
           <p className="mt-2 text-muted">{hi ? 'पारदर्शी मूल्य — कोई छिपा शुल्क नहीं।' : 'Transparent pricing — no hidden charges.'}</p>
         </div>
 
+        <WaitingForParent me={me} locale={locale} />
         {allProducts.length === 0 ? (
           <p className="text-center text-sm text-muted">{hi ? 'अभी कोई प्लान उपलब्ध नहीं है।' : 'No plans available yet.'}</p>
         ) : (

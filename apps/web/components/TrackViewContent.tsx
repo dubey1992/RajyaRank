@@ -1,6 +1,6 @@
 'use client';
 import { useEffect } from 'react';
-import { getFacebookBrowserIds, newEventId, trackPixelEvent } from '@/lib/analytics';
+import { getFacebookBrowserIds, newEventId, trackPixelEvent, trackingAllowed } from '@/lib/analytics';
 import { apiFetch } from '@/lib/api';
 
 /** Fires "course page viewed" (Meta's ViewContent) once per mount — both the
@@ -19,6 +19,7 @@ export function TrackViewContent({
   currency?: string;
 }) {
   useEffect(() => {
+    if (!trackingAllowed()) return;
     const eventId = newEventId();
     trackPixelEvent('ViewContent', eventId, {
       content_ids: [contentId],

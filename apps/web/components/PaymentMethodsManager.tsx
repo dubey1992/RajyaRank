@@ -2,24 +2,8 @@
 import { useState } from 'react';
 import { Button, ConfirmDialog, Toast } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { loadRazorpay } from '@/lib/razorpay';
 import type { SavedPaymentMethodView, SetupPaymentMethodResponse } from '@rajyarank/contracts';
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
-  }
-}
-
-function loadRazorpay(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) return resolve(true);
-    const s = document.createElement('script');
-    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
-  });
-}
 
 const NETWORK_LABEL: Record<string, string> = {
   visa: 'Visa',

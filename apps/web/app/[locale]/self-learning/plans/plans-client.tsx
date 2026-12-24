@@ -2,25 +2,9 @@
 import { useState } from 'react';
 import { Alert, Button, Card, ConfirmDialog, Toast, formatDate } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { loadRazorpay } from '@/lib/razorpay';
+import { AskParentToPay } from '@/components/AskParentToPay';
 import type { StudentSubscriptionPlanView, MyStudentSubscriptionView, StudentPlanSubscribeResult } from '@rajyarank/contracts';
-
-// Razorpay's checkout.js attaches a global constructor.
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
-  }
-}
-
-function loadRazorpay(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) return resolve(true);
-    const s = document.createElement('script');
-    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
-  });
-}
 
 function rupees(minor: number) {
   return minor === 0 ? null : `₹${(minor / 100).toLocaleString('en-IN')}`;
@@ -42,6 +26,7 @@ export default function SelfLearningPlansClient({
   const [cancelBusy, setCancelBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [askParent, setAskParent] = useState<{ planId: string; billingCycle: 'MONTHLY' | 'ANNUAL' } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const isActiveOrTrialing = mine && (mine.status === 'ACTIVE' || mine.status === 'TRIALING');
@@ -99,7 +84,9 @@ export default function SelfLearningPlansClient({
       });
       rzp.open();
     } catch (e) {
-      setError((e as ApiError).message);
+      const err = e as ApiError;
+      if (err.code === 'PARENT_PAYMENT_REQUIRED') setAskParent({ planId, billingCycle });
+      else setError(err.message);
     } finally {
       setBusyKey(null);
     }
@@ -178,6 +165,7 @@ export default function SelfLearningPlansClient({
                     {L('वार्षिक लें', 'Subscribe annually')} · {rupees(p.priceAnnualMinor)}
                   </Button>
                 ) : null}
+                {askParent?.planId === p.id ? <AskParentToPay key={askParent.billingCycle} item={askParent} locale={locale} /> : null}
               </div>
             </Card>
           );

@@ -2,7 +2,7 @@
 // memory, so nothing reaches the real service. Read or steer it on port 4555.
 const http = require('node:http');
 const realFetch = globalThis.fetch;
-const state = { created: [], cancelled: [], failCancel: false };
+const state = { created: [], cancelled: [], orders: [], customers: 0, failCancel: false };
 let n = Date.now();
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 globalThis.fetch = async (url, init = {}) => {
@@ -14,6 +14,13 @@ globalThis.fetch = async (url, init = {}) => {
     state.created.push({ id, ...JSON.parse(init.body) });
     return reply(200, { id, short_url: 'https://example.com/pay' });
   }
+  if (pathname === '/v1/orders') {
+    const id = `order_t${++n}`;
+    state.orders.push({ id, ...JSON.parse(init.body) });
+    return reply(200, { id });
+  }
+  if (pathname === '/v1/customers') return reply(200, { id: `cust_t${++state.customers}` });
+  if (/^\/v1\/payments\/\w+$/.test(pathname)) return reply(200, { id: pathname.split('/').pop() });
   const cancel = pathname.match(/^\/v1\/subscriptions\/(\w+)\/cancel$/);
   if (cancel && !state.failCancel) {
     state.cancelled.push(cancel[1]);

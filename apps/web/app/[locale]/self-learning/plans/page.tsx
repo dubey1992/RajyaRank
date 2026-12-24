@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf, isPaused } from '@/lib/student';
+import { WaitingForParent } from '@/components/WaitingForParent';
 import { StudentShell } from '@/components/StudentShell';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import type { StudentSubscriptionPlanView, MyStudentSubscriptionView } from '@rajyarank/contracts';
@@ -41,6 +42,7 @@ export default async function SelfLearningPlansPage({ params }: { params: { loca
             {L('हर प्लान में पाठ खुले रहते हैं — फ़र्क़ सिर्फ़ रोज़ाना AI ट्यूटर से पूछे जा सकने वाले सवालों की संख्या में है।', 'Lessons stay open on every plan — the only difference is how many questions you can ask the AI tutor each day.')}
           </p>
         </div>
+        <WaitingForParent me={me} locale={locale} />
         {/* While paused, someone with a plan can still see and cancel it. */}
         {isPaused(me, 'self_learning') && !mine ? (
           <FeaturePaused locale={locale} title={L('सेल्फ़-लर्निंग', 'Self-learning')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
