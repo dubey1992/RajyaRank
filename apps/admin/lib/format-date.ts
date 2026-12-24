@@ -26,3 +26,10 @@ export function formatDateWeekdayShort(iso: string | Date, locale: Locale): stri
   const months = locale === 'hi' ? MONTHS_HI : MONTHS_EN;
   return `${weekdays[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
 }
+
+/** dd/mm/yyyy, hh:mm in Indian time. Built by hand so the server, which runs
+ *  in another time zone, and the browser always show the same text. */
+export function istDateTime(iso: string): string {
+  const [date, time] = new Date(Date.parse(iso) + 330 * 60_000).toISOString().split('T') as [string, string];
+  return `${date.split('-').reverse().join('/')}, ${time.slice(0, 5)}`;
+}

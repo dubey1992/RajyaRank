@@ -6,6 +6,8 @@ import { isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AiCreditsPanel } from '@/components/AiCreditsPanel';
+import { AiActivityLog } from '@/components/AiActivityLog';
+import { TabbedSections } from '@/components/TabbedSections';
 import type { AiCreditsBalanceView, AiCreditsUsageView, ProductView, AiCreditPurchaseView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +37,13 @@ export default async function AiCreditsPage({ params }: { params: { locale: stri
     apiFetchServer<AiCreditPurchaseView[]>('/academic/ai-credits/purchases', cookieHeader),
   ]);
 
+  const panel =
+    balance && usage && topUpPacks ? (
+      <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} purchases={purchases ?? []} topUpsPaused={isPaused(me, 'ai_credit_top_ups')} locale={locale} />
+    ) : (
+      <p className="text-sm text-muted">{L('लोड नहीं हो सका।', 'Could not load.')}</p>
+    );
+
   return (
     <Shell me={me} locale={locale} title={L('एआई क्रेडिट', 'AI Credits')}>
       <p className="mb-4 text-sm text-muted">
@@ -43,10 +52,15 @@ export default async function AiCreditsPage({ params }: { params: { locale: stri
           "Track and control what your team's staff-side AI assistant (nudge and question drafts) and your students' AI tutor usage are both using.",
         )}
       </p>
-      {balance && usage && topUpPacks ? (
-        <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} purchases={purchases ?? []} topUpsPaused={isPaused(me, 'ai_credit_top_ups')} locale={locale} />
+      {isPaused(me, 'ai_activity_log') ? (
+        panel
       ) : (
-        <p className="text-sm text-muted">{L('लोड नहीं हो सका।', 'Could not load.')}</p>
+        <TabbedSections
+          sections={[
+            { key: 'credits', label: L('क्रेडिट', 'Credits'), content: panel },
+            { key: 'activity', label: L('गतिविधि लॉग', 'Activity log'), content: <AiActivityLog locale={locale} /> },
+          ]}
+        />
       )}
     </Shell>
   );

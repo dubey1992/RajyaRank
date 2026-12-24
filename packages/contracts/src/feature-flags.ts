@@ -13,6 +13,7 @@ export const FEATURE_KEYS = [
   'tutor_parent_consent',
   'institute_parent_consent',
   'parent_pays',
+  'ai_activity_log',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -105,6 +106,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: '18 साल से कम उम्र के छात्र खुद भुगतान कर सकेंगे। अभिभावक को पहले भेजे गए लिंक चलते रहेंगे।',
     descEn: 'Students under 18 can pay for themselves. Links already sent to parents keep working.',
     defaultOn: false, orgs: false, percent: false,
+  },
+  ai_activity_log: {
+    nameHi: 'AI क्रेडिट गतिविधि लॉग', nameEn: 'AI credit activity log',
+    descHi: 'संस्थान प्रमुख को AI क्रेडिट पेज पर "गतिविधि लॉग" टैब नहीं दिखेगा। उपयोग फिर भी दर्ज होता रहेगा।',
+    descEn: 'Academic Heads don’t see the Activity log tab on the AI Credits page. Use is still recorded.',
+    defaultOn: false, orgs: true, percent: false,
   },
 };
 

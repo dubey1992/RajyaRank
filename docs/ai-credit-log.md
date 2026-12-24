@@ -2,7 +2,7 @@
 
 One AI credit pays for one answered question from an institute's staff or students. Each credit used is saved with the person who used it.
 
-There is no switch: this only adds details to the log, and gives credits back when the AI fails.
+Saving these details has no switch. The Academic Head's view of them does: **AI credit activity log** (`ai_activity_log`), which starts off and can be limited to chosen institutes.
 
 ## What is saved
 
@@ -28,8 +28,36 @@ A failed question still counts towards the student's daily limit.
 
 ## Where to see it
 
-Super Admin: Manage Plans → AI Credits → **Used by**. The Academic Head's own activity log comes with CL-02.
+**Super Admin:** Manage Plans → AI Credits → **Used by**.
+
+**Academic Head:** AI Credits → **Activity log**, once the switch is on. It shows credits used per day, the top 10 people, totals by role, feature and batch, and each credit used. It can be filtered and downloaded as CSV. Clicking a name shows that person's history and daily limit.
+
+- A Head sees only their own institute. Teachers and other staff get "permission denied".
+- A student's topic is shown, never the question or the answer.
+- Dates are days in Indian time. One look can cover up to 13 months.
+- Each look and each download is recorded in the audit log, with the filters used. A searched name isn't saved there.
+- Old rows aren't deleted after 13 months yet. The log just can't show further back than that at once.
+
+| Endpoint (Academic Head only) | Returns |
+| --- | --- |
+| `GET /academic/ai-credits/activity` | One page of 50 credits used |
+| `GET /academic/ai-credits/summary` | Daily credits, totals, top 10 people |
+| `GET /academic/ai-credits/activity/export` | The same rows as CSV |
+
+All take `from` and `to`, and can take `userId`, `name`, `role`, `batchId` and `feature`.
+
+What each feature name means:
+
+| Name | The AI's first action |
+| --- | --- |
+| Tutor question | A student asked the tutor |
+| Nudge draft | `draft_nudge` |
+| Question draft | `draft_questions` |
+| Radar explanation | `get_radar_alerts` |
+| Staff chat | Anything else a staff member asked |
+
+A nudge drafted after the AI first read the radar list counts as a radar explanation, because only the first action is saved.
 
 ## Test it locally
 
-`e2e/cl01-credit-users-demo.mjs` runs whole questions with a stand-in for Claude, so it needs no key and costs nothing. The steps are at the top of the file.
+`e2e/cl02-activity-log-demo.mjs` clicks through the Head's log. `e2e/cl01-credit-users-demo.mjs` runs whole questions with a stand-in for Claude, so it needs no key and costs nothing. The steps are at the top of each file.

@@ -1,19 +1,6 @@
 'use client';
-import type { AiCreditTransactionAdminView, AiCreditUserRole } from '@rajyarank/contracts';
-
-const ROLE: Record<AiCreditUserRole, [hi: string, en: string]> = {
-  STUDENT: ['छात्र', 'Student'],
-  TEACHER: ['शिक्षक', 'Teacher'],
-  ACADEMIC_HEAD: ['अकादमिक प्रमुख', 'Academic Head'],
-  OTHER_STAFF: ['अन्य स्टाफ', 'Other staff'],
-};
-
-/** dd/mm/yyyy, hh:mm in Indian time. Built by hand so the server, which runs
- *  in another time zone, and the browser always show the same text. */
-function istDateTime(iso: string): string {
-  const [date, time] = new Date(Date.parse(iso) + 330 * 60_000).toISOString().split('T') as [string, string];
-  return `${date.split('-').reverse().join('/')}, ${time.slice(0, 5)}`;
-}
+import { AI_CREDIT_BEFORE_TRACKING, AI_CREDIT_ROLE_LABELS, type AiCreditTransactionAdminView } from '@rajyarank/contracts';
+import { istDateTime } from '@/lib/format-date';
 
 /** Super Admin's platform-wide AI-credit ledger (Manage Plans → AI Credits
  *  tab) — every org's CREDIT/DEBIT transactions, newest first. The org-scoped
@@ -24,8 +11,8 @@ export function AiCreditTransactionsTable({ rows, locale }: { rows: AiCreditTran
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const usedBy = (t: AiCreditTransactionAdminView) => {
-    if (t.role) return `${t.userName ?? L('बिना नाम', 'No name')} · ${L(...ROLE[t.role])}`;
-    return t.kind === 'DEBIT' ? L('ट्रैकिंग शुरू होने से पहले', 'Before tracking started') : '—';
+    if (t.role) return `${t.userName ?? L('बिना नाम', 'No name')} · ${AI_CREDIT_ROLE_LABELS[t.role][locale]}`;
+    return t.kind === 'DEBIT' ? AI_CREDIT_BEFORE_TRACKING[locale] : '—';
   };
 
   return (
