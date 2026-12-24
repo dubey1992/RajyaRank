@@ -804,6 +804,7 @@ model User {
   placementAttempts       PlacementAttempt[]
   learningPathTopics      LearningPathTopic[]
   studentSubscription     StudentSubscription?
+  studentPlanCheckouts    StudentPlanCheckout[]
   mistakeRetests          MistakeRetest[]
 
   orgId     String?       @map("org_id")
@@ -3111,6 +3112,7 @@ model StudentSubscriptionPlan {
   updatedAt             DateTime @updatedAt @map("updated_at")
 
   subscriptions StudentSubscription[]
+  checkouts     StudentPlanCheckout[]
 
   @@map("student_subscription_plans")
 }
@@ -3138,6 +3140,29 @@ model StudentSubscription {
   plan StudentSubscriptionPlan @relation(fields: [planId], references: [id])
 
   @@map("student_subscriptions")
+}
+
+/// One attempt to buy a self-learning plan. It touches StudentSubscription
+/// only when Razorpay confirms (startedAt), so a closed payment window never
+/// gives a paid plan or replaces the one the student already has.
+model StudentPlanCheckout {
+  id                     String       @id @default(uuid())
+  userId                 String       @map("user_id")
+  planId                 String       @map("plan_id")
+  billingCycle           BillingCycle @map("billing_cycle")
+  razorpaySubscriptionId String       @unique @map("razorpay_subscription_id")
+  /// Razorpay's hosted payment page.
+  checkoutUrl            String?      @map("checkout_url")
+  /// Set for a plan with a free trial: when the first charge is due.
+  trialEndsAt            DateTime?    @map("trial_ends_at")
+  startedAt              DateTime?    @map("started_at")
+  createdAt              DateTime     @default(now()) @map("created_at")
+
+  user User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan StudentSubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@index([userId, createdAt])
+  @@map("student_plan_checkouts")
 }
 
 enum AiCreditTransactionKind {
