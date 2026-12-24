@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -17,9 +18,12 @@ function withWwwVariants(url: string): string[] {
 async function bootstrap() {
   const env = loadApiEnv();
   // rawBody: true exposes req.rawBody for HMAC verification of the Razorpay webhook.
-  const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true, rawBody: true });
 
   app.useLogger(app.get(Logger));
+  // Without this req.ip is the load balancer, so rate limits, the audit log and
+  // session records treat every visitor as the same one.
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.use(helmet());
   app.use(cookieParser());
   app.setGlobalPrefix('api/v1', { exclude: ['healthz', 'readyz'] });

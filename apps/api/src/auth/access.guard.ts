@@ -8,7 +8,7 @@ import { ALLOW_SUSPENDED_ORG_KEY } from '../common/decorators/allow-suspended-or
 import { TokenService, type AccessClaims } from './token.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { ENV } from '../config/config.module';
-import { accessCookieName } from './cookies';
+import { accessTokenFrom } from './access-token';
 import { AppError } from '../common/errors/app-error';
 
 /**
@@ -36,7 +36,7 @@ export class AccessGuard implements CanActivate {
       Request & { principal?: Principal; auth?: AccessClaims; cookies?: Record<string, string> }
     >();
 
-    const token = this.extractToken(req);
+    const token = accessTokenFrom(req, this.env);
     if (!token) throw new UnauthorizedException();
 
     let claims: AccessClaims;
@@ -67,29 +67,5 @@ export class AccessGuard implements CanActivate {
     req.auth = claims;
     req.principal = principal;
     return true;
-  }
-
-  /**
-   * COOKIE_DOMAIN is deliberately shared (e.g. `.rajyarank.com`) so a staff
-   * login on the web app's staff tab can hand off an already-authenticated
-   * session to the admin portal (see AuthController). The side effect: a
-   * browser that has EVER logged into the admin portal keeps a live STAFF
-   * cookie, which — with a fixed `STAFF ?? STUDENT` lookup order — silently
-   * shadowed every student-only endpoint for that browser (e.g. a Content
-   * Admin who is also an enrolled student got 403s on /student/* forever,
-   * with no obvious cause). Origin tells us which app is actually asking:
-   * the web app never needs the STAFF cookie for itself (it only ever
-   * captures one to immediately redirect to ADMIN_PUBLIC_URL), so prefer
-   * STUDENT there; keep the original STAFF-first order for the admin origin
-   * and for anything without a recognizable Origin (same-origin/non-browser
-   * callers), where the old behavior was never actually wrong.
-   */
-  private extractToken(req: Request & { cookies?: Record<string, string> }): string | null {
-    const auth = req.header('authorization');
-    if (auth?.startsWith('Bearer ')) return auth.slice(7);
-    const staff = req.cookies?.[accessCookieName('STAFF')] ?? null;
-    const student = req.cookies?.[accessCookieName('STUDENT')] ?? null;
-    if (req.header('origin') === this.env.WEB_PUBLIC_URL) return student ?? staff;
-    return staff ?? student;
   }
 }

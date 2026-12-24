@@ -134,6 +134,8 @@ export async function apiFetchServer<T>(path: string, cookie: string): Promise<T
       throw new Error(`API ${path} returned ${res.status}`);
     }
   }
+  // Temporary, so show the error page rather than "not found" or a login redirect.
+  if (res.status === 429) throw new Error(`API ${path} returned 429`);
   if (!res.ok) return null;
   return ((await res.json()) as { data: T }).data;
 }

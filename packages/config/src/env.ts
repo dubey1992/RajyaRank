@@ -9,6 +9,10 @@ export const apiEnvSchema = z.object({
   // Deployment tier — distinct from NODE_ENV (staging/preprod run with NODE_ENV=production).
   APP_ENV: z.enum(['local', 'staging', 'preproduction', 'production']).default('local'),
   API_PORT: z.coerce.number().int().positive().default(4000),
+  /** Proxies in front of the API whose X-Forwarded-For entry is trusted. One
+   *  load balancer = 1. Too high lets callers fake their address; 0 makes
+   *  every visitor look like the load balancer. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
   API_PUBLIC_URL: z.string().url().default('http://localhost:4000'),
   WEB_PUBLIC_URL: z.string().url().default('http://localhost:3000'),
 

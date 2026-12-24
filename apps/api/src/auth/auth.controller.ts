@@ -285,7 +285,10 @@ export class AuthController {
 
   // ── Session lifecycle ──
   @Public()
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  // Higher than the other auth limits: the website's server refreshes sessions
+  // for all its visitors from a few shared addresses. The token is a long
+  // random value, so this is not a guessing risk.
+  @Throttle({ default: { limit: 300, ttl: 60_000 } })
   @Post('refresh')
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.auth.refresh(req, res);

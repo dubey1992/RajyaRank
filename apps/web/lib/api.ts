@@ -75,6 +75,54 @@ const OWN_PUBLIC_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:300
  *  only ever proxies requests on behalf of this app's own student users, so
  *  declaring its own public URL here is accurate, not spoofing. */
 export async function apiFetchServer<T>(path: string, cookie: string): Promise<T | null> {
+  if (!SESSION_COOKIE.test(cookie)) return fetchPublic<T>(path);
+  return (await fetchFromServer<T>(path, cookie)).value;
+}
+
+/** Any student or staff access cookie. Other cookies (language, analytics)
+ *  don't change what the API answers. */
+const SESSION_COOKIE = /(?:^|;\s*)rr_(?:admin_)?at=/;
+
+const PUBLIC_FRESH_MS = 60_000;
+const PUBLIC_STALE_MS = 10 * 60_000;
+const PUBLIC_MAX_ENTRIES = 300;
+interface PublicEntry { at: number; value: unknown }
+// On globalThis because Next bundles this module separately for each page.
+const store = globalThis as typeof globalThis & { __rrPublic?: { done: Map<string, PublicEntry>; pending: Map<string, Promise<unknown>> } };
+
+/** Signed-out requests get the same answer for every visitor (for /auth/me,
+ *  "not signed in"), so one answer is reused for a minute rather than asking
+ *  the API on each page view. If the API then fails, an answer up to 10
+ *  minutes old beats an error page. Never call this with a session cookie. */
+async function fetchPublic<T>(path: string): Promise<T | null> {
+  const { done, pending } = (store.__rrPublic ??= { done: new Map(), pending: new Map() });
+  const hit = done.get(path);
+  if (hit && Date.now() - hit.at < PUBLIC_FRESH_MS) return hit.value as T;
+  let request = pending.get(path);
+  if (!request) {
+    request = fetchFromServer<T>(path, '')
+      .then(({ value, answered }) => {
+        if (answered) {
+          done.delete(path);
+          done.set(path, { at: Date.now(), value });
+          if (done.size > PUBLIC_MAX_ENTRIES) done.delete(done.keys().next().value!);
+        }
+        return value;
+      })
+      .finally(() => pending.delete(path));
+    pending.set(path, request);
+  }
+  try {
+    return (await request) as T | null;
+  } catch (e) {
+    if (hit && Date.now() - hit.at < PUBLIC_STALE_MS) return hit.value as T;
+    throw e;
+  }
+}
+
+/** `answered` is false when the API could not be reached at all, as opposed to
+ *  replying "no" (401, 403, 404), which also gives a null value. */
+async function fetchFromServer<T>(path: string, cookie: string): Promise<{ value: T | null; answered: boolean }> {
   const attempt = async () =>
     fetch(`${API_URL}/api/v1${path}`, { headers: { cookie, origin: OWN_PUBLIC_URL }, cache: 'no-store' });
   let res: Response;
@@ -87,7 +135,7 @@ export async function apiFetchServer<T>(path: string, cookie: string): Promise<T
     try {
       res = await attempt();
     } catch {
-      return null;
+      return { value: null, answered: false };
     }
   }
   // A 5xx (e.g. the ALB returning 502/503/504 while swapping task targets
@@ -101,9 +149,12 @@ export async function apiFetchServer<T>(path: string, cookie: string): Promise<T
     res = await attempt();
     if (res.status >= 500) throw new Error(`API ${path} returned ${res.status}`);
   }
-  if (!res.ok) return null;
+  // Too many requests is temporary. As null it would read as "not found" (and
+  // tell Google the page is gone) or as "not logged in".
+  if (res.status === 429) throw new Error(`API ${path} returned 429`);
+  if (!res.ok) return { value: null, answered: true };
   const body = await res.json();
-  return (body as { data: T }).data;
+  return { value: (body as { data: T }).data, answered: true };
 }
 
 export const API_BASE = API_URL;

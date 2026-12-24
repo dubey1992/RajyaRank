@@ -1,6 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 
 import { ConfigModule } from './config/config.module';
@@ -58,6 +58,7 @@ import { SelfLearningModule } from './self-learning/self-learning.module';
 import { CorrelationMiddleware } from './common/correlation/correlation.middleware';
 import { ResponseInterceptor } from './common/envelope/response.interceptor';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { VisitorThrottlerGuard } from './common/guards/visitor-throttler.guard';
 import { AccessGuard } from './auth/access.guard';
 import { PermissionsGuard } from './authz/permissions.guard';
 import { CsrfGuard } from './authz/csrf.guard';
@@ -124,7 +125,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     SelfLearningModule,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: VisitorThrottlerGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
