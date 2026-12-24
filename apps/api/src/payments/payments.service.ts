@@ -331,7 +331,7 @@ export class PaymentsService {
       account_id?: string;
       payload?: {
         payment?: { entity?: { id?: string; order_id?: string } };
-        subscription?: { entity?: { id?: string } };
+        subscription?: { entity?: { id?: string; current_end?: number | null } };
         account?: { entity?: { id?: string } };
         settlement?: { entity?: { id?: string; amount?: number; fees?: number; tax?: number; utr?: string; status?: string; created_at?: number } };
       };

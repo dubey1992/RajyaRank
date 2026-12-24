@@ -61,9 +61,7 @@ export default function SelfLearningPlansClient({
       });
 
       if (!res.razorpayKeyId) {
-        // Either the FREE plan (no payment needed at all) or Razorpay isn't
-        // configured in this environment — either way the server already
-        // activated the subscription, so just reflect the new state.
+        // The Free plan needs no payment and has already started.
         await refreshMine();
         setToast(L('आपका प्लान अपडेट हो गया है।', 'Your plan has been updated.'));
         return;
