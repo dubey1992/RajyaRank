@@ -41,13 +41,17 @@ function buildService(overrides: {
   planCap?: number | null | undefined;
   personalQuotaAllowed?: boolean;
   usedToday?: number;
+  profile?: { isMinor: boolean; parentConsent?: { otpVerifiedAt: Date | null; revokedAt: Date | null } | null };
+  consentSwitch?: boolean;
+  locale?: 'hi' | 'en';
 }) {
   const env = { ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5' };
   const prisma = {
     agentChat: { findFirst: jest.fn(), create: jest.fn().mockResolvedValue({ id: 'chat-1' }), update: jest.fn() },
     agentChatMessage: { create: jest.fn().mockResolvedValue({ id: 'msg-1' }), findMany: jest.fn().mockResolvedValue([]) },
     attempt: { findFirst: jest.fn().mockResolvedValue(null) },
-    studentProfile: { findUnique: jest.fn().mockResolvedValue({ isMinor: false }) },
+    studentProfile: { findUnique: jest.fn().mockResolvedValue(overrides.profile ?? { isMinor: false }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ locale: overrides.locale ?? 'en' }) },
     agentToolCall: { create: jest.fn(), update: jest.fn() },
   };
   const audit = { record: jest.fn() };
@@ -64,7 +68,7 @@ function buildService(overrides: {
     debitOneForTurn: jest.fn(),
     annotateTransaction: jest.fn(),
   };
-  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn().mockResolvedValue(true), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue([]) } as never);
+  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => key !== 'tutor_parent_consent' || !!overrides.consentSwitch), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue([]) } as never);
   return { service, prisma, quota, studentSubscriptions, aiCredits };
 }
 
@@ -219,5 +223,44 @@ describe('AgentService.chat — feature switches (UF-03)', () => {
     const res = await service.chat(studentPrincipal('org-1'), { message: 'I want to kill myself' });
     expect(res.reply).toMatch(/14416/);
     expect(features.assertOn).not.toHaveBeenCalled();
+  });
+});
+
+describe('AgentService.chat — parent consent before the tutor (SS-01)', () => {
+  const agreed = { otpVerifiedAt: new Date(), revokedAt: null };
+  const noConsent = { isMinor: true, parentConsent: null };
+
+  it.each([
+    ['nobody asked', null],
+    ['asked, not confirmed', { otpVerifiedAt: null, revokedAt: null }],
+    ['withdrawn', { otpVerifiedAt: new Date(), revokedAt: new Date() }],
+  ])('stops a student under 18: %s. Nothing is saved or charged', async (_name, parentConsent) => {
+    const { service, prisma, quota, aiCredits } = buildService({ consentSwitch: true, profile: { isMinor: true, parentConsent } });
+    await expect(service.chat(studentPrincipal('org-1'), { message: 'hello' })).rejects.toMatchObject({ code: 'PARENT_CONSENT_REQUIRED' });
+    expect(prisma.agentChat.create).not.toHaveBeenCalled();
+    expect(prisma.agentChatMessage.create).not.toHaveBeenCalled();
+    expect(quota.consume).not.toHaveBeenCalled();
+    expect(aiCredits.debitOneForStudentTurn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a parent agreed', { isMinor: true, parentConsent: agreed }, true],
+    ['an adult', { isMinor: false }, true],
+    ['the switch is off', noConsent, false],
+  ])('answers normally: %s', async (_name, profile, consentSwitch) => {
+    const { service } = buildService({ consentSwitch, profile });
+    expect((await service.chat(studentPrincipal(null), { message: 'hello' })).reply).toBe('ok');
+  });
+
+  it('a message about self-harm still gets the help reply', async () => {
+    const { service } = buildService({ consentSwitch: true, profile: noConsent });
+    expect((await service.chat(studentPrincipal(null), { message: 'I want to kill myself' })).reply).toContain('14416');
+  });
+
+  it('explains in Hindi for a Hindi message or a Hindi account', async () => {
+    const byMessage = buildService({ consentSwitch: true, profile: noConsent });
+    await expect(byMessage.service.chat(studentPrincipal(null), { message: 'भिन्न समझाओ' })).rejects.toThrow('अभिभावक');
+    const byAccount = buildService({ consentSwitch: true, profile: noConsent, locale: 'hi' });
+    await expect(byAccount.service.chat(studentPrincipal(null), { message: 'hello' })).rejects.toThrow('अभिभावक');
   });
 });

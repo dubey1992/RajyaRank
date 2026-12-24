@@ -5,6 +5,7 @@ import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { FeaturePaused } from '@/components/FeaturePaused';
+import { ParentConsentGate } from '@/components/ParentConsentGate';
 import SelfLearningSessionClient from './session-client';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,8 @@ export default async function SelfLearningSessionPage({ params }: { params: { lo
       />
       {isPaused(me, 'self_learning') || isPaused(me, 'student_tutor') ? (
         <FeaturePaused locale={locale} title={isPaused(me, 'self_learning') ? L('सेल्फ़-लर्निंग', 'Self-learning') : L('AI ट्यूटर', 'The AI tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
+      ) : me.parentConsentNeeded ? (
+        <ParentConsentGate locale={locale} />
       ) : (
         <SelfLearningSessionClient />
       )}

@@ -54,7 +54,7 @@ async function open(ctx, url, shot, viewport = { width: 1280, height: 900 }) {
 
 const initial = (await call(boss, 'GET', '/admin/feature-flags')).data;
 try {
-  check('nine switches listed', initial.length === 9);
+  check('all switches listed', initial.length >= 9);
   for (const [who, ctx, want] of [['content admin', content, 403], ['academic head', head, 403], ['student', s1, 403], ['signed out', anon, 401]]) {
     check(`${who} can't read switches`, (await call(ctx, 'GET', '/admin/feature-flags')).status === want);
     const w = (await call(ctx, 'PUT', '/admin/feature-flags/student_tutor', { enabled: false })).status;

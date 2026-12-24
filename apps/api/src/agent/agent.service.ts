@@ -6,6 +6,7 @@ import type { ApiEnv } from '@rajyarank/config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { lacksParentConsent } from '../student/parent-consent.util';
 import type { FeatureKey, TutorStatusView } from '@rajyarank/contracts';
 import { ToolRegistryService } from './tools/tool-registry.service';
 import { AgentQuotaService, DEFAULT_DAILY_STUDENT_MESSAGES } from './agent-quota.service';
@@ -114,8 +115,21 @@ export class AgentService {
     return { dailyCap, usedToday, remainingToday };
   }
 
+  private async assertParentConsent(principal: Principal, message: string): Promise<void> {
+    if (!(await this.features.isOn('tutor_parent_consent', principal))) return;
+    if (!(await lacksParentConsent(this.prisma, principal.userId))) return;
+    const hi =
+      /[\u0900-\u097F]/.test(message) ||
+      (await this.prisma.user.findUnique({ where: { id: principal.userId }, select: { locale: true } }))?.locale === 'hi';
+    throw AppError.parentConsentRequired(hi);
+  }
+
   async chat(principal: Principal, input: { chatId?: string; message: string }) {
     const kind = principal.kind === 'STUDENT' ? ('STUDENT_TUTOR' as const) : ('STAFF_ASSISTANT' as const);
+
+    // Before anything is saved: without consent we don't store a child's
+    // message. A message about self-harm skips this and gets the help reply.
+    if (kind === 'STUDENT_TUTOR' && !isCrisisMessage(input.message)) await this.assertParentConsent(principal, input.message);
 
     const chat = input.chatId
       ? await this.prisma.agentChat.findFirst({ where: { id: input.chatId, userId: principal.userId } })

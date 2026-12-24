@@ -12,6 +12,7 @@ import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { ParentConsentForm } from '@/components/ParentConsentForm';
 
 type Step = 'goal' | 'setup' | 'consent' | 'placement';
 type Goal = 'school' | 'exam' | 'parent';
@@ -40,12 +41,6 @@ export default function SelfLearningStartForm() {
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Parent consent (minor accounts only — see onboard()'s isMinor gate).
-  const [parentPhone, setParentPhone] = useState('');
-  const [parentEmail, setParentEmail] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
 
   // Placement battery.
   const [placementAttemptId, setPlacementAttemptId] = useState('');
@@ -120,8 +115,8 @@ export default function SelfLearningStartForm() {
       setStep('placement');
     } catch (e) {
       const err = e as ApiError;
-      // The one conflict a minor can hit here: no verified parent consent yet.
-      if (err.code === 'CONFLICT' && /parent/i.test(err.message)) {
+      // CONFLICT with this wording is how an API from before SS-01 says it.
+      if (err.code === 'PARENT_CONSENT_REQUIRED' || (err.code === 'CONFLICT' && /parent/i.test(err.message))) {
         setStep('consent');
       } else {
         setError(err.message);
@@ -138,32 +133,6 @@ export default function SelfLearningStartForm() {
     setBusy(true);
     try {
       await apiFetch('/self-learning/onboard', { method: 'POST', body: JSON.stringify({ dateOfBirth, targetExamId, locale }) });
-      await beginPlacement();
-    } catch (e) {
-      setError((e as ApiError).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function requestConsentOtp() {
-    setError(null);
-    setBusy(true);
-    try {
-      await apiFetch('/student/parent-consent/request', { method: 'POST', body: JSON.stringify({ parentPhone, parentEmail: parentEmail.trim() || undefined }) });
-      setOtpSent(true);
-    } catch (e) {
-      setError((e as ApiError).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function verifyConsentOtp() {
-    setError(null);
-    setBusy(true);
-    try {
-      await apiFetch('/student/parent-consent/verify', { method: 'POST', body: JSON.stringify({ code: otpCode }) });
       await beginPlacement();
     } catch (e) {
       setError((e as ApiError).message);
@@ -321,48 +290,10 @@ export default function SelfLearningStartForm() {
         {header()}
         <h1 className="mb-1 text-2xl font-black text-navy-950">{L('माता-पिता की पुष्टि', 'Parent confirmation')}</h1>
         <p className="mb-6 text-sm text-muted">
-          {L('सीखना शुरू करने से पहले, माता-पिता के फ़ोन नंबर पर भेजा गया कोड दर्ज करें।', "Before learning starts, a parent needs to confirm with a code sent to their phone.")}
+          {L('सीखना शुरू करने से पहले माता-पिता की सहमति चाहिए। हम उन्हें ईमेल पर एक कोड भेजेंगे।', "Before learning starts, a parent needs to agree. We’ll email them a code.")}
         </p>
         {error ? <div className="mb-4"><Alert tone="error">{error}</Alert></div> : null}
-
-        {!otpSent ? (
-          <form noValidate onSubmit={(e) => { e.preventDefault(); void requestConsentOtp(); }}>
-            <label className="block">
-              <span className="mb-1 block text-sm font-extrabold text-ink">{L('माता-पिता का मोबाइल नंबर', "Parent's mobile number")}</span>
-              <input
-                className={selectCls}
-                value={parentPhone}
-                onChange={(e) => setParentPhone(e.target.value)}
-                placeholder="98XXXXXXXX"
-                required
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-extrabold text-ink">{L('माता-पिता का ईमेल (वैकल्पिक)', "Parent's email (optional)")}</span>
-              <input
-                type="email"
-                className={selectCls}
-                value={parentEmail}
-                onChange={(e) => setParentEmail(e.target.value)}
-                placeholder="parent@example.com"
-              />
-            </label>
-            <p className="-mt-2 mb-4 text-xs text-muted">{L('साप्ताहिक प्रगति सारांश भेजने के लिए उपयोग होता है।', "Used to send a weekly progress summary.")}</p>
-            <Button type="submit" loading={busy} className="w-full" disabled={parentPhone.length < 10}>
-              {L('कोड भेजें', 'Send code')}
-            </Button>
-          </form>
-        ) : (
-          <form noValidate onSubmit={(e) => { e.preventDefault(); void verifyConsentOtp(); }}>
-            <label className="block">
-              <span className="mb-1 block text-sm font-extrabold text-ink">{L('OTP कोड', 'OTP code')}</span>
-              <input className={selectCls} value={otpCode} onChange={(e) => setOtpCode(e.target.value)} required />
-            </label>
-            <Button type="submit" loading={busy} className="w-full" disabled={otpCode.length < 4}>
-              {L('पुष्टि करें', 'Confirm')}
-            </Button>
-          </form>
-        )}
+        <ParentConsentForm locale={locale} onVerified={beginPlacement} />
       </div>
     );
   }

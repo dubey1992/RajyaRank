@@ -19,14 +19,22 @@ export class OtpService {
     private readonly notifier: NotifierService,
   ) {}
 
-  /** Create + dispatch an OTP. Rate-limited per destination and per IP. */
-  async request(destination: string, channel: 'SMS' | 'EMAIL', purpose: Purpose, ip?: string): Promise<void> {
+  /** Create + dispatch an OTP. Rate-limited per destination and per IP. `email`
+   *  replaces the standard email's wording, and can give the code longer. */
+  async request(
+    destination: string,
+    channel: 'SMS' | 'EMAIL',
+    purpose: Purpose,
+    ip?: string,
+    email?: { ttlSeconds: number; locale: 'hi' | 'en'; build: (code: string, ttlMinutes: number) => { subject: string; html: string } },
+  ): Promise<void> {
     const okDest = await this.redis.allow(`otp:req:${purpose}:${destination}`, 5, 15 * 60);
     const okIp = ip ? await this.redis.allow(`otp:ip:${ip}`, 20, 15 * 60) : true;
     if (!okDest || !okIp) throw AppError.otpTooManyAttempts();
 
     const code = numericOtp();
-    const expiresAt = new Date(Date.now() + this.env.OTP_TTL * 1000);
+    const ttl = email?.ttlSeconds ?? this.env.OTP_TTL;
+    const expiresAt = new Date(Date.now() + ttl * 1000);
     await this.prisma.otpChallenge.create({
       data: {
         channel,
@@ -40,8 +48,9 @@ export class OtpService {
     });
     if (channel === 'SMS') await this.notifier.sendOtpSms(destination, code);
     else {
-      const { subject, html } = otpCodeEmail('en', code, Math.round(this.env.OTP_TTL / 60));
-      await this.notifier.sendEmail({ to: destination, subject, html, locale: 'en' });
+      const minutes = Math.round(ttl / 60);
+      const { subject, html } = email ? email.build(code, minutes) : otpCodeEmail('en', code, minutes);
+      await this.notifier.sendEmail({ to: destination, subject, html, locale: email?.locale ?? 'en' });
     }
   }
 
