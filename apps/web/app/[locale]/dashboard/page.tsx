@@ -4,7 +4,7 @@ import { redirect, notFound } from 'next/navigation';
 import type { CustomTopicView, DashboardResponse, LiveClassView, MistakeDnaView, PersonalQuizView, ReadinessView, StudentPaperView, StudyGoals, StudyPlanDay, WeakTopic } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe } from '@/lib/student';
+import { getMe, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { ExamCountdown } from '@/components/ExamCountdown';
 import { ReadinessGauge } from '@/components/ReadinessGauge';
@@ -35,7 +35,7 @@ export default async function DashboardPage({ params }: { params: { locale: stri
   // The goal-picker at self-learning/start is now the universal first stop
   // for new students — it forwards to /onboarding itself for the
   // "Government job exams" goal (see start-form.tsx).
-  if (!data.onboarded) redirect(`/${locale}/self-learning/start`);
+  if (!data.onboarded) redirect(`/${locale}${isPaused(me, 'self_learning') ? '/onboarding' : '/self-learning/start'}`);
 
   const weakTopics = (await apiFetchServer<WeakTopic[]>('/student/weak-topics', cookie)) ?? [];
   const readiness = (await apiFetchServer<ReadinessView>('/student/readiness', cookie)) ?? { available: false, reason: 'ONBOARDING_INCOMPLETE' as const };

@@ -5,7 +5,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { ExploreGrid } from '@/components/ExploreGrid';
-import { GROUPS } from '@/lib/explore-items';
+import { visibleGroups } from '@/lib/explore-items';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,7 @@ export default async function ExplorePage({ params }: { params: { locale: string
           {L('सभी देखें →', 'View all →')}
         </Link>
       </div>
-      <ExploreGrid groups={GROUPS} locale={locale} />
+      <ExploreGrid groups={visibleGroups(me.pausedFeatures)} locale={locale} />
     </StudentShell>
   );
 }

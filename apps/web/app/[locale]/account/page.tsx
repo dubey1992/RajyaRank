@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { ProfileForm } from '@/components/ProfileForm';
 import { ChangePhoneForm } from '@/components/ChangePhoneForm';
@@ -163,14 +163,16 @@ export default async function AccountPage({ params }: { params: { locale: string
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted">{L('अभी कोई सेल्फ-लर्निंग प्लान नहीं।', 'No self-learning plan yet.')}</p>
-                <Link href={`/${locale}/self-learning/plans`} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white">{L('प्लान देखें', 'Browse plans')}</Link>
+                {isPaused(me, 'self_learning') ? null : <Link href={`/${locale}/self-learning/plans`} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white">{L('प्लान देखें', 'Browse plans')}</Link>}
               </div>
             )}
           </section>
 
           <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
             <h2 className="mb-1 text-base font-black tracking-tight text-navy-950">{L('एआई ट्यूटर', 'AI tutor')}</h2>
-            {tutorStatus ? (
+            {isPaused(me, 'student_tutor') ? (
+              <p className="text-sm text-muted">{L('AI ट्यूटर अभी रुका हुआ है।', 'The AI tutor is paused right now.')}</p>
+            ) : tutorStatus ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted">
                   {tutorStatus.remainingToday === null

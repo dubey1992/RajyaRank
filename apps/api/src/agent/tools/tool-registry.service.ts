@@ -14,6 +14,8 @@ import { StudentTestsService } from '../../student-tests/student-tests.service';
 import { StudentService } from '../../student/student.service';
 import { AttendanceService } from '../../batches/attendance.service';
 import { MistakeRetestService } from '../../student-tests/mistake-retest.service';
+import type { FeatureKey } from '@rajyarank/contracts';
+import { FeatureFlagsService } from '../../feature-flags/feature-flags.service';
 import { AppError } from '../../common/errors/app-error';
 import { qualificationSchema, type CreateQuestion, type CreateDoubt, type CreateTicket, type PersonalQuizQuestionInput, type UpdateGoals } from '@rajyarank/contracts';
 
@@ -54,6 +56,13 @@ const SEARCH_STOP_WORDS = new Set([
 ]);
 
 const MAX_SYLLABUS_CONCEPTS = 60;
+
+/** Tools that belong to a feature with its own switch (UF-03). */
+const TOOL_FEATURE: Record<string, FeatureKey | undefined> = {
+  check_eligibility: 'tutor_eligibility',
+  save_eligibility_profile_field: 'tutor_eligibility',
+  draft_questions: 'ai_question_drafts',
+};
 
 const practiceQuestionSchema = {
   type: 'object',
@@ -102,6 +111,7 @@ export class ToolRegistryService {
     private readonly studentService: StudentService,
     private readonly attendance: AttendanceService,
     private readonly mistakeRetests: MistakeRetestService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   readonly specs: ToolSpec[] = [
@@ -293,8 +303,8 @@ export class ToolRegistryService {
     },
   ];
 
-  specsFor(kind: AgentChatKind): ToolSpec[] {
-    return this.specs.filter((s) => s.allowedFor.includes(kind));
+  specsFor(kind: AgentChatKind, paused: readonly FeatureKey[] = []): ToolSpec[] {
+    return this.specs.filter((s) => s.allowedFor.includes(kind) && !(TOOL_FEATURE[s.name] && paused.includes(TOOL_FEATURE[s.name]!)));
   }
 
   private studentId(principal: Principal): string {
@@ -324,6 +334,10 @@ export class ToolRegistryService {
     const spec = this.specs.find((s) => s.name === toolName);
     if (!spec || !spec.allowedFor.includes(chatKind)) {
       return { allowed: false, denyReason: 'Tool not available in this chat.' };
+    }
+    const feature = TOOL_FEATURE[toolName];
+    if (feature && !(await this.features.isOn(feature, principal))) {
+      return { allowed: false, denyReason: 'This feature is paused.' };
     }
 
     try {

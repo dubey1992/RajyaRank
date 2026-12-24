@@ -1,4 +1,5 @@
 import type { Principal } from '@rajyarank/auth';
+import type { FeatureKey } from '@rajyarank/contracts';
 import { ToolRegistryService } from './tool-registry.service';
 
 /**
@@ -64,7 +65,7 @@ function staffPrincipal(): Principal {
   } as unknown as Principal;
 }
 
-function buildRegistry() {
+function buildRegistry(paused: readonly FeatureKey[] = []) {
   const authz = { check: jest.fn().mockReturnValue({ allow: false, reason: 'denied in test' }) };
   const prisma = {
     studentProfile: { findUnique: jest.fn() },
@@ -108,6 +109,7 @@ function buildRegistry() {
     studentService as never,
     attendance as never,
     mistakeRetests as never,
+    { isOn: jest.fn(async (key: FeatureKey) => !paused.includes(key)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue([]) } as never,
   );
 
   return { registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService, attendance, personalQuizzes, mistakeRetests };
@@ -153,6 +155,33 @@ describe('ToolRegistryService — every tool is gated (Phase 9 standing test)', 
     const { registry } = buildRegistry();
     const result = await registry.execute('not_a_real_tool', studentPrincipal(), 'STUDENT_TUTOR', {});
     expect(result.allowed).toBe(false);
+  });
+});
+
+describe('tools that belong to a feature switch', () => {
+  it.each([
+    ['check_eligibility', 'tutor_eligibility', 'STUDENT_TUTOR'],
+    ['save_eligibility_profile_field', 'tutor_eligibility', 'STUDENT_TUTOR'],
+    ['draft_questions', 'ai_question_drafts', 'STAFF_ASSISTANT'],
+  ] as const)('%s is neither offered nor run while %s is paused', async (tool, feature, kind) => {
+    const { registry, authz, questionBank, studentService } = buildRegistry([feature]);
+    const names = (paused: FeatureKey[]) => registry.specsFor(kind, paused).map((s) => s.name);
+    expect(names([])).toContain(tool);
+    expect(names([feature])).not.toContain(tool);
+
+    const caller = kind === 'STUDENT_TUTOR' ? studentPrincipal() : staffPrincipal();
+    const result = await registry.execute(tool, caller, kind, {});
+    expect(result).toEqual({ allowed: false, denyReason: 'This feature is paused.' });
+    expect(authz.check).not.toHaveBeenCalled();
+    expect(questionBank.create).not.toHaveBeenCalled();
+    expect(studentService.checkNoticeEligibility).not.toHaveBeenCalled();
+    expect(studentService.updateGoals).not.toHaveBeenCalled();
+  });
+
+  it('pausing one feature leaves every other tool on offer', () => {
+    const { registry } = buildRegistry();
+    const all = registry.specsFor('STUDENT_TUTOR').length;
+    expect(registry.specsFor('STUDENT_TUTOR', ['tutor_eligibility'])).toHaveLength(all - 2);
   });
 });
 

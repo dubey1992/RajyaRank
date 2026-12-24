@@ -83,7 +83,7 @@ function buildService(prisma = buildFakePrisma()) {
   const audit = { record: jest.fn() };
   const notifications = { emit: jest.fn() };
   const entitlements = { hasCourseAccess: jest.fn().mockResolvedValue(false) };
-  const service = new DoubtsService(prisma as never, audit as never, notifications as never, entitlements as never);
+  const service = new DoubtsService(prisma as never, audit as never, notifications as never, entitlements as never, { isOn: jest.fn().mockResolvedValue(true), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue([]) } as never);
   return { service, prisma, audit, notifications, entitlements };
 }
 

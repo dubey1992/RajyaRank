@@ -26,7 +26,7 @@ const MISTAKE_LABEL: Record<MistakeType, { hi: string; en: string }> = {
   GUESSING: { hi: 'अंदाज़ा', en: 'Guessing' },
 };
 
-export function AtRiskStudentsTable({ students, locale }: { students: AtRiskStudentView[]; locale: Locale }) {
+export function AtRiskStudentsTable({ students, locale, aiDrafts = true }: { students: AtRiskStudentView[]; locale: Locale; aiDrafts?: boolean }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [messageFor, setMessageFor] = useState<AtRiskStudentView | null>(null);
@@ -168,6 +168,8 @@ export function AtRiskStudentsTable({ students, locale }: { students: AtRiskStud
             <p className="mb-3 text-xs text-muted">{messageFor.name || messageFor.phone}</p>
             {error ? <Alert tone="error">{error}</Alert> : null}
             {aiError ? <Alert tone="error">{aiError}</Alert> : null}
+            {aiDrafts ? (
+            <>
             <button
               type="button"
               onClick={() => void aiDraft()}
@@ -177,6 +179,8 @@ export function AtRiskStudentsTable({ students, locale }: { students: AtRiskStud
               {aiDrafting ? L('ड्राफ्ट तैयार हो रहा है…', 'Drafting…') : L('✨ AI से ड्राफ्ट कराएँ', '✨ AI draft')}
             </button>
             <p className="-mt-2 mb-3 text-[11px] text-muted">{L('आप इसे भेजते हैं — AI कभी भी छात्रों को खुद संदेश नहीं भेजता।', 'You send it. The assistant never messages students on its own.')}</p>
+            </>
+            ) : null}
             <div className="grid gap-3">
               <Field label={L('संदेश (हिंदी)', 'Message (Hindi)')} name="bodyHi" value={bodyHi} onChange={(e) => setBodyHi(e.target.value)} />
               <Field label={L('संदेश (English)', 'Message (English)')} name="bodyEn" value={bodyEn} onChange={(e) => setBodyEn(e.target.value)} />

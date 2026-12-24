@@ -86,6 +86,7 @@ const NAV = [
   { href: '/admin/blog', label: { hi: 'ब्लॉग', en: 'Blog' }, category: 'marketing', description: { hi: 'सार्वजनिक ब्लॉग पोस्ट लिखें और प्रकाशित करें।', en: 'Write and publish public blog posts.' }, show: (me) => can(me, 'marketing.manage') },
   { href: '/admin/announcements', label: { hi: 'घोषणाएँ', en: 'Announcements' }, category: 'marketing', description: { hi: 'छात्रों को ऐप के अंदर घोषणाएँ भेजें।', en: 'Push in-app announcements out to students.' }, show: (me) => can(me, 'marketing.manage') },
   { href: '/admin/mobile-releases', label: { hi: 'मोबाइल ऐप', en: 'Mobile App' }, category: 'platform', description: { hi: 'मोबाइल ऐप के संस्करण और रिलीज़ प्रबंधित करें।', en: 'Manage mobile app versions and releases.' }, show: (me) => can(me, 'app.manage') },
+  { href: '/admin/feature-switches', label: { hi: 'फ़ीचर स्विच', en: 'Feature Switches' }, category: 'platform', description: { hi: 'किसी सुविधा को तुरंत बंद या चालू करें, या कुछ संस्थानों तक सीमित रखें।', en: 'Turn a feature off or on right away, or limit it to some institutes.' }, show: (me) => me.roleKeys.includes('SUPER_ADMIN') },
   { href: '/admin/my-content', label: { hi: 'मेरा कंटेंट', en: 'My Content' }, category: 'content', description: { hi: 'आपके द्वारा लिखा गया कंटेंट और उसकी समीक्षा स्थिति।', en: "Content you've authored and its review status." }, show: (me) => can(me, 'content.create') },
   { href: '/admin/review-queue', label: { hi: 'समीक्षा क़तार', en: 'Review Queue' }, category: 'content', description: { hi: 'प्रकाशन से पहले समीक्षा के लिए प्रतीक्षित कंटेंट।', en: 'Content waiting for your review before it goes live.' }, show: (me) => can(me, 'content.review') },
   { href: '/admin/current-affairs', label: { hi: 'करेंट अफेयर्स', en: 'Current Affairs' }, category: 'content', description: { hi: 'दैनिक करंट अफेयर्स लिखें और प्रकाशित करें।', en: 'Write and publish daily current affairs.' }, show: (me) => can(me, 'content.create') || can(me, 'content.review') },
@@ -144,6 +145,7 @@ const SUPER_ADMIN_NAV = new Set([
   '/admin/blog',
   '/admin/announcements',
   '/admin/mobile-releases',
+  '/admin/feature-switches',
 ]);
 
 /** Each merged nav entry hides its standalone halves for whoever qualifies

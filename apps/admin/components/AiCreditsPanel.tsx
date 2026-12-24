@@ -51,12 +51,14 @@ export function AiCreditsPanel({
   initialUsage,
   topUpPacks,
   purchases,
+  topUpsPaused,
   locale,
 }: {
   initialBalance: AiCreditsBalanceView;
   initialUsage: AiCreditsUsageView;
   topUpPacks: ProductView[];
   purchases: AiCreditPurchaseView[];
+  topUpsPaused: boolean;
   locale: 'hi' | 'en';
 }) {
   const hi = locale === 'hi';
@@ -175,7 +177,7 @@ export function AiCreditsPanel({
         {balance.assistantPaused ? (
           <p className="mt-2 text-xs text-danger">{L('एआई सहायक अभी आपके स्टाफ़ के लिए रुका हुआ है।', 'The AI assistant is currently paused for your staff.')}</p>
         ) : balance.balance === 0 ? (
-          <p className="mt-2 text-xs text-danger">{L('क्रेडिट खत्म हो गए हैं — नीचे से टॉप-अप करें।', 'Credits are exhausted — top up below.')}</p>
+          <p className="mt-2 text-xs text-danger">{topUpsPaused ? L('क्रेडिट खत्म हो गए हैं।', 'Credits are used up.') : L('क्रेडिट खत्म हो गए हैं — नीचे से टॉप-अप करें।', 'Credits are exhausted — top up below.')}</p>
         ) : null}
         <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
           <div>
@@ -205,6 +207,9 @@ export function AiCreditsPanel({
 
       <div className="rounded-lg border border-line bg-white p-5">
         <p className="mb-3 text-sm font-bold text-navy-900">{L('टॉप-अप पैक खरीदें', 'Buy a top-up pack')}</p>
+        {topUpsPaused ? (
+          <p className="text-sm text-muted">{L('टॉप-अप अभी रुका हुआ है। आपके मौजूदा क्रेडिट काम करते रहेंगे।', 'Top-ups are paused right now. Your existing credits keep working.')}</p>
+        ) : (
         <div className="grid gap-3 sm:grid-cols-3">
           {topUpPacks.map((pack) => (
             <div key={pack.id} className="rounded-lg border border-line p-4">
@@ -216,6 +221,7 @@ export function AiCreditsPanel({
             </div>
           ))}
         </div>
+        )}
       </div>
 
       <div className="rounded-lg border border-line bg-white p-5">

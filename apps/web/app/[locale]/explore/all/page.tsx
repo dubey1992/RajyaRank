@@ -5,7 +5,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { ExploreAllBrowser } from '@/components/ExploreAllBrowser';
-import { GROUPS } from '@/lib/explore-items';
+import { visibleGroups } from '@/lib/explore-items';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,7 @@ export default async function ExploreAllPage({ params }: { params: { locale: str
           {L('← वापस', '← Back')}
         </Link>
       </div>
-      <ExploreAllBrowser groups={GROUPS} locale={locale} />
+      <ExploreAllBrowser groups={visibleGroups(me.pausedFeatures)} locale={locale} />
     </StudentShell>
   );
 }

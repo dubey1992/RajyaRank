@@ -1,0 +1,142 @@
+import { z } from 'zod';
+
+export const FEATURE_KEYS = [
+  'student_tutor',
+  'staff_assistant',
+  'self_learning',
+  'public_syllabus',
+  'tutor_eligibility',
+  'expert_doubts',
+  'parent_summary',
+  'ai_question_drafts',
+  'ai_credit_top_ups',
+] as const;
+export const featureKeySchema = z.enum(FEATURE_KEYS);
+export type FeatureKey = z.infer<typeof featureKeySchema>;
+
+export interface FeatureDefinition {
+  nameHi: string;
+  nameEn: string;
+  /** What stops when the switch is off, in the Super Admin's words. */
+  descHi: string;
+  descEn: string;
+  /** Used until someone saves the switch. True only for features that were
+   *  already live when switches arrived; every new feature starts false. */
+  defaultOn: boolean;
+  /** Whether it can be limited to chosen institutes / a percent of students. */
+  orgs: boolean;
+  percent: boolean;
+}
+
+export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
+  student_tutor: {
+    nameHi: 'छात्र AI ट्यूटर', nameEn: 'Student AI tutor',
+    descHi: 'छात्र ट्यूटर से सवाल नहीं पूछ सकेंगे। संकट वाले संदेशों पर मदद का जवाब फिर भी मिलेगा।',
+    descEn: 'Students can’t ask the tutor questions. Messages about self-harm still get the help reply.',
+    defaultOn: true, orgs: true, percent: true,
+  },
+  staff_assistant: {
+    nameHi: 'स्टाफ़ AI सहायक', nameEn: 'Staff AI assistant',
+    descHi: 'स्टाफ़ AI से संदेश या प्रश्न ड्राफ्ट नहीं करा सकेगा।',
+    descEn: 'Staff can’t draft messages or questions with AI.',
+    defaultOn: true, orgs: true, percent: false,
+  },
+  self_learning: {
+    nameHi: 'सेल्फ़-लर्निंग', nameEn: 'Self-learning',
+    descHi: 'प्लेसमेंट टेस्ट, सीखने का रास्ता और नए सेल्फ़-लर्निंग प्लान रुकेंगे। नए छात्र सीधे परीक्षा चुनने वाले पेज पर जाएँगे।',
+    descEn: 'Stops the placement test, learning path and new self-learning plans. New students go straight to choosing an exam.',
+    defaultOn: true, orgs: true, percent: true,
+  },
+  public_syllabus: {
+    nameHi: 'सार्वजनिक सिलेबस पेज', nameEn: 'Public syllabus pages',
+    descHi: 'सिलेबस पेज पर "अभी रुका है" दिखेगा। Google को बताया जाता है कि यह अस्थायी है।',
+    descEn: 'Syllabus pages show a paused message. Google is told this is temporary.',
+    defaultOn: true, orgs: false, percent: false,
+  },
+  tutor_eligibility: {
+    nameHi: 'ट्यूटर में पात्रता जाँच', nameEn: 'Eligibility check in the tutor',
+    descHi: 'ट्यूटर "क्या मैं योग्य हूँ?" नहीं जाँचेगा। बाकी ट्यूटर चलता रहेगा।',
+    descEn: 'The tutor stops checking “Am I eligible?”. The rest of the tutor keeps working.',
+    defaultOn: true, orgs: true, percent: true,
+  },
+  expert_doubts: {
+    nameHi: 'RajyaRank विशेषज्ञ से सवाल', nameEn: 'RajyaRank expert doubts',
+    descHi: 'स्वतंत्र छात्र नए सवाल नहीं भेज सकेंगे। पुराने सवाल और जवाब दिखते रहेंगे, और संस्थान के सवालों पर असर नहीं होगा।',
+    descEn: 'Independent students can’t send new doubts. Old ones stay visible, and institute doubts aren’t affected.',
+    defaultOn: true, orgs: false, percent: true,
+  },
+  parent_summary: {
+    nameHi: 'अभिभावक साप्ताहिक सारांश', nameEn: 'Parent weekly summary',
+    descHi: 'रविवार का सारांश ईमेल नहीं जाएगा। रुके हुए हफ़्ते का सारांश बाद में नहीं भेजा जाता।',
+    descEn: 'The Sunday summary isn’t sent. A week missed while paused isn’t sent later.',
+    defaultOn: true, orgs: false, percent: false,
+  },
+  ai_question_drafts: {
+    nameHi: 'AI प्रश्न ड्राफ्ट', nameEn: 'AI question drafts',
+    descHi: 'स्टाफ़ AI से नए प्रश्न ड्राफ्ट नहीं करा सकेगा। पहले बने ड्राफ्ट समीक्षा में रहेंगे।',
+    descEn: 'Staff can’t draft new questions with AI. Existing drafts stay in review.',
+    defaultOn: true, orgs: true, percent: false,
+  },
+  ai_credit_top_ups: {
+    nameHi: 'AI क्रेडिट टॉप-अप', nameEn: 'AI credit top-ups',
+    descHi: 'संस्थान नया क्रेडिट पैक नहीं खरीद सकेंगे। शुरू हो चुके भुगतान पूरे होंगे और क्रेडिट जुड़ेंगे।',
+    descEn: 'Institutes can’t buy new credit packs. Payments already started still finish and add credits.',
+    defaultOn: true, orgs: true, percent: false,
+  },
+};
+
+export interface FeatureSetting {
+  enabled: boolean;
+  /** Empty means no institute limit. */
+  orgIds: string[];
+  /** 1 to 99, or null for no percent limit. */
+  percent: number | null;
+}
+
+export interface FeatureViewer {
+  userId?: string | null;
+  orgId?: string | null;
+  kind?: 'STUDENT' | 'STAFF' | null;
+}
+
+/** 0 to 99, always the same for one student and feature, so nobody flips
+ *  between on and off, and raising the percent only ever adds students. */
+export function featureBucket(key: FeatureKey, userId: string): number {
+  let h = 0x811c9dc5;
+  for (const ch of `${key}:${userId}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  return (h >>> 0) % 100;
+}
+
+/** Off beats everything. With no limits it is on for everyone. With limits it
+ *  is on for the chosen institutes, plus the given percent of students. */
+export function isFeatureOn(key: FeatureKey, setting: FeatureSetting | undefined, viewer: FeatureViewer): boolean {
+  const def = FEATURES[key];
+  const s = setting ?? { enabled: def.defaultOn, orgIds: [], percent: null };
+  if (!s.enabled) return false;
+  const byOrg = def.orgs && s.orgIds.length > 0;
+  const byPercent = def.percent && s.percent !== null;
+  if (byOrg && viewer.orgId && s.orgIds.includes(viewer.orgId)) return true;
+  if (byPercent) {
+    // The percent counts students only. Alone, it leaves staff untouched.
+    if (viewer.kind === 'STUDENT') return !!viewer.userId && featureBucket(key, viewer.userId) < s.percent!;
+    return !byOrg && viewer.kind === 'STAFF';
+  }
+  return !byOrg;
+}
+
+export const updateFeatureFlagSchema = z.object({
+  enabled: z.boolean(),
+  // Not .uuid(): seeded institutes have readable ids. The API checks they exist.
+  orgIds: z.array(z.string().min(1).max(80)).max(200).default([]),
+  percent: z.number().int().min(1).max(99).nullable().default(null),
+});
+export type UpdateFeatureFlag = z.infer<typeof updateFeatureFlagSchema>;
+
+export interface FeatureFlagView extends FeatureSetting {
+  key: FeatureKey;
+  updatedAt: string | null;
+  updatedByName: string | null;
+}

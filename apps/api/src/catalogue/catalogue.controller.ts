@@ -20,6 +20,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { RequireFeature } from '../feature-flags/feature.guard';
 import { CatalogueAdminService } from './catalogue-admin.service';
 import { CoursesService } from '../courses/courses.service';
 import { ConceptsService } from '../concepts/concepts.service';
@@ -31,6 +33,7 @@ export class CatalogueController {
     private readonly prisma: PrismaService,
     private readonly coursesService: CoursesService,
     private readonly concepts: ConceptsService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   @Public()
@@ -54,6 +57,7 @@ export class CatalogueController {
   /** Public syllabus page (AT-01) — SEO surface, no auth, no per-student data. */
   @Public()
   @Get('exams/:examId/syllabus')
+  @RequireFeature('public_syllabus')
   syllabus(@Param('examId') examId: string) {
     return this.concepts.publicSyllabus(examId);
   }
@@ -62,8 +66,8 @@ export class CatalogueController {
    *  /exams/:id/syllabus once there's real content there. */
   @Public()
   @Get('syllabus-exam-ids')
-  syllabusExamIds() {
-    return this.concepts.syllabusExamIds();
+  async syllabusExamIds() {
+    return (await this.features.isOn('public_syllabus')) ? this.concepts.syllabusExamIds() : [];
   }
 
   /** Public free resource (§8.5): published current affairs, newest first. */

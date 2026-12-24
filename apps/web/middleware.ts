@@ -68,6 +68,24 @@ const REF_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 // plausibly down too) never depends on the API responding.
 const MAINTENANCE_MODE = process.env.MAINTENANCE_MODE === 'true';
 
+const SYLLABUS_PAGE = /^\/(hi|en)\/exams\/[^/]+\/syllabus\/?$/;
+let syllabusPaused = { at: 0, value: false };
+
+/** Asks the API at most every 15 seconds. If it can't answer, the last known
+ *  answer stands, so an API problem never pauses the pages by itself. */
+async function isSyllabusPaused(): Promise<boolean> {
+  if (Date.now() - syllabusPaused.at < 15_000) return syllabusPaused.value;
+  let value = syllabusPaused.value;
+  try {
+    const r = await fetch(`${API}/api/v1/features`, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    if (r.ok) value = ((await r.json()) as { data: { paused: string[] } }).data.paused.includes('public_syllabus');
+  } catch {
+    // keep the last known answer
+  }
+  syllabusPaused = { at: Date.now(), value };
+  return value;
+}
+
 /** Silent server-side refresh when the access cookie expired but the refresh
  *  cookie remains — keeps SSR pages authenticated instead of redirecting. */
 async function maybeRefresh(req: NextRequest): Promise<{ setCookies: string[]; cookieHeader: string | null }> {
@@ -173,7 +191,15 @@ export async function middleware(req: NextRequest) {
   // via headers() in not-found.tsx instead of falling back to the default.
   requestHeaders.set('x-pathname', pathname);
   if (cookieHeader) requestHeaders.set('cookie', cookieHeader);
-  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  let res: NextResponse;
+  if (SYLLABUS_PAGE.test(pathname) && (await isSyllabusPaused())) {
+    // 503 tells Google the page is away for a while, so it isn't dropped.
+    const paused = req.nextUrl.clone();
+    paused.pathname = `/${pathname.split('/')[1]}/feature-paused`;
+    res = NextResponse.rewrite(paused, { status: 503, headers: { 'retry-after': '3600' }, request: { headers: requestHeaders } });
+  } else {
+    res = NextResponse.next({ request: { headers: requestHeaders } });
+  }
   res.headers.set('content-security-policy', csp);
   for (const c of setCookies) res.headers.append('set-cookie', c);
 

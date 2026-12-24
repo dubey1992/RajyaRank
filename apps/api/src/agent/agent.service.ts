@@ -6,11 +6,12 @@ import type { ApiEnv } from '@rajyarank/config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
-import type { TutorStatusView } from '@rajyarank/contracts';
+import type { FeatureKey, TutorStatusView } from '@rajyarank/contracts';
 import { ToolRegistryService } from './tools/tool-registry.service';
 import { AgentQuotaService, DEFAULT_DAILY_STUDENT_MESSAGES } from './agent-quota.service';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AiCreditsService } from '../billing/ai-credits.service';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { redactForModel } from './redaction';
 import { isCrisisMessage, CRISIS_RESPONSE_EN, CRISIS_RESPONSE_HI } from './self-harm.util';
 
@@ -56,6 +57,17 @@ const STAFF_SYSTEM_PROMPT = `You are the RajyaRank academic assistant, talking t
 draft_nudge and draft_questions only gather facts and (for draft_questions) create an unpublished draft; the staff member decides whether to send or approve anything, in a separate action of their own.
 ${COMMON_RULES}`;
 
+/** Added while a feature is paused, so the model says so instead of guessing
+ *  an answer without the tool. */
+const PAUSED_PROMPT: Record<'STUDENT_TUTOR' | 'STAFF_ASSISTANT', Partial<Record<FeatureKey, string>>> = {
+  STUDENT_TUTOR: {
+    tutor_eligibility: 'The eligibility check is paused right now. If asked "am I eligible", say it is paused and link the official notice; never judge eligibility yourself.',
+  },
+  STAFF_ASSISTANT: {
+    ai_question_drafts: 'Drafting questions is paused right now. If asked to draft questions, say so; do not write questions in the chat instead.',
+  },
+};
+
 /**
  * The agent's own chat loop (Phase 9) — Anthropic Messages API with
  * tool-use, run inline inside this request. Deliberately NOT Anthropic's
@@ -76,6 +88,7 @@ export class AgentService {
     private readonly quota: AgentQuotaService,
     private readonly studentSubscriptions: StudentSubscriptionsService,
     private readonly aiCredits: AiCreditsService,
+    private readonly features: FeatureFlagsService,
   ) {
     // Degrades gracefully when unconfigured — same contract as
     // MetaConversionsApiService/FcmService: no key yet, no crash at boot.
@@ -134,6 +147,12 @@ export class AgentService {
       const saved = await this.prisma.agentChatMessage.create({ data: { chatId: chatRow.id, role: 'ASSISTANT', bodyText: reply } });
       return { chatId: chatRow.id, reply, messageId: saved.id, toolCalls: [] };
     }
+
+    // After the self-harm reply above, which must work even while paused, and
+    // before any credit or daily question is spent.
+    if (kind === 'STUDENT_TUTOR') await this.features.assertOn('student_tutor', principal, /[\u0900-\u097F]/.test(input.message) || undefined);
+    else await this.features.assertOn('staff_assistant', principal);
+    const pausedFeatures = await this.features.pausedFor(principal);
 
     if (!this.client) throw AppError.conflict('The AI assistant is not available yet.');
 
@@ -233,7 +252,8 @@ export class AgentService {
         ? ((await this.prisma.studentProfile.findUnique({ where: { userId: principal.userId }, select: { isMinor: true } }))?.isMinor ?? false)
         : false;
 
-    const specs = this.tools.specsFor(kind);
+    const specs = this.tools.specsFor(kind, pausedFeatures);
+    const system = [kind === 'STUDENT_TUTOR' ? STUDENT_SYSTEM_PROMPT : STAFF_SYSTEM_PROMPT, ...pausedFeatures.flatMap((k) => PAUSED_PROMPT[kind][k] ?? [])].join('\n');
     const anthropicTools: Anthropic.Tool[] = specs.map((s) => ({ name: s.name, description: s.description, input_schema: s.inputSchema as Anthropic.Tool.InputSchema }));
 
     let messages: Anthropic.MessageParam[] = history.map((m) => ({
@@ -250,7 +270,7 @@ export class AgentService {
       const response = await this.client.messages.create({
         model: this.env.ANTHROPIC_AGENT_MODEL,
         max_tokens: 1024,
-        system: kind === 'STUDENT_TUTOR' ? STUDENT_SYSTEM_PROMPT : STAFF_SYSTEM_PROMPT,
+        system,
         messages,
         tools: anthropicTools.length ? anthropicTools : undefined,
       });

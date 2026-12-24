@@ -18,6 +18,7 @@ jest.mock('@anthropic-ai/sdk', () => ({
 }));
 
 import { AgentService } from './agent.service';
+import { AppError } from '../common/errors/app-error';
 
 function studentPrincipal(orgId: string | null): Principal {
   return {
@@ -63,7 +64,7 @@ function buildService(overrides: {
     debitOneForTurn: jest.fn(),
     annotateTransaction: jest.fn(),
   };
-  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never);
+  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn().mockResolvedValue(true), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue([]) } as never);
   return { service, prisma, quota, studentSubscriptions, aiCredits };
 }
 
@@ -193,5 +194,30 @@ describe('AgentService.getTutorStatus — AT-03', () => {
     const { service } = buildService({ planCap: 5, usedToday: 9 });
     const status = await service.getTutorStatus(studentPrincipal(null));
     expect(status.remainingToday).toBe(0);
+  });
+});
+
+describe('AgentService.chat — feature switches (UF-03)', () => {
+  const pause = (service: AgentService) => {
+    const features = { isOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue([]), assertOn: jest.fn().mockRejectedValue(AppError.featurePaused()) };
+    (service as unknown as { features: unknown }).features = features;
+    return features;
+  };
+
+  it('a paused tutor refuses before any credit or daily question is spent', async () => {
+    const { service, quota, aiCredits } = buildService({});
+    pause(service);
+    await expect(service.chat(studentPrincipal('org-1'), { message: 'What is a prime number?' })).rejects.toMatchObject({ code: 'FEATURE_PAUSED' });
+    expect(quota.consume).not.toHaveBeenCalled();
+    expect(quota.consumeOrgStudentDaily).not.toHaveBeenCalled();
+    expect(aiCredits.debitOneForStudentTurn).not.toHaveBeenCalled();
+  });
+
+  it('a paused tutor still answers a message about self-harm', async () => {
+    const { service } = buildService({});
+    const features = pause(service);
+    const res = await service.chat(studentPrincipal('org-1'), { message: 'I want to kill myself' });
+    expect(res.reply).toMatch(/14416/);
+    expect(features.assertOn).not.toHaveBeenCalled();
   });
 });

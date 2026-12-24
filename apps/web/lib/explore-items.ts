@@ -1,3 +1,5 @@
+import type { FeatureKey } from '@rajyarank/contracts';
+
 export interface FeatureCard { href: string; icon: string; nameHi: string; nameEn: string; descHi: string; descEn: string }
 export interface Group { titleHi: string; titleEn: string; items: FeatureCard[] }
 
@@ -54,3 +56,10 @@ export const GROUPS = [
  *  its guide map as `Record<ExploreHref, FeatureGuide>` so a new card here
  *  with no matching guide entry fails the build. */
 export type ExploreHref = (typeof GROUPS)[number]['items'][number]['href'];
+
+const FEATURE_BY_HREF: Partial<Record<string, FeatureKey>> = { '/tutor': 'student_tutor' };
+
+/** GROUPS without the cards whose feature is paused for this student. */
+export function visibleGroups(paused: readonly string[] = []): Group[] {
+  return GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !paused.includes(FEATURE_BY_HREF[i.href] ?? '')) }));
+}

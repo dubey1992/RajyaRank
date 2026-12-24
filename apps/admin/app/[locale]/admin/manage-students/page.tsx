@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { StudentsManager } from '@/components/StudentsManager';
@@ -99,7 +99,7 @@ export default async function ManageStudentsPage({ params }: { params: { locale:
               ? 'निष्क्रियता, स्टडी प्लान में पिछड़ने, स्कोर में गिरावट या दोहराई जा रही ग़लतियों के आधार पर आपके संस्थान के जोखिम में छात्र — जोखिम स्तर के अनुसार क्रमबद्ध। हर घंटे अपडेट होता है।'
               : "Your institution's students flagged by inactivity, falling behind their study plan, a score decline, or a repeated mistake pattern — sorted by risk level. Refreshes hourly."}
           </p>
-          <AtRiskStudentsTable students={atRisk ?? []} locale={locale} />
+          <AtRiskStudentsTable students={atRisk ?? []} locale={locale} aiDrafts={!isPaused(me, 'staff_assistant')} />
         </>
       ),
     });

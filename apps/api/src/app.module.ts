@@ -8,6 +8,8 @@ import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthzModule } from './authz/authz.module';
+import { FeatureFlagsModule } from './feature-flags/feature-flags.module';
+import { FeatureGuard } from './feature-flags/feature.guard';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AuthModule } from './auth/auth.module';
 import { InvitationsModule } from './invitations/invitations.module';
@@ -79,6 +81,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     AuditModule,
     NotificationsModule,
     AuthzModule,
+    FeatureFlagsModule,
     AuthModule,
     InvitationsModule,
     StaffAdminModule,
@@ -129,6 +132,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_GUARD, useClass: FeatureGuard },
     { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

@@ -2,9 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/auth_repository.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/navigation/home_shell.dart';
 import '../../../core/theme/app_theme.dart';
+
+/// Features a Super Admin has switched off for this student. Empty on any
+/// error or an older API, so nothing is hidden by mistake.
+final pausedFeaturesProvider = FutureProvider.autoDispose<Set<String>>((ref) async {
+  try {
+    final response = await ref.watch(apiClientProvider).dio.get('/auth/me');
+    final paused = (response.data['data'] as Map<String, dynamic>)['pausedFeatures'];
+    return paused is List ? paused.whereType<String>().toSet() : <String>{};
+  } catch (_) {
+    return <String>{};
+  }
+});
 
 /// A reference catalogue of every feature in the app — the mobile mirror
 /// of web's authenticated `/explore` page. Unlike web, the bottom nav here
@@ -21,6 +34,8 @@ class AllFeaturesScreen extends ConsumerWidget {
       ref.read(homeTabIndexProvider.notifier).state = index;
       context.go('/dashboard');
     }
+
+    final paused = ref.watch(pausedFeaturesProvider).valueOrNull ?? const <String>{};
 
     final groups = <(String, List<_Feature>)>[
       (
@@ -59,7 +74,8 @@ class AllFeaturesScreen extends ConsumerWidget {
       (
         tr('Get help'),
         [
-          _Feature('🤖', tr('Tutor'), tr('Ask the AI tutor a question, in Hindi or English.'), onTap: () => context.push('/tutor')),
+          if (!paused.contains('student_tutor'))
+            _Feature('🤖', tr('Tutor'), tr('Ask the AI tutor a question, in Hindi or English.'), onTap: () => context.push('/tutor')),
           _Feature('❓', tr('My Doubts'), tr('Ask a question and get it answered.'), onTap: () => context.push('/doubts')),
           _Feature('🎧', tr('Help & Support'), tr('FAQs and contact options.'), onTap: () => context.push('/support')),
         ],

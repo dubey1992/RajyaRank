@@ -1,4 +1,4 @@
-import type { MeResponse } from '@rajyarank/contracts';
+import type { FeatureKey, MeResponse } from '@rajyarank/contracts';
 
 /**
  * UI-only permission hints. These improve UX (hide/disable controls) but are
@@ -9,4 +9,9 @@ import type { MeResponse } from '@rajyarank/contracts';
 export function can(me: MeResponse | null, code: string): boolean {
   if (!me) return false;
   return me.permissionCodes.includes(code);
+}
+
+/** `pausedFeatures` can be missing: this portal is deployed before the API. */
+export function isPaused(me: MeResponse, key: FeatureKey): boolean {
+  return me.pausedFeatures?.includes(key) ?? false;
 }

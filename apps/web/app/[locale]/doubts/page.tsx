@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { DoubtComposer } from './composer';
 import type { DoubtView } from '@rajyarank/contracts';
@@ -27,6 +27,9 @@ export default async function DoubtsPage({ params }: { params: { locale: string 
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);
+  // The experts' queue is for students with no institute; institute doubts go to
+  // the institute's own teachers and aren't part of this switch.
+  const paused = !me.orgId && isPaused(me, 'expert_doubts');
   const doubts = (await apiFetchServer<DoubtView[]>('/student/doubts', cookie)) ?? [];
 
   return (
@@ -75,7 +78,11 @@ export default async function DoubtsPage({ params }: { params: { locale: string 
         {/* Ask a doubt */}
         <aside className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)] lg:sticky lg:top-[94px] lg:self-start">
           <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('नया सवाल पूछें', 'Ask a new doubt')}</h2>
-          <DoubtComposer locale={locale} />
+          {paused ? (
+            <p className="text-sm text-muted">{L('नए सवाल अभी नहीं लिए जा रहे हैं। आपके पुराने सवाल और जवाब यहीं रहेंगे।', 'We’re not taking new doubts right now. Your earlier doubts and answers stay here.')}</p>
+          ) : (
+            <DoubtComposer locale={locale} />
+          )}
         </aside>
       </div>
     </StudentShell>

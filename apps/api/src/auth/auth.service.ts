@@ -17,6 +17,7 @@ import { TokenService } from './token.service';
 import { clearAuthCookies, clearTrustedDeviceCookie, refreshCookieName, setAuthCookies, setTrustedDeviceCookie } from './cookies';
 import { NotificationService } from '../notifications/notification.service';
 import { passwordChangedEmail } from '../notifications/email-templates/auth';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AppError } from '../common/errors/app-error';
 
 /** Priority order used to pick the landing route for multi-role staff. */
@@ -44,6 +45,7 @@ export class AuthService {
     private readonly trustedDevices: TrustedDeviceService,
     private readonly tokens: TokenService,
     private readonly notifications: NotificationService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   // ── Student ────────────────────────────────────────────────────────────────
@@ -628,6 +630,7 @@ export class AuthService {
       orgTrialExpired,
       orgSuspended,
       isMinor,
+      pausedFeatures: await this.features.pausedFor({ userId: user.id, orgId: user.orgId, kind: user.kind }),
     };
   }
 

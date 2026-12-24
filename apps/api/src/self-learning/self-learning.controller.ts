@@ -9,6 +9,7 @@ import {
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { RequireFeature } from '../feature-flags/feature.guard';
 import { SelfLearningService } from './self-learning.service';
 
 @Controller('self-learning')
@@ -27,16 +28,19 @@ export class SelfLearningController {
   }
 
   @Post('onboard')
+  @RequireFeature('self_learning')
   onboard(@CurrentPrincipal() principal: Principal, @Body(new ZodValidationPipe(selfLearningOnboardingSchema)) body: SelfLearningOnboarding) {
     return this.selfLearning.onboard(principal, body);
   }
 
   @Post('placement/start')
+  @RequireFeature('self_learning')
   startPlacement(@CurrentPrincipal() principal: Principal) {
     return this.selfLearning.startPlacement(principal);
   }
 
   @Post('placement/:id/submit')
+  @RequireFeature('self_learning')
   submitPlacement(
     @CurrentPrincipal() principal: Principal,
     @Param('id') id: string,
@@ -46,6 +50,7 @@ export class SelfLearningController {
   }
 
   @Get('path')
+  @RequireFeature('self_learning')
   path(@CurrentPrincipal() principal: Principal) {
     return this.selfLearning.path(principal);
   }
