@@ -113,6 +113,13 @@ export const FEATURE_GUIDES: Record<ExploreHref, FeatureGuide> = {
     whatYouCanDo: { hi: ['अपने कोर्स की सूची देखें।', 'किसी कोर्स को खोलकर पाठ पढ़ना/देखना शुरू करें।'], en: ['See your list of courses.', 'Open a course to start reading/watching lessons.'] },
     firstSteps: { hi: ['कोई कोर्स खोलें और पहला पाठ शुरू करें।'], en: ['Open a course and start the first lesson.'] },
   },
+  '/tutor': {
+    summary: { hi: 'AI ट्यूटर से पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', en: 'Ask the AI tutor any study question and get an answer right away.' },
+    whatYouCanDo: { hi: ['कोई टॉपिक आसान भाषा में समझें।', 'पूछें कि आगे क्या दोहराना है।', 'हिंदी, हिंग्लिश या अंग्रेज़ी में जवाब पाएँ।'], en: ['Get a topic explained in simple words.', 'Ask what to revise next.', 'Get answers in Hindi, Hinglish or English.'] },
+    firstSteps: { hi: ['जवाब की भाषा चुनें।', 'अपना सवाल लिखें और "भेजें" दबाएँ।'], en: ['Choose the answer language.', 'Type your question and press "Send".'] },
+    goodToKnow: { hi: 'हर दिन सवालों की एक सीमा है, और समय वाले टेस्ट के दौरान ट्यूटर बंद रहता है। AI से गलती हो सकती है, इसलिए ज़रूरी तथ्य जाँच लें।', en: 'There is a daily question limit, and the tutor is off during a timed test. AI can make mistakes, so check important facts.' },
+    related: ['/doubts', '/revision'],
+  },
   '/doubts': {
     summary: { hi: 'कोई सवाल पूछें और जवाब पाएँ।', en: 'Ask a question and get it answered.' },
     whatYouCanDo: { hi: ['किसी पाठ पर सीधे सवाल पूछें।', 'अपने पिछले सवालों के जवाब देखें।'], en: ['Ask a question directly on a lesson.', 'See answers to your past questions.'] },

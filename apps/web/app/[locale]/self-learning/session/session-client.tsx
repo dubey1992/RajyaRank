@@ -6,16 +6,10 @@ import { Alert, Button, Card } from '@rajyarank/ui';
 import type { PlanItemView, StudyPlanDay, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
+import { TUTOR_LANGS, steerMessage, type TutorLang } from '@/lib/tutor';
 
 type Step = 'loading' | 'chat' | 'complete' | 'done-for-today' | 'empty';
 type ChatMessage = { role: 'user' | 'assistant'; text: string };
-type ChatLang = 'hi' | 'hinglish' | 'en';
-
-const LANG_STEER: Record<ChatLang, string | null> = {
-  hi: null,
-  hinglish: '\n\n(Please reply in Hinglish — Hindi written in Roman letters.)',
-  en: '\n\n(Please reply in English.)',
-};
 
 export default function SelfLearningSessionClient() {
   const params = useParams<{ locale: string }>();
@@ -33,7 +27,7 @@ export default function SelfLearningSessionClient() {
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
-  const [chatLang, setChatLang] = useState<ChatLang>(hi ? 'hi' : 'en');
+  const [chatLang, setChatLang] = useState<TutorLang>(hi ? 'hi' : 'en');
   const [sending, setSending] = useState(false);
   const [marking, setMarking] = useState(false);
   const [tutorStatus, setTutorStatus] = useState<TutorStatusView | null>(null);
@@ -83,10 +77,9 @@ export default function SelfLearningSessionClient() {
     setSending(true);
     setError(null);
     try {
-      const steer = LANG_STEER[chatLang];
       const res = await apiFetch<{ chatId: string; reply: string }>('/agent/chat', {
         method: 'POST',
-        body: JSON.stringify({ chatId: existingChatId, message: steer ? `${message}${steer}` : message }),
+        body: JSON.stringify({ chatId: existingChatId, message: steerMessage(message, chatLang) }),
       });
       setChatId(res.chatId);
       setMessages((m) => (silent ? [...m, { role: 'assistant', text: res.reply }] : [...m, { role: 'user', text: message }, { role: 'assistant', text: res.reply }]));
@@ -211,14 +204,14 @@ export default function SelfLearningSessionClient() {
       ) : null}
 
       <div className="mb-3 flex gap-2">
-        {(['hi', 'hinglish', 'en'] as ChatLang[]).map((lg) => (
+        {TUTOR_LANGS.map(({ key: lg, label }) => (
           <button
             key={lg}
             type="button"
             onClick={() => setChatLang(lg)}
             className={`rounded-full border px-3 py-1 text-xs font-semibold ${chatLang === lg ? 'border-orange-500 bg-orange-50 text-orange-700' : 'border-line bg-white text-muted'}`}
           >
-            {lg === 'hi' ? 'हिंदी' : lg === 'hinglish' ? 'Hinglish' : 'English'}
+            {label}
           </button>
         ))}
       </div>

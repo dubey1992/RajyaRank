@@ -1,0 +1,41 @@
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import type { TutorStatusView } from '@rajyarank/contracts';
+import { apiFetchServer } from '@/lib/api';
+import { resolveLocale } from '@/lib/i18n';
+import { getMe, initialsOf } from '@/lib/student';
+import { StudentShell } from '@/components/StudentShell';
+import { TutorChat } from '@/components/TutorChat';
+
+export const dynamic = 'force-dynamic';
+
+export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+  return { title: resolveLocale(params.locale) === 'hi' ? 'AI ट्यूटर' : 'AI Tutor', robots: { index: false } };
+}
+
+/** Free-form AI tutor chat for every student, with no plan or placement test
+ *  needed. The topic-by-topic version lives at /self-learning/session. */
+export default async function TutorPage({ params, searchParams }: { params: { locale: string }; searchParams: { ask?: string } }) {
+  const locale = resolveLocale(params.locale);
+  const L = (h: string, e: string) => (locale === 'hi' ? h : e);
+  const cookie = cookies().toString();
+
+  const me = await getMe(cookie);
+  if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/tutor`)}`);
+  const status = await apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie);
+
+  return (
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('AI ट्यूटर', 'AI Tutor')} hasInstitute={Boolean(me.orgId)}>
+      <div className="mx-auto max-w-3xl">
+        <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('AI ट्यूटर', 'AI Tutor')}</h1>
+        <p className="mb-4 mt-1 text-sm text-muted">{L('अपनी पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', 'Ask any question about your studies and get an answer right away.')}</p>
+        <TutorChat
+          locale={locale}
+          initialStatus={status}
+          initialDraft={searchParams.ask === 'retest' ? L('मेरा बाकी पुनः-परीक्षण शुरू करें।', 'Start the re-test I have due.') : ''}
+        />
+      </div>
+    </StudentShell>
+  );
+}

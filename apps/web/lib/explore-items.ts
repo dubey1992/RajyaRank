@@ -43,6 +43,7 @@ export const GROUPS = [
     titleHi: 'मदद लें',
     titleEn: 'Get help',
     items: [
+      { href: '/tutor', icon: '🤖', nameHi: 'AI ट्यूटर', nameEn: 'AI Tutor', descHi: 'हिंदी, हिंग्लिश या अंग्रेज़ी में सवाल पूछें और तुरंत जवाब पाएँ।', descEn: 'Ask in Hindi, Hinglish or English and get an answer right away.' },
       { href: '/doubts', icon: '❓', nameHi: 'मेरे सवाल', nameEn: 'My Doubts', descHi: 'कोई सवाल पूछें और जवाब पाएँ।', descEn: 'Ask a question and get it answered.' },
       { href: '/support', icon: '🎧', nameHi: 'सहायता और सपोर्ट', nameEn: 'Help & Support', descHi: 'सामान्य सवाल और संपर्क विकल्प।', descEn: 'FAQs and contact options.' },
     ],

@@ -180,7 +180,10 @@ export default async function AccountPage({ params }: { params: { locale: string
                         `${tutorStatus.remainingToday} of ${tutorStatus.dailyCap} questions left today`,
                       )}
                 </p>
-                <Link href={`/${locale}/pricing`} className="rounded-lg border border-line px-3 py-2 text-xs font-black text-navy-900">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={`/${locale}/pricing`} className="rounded-lg border border-line px-3 py-2 text-xs font-black text-navy-900">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link>
+                  <Link href={`/${locale}/tutor`} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white">{L('ट्यूटर खोलें', 'Open tutor')}</Link>
+                </div>
               </div>
             ) : (
               <p className="text-sm text-muted">{L('ट्यूटर की जानकारी लोड नहीं हो सकी।', 'Could not load tutor status.')}</p>
