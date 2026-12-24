@@ -1,9 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import type { UpsertAiCreditPack } from '@rajyarank/contracts';
+import type { AiCreditUserRole, UpsertAiCreditPack } from '@rajyarank/contracts';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+
+function staffRole(principal: Pick<Principal, 'roleKeys'>): AiCreditUserRole {
+  if (principal.roleKeys.includes('ACADEMIC_HEAD')) return 'ACADEMIC_HEAD';
+  return principal.roleKeys.includes('TEACHER') ? 'TEACHER' : 'OTHER_STAFF';
+}
 
 /**
  * Institute AI-credits ledger (Phase 11) — the staff-assistant-side
@@ -54,7 +60,7 @@ export class AiCreditsService {
     const ledger = await this.getOrCreateLedger(orgId);
     const since = new Date(Date.now() - sinceDays * 86400 * 1000);
     const debits = await this.prisma.aiCreditTransaction.findMany({
-      where: { ledgerId: ledger.id, kind: 'DEBIT', createdAt: { gte: since } },
+      where: { ledgerId: ledger.id, kind: 'DEBIT', createdAt: { gte: since }, refund: null },
       select: { amount: true, action: true, batchId: true },
     });
     const byAction = new Map<string, number>();
@@ -98,7 +104,7 @@ export class AiCreditsService {
    *  already uses a few lines away in AgentService.chat. `paused` is
    *  reported separately from `exhausted` so the caller can give the staff
    *  member a distinct, actionable message for each. */
-  async debitOneForTurn(orgId: string): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
+  async debitOneForTurn(orgId: string, staff: Pick<Principal, 'userId' | 'roleKeys'>, chatId: string): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
     const ledger = await this.getOrCreateLedger(orgId);
     if (ledger.assistantPaused) return { ok: false, reason: 'paused' };
     const updated = await this.prisma.orgAiCreditLedger.updateMany({
@@ -107,7 +113,7 @@ export class AiCreditsService {
     });
     if (updated.count === 0) return { ok: false, reason: 'exhausted' };
     const tx = await this.prisma.aiCreditTransaction.create({
-      data: { ledgerId: ledger.id, kind: 'DEBIT', amount: 1, reason: 'staff_assistant_turn' },
+      data: { ledgerId: ledger.id, kind: 'DEBIT', amount: 1, reason: 'staff_assistant_turn', userId: staff.userId, role: staffRole(staff), chatId },
     });
     return { ok: true, transactionId: tx.id };
   }
@@ -118,7 +124,7 @@ export class AiCreditsService {
    *  own active batch membership resolves immediately) rather than needing
    *  the create-pending-then-annotate-after idiom the staff-assistant path
    *  uses once its tool call's target student becomes known. */
-  async debitOneForStudentTurn(orgId: string, studentId: string): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
+  async debitOneForStudentTurn(orgId: string, studentId: string, chatId: string): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
     const ledger = await this.getOrCreateLedger(orgId);
     if (ledger.assistantPaused) return { ok: false, reason: 'paused' };
     const updated = await this.prisma.orgAiCreditLedger.updateMany({
@@ -128,7 +134,17 @@ export class AiCreditsService {
     if (updated.count === 0) return { ok: false, reason: 'exhausted' };
     const membership = await this.prisma.batchMembership.findFirst({ where: { studentId, status: 'ACTIVE' }, select: { batchId: true } });
     const tx = await this.prisma.aiCreditTransaction.create({
-      data: { ledgerId: ledger.id, kind: 'DEBIT', amount: 1, reason: 'student_tutor_turn', action: 'student_tutor', batchId: membership?.batchId ?? null },
+      data: {
+        ledgerId: ledger.id,
+        kind: 'DEBIT',
+        amount: 1,
+        reason: 'student_tutor_turn',
+        action: 'student_tutor',
+        batchId: membership?.batchId ?? null,
+        userId: studentId,
+        role: 'STUDENT',
+        chatId,
+      },
     });
     return { ok: true, transactionId: tx.id };
   }
@@ -147,9 +163,35 @@ export class AiCreditsService {
     return updated;
   }
 
-  async annotateTransaction(transactionId: string, meta: { action: string | null; batchId: string | null }) {
-    if (!meta.action && !meta.batchId) return;
-    await this.prisma.aiCreditTransaction.update({ where: { id: transactionId }, data: meta });
+  /** What the turn turned out to be about. Never fails the turn: by now the
+   *  person has their answer. */
+  async annotateTransaction(transactionId: string, meta: { action?: string | null; batchId?: string | null; topicId?: string | null }) {
+    if (!meta.action && !meta.batchId && !meta.topicId) return;
+    try {
+      await this.prisma.aiCreditTransaction.update({ where: { id: transactionId }, data: meta });
+    } catch (err) {
+      this.logger.warn(`Could not add details to AI-credit transaction ${transactionId}: ${(err as Error).name}`);
+    }
+  }
+
+  /** Gives back the credit of a turn that failed before it was answered
+   *  (CL-01). The unique refundOfId makes a second call do nothing. Never
+   *  throws, so the caller can report the failure that caused it. */
+  async refundFailedTurn(debitId: string): Promise<void> {
+    try {
+      const debit = await this.prisma.aiCreditTransaction.findUnique({ where: { id: debitId } });
+      if (debit?.kind !== 'DEBIT') return;
+      const { ledgerId, amount, action, batchId, userId, role, chatId } = debit;
+      await this.prisma.$transaction([
+        this.prisma.aiCreditTransaction.create({
+          data: { ledgerId, kind: 'CREDIT', amount, reason: 'failed_turn_refund', action, batchId, userId, role, chatId, refundOfId: debit.id },
+        }),
+        this.prisma.orgAiCreditLedger.update({ where: { id: ledgerId }, data: { balance: { increment: amount } } }),
+      ]);
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return;
+      this.logger.error(`AI credit ${debitId} was not refunded after a failed turn: ${(err as Error).name}`);
+    }
   }
 
   async creditFromTopUp(orgId: string, amount: number) {
@@ -261,6 +303,9 @@ export class AiCreditsService {
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
+    const userIds = [...new Set(transactions.flatMap((t) => t.userId ?? []))];
+    const users = userIds.length ? await this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, displayName: true } }) : [];
+    const nameById = new Map(users.map((u) => [u.id, u.displayName]));
     return transactions.map((t) => ({
       id: t.id,
       orgId: t.ledger.orgId,
@@ -271,6 +316,8 @@ export class AiCreditsService {
       action: t.action,
       batchId: t.batchId,
       createdAt: t.createdAt.toISOString(),
+      role: t.role as AiCreditUserRole | null,
+      userName: (t.userId && nameById.get(t.userId)) || null,
     }));
   }
 }

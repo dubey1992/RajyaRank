@@ -20,6 +20,16 @@ const MAX_TOOL_ROUNDS = 4;
 
 type InstituteFallbackReason = 'paused' | 'exhausted' | 'daily_limit';
 
+/** The first lesson a topic search turned up, for the credit log's topic
+ *  (CL-01). A syllabus call counts only when it was narrowed to a topic: the
+ *  whole tree's first lesson says nothing about what was asked. */
+function lessonFoundBy(toolName: string, input: Record<string, unknown>, result: unknown): string | null {
+  if (toolName === 'search_content') return (result as { lessonId: string }[])[0]?.lessonId ?? null;
+  if (toolName !== 'get_exam_syllabus' || typeof input.conceptQuery !== 'string' || !input.conceptQuery.trim()) return null;
+  const concepts = (result as { concepts?: { lessons: { lessonId: string }[] }[] }).concepts ?? [];
+  return concepts.flatMap((c) => c.lessons)[0]?.lessonId ?? null;
+}
+
 /** AT-02 — shown only once the turn is actually blocked after an institute
  *  fallback (not on every institute-paid turn, which would be noisy): names
  *  which institute-side limit was hit, so the student isn't left guessing
@@ -205,7 +215,7 @@ export class AgentService {
           if (!underDailyLimit) {
             instituteFallbackReason = 'daily_limit';
           } else {
-            const debited = await this.aiCredits.debitOneForStudentTurn(principal.orgId, principal.userId);
+            const debited = await this.aiCredits.debitOneForStudentTurn(principal.orgId, principal.userId, chatRow.id);
             if (debited.ok) {
               institutePaid = true;
               creditTxId = debited.transactionId;
@@ -242,7 +252,7 @@ export class AgentService {
     // idiom AgentToolCall itself already uses a few lines away) — unlike the
     // student path above, which already knows its own batch at debit time.
     if (kind === 'STAFF_ASSISTANT' && principal.orgId) {
-      const debited = await this.aiCredits.debitOneForTurn(principal.orgId);
+      const debited = await this.aiCredits.debitOneForTurn(principal.orgId, principal, chatRow.id);
       if (!debited.ok) {
         throw AppError.conflict(
           debited.reason === 'paused'
@@ -253,8 +263,26 @@ export class AgentService {
       creditTxId = debited.transactionId;
     }
 
+    try {
+      return await this.answer(this.client, principal, kind, chatRow.id, creditTxId, pausedFeatures);
+    } catch (err) {
+      // No answer, so no charge (CL-01).
+      if (creditTxId) await this.aiCredits.refundFailedTurn(creditTxId);
+      throw err;
+    }
+  }
+
+  /** The paid part of a turn: ask the model, run its tools, save the reply. */
+  private async answer(
+    client: Anthropic,
+    principal: Principal,
+    kind: 'STUDENT_TUTOR' | 'STAFF_ASSISTANT',
+    chatId: string,
+    creditTxId: string | null,
+    pausedFeatures: FeatureKey[],
+  ) {
     const history = await this.prisma.agentChatMessage.findMany({
-      where: { chatId: chatRow.id },
+      where: { chatId },
       orderBy: { createdAt: 'asc' },
       take: 40,
     });
@@ -279,9 +307,10 @@ export class AgentService {
     let finalText = '';
     let firstToolAction: string | null = null;
     let firstToolBatchId: string | null = null;
+    let topicLessonId: string | null = null;
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const response = await this.client.messages.create({
+      const response = await client.messages.create({
         model: this.env.ANTHROPIC_AGENT_MODEL,
         max_tokens: 1024,
         system,
@@ -303,7 +332,7 @@ export class AgentService {
         // so a crash mid-call still leaves an audit trail (see schema.prisma
         // comment on AgentToolCall).
         const pending = await this.prisma.agentToolCall.create({
-          data: { chatId: chatRow.id, toolName: use.name, inputJson: use.input as object, allowed: false },
+          data: { chatId, toolName: use.name, inputJson: use.input as object, allowed: false },
         });
         const outcome = await this.tools.execute(use.name, principal, kind, (use.input ?? {}) as Record<string, unknown>);
         const redacted = outcome.allowed ? redactForModel(outcome.result, { isMinor }) : null;
@@ -312,6 +341,9 @@ export class AgentService {
           data: { allowed: outcome.allowed, denyReason: outcome.denyReason ?? null, outputJson: (redacted as object) ?? undefined },
         });
         toolCallLog.push({ toolName: use.name, allowed: outcome.allowed, denyReason: outcome.denyReason ?? null });
+        if (creditTxId && outcome.allowed && !topicLessonId) {
+          topicLessonId = lessonFoundBy(use.name, (use.input ?? {}) as Record<string, unknown>, outcome.result);
+        }
         // Best-effort usage-by-batch attribution for the AI-credits ledger
         // (Phase 11) — draft_nudge is the one staff tool whose input names a
         // specific student, so it's the one case a batch is resolvable from;
@@ -346,12 +378,20 @@ export class AgentService {
       messages = [...messages, { role: 'user', content: toolResultBlocks }];
     }
 
-    if (kind === 'STAFF_ASSISTANT' && creditTxId) await this.aiCredits.annotateTransaction(creditTxId, { action: firstToolAction, batchId: firstToolBatchId });
-
     const reply = finalText || "Sorry, I couldn't put together an answer just now — try asking again in a moment.";
-    const saved = await this.prisma.agentChatMessage.create({ data: { chatId: chatRow.id, role: 'ASSISTANT', bodyText: reply } });
-    await this.prisma.agentChat.update({ where: { id: chatRow.id }, data: { lastMessageAt: new Date() } });
+    const saved = await this.prisma.agentChatMessage.create({ data: { chatId, role: 'ASSISTANT', bodyText: reply } });
+    await this.prisma.agentChat.update({ where: { id: chatId }, data: { lastMessageAt: new Date() } });
 
-    return { chatId: chatRow.id, reply, messageId: saved.id, toolCalls: toolCallLog };
+    if (creditTxId) {
+      // A student's action and batch were already set when the credit was taken.
+      const topicId = topicLessonId ? await this.topicOf(topicLessonId) : null;
+      await this.aiCredits.annotateTransaction(creditTxId, kind === 'STAFF_ASSISTANT' ? { action: firstToolAction, batchId: firstToolBatchId } : { topicId });
+    }
+    return { chatId, reply, messageId: saved.id, toolCalls: toolCallLog };
+  }
+
+  private async topicOf(lessonId: string): Promise<string | null> {
+    const lesson = await this.prisma.lesson.findUnique({ where: { id: lessonId }, select: { topicId: true } }).catch(() => null);
+    return lesson?.topicId ?? null;
   }
 }

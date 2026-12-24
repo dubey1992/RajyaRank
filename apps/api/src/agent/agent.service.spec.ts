@@ -52,7 +52,8 @@ function buildService(overrides: {
     attempt: { findFirst: jest.fn().mockResolvedValue(null) },
     studentProfile: { findUnique: jest.fn().mockResolvedValue({ instituteConsents: [], user: { orgId: null }, ...(overrides.profile ?? { isMinor: false }) }) },
     user: { findUnique: jest.fn().mockResolvedValue({ locale: overrides.locale ?? 'en' }) },
-    agentToolCall: { create: jest.fn(), update: jest.fn() },
+    agentToolCall: { create: jest.fn().mockResolvedValue({ id: 'call-1' }), update: jest.fn() },
+    lesson: { findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({ topicId: `topic-of-${where.id}` })) },
   };
   const audit = { record: jest.fn() };
   const tools = { specsFor: jest.fn().mockReturnValue([]), execute: jest.fn() };
@@ -65,11 +66,12 @@ function buildService(overrides: {
   const aiCredits = {
     getStudentTutorSettings: jest.fn().mockResolvedValue(overrides.orgSettings ?? { assistantPaused: false, studentDailyLimit: 10 }),
     debitOneForStudentTurn: jest.fn().mockResolvedValue(overrides.debitOneForStudentTurn ?? { ok: true, transactionId: 'tx-1' }),
-    debitOneForTurn: jest.fn(),
+    debitOneForTurn: jest.fn().mockResolvedValue({ ok: true, transactionId: 'tx-staff' }),
     annotateTransaction: jest.fn(),
+    refundFailedTurn: jest.fn(),
   };
   const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => key !== 'tutor_parent_consent' || !!overrides.consentSwitch), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue([]) } as never);
-  return { service, prisma, quota, studentSubscriptions, aiCredits };
+  return { service, prisma, quota, studentSubscriptions, aiCredits, tools };
 }
 
 describe('AgentService.chat — AT-02 institute AI-credits gate for STUDENT_TUTOR', () => {
@@ -90,7 +92,7 @@ describe('AgentService.chat — AT-02 institute AI-credits gate for STUDENT_TUTO
     });
     const result = await service.chat(studentPrincipal('org-1'), { message: 'hello' });
     expect(result.reply).toBe('ok');
-    expect(aiCredits.debitOneForStudentTurn).toHaveBeenCalledWith('org-1', 'student-1');
+    expect(aiCredits.debitOneForStudentTurn).toHaveBeenCalledWith('org-1', 'student-1', 'chat-1');
     expect(quota.consume).not.toHaveBeenCalled();
     expect(studentSubscriptions.getActiveDailyTutorCap).not.toHaveBeenCalled();
   });
@@ -262,5 +264,51 @@ describe('AgentService.chat — parent consent before the tutor (SS-01)', () => 
     await expect(byMessage.service.chat(studentPrincipal(null), { message: 'भिन्न समझाओ' })).rejects.toThrow('अभिभावक');
     const byAccount = buildService({ consentSwitch: true, profile: noConsent, locale: 'hi' });
     await expect(byAccount.service.chat(studentPrincipal(null), { message: 'hello' })).rejects.toThrow('अभिभावक');
+  });
+});
+
+describe('AgentService.chat — CL-01 credit log', () => {
+  const teacher = { ...studentPrincipal('org-1'), userId: 'teacher-1', kind: 'STAFF', roleKeys: ['TEACHER'] } as Principal;
+  const uses = (name: string, input: object) => ({ content: [{ type: 'tool_use', id: 'u1', name, input }] });
+
+  it('a failed student turn gives the credit back and still reports the failure', async () => {
+    const { service, aiCredits } = buildService({});
+    mockMessagesCreate.mockRejectedValueOnce(new Error('timed out'));
+    await expect(service.chat(studentPrincipal('org-1'), { message: 'hello' })).rejects.toThrow('timed out');
+    expect(aiCredits.refundFailedTurn).toHaveBeenCalledWith('tx-1');
+  });
+
+  it('a staff turn that fails after a tool ran is given back too', async () => {
+    const { service, aiCredits, tools } = buildService({});
+    tools.execute.mockResolvedValue({ allowed: true, result: {} });
+    mockMessagesCreate.mockResolvedValueOnce(uses('get_radar_alerts', {})).mockRejectedValueOnce(new Error('overloaded'));
+    await expect(service.chat(teacher, { message: 'who needs help?' })).rejects.toThrow('overloaded');
+    expect(aiCredits.debitOneForTurn).toHaveBeenCalledWith('org-1', teacher, 'chat-1');
+    expect(aiCredits.refundFailedTurn).toHaveBeenCalledWith('tx-staff');
+  });
+
+  it('an answered turn is not given back, and one that used no institute credit has nothing to give back', async () => {
+    const answered = buildService({});
+    await answered.service.chat(studentPrincipal('org-1'), { message: 'hello' });
+    expect(answered.aiCredits.refundFailedTurn).not.toHaveBeenCalled();
+    const own = buildService({});
+    mockMessagesCreate.mockRejectedValueOnce(new Error('timed out'));
+    await expect(own.service.chat(studentPrincipal(null), { message: 'hello' })).rejects.toThrow('timed out');
+    expect(own.aiCredits.refundFailedTurn).not.toHaveBeenCalled();
+  });
+
+  const syllabus = { concepts: [{ lessons: [] }, { lessons: [{ lessonId: 'b' }] }] };
+  it.each([
+    ['a lesson search', 'search_content', { query: 'fractions' }, [{ lessonId: 'a' }, { lessonId: 'b' }], 'topic-of-a'],
+    ['a search that found nothing', 'search_content', { query: 'zzz' }, [], null],
+    ['a syllabus call for one topic', 'get_exam_syllabus', { conceptQuery: 'Reasoning' }, syllabus, 'topic-of-b'],
+    ['the whole syllabus', 'get_exam_syllabus', {}, syllabus, null],
+    ['another tool', 'get_readiness', {}, { lessonId: 'a' }, null],
+  ])('topic of a student turn: %s', async (_name, tool, input, result, topicId) => {
+    const { service, aiCredits, tools } = buildService({});
+    tools.execute.mockResolvedValue({ allowed: true, result });
+    mockMessagesCreate.mockResolvedValueOnce(uses(tool, input));
+    await service.chat(studentPrincipal('org-1'), { message: 'hello' });
+    expect(aiCredits.annotateTransaction).toHaveBeenCalledWith('tx-1', { topicId });
   });
 });

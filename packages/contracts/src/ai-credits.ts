@@ -68,7 +68,13 @@ export interface AiCreditTransactionAdminView {
   action: string | null;
   batchId: string | null;
   createdAt: string;
+  /** Who spent it (CL-01). A DEBIT without a role is from before this was
+   *  recorded; the user can also be gone since. */
+  role?: AiCreditUserRole | null;
+  userName?: string | null;
 }
+
+export type AiCreditUserRole = 'STUDENT' | 'TEACHER' | 'ACADEMIC_HEAD' | 'OTHER_STAFF';
 
 /** An institute's own AI-credit top-up purchase history — academic/ai-credits/
  *  purchases. Separate from InstitutionInvoiceView (subscription invoices):

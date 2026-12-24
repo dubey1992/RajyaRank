@@ -1,5 +1,19 @@
 'use client';
-import type { AiCreditTransactionAdminView } from '@rajyarank/contracts';
+import type { AiCreditTransactionAdminView, AiCreditUserRole } from '@rajyarank/contracts';
+
+const ROLE: Record<AiCreditUserRole, [hi: string, en: string]> = {
+  STUDENT: ['छात्र', 'Student'],
+  TEACHER: ['शिक्षक', 'Teacher'],
+  ACADEMIC_HEAD: ['अकादमिक प्रमुख', 'Academic Head'],
+  OTHER_STAFF: ['अन्य स्टाफ', 'Other staff'],
+};
+
+/** dd/mm/yyyy, hh:mm in Indian time. Built by hand so the server, which runs
+ *  in another time zone, and the browser always show the same text. */
+function istDateTime(iso: string): string {
+  const [date, time] = new Date(Date.parse(iso) + 330 * 60_000).toISOString().split('T') as [string, string];
+  return `${date.split('-').reverse().join('/')}, ${time.slice(0, 5)}`;
+}
 
 /** Super Admin's platform-wide AI-credit ledger (Manage Plans → AI Credits
  *  tab) — every org's CREDIT/DEBIT transactions, newest first. The org-scoped
@@ -9,6 +23,10 @@ import type { AiCreditTransactionAdminView } from '@rajyarank/contracts';
 export function AiCreditTransactionsTable({ rows, locale }: { rows: AiCreditTransactionAdminView[]; locale: 'hi' | 'en' }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
+  const usedBy = (t: AiCreditTransactionAdminView) => {
+    if (t.role) return `${t.userName ?? L('बिना नाम', 'No name')} · ${L(...ROLE[t.role])}`;
+    return t.kind === 'DEBIT' ? L('ट्रैकिंग शुरू होने से पहले', 'Before tracking started') : '—';
+  };
 
   return (
     <section className="rounded-lg border border-line bg-white p-5">
@@ -24,6 +42,7 @@ export function AiCreditTransactionsTable({ rows, locale }: { rows: AiCreditTran
                 <th className="px-3 py-2">{L('प्रकार', 'Kind')}</th>
                 <th className="px-3 py-2">{L('कारण', 'Reason')}</th>
                 <th className="px-3 py-2">{L('कार्य', 'Action')}</th>
+                <th className="px-3 py-2">{L('किसने उपयोग किया', 'Used by')}</th>
                 <th className="px-3 py-2 text-right">{L('राशि', 'Amount')}</th>
                 <th className="px-3 py-2">{L('दिनांक', 'Date')}</th>
               </tr>
@@ -39,8 +58,9 @@ export function AiCreditTransactionsTable({ rows, locale }: { rows: AiCreditTran
                   </td>
                   <td className="px-3 py-2 text-muted">{t.reason}</td>
                   <td className="px-3 py-2 text-muted">{t.action ?? '—'}</td>
+                  <td className="px-3 py-2 text-ink">{usedBy(t)}</td>
                   <td className="px-3 py-2 text-right font-bold tabular-nums">{t.kind === 'DEBIT' ? '−' : '+'}{t.amount.toLocaleString('en-IN')}</td>
-                  <td className="px-3 py-2 text-muted">{new Date(t.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td className="px-3 py-2 text-muted">{istDateTime(t.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
