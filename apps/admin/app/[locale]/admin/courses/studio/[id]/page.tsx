@@ -31,7 +31,7 @@ export default async function CourseStudioPage({ params }: { params: { locale: s
   const cookie = cookies().toString();
   const [states, exams] = await Promise.all([
     apiFetchServer<Ref[]>('/states', cookie),
-    apiFetchServer<Ref[]>('/exams', cookie),
+    apiFetchServer<Ref[]>('/exams?school=1', cookie),
   ]);
 
   return (

@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { Public } from '../common/decorators/public.decorator';
 import { PrismaService } from '../prisma/prisma.service';
+import { NOT_SCHOOL_COURSE, NOT_SCHOOL_EXAM } from '../catalogue/school-courses';
 
 /** Public global search across the discoverable catalogue (exams + published,
  *  public courses). Case-insensitive contains match — mirrors the existing
@@ -24,6 +25,7 @@ export class SearchController {
     const [exams, courses] = await Promise.all([
       this.prisma.exam.findMany({
         where: {
+          ...NOT_SCHOOL_EXAM,
           OR: [
             { nameEn: { contains: term, mode: 'insensitive' } },
             { nameHi: { contains: term } },
@@ -35,6 +37,7 @@ export class SearchController {
       }),
       this.prisma.course.findMany({
         where: {
+          ...NOT_SCHOOL_COURSE,
           deletedAt: null,
           status: 'ACTIVE',
           visibility: 'PUBLIC',

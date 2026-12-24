@@ -14,6 +14,7 @@ import type {
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { NOT_SCHOOL_EXAM } from '../catalogue/school-courses';
 
 /** Exam-syllabus-scoped concept graph — cross-cutting per-exam tags, not a
  *  node in any one course's Subject→Chapter→Topic tree, so this deliberately
@@ -267,7 +268,7 @@ export class ConceptsService {
   /** Exam ids that have at least one concept — drives the sitemap, which
    *  must only list /exams/:id/syllabus once there's real content there. */
   async syllabusExamIds(): Promise<string[]> {
-    const rows = await this.prisma.concept.findMany({ distinct: ['examId'], select: { examId: true } });
+    const rows = await this.prisma.concept.findMany({ where: { exam: NOT_SCHOOL_EXAM }, distinct: ['examId'], select: { examId: true } });
     return rows.map((r) => r.examId);
   }
 

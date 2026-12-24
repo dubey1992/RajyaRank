@@ -43,7 +43,7 @@ export default async function BatchDetailPage({ params }: { params: { locale: st
   const batch = await apiFetchServer<BatchView & { schedules: BatchScheduleView[] }>(`/admin/batches/${params.id}`, cookie);
   if (!batch) notFound();
   const states = (await apiFetchServer<CatalogRef[]>('/states', cookie)) ?? [];
-  const exams = (await apiFetchServer<CatalogRef[]>('/exams', cookie)) ?? [];
+  const exams = (await apiFetchServer<CatalogRef[]>('/exams?school=1', cookie)) ?? [];
 
   const sections: TabSection[] = [
     { key: 'students', label: hi ? 'छात्र' : 'Students', content: <BatchMembersManager batchId={batch.id} locale={locale} states={states} exams={exams} /> },

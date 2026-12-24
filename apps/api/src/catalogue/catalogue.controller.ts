@@ -25,6 +25,7 @@ import { RequireFeature } from '../feature-flags/feature.guard';
 import { CatalogueAdminService } from './catalogue-admin.service';
 import { CoursesService } from '../courses/courses.service';
 import { ConceptsService } from '../concepts/concepts.service';
+import { NOT_SCHOOL_COURSE, NOT_SCHOOL_EXAM } from './school-courses';
 
 /** Read-only reference catalogue used by admin assignment UI and public pages. */
 @Controller()
@@ -50,8 +51,9 @@ export class CatalogueController {
 
   @Public()
   @Get('exams')
-  exams() {
-    return this.prisma.exam.findMany({ orderBy: { code: 'asc' } });
+  /** `?school=1` adds the school classes, for staff screens that manage them. */
+  exams(@Query('school') school?: string) {
+    return this.prisma.exam.findMany({ where: school === '1' ? {} : NOT_SCHOOL_EXAM, orderBy: { code: 'asc' } });
   }
 
   /** Public syllabus page (AT-01) — SEO surface, no auth, no per-student data. */
@@ -183,7 +185,7 @@ export class CatalogueController {
     const [rejectedOrgIds, suspendedOrgIds, demoOrgIds] = await Promise.all([this.rejectedKycOrgIds(), this.suspendedOrgIds(), this.demoOrgIds()]);
     const excludedOrgIds = [...new Set([...rejectedOrgIds, ...suspendedOrgIds, ...demoOrgIds])];
     const rows = await this.prisma.course.findMany({
-      where: { deletedAt: null, status: 'ACTIVE', visibility: 'PUBLIC', OR: [{ orgId: null }, { orgId: { notIn: excludedOrgIds } }] },
+      where: { ...NOT_SCHOOL_COURSE, deletedAt: null, status: 'ACTIVE', visibility: 'PUBLIC', OR: [{ orgId: null }, { orgId: { notIn: excludedOrgIds } }] },
       orderBy: { sequence: 'asc' },
       select: {
         id: true, code: true, titleHi: true, titleEn: true, stateId: true, examId: true, orgId: true,
@@ -313,7 +315,7 @@ export class CatalogueController {
   @Get('courses/:id/outline')
   async outline(@Param('id') id: string): Promise<CourseOutlineView | null> {
     const course = await this.prisma.course.findFirst({
-      where: { id, deletedAt: null, status: 'ACTIVE', visibility: 'PUBLIC' },
+      where: { ...NOT_SCHOOL_COURSE, id, deletedAt: null, status: 'ACTIVE', visibility: 'PUBLIC' },
       select: {
         id: true,
         code: true,
