@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
@@ -35,7 +36,7 @@ class _MyBatchScreenState extends ConsumerState<MyBatchScreen> {
     final code = _joinCodeController.text.trim().toUpperCase();
     if (code.isEmpty) return;
     if (!_joinCodeRe.hasMatch(code)) {
-      setState(() => _joinError = "That doesn't look like a valid join code (6 characters, e.g. AB23CD).");
+      setState(() => _joinError = tr("That doesn't look like a valid join code (6 characters, e.g. AB23CD)."));
       return;
     }
     setState(() {
@@ -48,7 +49,7 @@ class _MyBatchScreenState extends ConsumerState<MyBatchScreen> {
       ref.invalidate(myBatchesProvider);
       if (mounted) {
         setState(() {
-          _joinMessage = 'Joined the batch successfully!';
+          _joinMessage = tr('Joined the batch successfully!');
           _selectedBatchId = membership.batchId;
         });
       }
@@ -63,7 +64,7 @@ class _MyBatchScreenState extends ConsumerState<MyBatchScreen> {
   Widget build(BuildContext context) {
     final batchesAsync = ref.watch(myBatchesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('My Batch')),
+      appBar: AppBar(title: Text(tr('My Batch'))),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(myBatchesProvider),
         child: batchesAsync.when(
@@ -94,10 +95,10 @@ class _MyBatchScreenState extends ConsumerState<MyBatchScreen> {
                 if (selected != null)
                   _BatchCard(batch: selected)
                 else
-                  const EmptyState(
+                  EmptyState(
                     icon: Icons.groups_outlined,
-                    title: "You're not in a batch yet",
-                    message: 'Enter the join code your teacher or institute gave you below.',
+                    title: tr("You're not in a batch yet"),
+                    message: tr('Enter the join code your teacher or institute gave you below.'),
                   ),
                 const SizedBox(height: 16),
                 _JoinByCodeCard(
@@ -129,17 +130,17 @@ class _MyBatchScreenState extends ConsumerState<MyBatchScreen> {
 }
 
 String _modeLabel(String mode) => switch (mode) {
-  'ONLINE' => 'Online',
-  'HYBRID' => 'Hybrid',
-  _ => 'Offline',
+  'ONLINE' => tr('Online'),
+  'HYBRID' => tr('Hybrid'),
+  _ => tr('Offline'),
 };
 
 String _statusLabel(String status) => switch (status) {
-  'DRAFT' => 'Draft',
-  'ADMISSIONS_OPEN' => 'Admissions open',
-  'RUNNING' => 'Running',
-  'COMPLETED' => 'Completed',
-  'ARCHIVED' => 'Archived',
+  'DRAFT' => tr('Draft'),
+  'ADMISSIONS_OPEN' => tr('Admissions open'),
+  'RUNNING' => tr('Running'),
+  'COMPLETED' => tr('Completed'),
+  'ARCHIVED' => tr('Archived'),
   _ => status,
 };
 
@@ -263,11 +264,11 @@ class _BatchCard extends StatelessWidget {
                 spacing: 24,
                 runSpacing: 12,
                 children: [
-                  _InfoTile(label: 'MODE', value: _modeLabel(batch.mode)),
-                  if (batch.room != null) _InfoTile(label: 'ROOM', value: batch.room!),
-                  _InfoTile(label: 'STUDENTS', value: '${batch.studentCount}'),
+                  _InfoTile(label: tr('MODE'), value: _modeLabel(batch.mode)),
+                  if (batch.room != null) _InfoTile(label: tr('ROOM'), value: batch.room!),
+                  _InfoTile(label: tr('STUDENTS'), value: '${batch.studentCount}'),
                   if (batch.joinCode != null)
-                    _InfoTile(label: 'JOIN CODE', value: batch.joinCode!, mono: true),
+                    _InfoTile(label: tr('JOIN CODE'), value: batch.joinCode!, mono: true),
                 ],
               ),
             ),
@@ -335,7 +336,7 @@ class _JoinByCodeCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            hasBatches ? 'Join another batch' : 'Join a batch',
+            hasBatches ? tr('Join another batch') : tr('Join a batch'),
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
           ),
           const SizedBox(height: 12),
@@ -347,9 +348,9 @@ class _JoinByCodeCard extends StatelessWidget {
                   controller: controller,
                   textCapitalization: TextCapitalization.characters,
                   maxLength: 6,
-                  decoration: const InputDecoration(
-                    labelText: 'Batch join code',
-                    hintText: 'e.g. AB23CD',
+                  decoration: InputDecoration(
+                    labelText: tr('Batch join code'),
+                    hintText: tr('e.g. AB23CD'),
                     counterText: '',
                   ),
                   onSubmitted: (_) => onSubmit(),
@@ -366,7 +367,7 @@ class _JoinByCodeCard extends StatelessWidget {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
                         )
-                      : const Text('Join'),
+                      : Text(tr('Join')),
                 ),
               ),
             ],
@@ -419,11 +420,11 @@ class _AttendanceSection extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Attendance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+              Text(tr('Attendance'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
               attendance.maybeWhen(
                 data: (a) => a.totalSessions > 0
                     ? Text(
-                        '${a.presentCount}/${a.totalSessions} present · ${a.percentPresent}%',
+                        tr('{0}/{1} present · {2}%', args: [a.presentCount, a.totalSessions, a.percentPresent]),
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 12,
@@ -505,27 +506,27 @@ Color _cellColor(_CellStatus s) {
 String _cellLabel(_CellStatus s) {
   switch (s) {
     case _CellStatus.present:
-      return 'Present';
+      return tr('Present');
     case _CellStatus.late:
-      return 'Late';
+      return tr('Late');
     case _CellStatus.absent:
-      return 'Absent';
+      return tr('Absent');
     case _CellStatus.leave:
-      return 'Leave';
+      return tr('Leave', note: 'attendance');
     case _CellStatus.unmarked:
-      return 'Not marked';
+      return tr('Not marked');
     case _CellStatus.cancelled:
-      return 'Cancelled';
+      return tr('Cancelled');
     case _CellStatus.upcoming:
-      return 'Upcoming';
+      return tr('Upcoming');
     case _CellStatus.empty:
-      return 'No class';
+      return tr('No class');
   }
 }
 
 const _monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-String _formatCellDate(DateTime d) => '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
+String _formatCellDate(DateTime d) => '${d.day} ${tr(_monthNames[d.month - 1])} ${d.year}';
 
 /// GitHub-contribution-style grid: one column per week (oldest → newest,
 /// left → right), one row per weekday (Mon → Sun) — mirrors
@@ -540,8 +541,8 @@ class _AttendanceHeatmap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (days.isEmpty) {
-      return const Text(
-        'No sessions scheduled yet.',
+      return Text(
+        tr('No sessions scheduled yet.'),
         style: TextStyle(color: AppColors.muted, fontSize: 13),
       );
     }
@@ -579,7 +580,7 @@ class _AttendanceHeatmap extends StatelessWidget {
                       height: 16,
                       width: 28,
                       child: Text(
-                        label,
+                        tr(label),
                         style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.muted),
                       ),
                     ),
@@ -602,16 +603,16 @@ class _AttendanceHeatmap extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Wrap(
+        Wrap(
           spacing: 14,
           runSpacing: 6,
           children: [
-            _Legend(color: AppColors.success, label: 'Present'),
-            _Legend(color: AppColors.warning, label: 'Late'),
-            _Legend(color: AppColors.danger, label: 'Absent'),
-            _Legend(color: AppColors.teal500, label: 'Leave'),
-            _Legend(color: AppColors.line, label: 'Not marked'),
-            _Legend(color: Colors.white, label: 'Upcoming', bordered: true),
+            _Legend(color: AppColors.success, label: tr('Present')),
+            _Legend(color: AppColors.warning, label: tr('Late')),
+            _Legend(color: AppColors.danger, label: tr('Absent')),
+            _Legend(color: AppColors.teal500, label: tr('Leave', note: 'attendance')),
+            _Legend(color: AppColors.line, label: tr('Not marked')),
+            _Legend(color: Colors.white, label: tr('Upcoming'), bordered: true),
           ],
         ),
       ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/revision_models.dart';
@@ -16,7 +17,7 @@ class RevisionScreen extends ConsumerWidget {
     final revision = ref.watch(revisionDataProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Revision')),
+      appBar: AppBar(title: Text(tr('Revision'))),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(weakTopicsProvider);
@@ -25,7 +26,7 @@ class RevisionScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Weak topics', style: Theme.of(context).textTheme.titleMedium),
+            Text(tr('Weak topics'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             weakTopics.when(
               loading: () => const Padding(
@@ -37,10 +38,10 @@ class RevisionScreen extends ConsumerWidget {
                 style: const TextStyle(color: AppColors.danger),
               ),
               data: (topics) => topics.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Text(
-                        "No weak areas detected yet — keep attempting tests.",
+                        tr('No weak areas detected yet — keep attempting tests.'),
                         style: TextStyle(color: AppColors.muted),
                       ),
                     )
@@ -52,7 +53,7 @@ class RevisionScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
             Text(
-              'Continue where you left off',
+              tr('Continue where you left off'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
@@ -66,10 +67,10 @@ class RevisionScreen extends ConsumerWidget {
                 style: const TextStyle(color: AppColors.danger),
               ),
               data: (data) => data.inProgress.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Text(
-                        'Nothing in progress right now.',
+                        tr('Nothing in progress right now.'),
                         style: TextStyle(color: AppColors.muted),
                       ),
                     )
@@ -77,7 +78,7 @@ class RevisionScreen extends ConsumerWidget {
                       children: [
                         for (final lesson in data.inProgress)
                           _LessonRow(
-                            title: lesson.titleEn,
+                            title: lesson.title,
                             trailing: lesson.percentComplete != null
                                 ? '${lesson.percentComplete}%'
                                 : null,
@@ -88,16 +89,16 @@ class RevisionScreen extends ConsumerWidget {
                     ),
             ),
             const SizedBox(height: 24),
-            Text('Saved lessons', style: Theme.of(context).textTheme.titleMedium),
+            Text(tr('Saved lessons'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             revision.when(
               loading: () => const SizedBox.shrink(),
               error: (error, _) => const SizedBox.shrink(),
               data: (data) => data.bookmarked.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Text(
-                        "Bookmark a lesson from its player to save it here.",
+                        tr('Bookmark a lesson from its player to save it here.'),
                         style: TextStyle(color: AppColors.muted),
                       ),
                     )
@@ -105,7 +106,7 @@ class RevisionScreen extends ConsumerWidget {
                       children: [
                         for (final lesson in data.bookmarked)
                           _LessonRow(
-                            title: lesson.titleEn,
+                            title: lesson.title,
                             trailing: null,
                             onTap: () =>
                                 context.push('/learn/${lesson.lessonId}'),
@@ -137,7 +138,7 @@ class _WeakTopicRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
-            Expanded(child: Text(topic.nameEn)),
+            Expanded(child: Text(topic.name)),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
@@ -145,7 +146,7 @@ class _WeakTopicRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                '$percent% accuracy',
+                tr('{0}% accuracy', args: [percent]),
                 style: TextStyle(
                   color: color,
                   fontSize: 12,

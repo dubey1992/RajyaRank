@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -16,18 +17,18 @@ class LiveClassesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final classes = ref.watch(upcomingLiveClassesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Live Classes')),
+      appBar: AppBar(title: Text(tr('Live Classes'))),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(upcomingLiveClassesProvider),
         child: classes.when(
           data: (items) => items.isEmpty
               ? ListView(
-                  children: const [
+                  children: [
                     SizedBox(height: 80),
                     EmptyState(
                       icon: Icons.videocam_outlined,
-                      title: 'No live classes right now',
-                      message: 'Check back later — your institute will schedule new sessions here.',
+                      title: tr('No live classes right now'),
+                      message: tr('Check back later — your institute will schedule new sessions here.'),
                     ),
                   ],
                 )
@@ -40,7 +41,7 @@ class LiveClassesScreen extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(
             child: Text(
-              'Could not load live classes.',
+              tr('Could not load live classes.'),
               style: TextStyle(color: AppColors.muted),
             ),
           ),
@@ -84,13 +85,13 @@ class _LiveClassCard extends StatelessWidget {
                 Row(
                   children: [
                     if (item.isLiveNow)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(right: 8),
-                        child: PillBadge(label: 'LIVE', tone: PillTone.orange),
+                        child: PillBadge(label: tr('LIVE'), tone: PillTone.orange),
                       ),
                     Expanded(
                       child: Text(
-                        item.titleEn,
+                        item.title,
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 15,
@@ -103,14 +104,14 @@ class _LiveClassCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  item.courseTitleEn,
+                  item.courseTitle,
                   style: TextStyle(color: AppColors.muted, fontSize: 12),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '$timeLabel · ${item.durationMinutes} min',
+                  tr('{0} · {1} min', args: [timeLabel, item.durationMinutes]),
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
@@ -128,7 +129,7 @@ class _LiveClassCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              item.canJoin ? 'Join' : 'Soon',
+              item.canJoin ? tr('Join') : tr('Soon'),
               style: TextStyle(
                 color: item.canJoin ? Colors.white : AppColors.muted,
                 fontWeight: FontWeight.w800,

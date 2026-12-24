@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 
@@ -50,7 +51,7 @@ class _OtpLoginTabState extends ConsumerState<OtpLoginTab> {
   Future<void> _sendCode() async {
     final phone = _phoneController.text.trim();
     if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
-      setState(() => _error = 'Enter a valid 10-digit mobile number');
+      setState(() => _error = tr('Enter a valid 10-digit mobile number'));
       return;
     }
     setState(() {
@@ -74,7 +75,7 @@ class _OtpLoginTabState extends ConsumerState<OtpLoginTab> {
   Future<void> _verify() async {
     final code = _codeController.text.trim();
     if (code.length != 6) {
-      setState(() => _error = 'Enter the 6-digit code');
+      setState(() => _error = tr('Enter the 6-digit code'));
       return;
     }
     setState(() {
@@ -144,7 +145,7 @@ class _OtpLoginTabState extends ConsumerState<OtpLoginTab> {
                     color: Colors.white,
                   ),
                 )
-              : Text(_codeSent ? 'Verify & continue' : 'Send OTP'),
+              : Text(_codeSent ? tr('Verify & continue') : tr('Send OTP')),
         ),
       ],
     );
@@ -166,8 +167,8 @@ class _PhoneStep extends StatelessWidget {
       controller: controller,
       keyboardType: TextInputType.phone,
       maxLength: 10,
-      decoration: const InputDecoration(
-        labelText: 'Mobile number',
+      decoration: InputDecoration(
+        labelText: tr('Mobile number'),
         prefixText: '+91  ',
         counterText: '',
       ),
@@ -201,11 +202,11 @@ class _CodeStep extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Code sent to +91 $phone',
+                tr('Code sent to +91 {0}', args: [phone]),
                 style: const TextStyle(color: AppColors.muted),
               ),
             ),
-            TextButton(onPressed: onEditNumber, child: const Text('Edit')),
+            TextButton(onPressed: onEditNumber, child: Text(tr('Edit'))),
           ],
         ),
         const SizedBox(height: 8),
@@ -228,7 +229,7 @@ class _CodeStep extends StatelessWidget {
           child: TextButton(
             onPressed: onResend,
             child: Text(
-              secondsLeft > 0 ? 'Resend in ${secondsLeft}s' : 'Resend code',
+              secondsLeft > 0 ? tr('Resend in {0}s', args: [secondsLeft]) : tr('Resend code'),
             ),
           ),
         ),

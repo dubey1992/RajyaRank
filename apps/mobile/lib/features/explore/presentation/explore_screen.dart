@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
+import '../../../core/i18n/language_switch.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../courses/data/catalogue_models.dart';
 import '../../courses/data/catalogue_repository.dart';
@@ -32,12 +34,13 @@ class ExploreScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('RajyaRank'),
         actions: [
+          const LanguageSwitchButton(color: Colors.white),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: TextButton(
               onPressed: () => context.go('/login'),
               style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: const Text('Log in'),
+              child: Text(tr('Log in')),
             ),
           ),
         ],
@@ -65,7 +68,7 @@ class ExploreScreen extends ConsumerWidget {
             const FeatureGridSection(),
             const SizedBox(height: 8),
             _SectionHeader(
-              title: 'Popular courses',
+              title: tr('Popular courses'),
               onSeeAll: () => context.push('/courses'),
             ),
             _CourseCarousel(courses: courses),
@@ -75,7 +78,7 @@ class ExploreScreen extends ConsumerWidget {
             const TestimonialsSection(),
             const SizedBox(height: 8),
             _SectionHeader(
-              title: 'From current affairs',
+              title: tr('From current affairs'),
               onSeeAll: () => context.go('/login'),
             ),
             _AffairsPreview(affairs: affairs),
@@ -93,8 +96,8 @@ class ExploreScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'Browse all courses',
+                child: Text(
+                  tr('Browse all courses'),
                   style: TextStyle(
                     color: AppColors.navy900,
                     fontWeight: FontWeight.w700,
@@ -113,19 +116,19 @@ class ExploreScreen extends ConsumerWidget {
         },
         backgroundColor: Colors.white,
         indicatorColor: AppColors.navy100,
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home, color: AppColors.navy900),
-            label: 'Home',
+            label: tr('Home'),
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
-            label: 'Courses',
+            label: tr('Courses'),
           ),
           NavigationDestination(
             icon: Icon(Icons.login_rounded),
-            label: 'Log in',
+            label: tr('Log in'),
           ),
         ],
       ),
@@ -155,16 +158,15 @@ class _Hero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Your rank starts here.',
+            tr('Your rank starts here.'),
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w800,
               color: AppColors.navy950,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Live classes, mock tests and daily current affairs — for every '
-            'state and national exam, in English and Hindi.',
+          Text(
+            tr('Live classes, mock tests and daily current affairs — for every state and national exam, in English and Hindi.'),
             style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
           ),
           const SizedBox(height: 14),
@@ -183,12 +185,12 @@ class _Hero extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.line),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.search, size: 18, color: AppColors.muted),
                     SizedBox(width: 8),
                     Text(
-                      'Search UPSC, SSC, State PCS…',
+                      tr('Search UPSC, SSC, State PCS…'),
                       style: TextStyle(color: AppColors.muted, fontSize: 13),
                     ),
                   ],
@@ -221,12 +223,12 @@ class _StatStrip extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _Stat(value: _compact(s.students), label: 'Students'),
+          _Stat(value: _compact(s.students), label: tr('Students')),
           const _StatDivider(),
-          _Stat(value: _compact(s.institutes), label: 'Institutes'),
+          _Stat(value: _compact(s.institutes), label: tr('Institutes')),
           if (courseCount != null) ...[
             const _StatDivider(),
-            _Stat(value: '$courseCount', label: 'Courses live'),
+            _Stat(value: '$courseCount', label: tr('Courses live')),
           ],
         ],
       ),
@@ -303,7 +305,7 @@ class _SectionHeader extends StatelessWidget {
           ),
           TextButton(
             onPressed: onSeeAll,
-            child: const Text('See all', style: TextStyle(fontSize: 13)),
+            child: Text(tr('See all'), style: TextStyle(fontSize: 13)),
           ),
         ],
       ),
@@ -323,11 +325,11 @@ class _CourseCarousel extends StatelessWidget {
         height: 190,
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (_, _) => const _InlineError(message: "Couldn't load courses."),
+      error: (_, _) => _InlineError(message: tr("Couldn't load courses.")),
       data: (all) {
         if (all.isEmpty) {
-          return const _InlineEmpty(
-            message: 'No courses live yet — check back soon.',
+          return _InlineEmpty(
+            message: tr('No courses live yet — check back soon.'),
           );
         }
         final popular = [...all]
@@ -399,7 +401,7 @@ class _CompactCourseCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        course.titleEn,
+                        course.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -414,7 +416,7 @@ class _CompactCourseCard extends StatelessWidget {
                         children: [
                           Text(
                             product.isFree
-                                ? 'Free'
+                                ? tr('Free')
                                 : '₹${product.priceRupees.toStringAsFixed(0)}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
@@ -468,11 +470,11 @@ class _AffairsPreview extends StatelessWidget {
         child: Center(child: CircularProgressIndicator()),
       ),
       error: (_, _) =>
-          const _InlineError(message: "Couldn't load current affairs."),
+          _InlineError(message: tr("Couldn't load current affairs.")),
       data: (all) {
         if (all.isEmpty) {
-          return const _InlineEmpty(
-            message: 'Nothing published yet — check back soon.',
+          return _InlineEmpty(
+            message: tr('Nothing published yet — check back soon.'),
           );
         }
         final top = all.take(3).toList();
@@ -540,7 +542,7 @@ class _AffairRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        item.titleEn,
+                        item.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -569,9 +571,9 @@ class _AffairRow extends StatelessWidget {
 
   static String _timeAgo(DateTime dt) {
     final diff = DateTime.now().difference(dt);
-    if (diff.inHours < 1) return '${diff.inMinutes}m';
-    if (diff.inHours < 24) return '${diff.inHours}h';
-    return '${diff.inDays}d';
+    if (diff.inHours < 1) return tr('{0}m', args: [diff.inMinutes]);
+    if (diff.inHours < 24) return tr('{0}h', args: [diff.inHours]);
+    return tr('{0}d', args: [diff.inDays]);
   }
 }
 

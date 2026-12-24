@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/pyq_repository.dart';
@@ -16,11 +17,11 @@ class PyqScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Previous Year Questions'),
+        title: Text(tr('Previous Year Questions')),
         actions: [
           IconButton(
             icon: const Icon(Icons.upload_file),
-            tooltip: 'My Papers',
+            tooltip: tr('My Papers'),
             onPressed: () => context.push('/my-papers'),
           ),
         ],
@@ -36,9 +37,9 @@ class PyqScreen extends ConsumerWidget {
             ),
           ),
           data: (list) => list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    'No previous year papers available yet.',
+                    tr('No previous year papers available yet.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
@@ -54,14 +55,14 @@ class PyqScreen extends ConsumerWidget {
                           Icons.picture_as_pdf_outlined,
                           color: AppColors.navy800,
                         ),
-                        title: Text(paper.titleEn),
-                        subtitle: Text('${paper.examNameEn} · ${paper.year}'),
+                        title: Text(paper.title),
+                        subtitle: Text('${paper.examName} · ${paper.year}'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => PyqViewerScreen(
                               paperId: paper.id,
-                              title: paper.titleEn,
+                              title: paper.title,
                             ),
                           ),
                         ),

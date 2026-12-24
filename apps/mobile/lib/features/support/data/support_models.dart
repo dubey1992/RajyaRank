@@ -1,3 +1,5 @@
+import '../../../core/i18n/i18n.dart';
+
 enum TicketCategory {
   loginOtp,
   payment,
@@ -26,16 +28,16 @@ extension TicketCategoryLabel on TicketCategory {
   };
 
   String get label => switch (this) {
-    TicketCategory.loginOtp => 'Login / OTP',
-    TicketCategory.payment => 'Payment',
-    TicketCategory.accessEntitlement => 'Course access',
-    TicketCategory.videoPdf => 'Video / PDF issue',
-    TicketCategory.test => 'Test issue',
-    TicketCategory.contentCorrection => 'Content correction',
-    TicketCategory.refund => 'Refund',
-    TicketCategory.account => 'Account',
-    TicketCategory.accountDeletion => 'Account deletion',
-    TicketCategory.other => 'Other',
+    TicketCategory.loginOtp => tr('Login / OTP'),
+    TicketCategory.payment => tr('Payment'),
+    TicketCategory.accessEntitlement => tr('Course access'),
+    TicketCategory.videoPdf => tr('Video / PDF issue'),
+    TicketCategory.test => tr('Test issue'),
+    TicketCategory.contentCorrection => tr('Content correction'),
+    TicketCategory.refund => tr('Refund'),
+    TicketCategory.account => tr('Account'),
+    TicketCategory.accountDeletion => tr('Account deletion'),
+    TicketCategory.other => tr('Other'),
   };
 }
 

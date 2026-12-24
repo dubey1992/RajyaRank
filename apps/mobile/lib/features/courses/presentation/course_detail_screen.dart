@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../wishlist/data/wishlist_repository.dart';
@@ -27,7 +28,7 @@ class CourseDetailScreen extends ConsumerWidget {
 
     if (!signedIn) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Course')),
+        appBar: AppBar(title: Text(tr('Course'))),
         body: CourseMarketingDetail(courseId: courseId, signedIn: false),
       );
     }
@@ -35,18 +36,18 @@ class CourseDetailScreen extends ConsumerWidget {
     final owned = ref.watch(myCoursesProvider);
     return owned.when(
       loading: () => Scaffold(
-        appBar: AppBar(title: const Text('Course')),
+        appBar: AppBar(title: Text(tr('Course'))),
         body: const Center(child: CircularProgressIndicator()),
       ),
       error: (error, _) => Scaffold(
-        appBar: AppBar(title: const Text('Course')),
+        appBar: AppBar(title: Text(tr('Course'))),
         body: CourseMarketingDetail(courseId: courseId, signedIn: true),
       ),
       data: (list) {
         final isOwned = list.any((c) => c.courseId == courseId);
         if (!isOwned) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Course')),
+            appBar: AppBar(title: Text(tr('Course'))),
             body: CourseMarketingDetail(courseId: courseId, signedIn: true),
           );
         }
@@ -72,10 +73,10 @@ class _OwnedCourseDetail extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Course'),
+        title: Text(tr('Course')),
         actions: [
           IconButton(
-            tooltip: wishlisted ? 'Remove from wishlist' : 'Add to wishlist',
+            tooltip: wishlisted ? tr('Remove from wishlist') : tr('Add to wishlist'),
             icon: Icon(wishlisted ? Icons.favorite : Icons.favorite_border),
             onPressed: () async {
               await ref.read(wishlistRepositoryProvider).toggle(courseId);
@@ -95,11 +96,11 @@ class _OwnedCourseDetail extends ConsumerWidget {
         data: (course) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(course.titleEn, style: Theme.of(context).textTheme.titleLarge),
-            if (course.descEn != null && course.descEn!.isNotEmpty) ...[
+            Text(course.title, style: Theme.of(context).textTheme.titleLarge),
+            if (course.desc != null && course.desc!.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
-                course.descEn!,
+                course.desc!,
                 style: const TextStyle(color: AppColors.muted),
               ),
             ],
@@ -115,7 +116,7 @@ class _OwnedCourseDetail extends ConsumerWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${course.lessonsCompleted}/${course.lessonsTotal} lessons · ${course.percentComplete}%',
+              tr('{0}/{1} lessons · {2}%', args: [course.lessonsCompleted, course.lessonsTotal, course.percentComplete]),
               style: const TextStyle(color: AppColors.muted, fontSize: 12),
             ),
             const SizedBox(height: 20),
@@ -139,8 +140,8 @@ class _OwnedCourseDetail extends ConsumerWidget {
   ) {
     if (!lesson.accessible) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unlock this course to access this lesson.'),
+        SnackBar(
+          content: Text(tr('Unlock this course to access this lesson.')),
         ),
       );
       return;
@@ -162,15 +163,15 @@ class _ModuleTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         title: Text(
-          module.nameEn,
+          module.name,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text('${module.lessons.length} lessons'),
+        subtitle: Text(tr('{0} lessons', args: [module.lessons.length])),
         children: [
           for (final lesson in module.lessons)
             ListTile(
               leading: Icon(_lessonIcon(lesson), color: _lessonIconColor(lesson)),
-              title: Text(lesson.titleEn),
+              title: Text(lesson.title),
               trailing: Text(
                 _ctaLabel(lesson),
                 style: const TextStyle(
@@ -206,11 +207,11 @@ class _ModuleTile extends StatelessWidget {
   }
 
   String _ctaLabel(StudentCourseLesson lesson) {
-    if (!lesson.accessible) return 'Unlock';
+    if (!lesson.accessible) return tr('Unlock');
     return switch (lesson.status) {
-      LessonProgressStatus.completed => 'Review',
-      LessonProgressStatus.inProgress => 'Continue',
-      LessonProgressStatus.none => 'Start',
+      LessonProgressStatus.completed => tr('Review'),
+      LessonProgressStatus.inProgress => tr('Continue'),
+      LessonProgressStatus.none => tr('Start'),
     };
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../payments/data/payment_models.dart';
@@ -58,7 +59,7 @@ class _CourseMarketingDetailState extends ConsumerState<CourseMarketingDetail> {
           .verifyInstituteCode(courseId: widget.courseId, code: code);
       setState(() {
         _verified = result;
-        if (!result.valid) _codeError = 'That code isn\'t valid for this course.';
+        if (!result.valid) _codeError = tr("That code isn't valid for this course.");
       });
     } catch (error) {
       setState(() => _codeError = apiErrorMessage(error));
@@ -90,7 +91,7 @@ class _CourseMarketingDetailState extends ConsumerState<CourseMarketingDetail> {
       ),
       data: (course) {
         if (course == null) {
-          return const Center(child: Text('This course is not available.'));
+          return Center(child: Text(tr('This course is not available.')));
         }
         final product = products.maybeWhen(
           data: (list) => list
@@ -112,13 +113,13 @@ class _CourseMarketingDetailState extends ConsumerState<CourseMarketingDetail> {
               children: [
                 Expanded(
                   child: Text(
-                    course.titleEn,
+                    course.title,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
                 if (widget.signedIn)
                   IconButton(
-                    tooltip: wishlisted ? 'Remove from wishlist' : 'Add to wishlist',
+                    tooltip: wishlisted ? tr('Remove from wishlist') : tr('Add to wishlist'),
                     icon: Icon(
                       wishlisted ? Icons.favorite : Icons.favorite_border,
                       color: wishlisted ? AppColors.orange500 : AppColors.muted,
@@ -132,9 +133,9 @@ class _CourseMarketingDetailState extends ConsumerState<CourseMarketingDetail> {
                   ),
               ],
             ),
-            if (course.descEn != null && course.descEn!.isNotEmpty) ...[
+            if (course.desc != null && course.desc!.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(course.descEn!, style: const TextStyle(color: AppColors.muted)),
+              Text(course.desc!, style: const TextStyle(color: AppColors.muted)),
             ],
             const SizedBox(height: 18),
             _BuyBox(
@@ -153,7 +154,7 @@ class _CourseMarketingDetailState extends ConsumerState<CourseMarketingDetail> {
             ),
             if (course.learningOutcomes.isNotEmpty) ...[
               const SizedBox(height: 24),
-              Text("What you'll learn", style: Theme.of(context).textTheme.titleMedium),
+              Text(tr("What you'll learn"), style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 10),
               for (final outcome in course.learningOutcomes)
                 Padding(
@@ -169,12 +170,12 @@ class _CourseMarketingDetailState extends ConsumerState<CourseMarketingDetail> {
                 ),
             ],
             const SizedBox(height: 24),
-            Text('Syllabus', style: Theme.of(context).textTheme.titleMedium),
+            Text(tr('Syllabus'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             for (final subject in course.subjects)
               _SyllabusSubjectTile(subject: subject, signedIn: widget.signedIn),
             const SizedBox(height: 24),
-            Text('Ratings & reviews', style: Theme.of(context).textTheme.titleMedium),
+            Text(tr('Ratings & reviews'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             ratings.when(
               loading: () =>
@@ -224,10 +225,10 @@ class _BuyBox extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              const Expanded(child: Text('Pricing for this course isn\'t set up yet.')),
+              Expanded(child: Text(tr("Pricing for this course isn't set up yet."))),
               TextButton(
                 onPressed: () => context.push('/pricing'),
-                child: const Text('See plans'),
+                child: Text(tr('See plans')),
               ),
             ],
           ),
@@ -253,7 +254,7 @@ class _BuyBox extends StatelessWidget {
                   activeProduct == null
                       ? '—'
                       : (activeProduct.isFree
-                          ? 'Free'
+                          ? tr('Free')
                           : '₹${activeProduct.priceRupees.toStringAsFixed(0)}'),
                   style: const TextStyle(
                     fontSize: 26,
@@ -273,8 +274,8 @@ class _BuyBox extends StatelessWidget {
                 ],
                 if (verified?.valid ?? false) ...[
                   const SizedBox(width: 8),
-                  const Text(
-                    'Institute price',
+                  Text(
+                    tr('Institute price'),
                     style: TextStyle(color: AppColors.teal100, fontSize: 12),
                   ),
                 ],
@@ -283,8 +284,8 @@ class _BuyBox extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               activeProduct?.validityDays == null
-                  ? 'Lifetime access'
-                  : '${activeProduct!.validityDays} days access',
+                  ? tr('Lifetime access')
+                  : tr('{0} days access', args: [activeProduct!.validityDays]),
               style: const TextStyle(color: Colors.white70, fontSize: 12),
             ),
             const SizedBox(height: 14),
@@ -312,7 +313,7 @@ class _BuyBox extends StatelessWidget {
                               : null,
                         );
                       },
-                child: Text(signedIn ? 'Buy now' : 'Log in to buy'),
+                child: Text(signedIn ? tr('Buy now') : tr('Log in to buy')),
               ),
             ),
             if (orgId != null && !(verified?.valid ?? false)) ...[
@@ -322,8 +323,8 @@ class _BuyBox extends StatelessWidget {
                 style: TextButton.styleFrom(foregroundColor: Colors.white70),
                 child: Text(
                   showCodeField
-                      ? 'Hide institute code field'
-                      : 'Have a code from ${orgName ?? 'your institute'}?',
+                      ? tr('Hide institute code field')
+                      : tr('Have a code from {0}?', args: [orgName ?? tr('your institute')]),
                 ),
               ),
               if (showCodeField) ...[
@@ -335,8 +336,8 @@ class _BuyBox extends StatelessWidget {
                         controller: codeController,
                         textCapitalization: TextCapitalization.characters,
                         style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                          hintText: 'Access code',
+                        decoration: InputDecoration(
+                          hintText: tr('Access code'),
                           hintStyle: TextStyle(color: Colors.white54),
                           fillColor: Colors.white12,
                           enabledBorder: OutlineInputBorder(
@@ -361,7 +362,7 @@ class _BuyBox extends StatelessWidget {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text('Verify'),
+                          : Text(tr('Verify')),
                     ),
                   ],
                 ),
@@ -390,18 +391,18 @@ class _SyllabusSubjectTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
-        title: Text(subject.nameEn, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text('${subject.lessons.length} lessons'),
+        title: Text(subject.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(tr('{0} lessons', args: [subject.lessons.length])),
         children: [
           for (final lesson in subject.lessons)
             ListTile(
               leading: Icon(_lessonIcon(lesson.lessonType), color: AppColors.navy800),
-              title: Text(lesson.titleEn),
+              title: Text(lesson.title),
               subtitle: lesson.estimatedMinutes == null
                   ? null
-                  : Text('${lesson.estimatedMinutes} min'),
+                  : Text(tr('{0} min', args: [lesson.estimatedMinutes])),
               trailing: lesson.freePreview
-                  ? const _Pill(text: 'Preview')
+                  ? _Pill(text: tr('Preview'))
                   : lesson.individualProductId != null
                       ? _BuyLessonButton(lesson: lesson, signedIn: signedIn)
                       : const Icon(Icons.lock_outline, size: 18, color: AppColors.muted),
@@ -451,7 +452,7 @@ class _BuyLessonButton extends StatelessWidget {
             id: lesson.individualProductId!,
             kind: 'LESSON',
             courseId: null,
-            titleEn: lesson.titleEn,
+            title: lesson.title,
             priceMinor: priceMinor,
             originalPriceMinor: null,
             currency: 'INR',
@@ -461,7 +462,7 @@ class _BuyLessonButton extends StatelessWidget {
           ),
         );
       },
-      child: Text('Buy ₹${(priceMinor / 100).toStringAsFixed(0)}'),
+      child: Text(tr('Buy ₹{0}', args: [(priceMinor / 100).toStringAsFixed(0)])),
     );
   }
 }
@@ -499,7 +500,7 @@ class _RatingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (ratings.count == 0) {
-      return const Text('No ratings yet.', style: TextStyle(color: AppColors.muted));
+      return Text(tr('No ratings yet.'), style: TextStyle(color: AppColors.muted));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -525,7 +526,7 @@ class _RatingsSection extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${ratings.count} rating${ratings.count == 1 ? '' : 's'}',
+                  ratings.count == 1 ? tr('{0} rating', args: [ratings.count]) : tr('{0} ratings', args: [ratings.count]),
                   style: const TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
               ],

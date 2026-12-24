@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -66,7 +67,7 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
     var filtered = items.where((f) {
       final c = f.course;
       if (q.isNotEmpty &&
-          !('${c.code} ${c.titleEn}').toLowerCase().contains(q)) {
+          !c.searchText.contains(q)) {
         return false;
       }
       if (_examId != null && c.examId != _examId) return false;
@@ -93,11 +94,11 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
 
   Future<void> _pickExam(List<ExamRef> exams) async {
     final picked = await _showPicker<String?>(
-      title: 'Exam',
+      title: tr('Exam'),
       options: [
-        const _PickerOption(value: null, label: 'All exams'),
+        _PickerOption(value: null, label: tr('All exams')),
         for (final exam in exams)
-          _PickerOption(value: exam.id, label: exam.nameEn),
+          _PickerOption(value: exam.id, label: exam.name),
       ],
       selected: _examId,
     );
@@ -106,11 +107,11 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
 
   Future<void> _pickState(List<StateRef> states) async {
     final picked = await _showPicker<String?>(
-      title: 'State',
+      title: tr('State'),
       options: [
-        const _PickerOption(value: null, label: 'All states'),
+        _PickerOption(value: null, label: tr('All states')),
         for (final state in states)
-          _PickerOption(value: state.id, label: state.nameEn),
+          _PickerOption(value: state.id, label: state.name),
       ],
       selected: _stateId,
     );
@@ -119,13 +120,13 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
 
   Future<void> _pickAudience() async {
     final picked = await _showPicker<_Audience>(
-      title: 'Access type',
-      options: const [
-        _PickerOption(value: _Audience.all, label: 'All access types'),
-        _PickerOption(value: _Audience.public, label: 'Public'),
+      title: tr('Access type'),
+      options: [
+        _PickerOption(value: _Audience.all, label: tr('All access types')),
+        _PickerOption(value: _Audience.public, label: tr('Public')),
         _PickerOption(
           value: _Audience.institute,
-          label: 'Institute-affiliated',
+          label: tr('Institute-affiliated'),
         ),
       ],
       selected: _audience,
@@ -137,11 +138,11 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
 
   Future<void> _pickSort() async {
     final picked = await _showPicker<_SortBy>(
-      title: 'Sort by',
-      options: const [
-        _PickerOption(value: _SortBy.newest, label: 'Newest'),
-        _PickerOption(value: _SortBy.popular, label: 'Most popular'),
-        _PickerOption(value: _SortBy.rating, label: 'Highest rated'),
+      title: tr('Sort by'),
+      options: [
+        _PickerOption(value: _SortBy.newest, label: tr('Newest')),
+        _PickerOption(value: _SortBy.popular, label: tr('Most popular')),
+        _PickerOption(value: _SortBy.rating, label: tr('Highest rated')),
       ],
       selected: _sort,
     );
@@ -176,7 +177,7 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Close',
+                      tooltip: tr('Close'),
                       icon: const Icon(Icons.close),
                       onPressed: () =>
                           Navigator.of(context).pop(_Sentinel.none),
@@ -243,7 +244,7 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
               // time) but the screen would never actually advance.
               onPressed: () => context.go('/login'),
               style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: const Text('Log in'),
+              child: Text(tr('Log in')),
             ),
         ],
       ),
@@ -273,12 +274,12 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
               padding: const EdgeInsets.all(20),
               children: [
                 Text(
-                  'All courses',
+                  tr('All courses'),
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Browse all available courses, filter them, and buy right here.',
+                Text(
+                  tr('Browse all available courses, filter them, and buy right here.'),
                   style: TextStyle(color: AppColors.muted),
                 ),
                 const SizedBox(height: 18),
@@ -297,12 +298,12 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
                         onChanged: (v) => setState(() => _query = v),
                         decoration: InputDecoration(
                           isDense: true,
-                          hintText: 'Search course, exam, or state',
+                          hintText: tr('Search course, exam, or state'),
                           prefixIcon: const Icon(Icons.search, size: 20),
                           suffixIcon: _query.isEmpty
                               ? null
                               : IconButton(
-                                  tooltip: 'Clear search',
+                                  tooltip: tr('Clear search'),
                                   icon: const Icon(Icons.clear, size: 18),
                                   onPressed: () {
                                     _searchController.clear();
@@ -318,27 +319,27 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
                         children: [
                           _FilterChip(
                             label: _examId == null
-                                ? 'Exam'
+                                ? tr('Exam')
                                 : examList
                                       .firstWhere((e) => e.id == _examId)
-                                      .nameEn,
+                                      .name,
                             active: _examId != null,
                             onTap: () => _pickExam(examList),
                           ),
                           _FilterChip(
                             label: _stateId == null
-                                ? 'State'
+                                ? tr('State')
                                 : stateList
                                       .firstWhere((s) => s.id == _stateId)
-                                      .nameEn,
+                                      .name,
                             active: _stateId != null,
                             onTap: () => _pickState(stateList),
                           ),
                           _FilterChip(
                             label: switch (_audience) {
-                              _Audience.all => 'Access type',
-                              _Audience.public => 'Public',
-                              _Audience.institute => 'Institute',
+                              _Audience.all => tr('Access type'),
+                              _Audience.public => tr('Public'),
+                              _Audience.institute => tr('Institute'),
                             },
                             active: _audience != _Audience.all,
                             onTap: _pickAudience,
@@ -346,9 +347,9 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
                           _FilterChip(
                             icon: Icons.sort_rounded,
                             label: switch (_sort) {
-                              _SortBy.newest => 'Newest',
-                              _SortBy.popular => 'Most popular',
-                              _SortBy.rating => 'Highest rated',
+                              _SortBy.newest => tr('Newest'),
+                              _SortBy.popular => tr('Most popular'),
+                              _SortBy.rating => tr('Highest rated'),
                             },
                             active: _sort != _SortBy.newest,
                             onTap: _pickSort,
@@ -360,8 +361,8 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
                                 size: 16,
                                 color: AppColors.orange600,
                               ),
-                              label: const Text(
-                                'Reset',
+                              label: Text(
+                                tr('Reset'),
                                 style: TextStyle(
                                   color: AppColors.orange600,
                                   fontWeight: FontWeight.w700,
@@ -378,17 +379,17 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  '${visible.length} course${visible.length == 1 ? '' : 's'}',
+                  visible.length == 1 ? tr('{0} course', args: [visible.length]) : tr('{0} courses', args: [visible.length]),
                   style: const TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
                 if (visible.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 24),
                     child: EmptyState(
                       icon: Icons.filter_alt_off_outlined,
-                      title: 'No courses match these filters',
-                      message: 'Try clearing a filter or searching a different term.',
+                      title: tr('No courses match these filters'),
+                      message: tr('Try clearing a filter or searching a different term.'),
                     ),
                   )
                 else
@@ -404,7 +405,7 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
                             (e) => e?.id == item.course.examId,
                             orElse: () => null,
                           )
-                          ?.nameEn,
+                          ?.name,
                     ),
               ],
             );
@@ -540,20 +541,20 @@ class _CourseCard extends ConsumerWidget {
                             PillBadge(label: examName!, tone: PillTone.navy),
                           PillBadge(
                             label: course.isInstitute
-                                ? (course.orgName ?? 'Institute')
-                                : 'Public',
+                                ? (course.orgName ?? tr('Institute'))
+                                : tr('Public'),
                             tone: course.isInstitute
                                 ? PillTone.orange
                                 : PillTone.teal,
                           ),
                           if (course.isNew)
-                            const PillBadge(label: 'New', tone: PillTone.navy),
+                            PillBadge(label: tr('New'), tone: PillTone.navy),
                         ],
                       ),
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      course.titleEn,
+                      course.title,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 6),
@@ -577,7 +578,7 @@ class _CourseCard extends ConsumerWidget {
                         ],
                         if (course.enrollmentCount > 0)
                           Text(
-                            '${course.enrollmentCount} enrolled',
+                            tr('{0} enrolled', args: [course.enrollmentCount]),
                             style: const TextStyle(
                               color: AppColors.muted,
                               fontSize: 12,
@@ -601,8 +602,8 @@ class _CourseCard extends ConsumerWidget {
                                   color: AppColors.success,
                                 ),
                                 const SizedBox(width: 6),
-                                const Text(
-                                  'Enrolled',
+                                Text(
+                                  tr('Enrolled'),
                                   style: TextStyle(
                                     color: AppColors.success,
                                     fontWeight: FontWeight.w600,
@@ -610,8 +611,8 @@ class _CourseCard extends ConsumerWidget {
                                   ),
                                 ),
                                 const Spacer(),
-                                const Text(
-                                  'Continue learning →',
+                                Text(
+                                  tr('Continue learning →'),
                                   style: TextStyle(
                                     color: AppColors.navy900,
                                     fontWeight: FontWeight.w600,
@@ -628,7 +629,7 @@ class _CourseCard extends ConsumerWidget {
                                   children: [
                                     Text(
                                       product.isFree
-                                          ? 'Free'
+                                          ? tr('Free')
                                           : '₹${product.priceRupees.toStringAsFixed(0)}',
                                       style: const TextStyle(
                                         fontSize: 20,
@@ -656,13 +657,13 @@ class _CourseCard extends ConsumerWidget {
                                   children: [
                                     PillBadge(
                                       label: product.validityDays == null
-                                          ? 'Lifetime'
-                                          : '${product.validityDays} days validity',
+                                          ? tr('Lifetime')
+                                          : tr('{0} days validity', args: [product.validityDays]),
                                       tone: PillTone.muted,
                                     ),
                                     const Spacer(),
-                                    const Text(
-                                      'View syllabus →',
+                                    Text(
+                                      tr('View syllabus →'),
                                       style: TextStyle(
                                         color: AppColors.navy900,
                                         fontWeight: FontWeight.w600,
@@ -730,7 +731,7 @@ class _ErrorState extends StatelessWidget {
           children: [
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
+            ElevatedButton(onPressed: onRetry, child: Text(tr('Retry'))),
           ],
         ),
       ),

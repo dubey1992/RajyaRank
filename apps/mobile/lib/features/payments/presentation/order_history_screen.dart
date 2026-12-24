@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/payment_models.dart';
@@ -46,7 +47,7 @@ class _OrderHistoryScreenState extends ConsumerState<OrderHistoryScreen> {
     final orders = ref.watch(ordersProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Order History')),
+      appBar: AppBar(title: Text(tr('Order History'))),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(ordersProvider),
         child: orders.when(
@@ -58,9 +59,9 @@ class _OrderHistoryScreenState extends ConsumerState<OrderHistoryScreen> {
             ),
           ),
           data: (list) => list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    'No orders yet.',
+                    tr('No orders yet.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
@@ -105,8 +106,8 @@ class _OrderHistoryScreenState extends ConsumerState<OrderHistoryScreen> {
                                         padding: EdgeInsets.zero,
                                         minimumSize: const Size(0, 0),
                                       ),
-                                      child: const Text(
-                                        'Receipt',
+                                      child: Text(
+                                        tr('Receipt'),
                                         style: TextStyle(fontSize: 12),
                                       ),
                                     ),
@@ -122,11 +123,11 @@ class _OrderHistoryScreenState extends ConsumerState<OrderHistoryScreen> {
   }
 
   String _statusLabel(String status) => switch (status) {
-    'PAID' => 'Paid',
-    'PENDING' => 'Pending',
-    'CREATED' => 'Created',
-    'REFUNDED_FULL' => 'Refunded',
-    'REFUNDED_PARTIAL' => 'Partially refunded',
+    'PAID' => tr('Paid'),
+    'PENDING' => tr('Pending'),
+    'CREATED' => tr('Created'),
+    'REFUNDED_FULL' => tr('Refunded'),
+    'REFUNDED_PARTIAL' => tr('Partially refunded'),
     _ => status,
   };
 

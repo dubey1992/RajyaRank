@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_theme.dart';
@@ -30,7 +31,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
         'order_id': setup.providerOrderId,
         'currency': setup.currency,
         'name': 'RajyaRank',
-        'description': 'Save card for future payments',
+        'description': tr('Save card for future payments'),
         'customer_id': setup.razorpayCustomerId,
         'save': 1,
       });
@@ -43,7 +44,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Card saved')));
+        ).showSnackBar(SnackBar(content: Text(tr('Card saved'))));
       }
     } catch (error) {
       if (mounted) {
@@ -77,16 +78,16 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove card'),
-        content: Text('Remove the card ending in ${card.cardLast4}?'),
+        title: Text(tr('Remove card')),
+        content: Text(tr('Remove the card ending in {0}?', args: [card.cardLast4])),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
+            child: Text(tr('Remove')),
           ),
         ],
       ),
@@ -112,7 +113,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
     final cards = ref.watch(savedCardsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Saved Cards')),
+      appBar: AppBar(title: Text(tr('Saved Cards'))),
       body: Column(
         children: [
           Expanded(
@@ -125,9 +126,9 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
                 ),
               ),
               data: (list) => list.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        'No saved cards yet.',
+                        tr('No saved cards yet.'),
                         style: TextStyle(color: AppColors.muted),
                       ),
                     )
@@ -148,8 +149,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
                               '${card.cardNetwork} •••• ${card.cardLast4}',
                             ),
                             subtitle: Text(
-                              'Expires ${card.expiryMonth.toString().padLeft(2, '0')}/${card.expiryYear}'
-                              '${card.isDefault ? ' · Default' : ''}',
+                              tr('Expires {0}/{1}{2}', args: [card.expiryMonth.toString().padLeft(2, '0'), card.expiryYear, card.isDefault ? tr(' · Default') : '']),
                             ),
                             trailing: busy
                                 ? const SizedBox(
@@ -163,13 +163,13 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
                                         : _delete(card),
                                     itemBuilder: (context) => [
                                       if (!card.isDefault)
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'default',
-                                          child: Text('Set as default'),
+                                          child: Text(tr('Set as default')),
                                         ),
-                                      const PopupMenuItem(
+                                      PopupMenuItem(
                                         value: 'delete',
-                                        child: Text('Remove'),
+                                        child: Text(tr('Remove')),
                                       ),
                                     ],
                                   ),
@@ -192,7 +192,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Add a card'),
+                  : Text(tr('Add a card')),
             ),
           ),
         ],

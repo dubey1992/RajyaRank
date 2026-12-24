@@ -1,9 +1,8 @@
 /// Static marketing copy ported verbatim from the website's own homepage
 /// (apps/web/app/[locale]/page.tsx) — these are plain hardcoded arrays
 /// there too, not DB-backed, so there's nothing to fetch; this is the
-/// Flutter equivalent of that same literal content, English only (the app
-/// has no Hindi/locale-switching infrastructure, same reasoning as the
-/// typography pass).
+/// Flutter equivalent of that same literal content. Kept in English here and
+/// translated with `tr` where it is shown.
 library;
 
 class AppFeature {

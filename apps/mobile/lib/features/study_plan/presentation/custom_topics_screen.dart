@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/study_plan_models.dart';
@@ -103,11 +104,11 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove topic?'),
-        content: Text('"${topic.name}" will be removed from your study plan.'),
+        title: Text(tr('Remove topic?')),
+        content: Text(tr('"{0}" will be removed from your study plan.', args: [topic.name])),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr('Remove'))),
         ],
       ),
     );
@@ -128,13 +129,13 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('A subscription plan is needed'),
-        content: const Text(
-          'You\'ve used your free custom topics. Do you want to continue to purchase a plan for unlimited topics?',
+        title: Text(tr('A subscription plan is needed')),
+        content: Text(
+          tr("You've used your free custom topics. Do you want to continue to purchase a plan for unlimited topics?"),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('View plans')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr('View plans'))),
         ],
       ),
     );
@@ -150,11 +151,11 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Topics'),
+        title: Text(tr('My Topics')),
         actions: [
           IconButton(
             icon: Icon(_adding ? Icons.close : Icons.add),
-            tooltip: _adding ? 'Cancel' : 'Add topic',
+            tooltip: _adding ? tr('Cancel') : tr('Add topic'),
             onPressed: () => setState(() => _adding = !_adding),
           ),
         ],
@@ -169,7 +170,7 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
                     color: AppColors.navy100,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     child: Text(
-                      '${status.customTopicCount}/${status.freeTopicLimit} free topics used',
+                      tr('{0}/{1} free topics used', args: [status.customTopicCount, status.freeTopicLimit]),
                       style: const TextStyle(fontSize: 12, color: AppColors.navy900),
                     ),
                   ),
@@ -185,9 +186,9 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
                     children: [
                       Expanded(
                         child: SegmentedButton<bool>(
-                          segments: const [
-                            ButtonSegment(value: false, label: Text('Single')),
-                            ButtonSegment(value: true, label: Text('Bulk paste')),
+                          segments: [
+                            ButtonSegment(value: false, label: Text(tr('Single'))),
+                            ButtonSegment(value: true, label: Text(tr('Bulk paste'))),
                           ],
                           selected: {_bulkMode},
                           onSelectionChanged: (s) => setState(() => _bulkMode = s.first),
@@ -198,8 +199,8 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _moduleController,
-                    decoration: const InputDecoration(
-                      hintText: 'Module/chapter name (optional)',
+                    decoration: InputDecoration(
+                      hintText: tr('Module/chapter name (optional)'),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -208,16 +209,16 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
                     TextField(
                       controller: _bulkController,
                       maxLines: 6,
-                      decoration: const InputDecoration(
-                        hintText: 'One topic per line\ne.g.\nIndian Polity - Fundamental Rights\nModern History - 1857 Revolt',
+                      decoration: InputDecoration(
+                        hintText: tr('One topic per line\ne.g.\nIndian Polity - Fundamental Rights\nModern History - 1857 Revolt'),
                         border: OutlineInputBorder(),
                       ),
                     )
                   else
                     TextField(
                       controller: _nameController,
-                      decoration: const InputDecoration(
-                        hintText: 'Topic name',
+                      decoration: InputDecoration(
+                        hintText: tr('Topic name'),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -234,7 +235,7 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
                           )
-                        : Text(_bulkMode ? 'Add topics' : 'Add topic'),
+                        : Text(_bulkMode ? tr('Add topics') : tr('Add topic')),
                   ),
                 ],
               ),
@@ -246,7 +247,7 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
               error: (error, _) => Center(child: Text(apiErrorMessage(error))),
               data: (list) {
                 if (list.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: Column(
@@ -255,17 +256,12 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
                           Icon(Icons.checklist, size: 40, color: AppColors.muted),
                           SizedBox(height: 10),
                           Text(
-                            'No custom topics yet',
+                            tr('No custom topics yet'),
                             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                           ),
                           SizedBox(height: 6),
                           Text(
-                            'Add topics from your own syllabus — one at a time, or paste a '
-                            'whole list at once under the same module name. Each topic is '
-                            'automatically woven into your day-by-day Study Plan alongside '
-                            'any course lessons, where you can mark it done or reschedule it '
-                            'like any other task. The first 3 topics are free; beyond that '
-                            'an active subscription plan is needed.',
+                            tr('Add topics from your own syllabus — one at a time, or paste a whole list at once under the same module name. Each topic is automatically woven into your day-by-day Study Plan alongside any course lessons, where you can mark it done or reschedule it like any other task. The first 3 topics are free; beyond that an active subscription plan is needed.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.4),
                           ),
@@ -287,7 +283,7 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
                         subtitle: Text(
                           [
                             if (t.moduleName != null) t.moduleName!,
-                            '${t.estimatedMinutes} min',
+                            tr('{0} min', args: [t.estimatedMinutes]),
                           ].join(' · '),
                         ),
                         trailing: Row(
@@ -300,7 +296,7 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                t.scheduled ? 'Scheduled' : 'Not yet scheduled',
+                                t.scheduled ? tr('Scheduled') : tr('Not yet scheduled'),
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,

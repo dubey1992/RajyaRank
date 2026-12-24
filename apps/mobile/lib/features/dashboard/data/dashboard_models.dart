@@ -1,10 +1,12 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Hand-ported from `DashboardResponse` in packages/contracts/src/student.ts
 /// — that Zod/TS file remains the source of truth; keep this in sync by hand
 /// until a codegen pass is worth setting up.
 class DashboardData {
   DashboardData({
     required this.greetingName,
-    required this.targetExamNameEn,
+    required this.targetExamName,
     required this.examCountdownDays,
     required this.examDate,
     required this.studyStreakDays,
@@ -34,7 +36,7 @@ class DashboardData {
     final examDateRaw = json['examDate'] as String?;
     return DashboardData(
       greetingName: json['greetingName'] as String?,
-      targetExamNameEn: targetExam?['nameEn'] as String?,
+      targetExamName: targetExam == null ? null : localized(targetExam, 'name'),
       examCountdownDays: json['examCountdownDays'] as int?,
       examDate: examDateRaw == null ? null : DateTime.tryParse(examDateRaw),
       studyStreakDays: (json['studyStreakDays'] as num?)?.toInt() ?? 0,
@@ -55,7 +57,7 @@ class DashboardData {
           .map(
             (item) => TodayPlanItem(
               lessonId: item['lessonId'] as String?,
-              titleEn: item['titleEn'] as String? ?? '',
+              title: localized(item, 'title') ?? '',
               kind: item['kind'] as String? ?? '',
               freePreview: item['freePreview'] as bool? ?? false,
             ),
@@ -66,7 +68,7 @@ class DashboardData {
           .map(
             (item) => ContinueWatchingItem(
               lessonId: item['lessonId'] as String? ?? '',
-              titleEn: item['titleEn'] as String? ?? '',
+              title: localized(item, 'title') ?? '',
               percentComplete: (item['percentComplete'] as num?)?.toInt() ?? 0,
             ),
           )
@@ -75,7 +77,7 @@ class DashboardData {
   }
 
   final String? greetingName;
-  final String? targetExamNameEn;
+  final String? targetExamName;
   final int? examCountdownDays;
   final DateTime? examDate;
   final int studyStreakDays;
@@ -110,13 +112,13 @@ class DashboardData {
 class TodayPlanItem {
   TodayPlanItem({
     required this.lessonId,
-    required this.titleEn,
+    required this.title,
     required this.kind,
     required this.freePreview,
   });
 
   final String? lessonId;
-  final String titleEn;
+  final String title;
   final String kind;
   final bool freePreview;
 }
@@ -124,12 +126,12 @@ class TodayPlanItem {
 class ContinueWatchingItem {
   ContinueWatchingItem({
     required this.lessonId,
-    required this.titleEn,
+    required this.title,
     required this.percentComplete,
   });
 
   final String lessonId;
-  final String titleEn;
+  final String title;
   final int percentComplete;
 }
 
@@ -230,10 +232,10 @@ class MistakeTypeCount {
   final int percent;
 
   String get label => switch (type) {
-    'CONCEPT_GAP' => 'Concept gap',
-    'SLOW_CALCULATION' => 'Slow calculation',
-    'GUESSING' => 'Guessing',
-    'MISREAD' => 'Misread question',
+    'CONCEPT_GAP' => tr('Concept gap'),
+    'SLOW_CALCULATION' => tr('Slow calculation'),
+    'GUESSING' => tr('Guessing'),
+    'MISREAD' => tr('Misread question'),
     _ => type,
   };
 }
@@ -241,7 +243,7 @@ class MistakeTypeCount {
 /// Hand-ported from `WeakTopic` in packages/contracts/src/test.ts.
 class WeakTopic {
   WeakTopic({
-    required this.nameEn,
+    required this.name,
     required this.correct,
     required this.total,
     required this.accuracy,
@@ -249,14 +251,14 @@ class WeakTopic {
 
   factory WeakTopic.fromJson(Map<String, dynamic> json) {
     return WeakTopic(
-      nameEn: json['nameEn'] as String? ?? '',
+      name: localized(json, 'name') ?? '',
       correct: (json['correct'] as num?)?.toInt() ?? 0,
       total: (json['total'] as num?)?.toInt() ?? 0,
       accuracy: (json['accuracy'] as num?)?.toInt() ?? 0,
     );
   }
 
-  final String nameEn;
+  final String name;
   final int correct;
   final int total;
   final int accuracy;
@@ -270,7 +272,7 @@ class WeekPlanItem {
     required this.date,
     required this.kind,
     required this.status,
-    required this.titleEn,
+    required this.title,
     required this.triggerMistakeType,
     required this.estimatedMinutes,
   });
@@ -280,7 +282,7 @@ class WeekPlanItem {
       date: date,
       kind: json['kind'] as String? ?? '',
       status: json['status'] as String? ?? '',
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
       triggerMistakeType: json['triggerMistakeType'] as String?,
       estimatedMinutes: (json['estimatedMinutes'] as num?)?.toInt() ?? 0,
     );
@@ -289,7 +291,7 @@ class WeekPlanItem {
   final String date;
   final String kind;
   final String status;
-  final String titleEn;
+  final String title;
   final String? triggerMistakeType;
   final int estimatedMinutes;
 

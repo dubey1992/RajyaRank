@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../onboarding/data/onboarding_models.dart';
@@ -48,7 +49,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
   Future<void> _save() async {
     final customName = _customExamController.text.trim();
     if (_ownExam && customName.length < 2) {
-      setState(() => _error = 'Type your exam name (at least 2 characters).');
+      setState(() => _error = tr('Type your exam name (at least 2 characters).'));
       return;
     }
     setState(() {
@@ -83,7 +84,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
     final mins = _dailyMinutes % 60;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Study Goals')),
+      appBar: AppBar(title: Text(tr('Study Goals'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -93,13 +94,13 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Target exam',
+                  tr('Target exam'),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 TextButton(
                   onPressed: () => setState(() => _ownExam = !_ownExam),
                   child: Text(
-                    _ownExam ? '← Pick from the list instead' : "My exam isn't listed",
+                    _ownExam ? tr('← Pick from the list instead') : tr("My exam isn't listed"),
                   ),
                 ),
               ],
@@ -108,8 +109,8 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
             if (_ownExam)
               TextField(
                 controller: _customExamController,
-                decoration: const InputDecoration(
-                  hintText: 'Type your exam name',
+                decoration: InputDecoration(
+                  hintText: tr('Type your exam name'),
                   border: OutlineInputBorder(),
                 ),
               )
@@ -126,10 +127,10 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                   children: [
                     for (final exam in list)
                       ChoiceChip(
-                        label: Text(exam.nameEn),
+                        label: Text(exam.name),
                         selected: _examId == exam.id ||
                             (_examId == null &&
-                                exam.nameEn == widget.goals.targetExamNameEn),
+                                exam.name == widget.goals.targetExamName),
                         onSelected: (_) => setState(() => _examId = exam.id),
                       ),
                   ],
@@ -137,7 +138,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
               ),
             const SizedBox(height: 22),
             Text(
-              'Qualification',
+              tr('Qualification'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 8),
@@ -155,11 +156,11 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
             ),
             const SizedBox(height: 22),
             Text(
-              'Daily study time',
+              tr('Daily study time'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             Text(
-              hours > 0 ? '${hours}h ${mins}m / day' : '${mins}m / day',
+              hours > 0 ? tr('{0}h {1}m / day', args: [hours, mins]) : tr('{0}m / day', args: [mins]),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             Slider(
@@ -167,7 +168,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
               min: 15,
               max: 480,
               divisions: 31,
-              label: '$_dailyMinutes min',
+              label: tr('{0} min', args: [_dailyMinutes]),
               onChanged: (v) => setState(() => _dailyMinutes = v.round()),
             ),
             const SizedBox(height: 10),
@@ -176,8 +177,8 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                 Expanded(
                   child: Text(
                     _targetDate == null
-                        ? 'No target date set'
-                        : 'Target date: ${_targetDate!.day}/${_targetDate!.month}/${_targetDate!.year}',
+                        ? tr('No target date set')
+                        : tr('Target date: {0}/{1}/{2}', args: [_targetDate!.day, _targetDate!.month, _targetDate!.year]),
                     style: const TextStyle(color: AppColors.muted),
                   ),
                 ),
@@ -192,7 +193,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                     );
                     if (picked != null) setState(() => _targetDate = picked);
                   },
-                  child: const Text('Pick date'),
+                  child: Text(tr('Pick date')),
                 ),
               ],
             ),
@@ -220,7 +221,7 @@ class _StudyGoalsScreenState extends ConsumerState<StudyGoalsScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Save goals'),
+                  : Text(tr('Save goals')),
             ),
           ],
         ),

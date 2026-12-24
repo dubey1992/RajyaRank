@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../data/dashboard_models.dart';
@@ -21,10 +22,10 @@ class WeeklyGoalCard extends StatelessWidget {
     return AppCard(
       child: Column(
         children: [
-          const Align(
+          Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'Weekly goal',
+              tr('Weekly goal'),
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
           ),
@@ -71,9 +72,9 @@ class WeeklyGoalCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _MiniStat(label: 'Lessons', value: '${data.lessonsCompleted}'),
-              _MiniStat(label: 'Tests', value: '${data.testsAttempted}'),
-              _MiniStat(label: 'Revise', value: '$weakTopicCount'),
+              _MiniStat(label: tr('Lessons'), value: '${data.lessonsCompleted}'),
+              _MiniStat(label: tr('Tests'), value: '${data.testsAttempted}'),
+              _MiniStat(label: tr('Revise'), value: '$weakTopicCount'),
             ],
           ),
         ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/pill_badge.dart';
@@ -23,13 +24,13 @@ class ExamCoverageSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Find the right exam for your goal',
+                tr('Find the right exam for your goal'),
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Popular government exams from All Over India. More categories are added as the platform grows.',
+              Text(
+                tr('Popular government exams from All Over India. More categories are added as the platform grows.'),
                 style: TextStyle(
                   color: AppColors.muted,
                   fontSize: 12.5,
@@ -73,7 +74,7 @@ class _ExamCardTile extends StatelessWidget {
                 Text(card.emoji, style: const TextStyle(fontSize: 20)),
                 const Spacer(),
                 PillBadge(
-                  label: card.tag == ExamCardTag.popular ? 'Popular' : 'New',
+                  label: card.tag == ExamCardTag.popular ? tr('Popular') : tr('New'),
                   tone: card.tag == ExamCardTag.popular
                       ? PillTone.orange
                       : PillTone.teal,
@@ -85,7 +86,7 @@ class _ExamCardTile extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    card.title,
+                    tr(card.title),
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 14,
@@ -105,7 +106,7 @@ class _ExamCardTile extends StatelessWidget {
             const SizedBox(height: 4),
             Expanded(
               child: Text(
-                card.description,
+                tr(card.description),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -131,7 +132,7 @@ class _ExamCardTile extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      m,
+                      tr(m),
                       style: const TextStyle(
                         fontSize: 10,
                         color: AppColors.muted,

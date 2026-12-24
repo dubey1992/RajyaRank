@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/current_affairs_models.dart';
@@ -14,7 +15,7 @@ class CurrentAffairsScreen extends ConsumerWidget {
     final items = ref.watch(currentAffairsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Current Affairs')),
+      appBar: AppBar(title: Text(tr('Current Affairs'))),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(currentAffairsProvider),
         child: items.when(
@@ -26,9 +27,9 @@ class CurrentAffairsScreen extends ConsumerWidget {
             ),
           ),
           data: (list) => list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    'Nothing published yet.',
+                    tr('Nothing published yet.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
@@ -82,8 +83,8 @@ class CurrentAffairsScreen extends ConsumerWidget {
                                         color: AppColors.orange100,
                                         borderRadius: BorderRadius.circular(20),
                                       ),
-                                      child: const Text(
-                                        'NEW',
+                                      child: Text(
+                                        tr('NEW'),
                                         style: TextStyle(
                                           color: AppColors.orange600,
                                           fontSize: 10,
@@ -96,7 +97,7 @@ class CurrentAffairsScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                item.titleEn,
+                                item.title,
                                 style: const TextStyle(fontWeight: FontWeight.w600),
                               ),
                             ],
@@ -125,14 +126,14 @@ class _CurrentAffairDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(item.titleEn, style: Theme.of(context).textTheme.titleLarge),
+            Text(item.title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
               '${item.publishedAt.day}/${item.publishedAt.month}/${item.publishedAt.year}',
               style: const TextStyle(color: AppColors.muted, fontSize: 12),
             ),
             const SizedBox(height: 16),
-            Text(item.bodyEn, style: const TextStyle(height: 1.5)),
+            Text(item.body, style: const TextStyle(height: 1.5)),
           ],
         ),
       ),

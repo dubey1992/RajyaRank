@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/doubt_models.dart';
@@ -39,20 +40,20 @@ class _DoubtsScreenState extends ConsumerState<DoubtsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Ask a doubt', style: Theme.of(context).textTheme.titleMedium),
+            Text(tr('Ask a doubt'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
               maxLines: 5,
               minLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Describe what you need help with…',
+              decoration: InputDecoration(
+                hintText: tr('Describe what you need help with…'),
               ),
             ),
             const SizedBox(height: 14),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Submit'),
+              child: Text(tr('Submit')),
             ),
           ],
         ),
@@ -67,7 +68,7 @@ class _DoubtsScreenState extends ConsumerState<DoubtsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Doubt submitted')));
+        ).showSnackBar(SnackBar(content: Text(tr('Doubt submitted'))));
       }
     } catch (error) {
       if (mounted) {
@@ -83,11 +84,11 @@ class _DoubtsScreenState extends ConsumerState<DoubtsScreen> {
     final doubts = ref.watch(doubtsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Doubts')),
+      appBar: AppBar(title: Text(tr('Doubts'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _askDoubt,
         icon: const Icon(Icons.add),
-        label: const Text('Ask'),
+        label: Text(tr('Ask')),
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(doubtsProvider),
@@ -100,9 +101,9 @@ class _DoubtsScreenState extends ConsumerState<DoubtsScreen> {
             ),
           ),
           data: (list) => list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    "You haven't asked any doubts yet.",
+                    tr("You haven't asked any doubts yet."),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
@@ -146,7 +147,7 @@ class _DoubtCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    doubt.status,
+                    tr(doubt.status),
                     style: TextStyle(
                       color: color,
                       fontSize: 10,

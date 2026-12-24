@@ -1,5 +1,7 @@
+import '../../../core/i18n/i18n.dart';
+
 /// A batch the student is an ACTIVE member of (apps/api/src/batches,
-/// BatchView). Bilingual fields are collapsed to English at parse time, same
+/// BatchView). Bilingual fields are collapsed to the app's language at parse time, same
 /// convention as test_models.dart — this app doesn't branch UI language.
 class BatchView {
   BatchView({
@@ -21,11 +23,10 @@ class BatchView {
       id: json['id'] as String,
       courseId: json['courseId'] as String,
       courseTitle:
-          json['courseTitleEn'] as String? ??
-          json['courseTitleHi'] as String? ??
+          localized(json, 'courseTitle') ??
           '',
       code: json['code'] as String,
-      name: json['nameEn'] as String? ?? json['nameHi'] as String? ?? '',
+      name: localized(json, 'name') ?? '',
       mode: json['mode'] as String? ?? 'OFFLINE',
       capacity: json['capacity'] as int?,
       room: json['room'] as String?,

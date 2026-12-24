@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/support_models.dart';
@@ -29,11 +30,11 @@ class _NewTicketScreenState extends ConsumerState<NewTicketScreen> {
 
   Future<void> _submit() async {
     if (_subjectController.text.trim().length < 3) {
-      setState(() => _error = 'Enter a subject (at least 3 characters)');
+      setState(() => _error = tr('Enter a subject (at least 3 characters)'));
       return;
     }
     if (_bodyController.text.trim().length < 3) {
-      setState(() => _error = 'Describe your issue (at least 3 characters)');
+      setState(() => _error = tr('Describe your issue (at least 3 characters)'));
       return;
     }
     setState(() {
@@ -60,13 +61,13 @@ class _NewTicketScreenState extends ConsumerState<NewTicketScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('New Ticket')),
+      appBar: AppBar(title: Text(tr('New Ticket'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Category', style: Theme.of(context).textTheme.titleSmall),
+            Text(tr('Category'), style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -83,15 +84,15 @@ class _NewTicketScreenState extends ConsumerState<NewTicketScreen> {
             const SizedBox(height: 18),
             TextField(
               controller: _subjectController,
-              decoration: const InputDecoration(labelText: 'Subject'),
+              decoration: InputDecoration(labelText: tr('Subject')),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _bodyController,
               maxLines: 6,
               minLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Describe the issue',
+              decoration: InputDecoration(
+                labelText: tr('Describe the issue'),
               ),
             ),
             if (_error != null) ...[
@@ -118,7 +119,7 @@ class _NewTicketScreenState extends ConsumerState<NewTicketScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Submit'),
+                  : Text(tr('Submit')),
             ),
           ],
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/notification_models.dart';
@@ -43,7 +44,7 @@ class _NotificationPreferencesScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notification Preferences'),
+        title: Text(tr('Notification Preferences')),
         actions: [
           if (_saving)
             const Padding(
@@ -72,25 +73,25 @@ class _NotificationPreferencesScreenState
             padding: const EdgeInsets.all(16),
             children: [
               SwitchListTile(
-                title: const Text('Email notifications'),
+                title: Text(tr('Email notifications')),
                 value: prefs.emailEnabled,
                 onChanged: (v) => _save(prefs.copyWith(emailEnabled: v)),
               ),
               SwitchListTile(
-                title: const Text('SMS notifications'),
+                title: Text(tr('SMS notifications')),
                 value: prefs.smsEnabled,
                 onChanged: (v) => _save(prefs.copyWith(smsEnabled: v)),
               ),
               SwitchListTile(
-                title: const Text('Push notifications'),
+                title: Text(tr('Push notifications')),
                 value: prefs.pushEnabled,
                 onChanged: (v) => _save(prefs.copyWith(pushEnabled: v)),
               ),
               const SizedBox(height: 16),
-              Text('Mute by category', style: Theme.of(context).textTheme.titleSmall),
+              Text(tr('Mute by category'), style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 4),
-              const Text(
-                'Security and payment notifications can’t be muted.',
+              Text(
+                tr('Security and payment notifications can’t be muted.'),
                 style: TextStyle(color: AppColors.muted, fontSize: 12),
               ),
               const SizedBox(height: 10),

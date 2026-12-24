@@ -1,9 +1,11 @@
+import '../../../core/i18n/i18n.dart';
+
 class LiveClass {
   LiveClass({
     required this.id,
-    required this.courseTitleEn,
-    required this.titleEn,
-    required this.descriptionEn,
+    required this.courseTitle,
+    required this.title,
+    required this.description,
     required this.startsAt,
     required this.durationMinutes,
     required this.phase,
@@ -12,9 +14,9 @@ class LiveClass {
   factory LiveClass.fromJson(Map<String, dynamic> json) {
     return LiveClass(
       id: json['id'] as String,
-      courseTitleEn: json['courseTitleEn'] as String? ?? '',
-      titleEn: json['titleEn'] as String? ?? '',
-      descriptionEn: json['descriptionEn'] as String?,
+      courseTitle: localized(json, 'courseTitle') ?? '',
+      title: localized(json, 'title') ?? '',
+      description: localized(json, 'description'),
       startsAt: DateTime.parse(json['startsAt'] as String),
       durationMinutes: json['durationMinutes'] as int? ?? 0,
       phase: json['phase'] as String? ?? 'UPCOMING',
@@ -22,9 +24,9 @@ class LiveClass {
   }
 
   final String id;
-  final String courseTitleEn;
-  final String titleEn;
-  final String? descriptionEn;
+  final String courseTitle;
+  final String title;
+  final String? description;
   final DateTime startsAt;
   final int durationMinutes;
   final String phase;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/navigation/home_shell.dart';
 import '../../../core/theme/app_theme.dart';
 
@@ -23,63 +24,66 @@ class AllFeaturesScreen extends ConsumerWidget {
 
     final groups = <(String, List<_Feature>)>[
       (
-        'Plan your prep',
+        tr('Plan your prep'),
         [
-          _Feature('🗺', 'Study Plan', 'Type your own topics or pick a course for a day-by-day schedule — mark tasks done or reschedule anytime.', onTap: () => openTab(3)),
-          _Feature('📹', 'Live Classes', "Join your institute's scheduled live sessions.", onTap: () => context.push('/live-classes')),
-          _Feature('🏫', 'My Batch', 'Your enrolled batch, attendance, and join-by-code.', onTap: () => context.push('/my-batch')),
+          _Feature('🗺', tr('Study Plan'), tr('Type your own topics or pick a course for a day-by-day schedule — mark tasks done or reschedule anytime.'), onTap: () => openTab(3)),
+          _Feature('📹', tr('Live Classes'), tr("Join your institute's scheduled live sessions."), onTap: () => context.push('/live-classes')),
+          _Feature('🏫', tr('My Batch'), tr('Your enrolled batch, attendance, and join-by-code.'), onTap: () => context.push('/my-batch')),
         ],
       ),
       (
-        'Practice & test yourself',
+        tr('Practice & test yourself'),
         [
-          _Feature('📝', 'My Practice Tests', 'Type questions or bulk-paste many at once, then take your test for an instant score with explanations.', onTap: () => context.push('/my-quizzes')),
-          _Feature('📄', 'My Papers', 'Upload a PDF paper you already have, answer alongside it, and get auto-scored if you add an answer key.', onTap: () => context.push('/my-papers')),
-          _Feature('🕘', 'Previous Year Questions', "RajyaRank's verified library of real past exam papers.", onTap: () => context.push('/pyq')),
-          _Feature('✅', 'Tests & Practice', "Mock tests published by your institute.", onTap: () => openTab(2)),
+          _Feature('📝', tr('My Practice Tests'), tr('Type questions or bulk-paste many at once, then take your test for an instant score with explanations.'), onTap: () => context.push('/my-quizzes')),
+          _Feature('📄', tr('My Papers'), tr('Upload a PDF paper you already have, answer alongside it, and get auto-scored if you add an answer key.'), onTap: () => context.push('/my-papers')),
+          _Feature('🕘', tr('Previous Year Questions'), tr("RajyaRank's verified library of real past exam papers."), onTap: () => context.push('/pyq')),
+          _Feature('✅', tr('Tests & Practice'), tr('Mock tests published by your institute.'), onTap: () => openTab(2)),
         ],
       ),
       (
-        'Track progress',
+        tr('Track progress'),
         [
-          _Feature('🔁', 'Revision', 'Your weak topics, surfaced automatically.', onTap: () => openTab(4)),
-          _Feature('📊', 'Dashboard', 'Study streak, weekly goal, readiness score.', onTap: () => openTab(0)),
+          _Feature('🔁', tr('Revision'), tr('Your weak topics, surfaced automatically.'), onTap: () => openTab(4)),
+          _Feature('📊', tr('Dashboard'), tr('Study streak, weekly goal, readiness score.'), onTap: () => openTab(0)),
         ],
       ),
       (
-        'Content',
+        tr('Content'),
         [
-          _Feature('📰', 'Current Affairs', 'Daily updates, written for exam relevance.', onTap: () => context.push('/current-affairs')),
-          _Feature('📚', 'My Courses', "Courses you've bought or received from your institute.", onTap: () => openTab(1)),
-          _Feature('🛍', 'Individual Content', "Don't need a whole course? Buy just the lesson, test, or pack you actually need.", onTap: () => context.push('/content')),
-          _Feature('❤️', 'Wishlist', 'Courses you have saved to buy later.', onTap: () => context.push('/wishlist')),
+          _Feature('📰', tr('Current Affairs'), tr('Daily updates, written for exam relevance.'), onTap: () => context.push('/current-affairs')),
+          _Feature('📚', tr('My Courses'), tr("Courses you've bought or received from your institute."), onTap: () => openTab(1)),
+          _Feature('🛍', tr('Individual Content'), tr("Don't need a whole course? Buy just the lesson, test, or pack you actually need."), onTap: () => context.push('/content')),
+          _Feature('❤️', tr('Wishlist'), tr('Courses you have saved to buy later.'), onTap: () => context.push('/wishlist')),
         ],
       ),
       (
-        'Get help',
+        tr('Get help'),
         [
-          _Feature('🤖', 'Tutor', 'Ask the AI tutor a question, in Hindi or English.', onTap: () => context.push('/tutor')),
-          _Feature('❓', 'My Doubts', 'Ask a question and get it answered.', onTap: () => context.push('/doubts')),
-          _Feature('🎧', 'Help & Support', 'FAQs and contact options.', onTap: () => context.push('/support')),
+          _Feature('🤖', tr('Tutor'), tr('Ask the AI tutor a question, in Hindi or English.'), onTap: () => context.push('/tutor')),
+          _Feature('❓', tr('My Doubts'), tr('Ask a question and get it answered.'), onTap: () => context.push('/doubts')),
+          _Feature('🎧', tr('Help & Support'), tr('FAQs and contact options.'), onTap: () => context.push('/support')),
         ],
       ),
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Everything in RajyaRank')),
+      appBar: AppBar(title: Text(tr('Everything in RajyaRank'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           for (final (title, features) in groups) ...[
             Text(title.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.muted, letterSpacing: 0.4)),
             const SizedBox(height: 8),
-            GridView.count(
-              crossAxisCount: 2,
+            GridView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.35,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                // Fixed height, not a ratio: a ratio cut the third line in half on narrow phones.
+                mainAxisExtent: 36 + MediaQuery.textScalerOf(context).scale(98),
+              ),
               children: [for (final f in features) _FeatureCard(feature: f)],
             ),
             const SizedBox(height: 20),

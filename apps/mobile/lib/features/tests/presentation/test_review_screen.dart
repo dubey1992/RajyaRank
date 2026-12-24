@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
@@ -17,7 +18,7 @@ class TestReviewScreen extends ConsumerWidget {
     final result = ref.watch(attemptResultProvider(attemptId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Review')),
+      appBar: AppBar(title: Text(tr('Review', note: 'title'))),
       body: result.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
@@ -28,11 +29,11 @@ class TestReviewScreen extends ConsumerWidget {
         ),
         data: (data) {
           if (!data.released || data.questions == null) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'Detailed review for this test is not available yet.',
+                  tr('Detailed review for this test is not available yet.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted),
                 ),
@@ -73,7 +74,7 @@ class _ReviewQuestionCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Q${index + 1}. ${question.textEn}',
+                    'Q${index + 1}. ${question.text}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -85,9 +86,8 @@ class _ReviewQuestionCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             if (question.type == QuestionType.match)
-              const Text(
-                "This question type's review isn't supported in the app "
-                'yet — check the web app for full details.',
+              Text(
+                tr("This question type's review isn't supported in the app yet — check the web app for full details."),
                 style: TextStyle(color: AppColors.muted),
               )
             else
@@ -100,12 +100,12 @@ class _ReviewQuestionCard extends StatelessWidget {
             if (question.awarded != null) ...[
               const SizedBox(height: 6),
               Text(
-                'Marks: ${question.awarded! >= 0 ? '+' : ''}${question.awarded!.toStringAsFixed(2)}',
+                tr('Marks: {0}{1}', args: [question.awarded! >= 0 ? '+' : '', question.awarded!.toStringAsFixed(2)]),
                 style: const TextStyle(color: AppColors.muted, fontSize: 12),
               ),
             ],
-            if (question.explanationEn != null &&
-                question.explanationEn!.isNotEmpty) ...[
+            if (question.explanation != null &&
+                question.explanation!.isNotEmpty) ...[
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
@@ -115,7 +115,7 @@ class _ReviewQuestionCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  question.explanationEn!,
+                  question.explanation!,
                   style: const TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
               ),
@@ -190,10 +190,10 @@ class _VerdictPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color) = unanswered
-        ? ('Unanswered', AppColors.muted)
+        ? (tr('Unanswered'), AppColors.muted)
         : (isCorrect == true)
-        ? ('Correct', AppColors.success)
-        : ('Incorrect', AppColors.danger);
+        ? (tr('Correct'), AppColors.success)
+        : (tr('Incorrect'), AppColors.danger);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(

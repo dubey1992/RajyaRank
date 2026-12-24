@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/navigation/home_shell.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/dashboard_models.dart';
@@ -26,12 +27,12 @@ class HeroPanel extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            data.targetExamNameEn ?? 'Set a target exam',
+            data.targetExamName ?? tr('Set a target exam'),
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 18),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Every session brings you closer.',
+          Text(
+            tr('Every session brings you closer.'),
             style: TextStyle(color: Colors.white70, fontSize: 13),
           ),
           const SizedBox(height: 18),
@@ -45,14 +46,14 @@ class HeroPanel extends ConsumerWidget {
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 28),
                 ),
                 const SizedBox(width: 6),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6),
-                  child: Text('days left', style: TextStyle(color: Colors.white70)),
+                  child: Text(tr('days left'), style: TextStyle(color: Colors.white70)),
                 ),
               ],
             )
           else
-            const Text('No exam date set', style: TextStyle(color: Colors.white70)),
+            Text(tr('No exam date set'), style: TextStyle(color: Colors.white70)),
           const SizedBox(height: 16),
           OutlinedButton(
             style: OutlinedButton.styleFrom(
@@ -60,7 +61,7 @@ class HeroPanel extends ConsumerWidget {
               side: const BorderSide(color: Colors.white54),
             ),
             onPressed: () => ref.read(homeTabIndexProvider.notifier).state = 3,
-            child: const Text('View study plan'),
+            child: Text(tr('View study plan')),
           ),
         ],
       ),

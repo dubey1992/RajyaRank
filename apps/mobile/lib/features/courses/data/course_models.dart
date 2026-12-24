@@ -1,9 +1,11 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Hand-ported from `StudentCourseSummary`/`InstituteCourseSummary`/
 /// `StudentCourseDetail` in packages/contracts/src/student.ts.
 class StudentCourseSummary {
   StudentCourseSummary({
     required this.courseId,
-    required this.titleEn,
+    required this.title,
     required this.lessonsTotal,
     required this.lessonsCompleted,
     required this.percentComplete,
@@ -14,7 +16,7 @@ class StudentCourseSummary {
     final validUntil = json['validUntil'] as String?;
     return StudentCourseSummary(
       courseId: json['courseId'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
       lessonsTotal: (json['lessonsTotal'] as num?)?.toInt() ?? 0,
       lessonsCompleted: (json['lessonsCompleted'] as num?)?.toInt() ?? 0,
       percentComplete: (json['percentComplete'] as num?)?.toInt() ?? 0,
@@ -23,7 +25,7 @@ class StudentCourseSummary {
   }
 
   final String courseId;
-  final String titleEn;
+  final String title;
   final int lessonsTotal;
   final int lessonsCompleted;
   final int percentComplete;
@@ -33,7 +35,7 @@ class StudentCourseSummary {
 class InstituteCourseSummary {
   InstituteCourseSummary({
     required this.courseId,
-    required this.titleEn,
+    required this.title,
     required this.visibility,
     required this.entitled,
   });
@@ -41,14 +43,14 @@ class InstituteCourseSummary {
   factory InstituteCourseSummary.fromJson(Map<String, dynamic> json) {
     return InstituteCourseSummary(
       courseId: json['courseId'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
       visibility: json['visibility'] as String? ?? 'PUBLIC',
       entitled: json['entitled'] as bool? ?? false,
     );
   }
 
   final String courseId;
-  final String titleEn;
+  final String title;
   final String visibility;
   final bool entitled;
 
@@ -70,7 +72,7 @@ LessonProgressStatus _parseProgressStatus(String? raw) => switch (raw) {
 class StudentCourseLesson {
   StudentCourseLesson({
     required this.lessonId,
-    required this.titleEn,
+    required this.title,
     required this.lessonType,
     required this.freePreview,
     required this.status,
@@ -80,7 +82,7 @@ class StudentCourseLesson {
   factory StudentCourseLesson.fromJson(Map<String, dynamic> json) {
     return StudentCourseLesson(
       lessonId: json['lessonId'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
       lessonType: json['lessonType'] as String? ?? '',
       freePreview: json['freePreview'] as bool? ?? false,
       status: _parseProgressStatus(json['status'] as String?),
@@ -89,7 +91,7 @@ class StudentCourseLesson {
   }
 
   final String lessonId;
-  final String titleEn;
+  final String title;
   final String lessonType;
   final bool freePreview;
   final LessonProgressStatus status;
@@ -99,7 +101,7 @@ class StudentCourseLesson {
 class StudentCourseModule {
   StudentCourseModule({
     required this.subjectId,
-    required this.nameEn,
+    required this.name,
     required this.lessons,
   });
 
@@ -107,7 +109,7 @@ class StudentCourseModule {
     final lessonsJson = (json['lessons'] as List<dynamic>?) ?? const [];
     return StudentCourseModule(
       subjectId: json['subjectId'] as String,
-      nameEn: json['nameEn'] as String? ?? '',
+      name: localized(json, 'name') ?? '',
       lessons: lessonsJson
           .cast<Map<String, dynamic>>()
           .map(StudentCourseLesson.fromJson)
@@ -116,15 +118,15 @@ class StudentCourseModule {
   }
 
   final String subjectId;
-  final String nameEn;
+  final String name;
   final List<StudentCourseLesson> lessons;
 }
 
 class StudentCourseDetail {
   StudentCourseDetail({
     required this.courseId,
-    required this.titleEn,
-    required this.descEn,
+    required this.title,
+    required this.desc,
     required this.lessonsTotal,
     required this.lessonsCompleted,
     required this.percentComplete,
@@ -135,8 +137,8 @@ class StudentCourseDetail {
     final modulesJson = (json['modules'] as List<dynamic>?) ?? const [];
     return StudentCourseDetail(
       courseId: json['courseId'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
-      descEn: json['descEn'] as String?,
+      title: localized(json, 'title') ?? '',
+      desc: localized(json, 'desc'),
       lessonsTotal: (json['lessonsTotal'] as num?)?.toInt() ?? 0,
       lessonsCompleted: (json['lessonsCompleted'] as num?)?.toInt() ?? 0,
       percentComplete: (json['percentComplete'] as num?)?.toInt() ?? 0,
@@ -148,8 +150,8 @@ class StudentCourseDetail {
   }
 
   final String courseId;
-  final String titleEn;
-  final String? descEn;
+  final String title;
+  final String? desc;
   final int lessonsTotal;
   final int lessonsCompleted;
   final int percentComplete;

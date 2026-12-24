@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/pill_badge.dart';
@@ -33,13 +34,13 @@ class LiveClassBanner extends ConsumerWidget {
                   children: [
                     PillBadge(
                       label: next.isLiveNow
-                          ? 'LIVE NOW'
-                          : 'UPCOMING LIVE CLASS',
+                          ? tr('LIVE NOW')
+                          : tr('UPCOMING LIVE CLASS'),
                       tone: next.isLiveNow ? PillTone.orange : PillTone.navy,
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      next.titleEn,
+                      next.title,
                       style: const TextStyle(fontWeight: FontWeight.w800),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

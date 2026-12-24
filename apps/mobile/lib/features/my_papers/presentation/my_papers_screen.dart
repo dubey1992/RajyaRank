@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/my_papers_repository.dart';
@@ -51,15 +52,15 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
     final file = _picked;
     final title = _titleController.text.trim();
     if (file == null || file.bytes == null) {
-      setState(() => _error = 'Choose a PDF file.');
+      setState(() => _error = tr('Choose a PDF file.'));
       return;
     }
     if (file.bytes!.length > 100 * 1024 * 1024) {
-      setState(() => _error = 'File is too large (max 100MB).');
+      setState(() => _error = tr('File is too large (max 100MB).'));
       return;
     }
     if (title.isEmpty) {
-      setState(() => _error = 'Give the paper a title.');
+      setState(() => _error = tr('Give the paper a title.'));
       return;
     }
     setState(() {
@@ -104,10 +105,10 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove paper?'),
+        title: Text(tr('Remove paper?')),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr('Remove'))),
         ],
       ),
     );
@@ -128,11 +129,11 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Papers'),
+        title: Text(tr('My Papers')),
         actions: [
           IconButton(
             icon: Icon(_uploading ? Icons.close : Icons.add),
-            tooltip: _uploading ? 'Cancel' : 'Upload a paper',
+            tooltip: _uploading ? tr('Cancel') : tr('Upload a paper'),
             onPressed: () => setState(() => _uploading = !_uploading),
           ),
         ],
@@ -148,12 +149,12 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
                   OutlinedButton.icon(
                     onPressed: _pickFile,
                     icon: const Icon(Icons.upload_file),
-                    label: Text(_picked?.name ?? 'Choose PDF'),
+                    label: Text(_picked?.name ?? tr('Choose PDF')),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _titleController,
-                    decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: tr('Title'), border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -162,7 +163,7 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
                         child: TextField(
                           controller: _yearController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Year (optional)', border: OutlineInputBorder()),
+                          decoration: InputDecoration(labelText: tr('Year (optional)'), border: OutlineInputBorder()),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -170,7 +171,7 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
                         child: TextField(
                           controller: _questionCountController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Question count (optional)', border: OutlineInputBorder()),
+                          decoration: InputDecoration(labelText: tr('Question count (optional)'), border: OutlineInputBorder()),
                         ),
                       ),
                     ],
@@ -179,16 +180,15 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
                   TextField(
                     controller: _answerKeyController,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Answer key (optional)',
-                      hintText: 'e.g. 1:A, 2:C, 3:B or one per line',
+                    decoration: InputDecoration(
+                      labelText: tr('Answer key (optional)'),
+                      hintText: tr('e.g. 1:A, 2:C, 3:B or one per line'),
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Leave this blank if you don\'t have one — you can still practice and '
-                    'self-review, you just won\'t get an automatic score.',
+                  Text(
+                    tr("Leave this blank if you don't have one — you can still practice and self-review, you just won't get an automatic score."),
                     style: TextStyle(color: AppColors.muted, fontSize: 11),
                   ),
                   if (_error != null) ...[
@@ -204,10 +204,10 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
                             children: [
                               const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)),
                               const SizedBox(width: 10),
-                              Text(_phase ?? 'Uploading…'),
+                              Text(_phase ?? tr('Uploading…')),
                             ],
                           )
-                        : const Text('Upload'),
+                        : Text(tr('Upload')),
                   ),
                 ],
               ),
@@ -219,7 +219,7 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
               error: (error, _) => Center(child: Text(apiErrorMessage(error))),
               data: (list) {
                 if (list.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: Column(
@@ -228,16 +228,12 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
                           Icon(Icons.description_outlined, size: 40, color: AppColors.muted),
                           SizedBox(height: 10),
                           Text(
-                            'No papers yet',
+                            tr('No papers yet'),
                             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                           ),
                           SizedBox(height: 6),
                           Text(
-                            'Upload a PDF of any previous-year paper you already have. You '
-                            'read the paper in its own viewer and fill in your answers on a '
-                            'simple answer sheet alongside it — this isn\'t a digitised '
-                            'question bank. Add an answer key when uploading to get an '
-                            'instant score, or skip it and self-review afterwards.',
+                            tr("Upload a PDF of any previous-year paper you already have. You read the paper in its own viewer and fill in your answers on a simple answer sheet alongside it — this isn't a digitised question bank. Add an answer key when uploading to get an instant score, or skip it and self-review afterwards."),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.4),
                           ),
@@ -258,8 +254,8 @@ class _MyPapersScreenState extends ConsumerState<MyPapersScreen> {
                         title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: Text([
                           if (p.year != null) '${p.year}',
-                          if (p.hasAnswerKey) 'Has answer key',
-                          if (p.questionCount != null) '${p.questionCount} questions',
+                          if (p.hasAnswerKey) tr('Has answer key'),
+                          if (p.questionCount != null) tr('{0} questions', args: [p.questionCount]),
                         ].join(' · ')),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,

@@ -1,26 +1,28 @@
+import '../../../core/i18n/i18n.dart';
+
 class ExamResult {
-  ExamResult({required this.id, required this.nameEn});
+  ExamResult({required this.id, required this.name});
 
   factory ExamResult.fromJson(Map<String, dynamic> json) {
-    return ExamResult(id: json['id'] as String, nameEn: json['nameEn'] as String? ?? '');
+    return ExamResult(id: json['id'] as String, name: localized(json, 'name') ?? '');
   }
 
   final String id;
-  final String nameEn;
+  final String name;
 }
 
 class CourseResult {
-  CourseResult({required this.id, required this.titleEn});
+  CourseResult({required this.id, required this.title});
 
   factory CourseResult.fromJson(Map<String, dynamic> json) {
     return CourseResult(
       id: json['id'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
     );
   }
 
   final String id;
-  final String titleEn;
+  final String title;
 }
 
 class SearchResults {

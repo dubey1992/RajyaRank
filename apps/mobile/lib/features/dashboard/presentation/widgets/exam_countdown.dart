@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/i18n.dart';
+
 /// Live-ticking days/hours/minutes countdown — mirrors
 /// apps/web/components/ExamCountdown.tsx (30s refresh there; this ticks
 /// every second since a Flutter Timer is cheap and it reads as more alive).
@@ -44,11 +46,11 @@ class _ExamCountdownState extends State<ExamCountdown> {
 
     return Row(
       children: [
-        _Unit(value: days, label: 'days'),
+        _Unit(value: days, label: tr('days')),
         const _Colon(),
-        _Unit(value: hours, label: 'hrs'),
+        _Unit(value: hours, label: tr('hrs')),
         const _Colon(),
-        _Unit(value: minutes, label: 'min'),
+        _Unit(value: minutes, label: tr('min')),
       ],
     );
   }

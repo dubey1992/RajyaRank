@@ -1,3 +1,4 @@
+import '../i18n/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -18,7 +19,7 @@ class PasswordChecklist extends StatelessWidget {
       runSpacing: 6,
       children: [
         for (final rule in passwordRules)
-          _RuleRow(label: rule.label, met: rule.test(password)),
+          _RuleRow(label: tr(rule.label), met: rule.test(password)),
       ],
     );
   }

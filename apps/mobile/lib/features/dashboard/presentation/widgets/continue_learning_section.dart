@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/navigation/home_shell.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/dashboard_models.dart';
@@ -21,13 +22,13 @@ class ContinueLearningSection extends ConsumerWidget {
       children: [
         Row(
           children: [
-            const Expanded(
-              child: Text('Continue learning', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            Expanded(
+              child: Text(tr('Continue learning'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             ),
             TextButton(
               style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 30)),
               onPressed: () => ref.read(homeTabIndexProvider.notifier).state = 1,
-              child: const Text('View all'),
+              child: Text(tr('View all')),
             ),
           ],
         ),
@@ -57,7 +58,7 @@ class ContinueLearningSection extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            item.titleEn,
+                            item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
@@ -82,7 +83,7 @@ class ContinueLearningSection extends ConsumerWidget {
                         minimumSize: Size.zero,
                       ),
                       onPressed: () => context.push('/learn/${item.lessonId}'),
-                      child: const Text('Resume', style: TextStyle(fontSize: 12)),
+                      child: Text(tr('Resume'), style: TextStyle(fontSize: 12)),
                     ),
                   ],
                 ),

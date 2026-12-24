@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/payments/razorpay_checkout.dart';
 import '../../../core/theme/app_theme.dart';
@@ -136,19 +137,18 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('A subscription plan is needed'),
-        content: const Text(
-          'This free course is only available to students with an active '
-          'subscription plan. Do you want to continue to purchase a plan?',
+        title: Text(tr('A subscription plan is needed')),
+        content: Text(
+          tr('This free course is only available to students with an active subscription plan. Do you want to continue to purchase a plan?'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('View plans'),
+            child: Text(tr('View plans')),
           ),
         ],
       ),
@@ -184,7 +184,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          Text(product.titleEn, style: Theme.of(context).textTheme.titleLarge),
+          Text(product.title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -192,7 +192,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                 _coupon != null
                     ? '₹${(_coupon!.finalPriceMinor / 100).toStringAsFixed(0)}'
                     : (product.isFree
-                          ? 'Free'
+                          ? tr('Free')
                           : '₹${product.priceRupees.toStringAsFixed(0)}'),
                 style: const TextStyle(
                   fontSize: 24,
@@ -215,7 +215,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
           if (_coupon != null && _coupon!.discountMinor > 0) ...[
             const SizedBox(height: 4),
             Text(
-              'Coupon applied — you saved ₹${(_coupon!.discountMinor / 100).toStringAsFixed(0)}',
+              tr('Coupon applied — you saved ₹{0}', args: [(_coupon!.discountMinor / 100).toStringAsFixed(0)]),
               style: const TextStyle(color: AppColors.success, fontSize: 12),
             ),
           ],
@@ -227,7 +227,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                   child: TextField(
                     controller: _couponController,
                     textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(labelText: 'Coupon code'),
+                    decoration: InputDecoration(labelText: tr('Coupon code')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -239,7 +239,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Apply'),
+                      : Text(tr('Apply')),
                 ),
               ],
             ),
@@ -270,8 +270,8 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                   )
                 : Text(
                     _finalPriceMinor == 0
-                        ? 'Get for free'
-                        : 'Pay ₹${(_finalPriceMinor / 100).toStringAsFixed(0)}',
+                        ? tr('Get for free')
+                        : tr('Pay ₹{0}', args: [(_finalPriceMinor / 100).toStringAsFixed(0)]),
                   ),
           ),
         ],

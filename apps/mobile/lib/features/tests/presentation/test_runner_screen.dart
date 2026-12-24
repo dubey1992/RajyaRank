@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
@@ -14,9 +15,9 @@ import '../data/test_repository.dart';
 const _submitGraceSeconds = 5 * 60;
 
 class RunnerArgs {
-  const RunnerArgs({required this.titleEn, required this.attempt});
+  const RunnerArgs({required this.title, required this.attempt});
 
-  final String titleEn;
+  final String title;
   final StartAttemptResponse attempt;
 }
 
@@ -59,7 +60,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     _flat = [
       for (final section in widget.args.attempt.sections)
         for (final question in section.questions)
-          _FlatQuestion(sectionName: section.nameEn, question: question),
+          _FlatQuestion(sectionName: section.name, question: question),
     ];
     _remainingSeconds = widget.args.attempt.expiresAt
         .difference(DateTime.now())
@@ -164,20 +165,20 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Submit test?'),
+        title: Text(tr('Submit test?')),
         content: Text(
           unanswered > 0
-              ? 'You have $unanswered unanswered question(s). Once submitted, you cannot change your answers.'
-              : 'Once submitted, you cannot change your answers.',
+              ? tr('You have {0} unanswered question(s). Once submitted, you cannot change your answers.', args: [unanswered])
+              : tr('Once submitted, you cannot change your answers.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Submit'),
+            child: Text(tr('Submit')),
           ),
         ],
       ),
@@ -189,7 +190,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
   Widget build(BuildContext context) {
     if (_result != null) {
       return _ResultSummaryScreen(
-        titleEn: widget.args.titleEn,
+        title: widget.args.title,
         result: _result!,
         onViewReview: () =>
             context.pushReplacement('/tests/review/$_attemptId'),
@@ -198,8 +199,8 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
 
     if (_flat.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.args.titleEn)),
-        body: const Center(child: Text('This test has no questions.')),
+        appBar: AppBar(title: Text(widget.args.title)),
+        body: Center(child: Text(tr('This test has no questions.'))),
       );
     }
 
@@ -213,7 +214,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
       canPop: false,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.args.titleEn, overflow: TextOverflow.ellipsis),
+          title: Text(widget.args.title, overflow: TextOverflow.ellipsis),
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 16),
@@ -258,15 +259,15 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                       ? Colors.white
                       : AppColors.ink;
                   final statusLabel = isCurrent
-                      ? 'current'
+                      ? tr('current')
                       : isMarked
-                      ? 'marked for review'
+                      ? tr('marked for review')
                       : isAnswered
-                      ? 'answered'
-                      : 'not answered';
+                      ? tr('answered')
+                      : tr('not answered');
                   return Semantics(
                     button: true,
-                    label: 'Question ${i + 1}, $statusLabel',
+                    label: tr('Question {0}, {1}', args: [i + 1, statusLabel]),
                     child: GestureDetector(
                       onTap: () => _goTo(i),
                       child: Container(
@@ -301,7 +302,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                     Row(
                       children: [
                         Text(
-                          'Question ${_currentIndex + 1} of ${_flat.length}',
+                          tr('Question {0} of {1}', args: [_currentIndex + 1, _flat.length]),
                           style: const TextStyle(
                             color: AppColors.muted,
                             fontSize: 12,
@@ -321,7 +322,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      current.question.textEn,
+                      current.question.text,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 18),
@@ -345,7 +346,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                 children: [
                   if (_currentIndex > 0)
                     IconButton(
-                      tooltip: 'Previous question',
+                      tooltip: tr('Previous question'),
                       onPressed: () => _goTo(_currentIndex - 1),
                       icon: const Icon(Icons.chevron_left),
                     ),
@@ -357,7 +358,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                         marked: !(_marked[qid] ?? false),
                       ),
                       child: Text(
-                        (_marked[qid] ?? false) ? 'Unmark' : 'Mark for review',
+                        (_marked[qid] ?? false) ? tr('Unmark') : tr('Mark for review'),
                       ),
                     ),
                   ),
@@ -366,7 +367,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () => _goTo(_currentIndex + 1),
-                        child: const Text('Next'),
+                        child: Text(tr('Next')),
                       ),
                     )
                   else
@@ -384,7 +385,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Text('Submit test'),
+                            : Text(tr('Submit test')),
                       ),
                     ),
                 ],
@@ -446,15 +447,14 @@ class _AnswerInputState extends State<_AnswerInput> {
       return TextField(
         controller: _numericController,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(labelText: 'Your answer'),
+        decoration: InputDecoration(labelText: tr('Your answer')),
         onChanged: (text) => widget.onChanged(num.tryParse(text)),
       );
     }
 
     if (question.type == QuestionType.match) {
-      return const Text(
-        "This question type isn't supported in the app yet — please use "
-        'the web app to answer it, or skip and come back on web.',
+      return Text(
+        tr("This question type isn't supported in the app yet — please use the web app to answer it, or skip and come back on web."),
         style: TextStyle(color: AppColors.muted),
       );
     }
@@ -544,12 +544,12 @@ class _OptionTile extends StatelessWidget {
 
 class _ResultSummaryScreen extends StatelessWidget {
   const _ResultSummaryScreen({
-    required this.titleEn,
+    required this.title,
     required this.result,
     required this.onViewReview,
   });
 
-  final String titleEn;
+  final String title;
   final AttemptResult result;
   final VoidCallback onViewReview;
 
@@ -561,7 +561,7 @@ class _ResultSummaryScreen extends StatelessWidget {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        appBar: AppBar(title: Text(titleEn), automaticallyImplyLeading: false),
+        appBar: AppBar(title: Text(title), automaticallyImplyLeading: false),
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -597,7 +597,7 @@ class _ResultSummaryScreen extends StatelessWidget {
                     const SizedBox(height: 14),
                     if (result.passed != null)
                       PillBadge(
-                        label: result.passed! ? 'Passed' : 'Not passed',
+                        label: result.passed! ? tr('Passed') : tr('Not passed'),
                         tone: result.passed! ? PillTone.teal : PillTone.orange,
                       ),
                   ],
@@ -609,7 +609,7 @@ class _ResultSummaryScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _StatBox(
-                    label: 'Correct',
+                    label: tr('Correct'),
                     value: '${result.correctCount}',
                     color: AppColors.success,
                   ),
@@ -617,7 +617,7 @@ class _ResultSummaryScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _StatBox(
-                    label: 'Incorrect',
+                    label: tr('Incorrect'),
                     value: '${result.incorrectCount}',
                     color: AppColors.danger,
                   ),
@@ -625,7 +625,7 @@ class _ResultSummaryScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _StatBox(
-                    label: 'Unanswered',
+                    label: tr('Unanswered'),
                     value: '${result.unansweredCount}',
                     color: AppColors.muted,
                   ),
@@ -640,14 +640,14 @@ class _ResultSummaryScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     if (result.rank != null)
-                      _MiniStat(label: 'Rank', value: '#${result.rank}'),
+                      _MiniStat(label: tr('Rank'), value: '#${result.rank}'),
                     if (result.percentile != null)
                       _MiniStat(
-                        label: 'Percentile',
+                        label: tr('Percentile'),
                         value: result.percentile!.toStringAsFixed(0),
                       ),
                     _MiniStat(
-                      label: 'Attempts',
+                      label: tr('Attempts'),
                       value: '${result.totalAttempts}',
                     ),
                   ],
@@ -656,7 +656,7 @@ class _ResultSummaryScreen extends StatelessWidget {
             if (result.subjectAnalysis.isNotEmpty) ...[
               const SizedBox(height: 20),
               Text(
-                'Subject-wise',
+                tr('Subject-wise'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
@@ -684,12 +684,12 @@ class _ResultSummaryScreen extends StatelessWidget {
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: onViewReview,
-              child: const Text('View detailed review'),
+              child: Text(tr('View detailed review')),
             ),
             const SizedBox(height: 10),
             OutlinedButton(
               onPressed: () => context.go('/dashboard'),
-              child: const Text('Back to home'),
+              child: Text(tr('Back to home')),
             ),
           ],
         ),

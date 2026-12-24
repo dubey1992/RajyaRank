@@ -1,3 +1,5 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Hand-ported from `lessonDetail()`'s response shape and
 /// `playbackTokenResponseSchema` in packages/contracts/src/student.ts.
 class LessonProgressInfo {
@@ -26,8 +28,8 @@ class LessonDetail {
     required this.lessonId,
     required this.lessonType,
     required this.freePreview,
-    required this.titleEn,
-    required this.summaryEn,
+    required this.title,
+    required this.summary,
     required this.accessible,
     required this.progress,
     required this.bookmarked,
@@ -41,8 +43,8 @@ class LessonDetail {
       lessonId: json['lessonId'] as String,
       lessonType: json['lessonType'] as String? ?? '',
       freePreview: json['freePreview'] as bool? ?? false,
-      titleEn: title['en'] as String? ?? '',
-      summaryEn: summary['en'] as String?,
+      title: localizedPair(title) ?? '',
+      summary: localizedPair(summary),
       accessible: json['accessible'] as bool? ?? false,
       progress: progressJson == null
           ? null
@@ -54,8 +56,8 @@ class LessonDetail {
   final String lessonId;
   final String lessonType;
   final bool freePreview;
-  final String titleEn;
-  final String? summaryEn;
+  final String title;
+  final String? summary;
   final bool accessible;
   final LessonProgressInfo? progress;
   final bool bookmarked;

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/tutor_models.dart';
@@ -44,7 +45,7 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
   final _scrollController = ScrollController();
   final List<_ChatMessage> _messages = [];
   String? _chatId;
-  _ChatLang _lang = _ChatLang.hi;
+  _ChatLang _lang = isHindi ? _ChatLang.hi : _ChatLang.en;
   bool _sending = false;
   String? _error;
   TutorStatus? _status;
@@ -116,7 +117,7 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
   Widget build(BuildContext context) {
     final status = _status;
     return Scaffold(
-      appBar: AppBar(title: const Text('Tutor')),
+      appBar: AppBar(title: Text(tr('Tutor'))),
       body: Column(
         children: [
           if (status != null)
@@ -124,8 +125,8 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               child: Text(
                 status.remainingToday == null
-                    ? 'Unlimited questions today'
-                    : '${status.remainingToday} of ${status.dailyCap} questions left today',
+                    ? tr('Unlimited questions today')
+                    : tr('{0} of {1} questions left today', args: [status.remainingToday, status.dailyCap]),
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ),
@@ -166,11 +167,11 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
             ),
           Expanded(
             child: _messages.isEmpty
-                ? const Center(
+                ? Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: Text(
-                        'Ask your tutor anything — in Hindi, Hinglish, or English.',
+                        tr('Ask your tutor anything — in Hindi, Hinglish, or English.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppColors.muted),
                       ),
@@ -182,9 +183,9 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
                     itemCount: _messages.length + (_sending ? 1 : 0),
                     itemBuilder: (context, i) {
                       if (i == _messages.length) {
-                        return const Padding(
+                        return Padding(
                           padding: EdgeInsets.only(top: 4),
-                          child: Text('Tutor is typing…', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                          child: Text(tr('Tutor is typing…'), style: TextStyle(color: AppColors.muted, fontSize: 12)),
                         );
                       }
                       final message = _messages[i];
@@ -215,7 +216,7 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
                   child: TextField(
                     controller: _controller,
                     enabled: !_sending,
-                    decoration: const InputDecoration(hintText: 'Type your question…'),
+                    decoration: InputDecoration(hintText: tr('Type your question…')),
                     onSubmitted: (_) => _send(),
                   ),
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/updates/app_update_banner.dart';
@@ -41,27 +42,27 @@ class DashboardScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.apps),
-            tooltip: 'Explore features',
+            tooltip: tr('Explore features'),
             onPressed: () => context.push('/all-features'),
           ),
           IconButton(
             icon: const Icon(Icons.search),
-            tooltip: 'Search',
+            tooltip: tr('Search'),
             onPressed: () => context.push('/search'),
           ),
           IconButton(
             icon: const Icon(Icons.notifications_none),
-            tooltip: 'Notifications',
+            tooltip: tr('Notifications'),
             onPressed: () => context.push('/notifications'),
           ),
           IconButton(
             icon: const Icon(Icons.account_circle_outlined),
-            tooltip: 'Account',
+            tooltip: tr('Account'),
             onPressed: () => context.push('/account'),
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'Sign out',
+            tooltip: tr('Sign out'),
             onPressed: () => confirmLogout(context, ref),
           ),
         ],
@@ -105,7 +106,7 @@ class _DashboardError extends StatelessWidget {
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
+            ElevatedButton(onPressed: onRetry, child: Text(tr('Retry'))),
           ],
         ),
       ),
@@ -148,15 +149,15 @@ class _DashboardBody extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    name == null || name.isEmpty ? 'Hey there' : 'Hey, $name',
+                    name == null || name.isEmpty ? tr('Hey there') : tr('Hey, {0}', args: [name]),
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 4),
-            const Text(
-              'What should you study today?',
+            Text(
+              tr('What should you study today?'),
               style: TextStyle(color: AppColors.muted),
             ),
             const SizedBox(height: 12),
@@ -168,7 +169,7 @@ class _DashboardBody extends ConsumerWidget {
                       onPressed: () =>
                           context.push('/learn/${data.resumeLessonId}'),
                       icon: const Icon(Icons.play_circle_outline, size: 18),
-                      label: const Text('Continue Learning'),
+                      label: Text(tr('Continue Learning')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -177,7 +178,7 @@ class _DashboardBody extends ConsumerWidget {
                   child: OutlinedButton.icon(
                     onPressed: () => context.push('/current-affairs'),
                     icon: const Icon(Icons.newspaper_outlined, size: 18),
-                    label: const Text('Current Affairs'),
+                    label: Text(tr('Current Affairs')),
                   ),
                 ),
               ],
@@ -198,19 +199,19 @@ class _DashboardBody extends ConsumerWidget {
               children: [
                 _StatCard(
                   icon: Icons.schedule_rounded,
-                  label: 'Study time',
-                  value: '${data.studyTimeMinutes}m',
+                  label: tr('Study time'),
+                  value: tr('{0}m', args: [data.studyTimeMinutes]),
                   accent: AppColors.teal500,
                 ),
                 _StatCard(
                   icon: Icons.menu_book_rounded,
-                  label: 'Course',
+                  label: tr('Course'),
                   value: '${data.coursePercent}%',
                   accent: AppColors.navy800,
                 ),
                 _StatCard(
                   icon: Icons.fact_check_rounded,
-                  label: 'Avg score',
+                  label: tr('Avg score'),
                   value: data.avgTestScorePercent == null
                       ? '—'
                       : '${data.avgTestScorePercent}%',
@@ -218,8 +219,8 @@ class _DashboardBody extends ConsumerWidget {
                 ),
                 _StatCard(
                   icon: Icons.local_fire_department_rounded,
-                  label: 'Streak',
-                  value: '${data.studyStreakDays}d',
+                  label: tr('Streak'),
+                  value: tr('{0}d', args: [data.studyStreakDays]),
                   accent: AppColors.orange500,
                 ),
               ],
@@ -228,15 +229,15 @@ class _DashboardBody extends ConsumerWidget {
             ContinueLearningSection(items: data.continueWatching),
             if (data.continueWatching.isNotEmpty) const SizedBox(height: 8),
             Text(
-              "Today's plan",
+              tr("Today's plan"),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
             if (data.todayPlan.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('Nothing scheduled yet. Pick a course.'),
+                  child: Text(tr('Nothing scheduled yet. Pick a course.')),
                 ),
               )
             else
@@ -256,16 +257,16 @@ class _DashboardBody extends ConsumerWidget {
                           color: AppColors.navy900,
                         ),
                       ),
-                      title: Text(item.titleEn),
+                      title: Text(item.title),
                       subtitle: Text(
                         item.freePreview
-                            ? '${item.kind} · Free preview'
-                            : item.kind,
+                            ? tr('{0} · Free preview', args: [tr(item.kind)])
+                            : tr(item.kind),
                       ),
                       trailing: item.lessonId == null
                           ? null
                           : Text(
-                              item.freePreview ? 'Open' : 'Unlock',
+                              item.freePreview ? tr('Open') : tr('Unlock'),
                               style: const TextStyle(
                                 color: AppColors.navy900,
                                 fontWeight: FontWeight.w600,

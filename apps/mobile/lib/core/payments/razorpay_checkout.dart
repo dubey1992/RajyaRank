@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
+import '../i18n/i18n.dart';
+
 /// Wraps razorpay_flutter's event-callback API (on(EVENT, handler)) into a
 /// single awaitable call — the plugin has no Future-based entry point of its
 /// own. One instance is used per checkout attempt and torn down afterward.
@@ -28,7 +30,7 @@ class RazorpayCheckout {
     razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse response) {
       if (!completer.isCompleted) {
         completer.completeError(
-          RazorpayCheckoutException('Payment cancelled'),
+          RazorpayCheckoutException(tr('Payment cancelled')),
         );
       }
     });
@@ -49,10 +51,10 @@ class RazorpayCheckout {
 /// `response.message ?? fallback` lets that literal string leak straight into
 /// the UI. Checked case-insensitively and trimmed for the same reason.
 String _describeFailure(PaymentFailureResponse response) {
-  if (response.code == Razorpay.PAYMENT_CANCELLED) return 'Payment cancelled.';
+  if (response.code == Razorpay.PAYMENT_CANCELLED) return tr('Payment cancelled.');
   final message = response.message?.trim();
   if (message == null || message.isEmpty || message.toLowerCase() == 'undefined') {
-    return 'Payment failed. Please try again.';
+    return tr('Payment failed. Please try again.');
   }
   return message;
 }

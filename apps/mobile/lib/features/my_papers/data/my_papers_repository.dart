@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import 'my_papers_models.dart';
 
@@ -31,21 +32,21 @@ class MyPapersRepository {
   }) async {
     final api = _ref.read(apiClientProvider);
 
-    onPhase?.call('Preparing upload…');
+    onPhase?.call(tr('Preparing upload…'));
     final intentResponse = await api.dio.post(
       '/student/my-papers/upload-intents',
       data: {'fileName': fileName, 'mimeType': mimeType, 'sizeBytes': bytes.length},
     );
     final intent = UploadIntentResponse.fromJson(intentResponse.data['data'] as Map<String, dynamic>);
 
-    onPhase?.call('Uploading…');
+    onPhase?.call(tr('Uploading…'));
     await Dio().put(
       intent.uploadUrl,
       data: bytes,
       options: Options(headers: {'Content-Type': mimeType}),
     );
 
-    onPhase?.call('Finalizing…');
+    onPhase?.call(tr('Finalizing…'));
     await api.dio.post('/student/my-papers/assets/${intent.assetId}/complete', data: {});
 
     final paperResponse = await api.dio.post(

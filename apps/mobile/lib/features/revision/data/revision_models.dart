@@ -1,10 +1,12 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Hand-ported from `WeakTopic` (packages/contracts/src/test.ts) and the
 /// `/student/revision` response (student.service.ts revision()).
 class WeakTopic {
   WeakTopic({
     required this.id,
     required this.kind,
-    required this.nameEn,
+    required this.name,
     required this.accuracy,
   });
 
@@ -12,34 +14,34 @@ class WeakTopic {
     return WeakTopic(
       id: json['id'] as String,
       kind: json['kind'] as String? ?? 'topic',
-      nameEn: json['nameEn'] as String? ?? '',
+      name: localized(json, 'name') ?? '',
       accuracy: (json['accuracy'] as num?)?.toDouble() ?? 0,
     );
   }
 
   final String id;
   final String kind;
-  final String nameEn;
+  final String name;
   final double accuracy;
 }
 
 class RevisionLessonRef {
   RevisionLessonRef({
     required this.lessonId,
-    required this.titleEn,
+    required this.title,
     this.percentComplete,
   });
 
   factory RevisionLessonRef.fromJson(Map<String, dynamic> json) {
     return RevisionLessonRef(
       lessonId: json['lessonId'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
       percentComplete: (json['percentComplete'] as num?)?.toInt(),
     );
   }
 
   final String lessonId;
-  final String titleEn;
+  final String title;
   final int? percentComplete;
 }
 

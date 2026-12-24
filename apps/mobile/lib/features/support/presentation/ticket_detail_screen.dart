@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/support_models.dart';
@@ -75,7 +76,7 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Status: ${_ticket.status}',
+                          tr('Status: {0}', args: [tr(_ticket.status)]),
                           style: const TextStyle(color: AppColors.muted, fontSize: 12),
                         ),
                       ],
@@ -108,7 +109,7 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
                   Expanded(
                     child: TextField(
                       controller: _replyController,
-                      decoration: const InputDecoration(hintText: 'Reply…'),
+                      decoration: InputDecoration(hintText: tr('Reply…')),
                     ),
                   ),
                   const SizedBox(width: 8),

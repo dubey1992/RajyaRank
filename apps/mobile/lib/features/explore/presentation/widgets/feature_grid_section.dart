@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../data/marketing_content.dart';
@@ -18,13 +19,13 @@ class FeatureGridSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'A complete preparation system',
+            tr('A complete preparation system'),
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Every feature exists to give you clear direction, practice and performance feedback.',
+          Text(
+            tr('Every feature exists to give you clear direction, practice and performance feedback.'),
             style: TextStyle(
               color: AppColors.muted,
               fontSize: 12.5,
@@ -64,7 +65,7 @@ class FeatureGridSection extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      f.title,
+                      tr(f.title),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
@@ -73,7 +74,7 @@ class FeatureGridSection extends StatelessWidget {
                     const SizedBox(height: 3),
                     Expanded(
                       child: Text(
-                        f.description,
+                        tr(f.description),
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

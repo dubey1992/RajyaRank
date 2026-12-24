@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -81,7 +82,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           style: const TextStyle(color: AppColors.ink),
           cursorColor: AppColors.ink,
           decoration: InputDecoration(
-            hintText: 'Search exams and courses…',
+            hintText: tr('Search exams and courses…'),
             hintStyle: const TextStyle(color: AppColors.muted),
             prefixIcon: const Icon(
               Icons.search,
@@ -103,28 +104,28 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           : _error != null
           ? Center(child: Text(_error!, textAlign: TextAlign.center))
           : (_results == null)
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'Type at least 2 characters to search.',
+                  tr('Type at least 2 characters to search.'),
                   style: TextStyle(color: AppColors.muted),
                 ),
               ),
             )
           : _results!.isEmpty
-          ? const Center(
+          ? Center(
               child: EmptyState(
                 icon: Icons.search_off_rounded,
-                title: 'No results found',
-                message: 'Try a different search term.',
+                title: tr('No results found'),
+                message: tr('Try a different search term.'),
               ),
             )
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 if (_results!.exams.isNotEmpty) ...[
-                  Text('Exams', style: Theme.of(context).textTheme.titleMedium),
+                  Text(tr('Exams'), style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   for (final exam in _results!.exams)
                     Card(
@@ -134,14 +135,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           Icons.flag_outlined,
                           color: AppColors.navy800,
                         ),
-                        title: Text(exam.nameEn),
+                        title: Text(exam.name),
                       ),
                     ),
                   const SizedBox(height: 16),
                 ],
                 if (_results!.courses.isNotEmpty) ...[
                   Text(
-                    'Courses',
+                    tr('Courses'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
@@ -153,7 +154,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           Icons.menu_book_outlined,
                           color: AppColors.navy800,
                         ),
-                        title: Text(course.titleEn),
+                        title: Text(course.title),
                         onTap: () => context.push('/courses/${course.id}'),
                       ),
                     ),

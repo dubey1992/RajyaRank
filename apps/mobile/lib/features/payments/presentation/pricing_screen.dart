@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/payment_models.dart';
@@ -16,7 +17,7 @@ class PricingScreen extends ConsumerWidget {
     final entitlements = ref.watch(entitlementsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Plans & Courses')),
+      appBar: AppBar(title: Text(tr('Plans & Courses'))),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(productsProvider);
@@ -44,7 +45,7 @@ class PricingScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               children: [
                 if (plans.isNotEmpty) ...[
-                  Text('Plans', style: Theme.of(context).textTheme.titleMedium),
+                  Text(tr('Plans'), style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   for (final p in plans)
                     _ProductCard(
@@ -54,7 +55,7 @@ class PricingScreen extends ConsumerWidget {
                   const SizedBox(height: 20),
                 ],
                 if (courses.isNotEmpty) ...[
-                  Text('Courses', style: Theme.of(context).textTheme.titleMedium),
+                  Text(tr('Courses'), style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   for (final p in courses)
                     _ProductCard(
@@ -86,13 +87,13 @@ class _ProductCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(product.titleEn, style: Theme.of(context).textTheme.titleMedium),
+            Text(product.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Row(
               children: [
                 Text(
                   product.isFree
-                      ? 'Free'
+                      ? tr('Free')
                       : '₹${product.priceRupees.toStringAsFixed(0)}',
                   style: const TextStyle(
                     fontSize: 18,
@@ -113,7 +114,7 @@ class _ProductCard extends StatelessWidget {
                 if (product.validityDays != null) ...[
                   const Spacer(),
                   Text(
-                    '${product.validityDays} days',
+                    tr('{0} days', args: [product.validityDays]),
                     style: const TextStyle(color: AppColors.muted, fontSize: 12),
                   ),
                 ],
@@ -127,16 +128,16 @@ class _ProductCard extends StatelessWidget {
                       onPressed: null,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
+                        children: [
                           Icon(Icons.check_circle, size: 16),
                           SizedBox(width: 6),
-                          Text('Owned'),
+                          Text(tr('Owned')),
                         ],
                       ),
                     )
                   : ElevatedButton(
                       onPressed: () => showCheckoutSheet(context, product),
-                      child: Text(product.isFree ? 'Get for free' : 'Buy now'),
+                      child: Text(product.isFree ? tr('Get for free') : tr('Buy now')),
                     ),
             ),
           ],

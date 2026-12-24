@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 
@@ -72,12 +73,12 @@ class _LoginScreenState extends State<LoginScreen>
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        'Welcome back',
+                        tr('Welcome back'),
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Sign in to continue your exam prep with RajyaRank.',
+                      Text(
+                        tr('Sign in to continue your exam prep with RajyaRank.'),
                         style: TextStyle(color: AppColors.muted),
                       ),
                       const SizedBox(height: 22),
@@ -86,7 +87,7 @@ class _LoginScreenState extends State<LoginScreen>
                       Center(
                         child: TextButton(
                           onPressed: () => context.push('/signup'),
-                          child: const Text("Don't have an account? Sign up"),
+                          child: Text(tr("Don't have an account? Sign up")),
                         ),
                       ),
                     ],
@@ -155,9 +156,9 @@ class _PasswordTabState extends ConsumerState<_PasswordTab> {
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
-            decoration: const InputDecoration(labelText: 'Email'),
+            decoration: InputDecoration(labelText: tr('Email')),
             validator: (value) => (value == null || !value.contains('@'))
-                ? 'Enter a valid email address'
+                ? tr('Enter a valid email address')
                 : null,
           ),
           const SizedBox(height: 14),
@@ -166,9 +167,9 @@ class _PasswordTabState extends ConsumerState<_PasswordTab> {
             obscureText: _obscure,
             autofillHints: const [AutofillHints.password],
             decoration: InputDecoration(
-              labelText: 'Password',
+              labelText: tr('Password'),
               suffixIcon: IconButton(
-                tooltip: _obscure ? 'Show password' : 'Hide password',
+                tooltip: _obscure ? tr('Show password') : tr('Hide password'),
                 icon: Icon(
                   _obscure
                       ? Icons.visibility_outlined
@@ -178,14 +179,14 @@ class _PasswordTabState extends ConsumerState<_PasswordTab> {
               ),
             ),
             validator: (value) =>
-                (value == null || value.isEmpty) ? 'Enter your password' : null,
+                (value == null || value.isEmpty) ? tr('Enter your password') : null,
             onFieldSubmitted: (_) => _submit(),
           ),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () => context.push('/forgot-password'),
-              child: const Text('Forgot password?'),
+              child: Text(tr('Forgot password?')),
             ),
           ),
           if (_error != null) ...[
@@ -214,7 +215,7 @@ class _PasswordTabState extends ConsumerState<_PasswordTab> {
                       color: Colors.white,
                     ),
                   )
-                : const Text('Sign in'),
+                : Text(tr('Sign in')),
           ),
         ],
       ),

@@ -1,26 +1,27 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../i18n/i18n.dart';
 import '../auth/auth_repository.dart';
 
 /// Hand-ported from `MobileAppLatestReleaseView` (packages/contracts).
 class AppRelease {
   AppRelease({
     required this.versionName,
-    required this.releaseNotesEn,
+    required this.releaseNotes,
     required this.downloadUrl,
   });
 
   factory AppRelease.fromJson(Map<String, dynamic> json) {
     return AppRelease(
       versionName: json['versionName'] as String,
-      releaseNotesEn: json['releaseNotesEn'] as String?,
+      releaseNotes: localized(json, 'releaseNotes'),
       downloadUrl: json['downloadUrl'] as String,
     );
   }
 
   final String versionName;
-  final String? releaseNotesEn;
+  final String? releaseNotes;
   final String downloadUrl;
 }
 

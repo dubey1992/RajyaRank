@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validation/password_rules.dart';
@@ -43,7 +44,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Future<void> _requestCode() async {
     final email = _emailController.text.trim();
     if (!email.contains('@')) {
-      setState(() => _error = 'Enter a valid email address');
+      setState(() => _error = tr('Enter a valid email address'));
       return;
     }
     setState(() {
@@ -62,11 +63,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   Future<void> _verify() async {
     if (_codeController.text.trim().length != 6) {
-      setState(() => _error = 'Enter the 6-digit code from your email');
+      setState(() => _error = tr('Enter the 6-digit code from your email'));
       return;
     }
     if (!isValidPassword(_passwordController.text)) {
-      setState(() => _error = 'Password does not meet all requirements');
+      setState(() => _error = tr('Password does not meet all requirements'));
       return;
     }
     setState(() {
@@ -106,12 +107,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Create your account',
+                    tr('Create your account'),
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Start preparing with RajyaRank today.',
+                  Text(
+                    tr('Start preparing with RajyaRank today.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                   const SizedBox(height: 24),
@@ -119,7 +120,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     controller: _emailController,
                     enabled: !_codeSent,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: InputDecoration(labelText: tr('Email')),
                   ),
                   if (_codeSent) ...[
                     const SizedBox(height: 14),
@@ -134,8 +135,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                         letterSpacing: 8,
                         fontWeight: FontWeight.w700,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Verification code',
+                      decoration: InputDecoration(
+                        labelText: tr('Verification code'),
                         counterText: '',
                       ),
                     ),
@@ -144,8 +145,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       controller: _passwordController,
                       obscureText: true,
                       autofillHints: const [AutofillHints.newPassword],
-                      decoration: const InputDecoration(
-                        labelText: 'Create a password',
+                      decoration: InputDecoration(
+                        labelText: tr('Create a password'),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -181,15 +182,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                           )
                         : Text(
                             _codeSent
-                                ? 'Create account'
-                                : 'Send verification code',
+                                ? tr('Create account')
+                                : tr('Send verification code'),
                           ),
                   ),
                   const SizedBox(height: 12),
                   Center(
                     child: TextButton(
                       onPressed: () => context.pop(),
-                      child: const Text('Already have an account? Sign in'),
+                      child: Text(tr('Already have an account? Sign in')),
                     ),
                   ),
                 ],

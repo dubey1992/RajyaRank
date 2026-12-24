@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/notification_repository.dart';
@@ -15,11 +16,11 @@ class NotificationsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(tr('Notifications')),
         actions: [
           IconButton(
             icon: const Icon(Icons.tune),
-            tooltip: 'Preferences',
+            tooltip: tr('Preferences'),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => const NotificationPreferencesScreen(),
@@ -28,7 +29,7 @@ class NotificationsScreen extends ConsumerWidget {
           ),
           IconButton(
             icon: const Icon(Icons.done_all),
-            tooltip: 'Mark all read',
+            tooltip: tr('Mark all read'),
             onPressed: () async {
               await ref.read(notificationRepositoryProvider).markAllRead();
               ref.invalidate(notificationsProvider);
@@ -47,9 +48,9 @@ class NotificationsScreen extends ConsumerWidget {
             ),
           ),
           data: (list) => list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    "You're all caught up.",
+                    tr("You're all caught up."),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
@@ -63,13 +64,13 @@ class NotificationsScreen extends ConsumerWidget {
                       color: item.read ? null : AppColors.navy100.withValues(alpha: 0.4),
                       child: ListTile(
                         title: Text(
-                          item.titleEn,
+                          item.title,
                           style: TextStyle(
                             fontWeight: item.read ? FontWeight.w400 : FontWeight.w700,
                           ),
                         ),
-                        subtitle: item.bodyEn != null && item.bodyEn!.isNotEmpty
-                            ? Text(item.bodyEn!)
+                        subtitle: item.body != null && item.body!.isNotEmpty
+                            ? Text(item.body!)
                             : null,
                         trailing: !item.read
                             ? const Icon(Icons.circle, size: 8, color: AppColors.orange500)

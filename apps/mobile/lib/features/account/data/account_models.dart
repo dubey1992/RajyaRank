@@ -1,3 +1,5 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Hand-ported from `ProfileResponse` in packages/contracts/src/auth.ts.
 class ProfileInstitution {
   ProfileInstitution({required this.id, required this.name});
@@ -50,7 +52,7 @@ class ProfileData {
 class StudyGoals {
   StudyGoals({
     required this.targetExamId,
-    required this.targetExamNameEn,
+    required this.targetExamName,
     required this.customExamName,
     required this.qualification,
     required this.dailyStudyMinutes,
@@ -61,7 +63,7 @@ class StudyGoals {
     final targetDateRaw = json['targetDate'] as String?;
     return StudyGoals(
       targetExamId: json['targetExamId'] as String?,
-      targetExamNameEn: json['targetExamNameEn'] as String?,
+      targetExamName: localized(json, 'targetExamName'),
       customExamName: json['customExamName'] as String?,
       qualification: json['qualification'] as String?,
       dailyStudyMinutes: (json['dailyStudyMinutes'] as num?)?.toInt(),
@@ -70,7 +72,7 @@ class StudyGoals {
   }
 
   final String? targetExamId;
-  final String? targetExamNameEn;
+  final String? targetExamName;
   final String? customExamName;
   final String? qualification;
   final int? dailyStudyMinutes;

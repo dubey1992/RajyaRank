@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -21,11 +22,11 @@ class MyCoursesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Courses'),
+        title: Text(tr('My Courses')),
         actions: [
           IconButton(
             icon: const Icon(Icons.explore_outlined),
-            tooltip: 'Explore courses',
+            tooltip: tr('Explore courses'),
             onPressed: () => context.push('/courses'),
           ),
         ],
@@ -47,10 +48,10 @@ class MyCoursesScreen extends ConsumerWidget {
               orElse: () => const <InstituteCourseSummary>[],
             );
             if (courses.isEmpty && instituteOnly.isEmpty) {
-              return const Center(
+              return Center(
                 child: EmptyState(
                   icon: Icons.menu_book_outlined,
-                  title: "You haven't enrolled in any courses yet",
+                  title: tr("You haven't enrolled in any courses yet"),
                 ),
               );
             }
@@ -65,12 +66,12 @@ class MyCoursesScreen extends ConsumerWidget {
                 if (instituteOnly.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    "Your institute's courses",
+                    tr("Your institute's courses"),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 2),
-                  const Text(
-                    "Courses made available by your institute that you haven't bought yet.",
+                  Text(
+                    tr("Courses made available by your institute that you haven't bought yet."),
                     style: TextStyle(color: AppColors.muted, fontSize: 12),
                   ),
                   const SizedBox(height: 10),
@@ -105,12 +106,12 @@ class _OwnedCourseCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                course.titleEn,
+                course.title,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 4),
               Text(
-                '${course.lessonsCompleted} / ${course.lessonsTotal} lessons complete',
+                tr('{0} / {1} lessons complete', args: [course.lessonsCompleted, course.lessonsTotal]),
                 style: const TextStyle(color: AppColors.muted, fontSize: 13),
               ),
               const SizedBox(height: 10),
@@ -125,7 +126,7 @@ class _OwnedCourseCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '${course.percentComplete}% complete',
+                tr('{0}% complete', args: [course.percentComplete]),
                 style: const TextStyle(color: AppColors.muted, fontSize: 12),
               ),
             ],
@@ -161,7 +162,7 @@ class _InstituteCourseCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    course.titleEn,
+                    course.title,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
@@ -178,8 +179,8 @@ class _InstituteCourseCard extends ConsumerWidget {
                       color: AppColors.orange100,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
-                      'Institute only',
+                    child: Text(
+                      tr('Institute only'),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -195,8 +196,8 @@ class _InstituteCourseCard extends ConsumerWidget {
                 height: 20,
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               ),
-              error: (_, _) => const Text(
-                'Could not load pricing.',
+              error: (_, _) => Text(
+                tr('Could not load pricing.'),
                 style: TextStyle(color: AppColors.muted, fontSize: 12),
               ),
               data: (resolved) {
@@ -206,8 +207,8 @@ class _InstituteCourseCard extends ConsumerWidget {
                     ? resolved.institute!
                     : resolved.public;
                 if (view == null) {
-                  return const Text(
-                    'Pricing coming soon.',
+                  return Text(
+                    tr('Pricing coming soon.'),
                     style: TextStyle(color: AppColors.muted, fontSize: 12),
                   );
                 }
@@ -215,7 +216,7 @@ class _InstituteCourseCard extends ConsumerWidget {
                   id: view.id,
                   kind: 'COURSE',
                   courseId: course.courseId,
-                  titleEn: course.titleEn,
+                  title: course.title,
                   priceMinor: view.priceMinor,
                   originalPriceMinor: view.originalPriceMinor,
                   currency: view.currency,
@@ -233,7 +234,7 @@ class _InstituteCourseCard extends ConsumerWidget {
                       children: [
                         Text(
                           product.isFree
-                              ? 'Free'
+                              ? tr('Free')
                               : '₹${product.priceRupees.toStringAsFixed(0)}',
                           style: const TextStyle(
                             fontSize: 20,
@@ -269,7 +270,7 @@ class _InstituteCourseCard extends ConsumerWidget {
                                 ref.invalidate(instituteCoursesProvider);
                               }
                             },
-                            child: const Text('Buy'),
+                            child: Text(tr('Buy')),
                           ),
                         ),
                         if (course.isPubliclyLinkable) ...[
@@ -277,7 +278,7 @@ class _InstituteCourseCard extends ConsumerWidget {
                           TextButton(
                             onPressed: () =>
                                 context.push('/courses/${course.courseId}'),
-                            child: const Text('Details'),
+                            child: Text(tr('Details')),
                           ),
                         ],
                       ],
@@ -309,7 +310,7 @@ class _ErrorState extends StatelessWidget {
           children: [
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
+            ElevatedButton(onPressed: onRetry, child: Text(tr('Retry'))),
           ],
         ),
       ),

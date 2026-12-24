@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdfx/pdfx.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../data/pyq_repository.dart';
 
@@ -77,7 +78,7 @@ class _PyqViewerScreenState extends ConsumerState<PyqViewerScreen> {
                   children: [
                     Text(_error!, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
-                    ElevatedButton(onPressed: _load, child: const Text('Retry')),
+                    ElevatedButton(onPressed: _load, child: Text(tr('Retry'))),
                   ],
                 ),
               ),

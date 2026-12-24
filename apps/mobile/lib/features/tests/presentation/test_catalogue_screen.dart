@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/test_models.dart';
@@ -28,7 +29,7 @@ class _TestCatalogueScreenState extends ConsumerState<TestCatalogueScreen> {
       if (!mounted) return;
       context.push(
         '/tests/runner',
-        extra: RunnerArgs(titleEn: test.titleEn, attempt: attempt),
+        extra: RunnerArgs(title: test.title, attempt: attempt),
       );
     } catch (error) {
       if (mounted) {
@@ -47,11 +48,11 @@ class _TestCatalogueScreenState extends ConsumerState<TestCatalogueScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tests'),
+        title: Text(tr('Tests')),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_note),
-            tooltip: 'My Practice Tests',
+            tooltip: tr('My Practice Tests'),
             onPressed: () => context.push('/my-quizzes'),
           ),
         ],
@@ -67,9 +68,9 @@ class _TestCatalogueScreenState extends ConsumerState<TestCatalogueScreen> {
             ),
           ),
           data: (list) => list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    'No tests available yet.',
+                    tr('No tests available yet.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
@@ -111,10 +112,10 @@ class _TestCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(test.titleEn, style: Theme.of(context).textTheme.titleMedium),
+            Text(test.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(
-              '${test.questionCount} questions · ${test.durationMinutes} min',
+              tr('{0} questions · {1} min', args: [test.questionCount, test.durationMinutes]),
               style: const TextStyle(color: AppColors.muted, fontSize: 13),
             ),
             const SizedBox(height: 14),
@@ -125,10 +126,10 @@ class _TestCard extends StatelessWidget {
                       onPressed: null,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
+                        children: [
                           Icon(Icons.lock_outline, size: 16),
                           SizedBox(width: 6),
-                          Text('Locked'),
+                          Text(tr('Locked')),
                         ],
                       ),
                     )
@@ -137,7 +138,7 @@ class _TestCard extends StatelessWidget {
                       onPressed: () => context.push(
                         '/tests/review/${test.completedAttemptId}',
                       ),
-                      child: const Text('View result'),
+                      child: Text(tr('View result')),
                     )
                   : ElevatedButton(
                       onPressed: starting ? null : onStart,
@@ -150,7 +151,7 @@ class _TestCard extends StatelessWidget {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text('Start test'),
+                          : Text(tr('Start test')),
                     ),
             ),
           ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -23,19 +24,19 @@ class ContentProductsScreen extends ConsumerWidget {
     final signedIn =
         ref.watch(authControllerProvider).status == AuthStatus.signedIn;
     return Scaffold(
-      appBar: AppBar(title: const Text('Individual Content')),
+      appBar: AppBar(title: Text(tr('Individual Content'))),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(contentProductsProvider),
         child: products.when(
           data: (items) => items.isEmpty
               ? ListView(
-                  children: const [
+                  children: [
                     SizedBox(height: 80),
                     EmptyState(
                       icon: Icons.shopping_bag_outlined,
-                      title: 'No individual content yet',
+                      title: tr('No individual content yet'),
                       message:
-                          'Check back later — institutes are still adding lessons, tests, and packs you can buy on their own.',
+                          tr('Check back later — institutes are still adding lessons, tests, and packs you can buy on their own.'),
                     ),
                   ],
                 )
@@ -49,7 +50,7 @@ class ContentProductsScreen extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(
             child: Text(
-              'Could not load individual content.',
+              tr('Could not load individual content.'),
               style: TextStyle(color: AppColors.muted),
             ),
           ),
@@ -75,16 +76,16 @@ class _ContentProductCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PillBadge(label: item.kind, tone: PillTone.navy),
+                PillBadge(label: tr(item.kind), tone: PillTone.navy),
                 const SizedBox(height: 6),
                 Text(
-                  item.titleEn,
+                  item.title,
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                 ),
                 if (item.isBundle && item.items.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
-                    item.items.map((i) => i.titleEn).join(', '),
+                    item.items.map((i) => i.title).join(', '),
                     style: TextStyle(color: AppColors.muted, fontSize: 12),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -130,7 +131,7 @@ class _ContentProductCard extends StatelessWidget {
                   id: item.id,
                   kind: item.kind,
                   courseId: null,
-                  titleEn: item.titleEn,
+                  title: item.title,
                   priceMinor: item.priceMinor,
                   originalPriceMinor: item.originalPriceMinor,
                   currency: item.currency,
@@ -140,7 +141,7 @@ class _ContentProductCard extends StatelessWidget {
                 ),
               );
             },
-            child: const Text('Buy'),
+            child: Text(tr('Buy')),
           ),
         ],
       ),

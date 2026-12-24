@@ -1,8 +1,10 @@
+import '../../../core/i18n/i18n.dart';
+
 class CurrentAffairItem {
   CurrentAffairItem({
     required this.id,
-    required this.titleEn,
-    required this.bodyEn,
+    required this.title,
+    required this.body,
     required this.category,
     required this.publishedAt,
   });
@@ -10,8 +12,8 @@ class CurrentAffairItem {
   factory CurrentAffairItem.fromJson(Map<String, dynamic> json) {
     return CurrentAffairItem(
       id: json['id'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
-      bodyEn: json['bodyEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
+      body: localized(json, 'body') ?? '',
       category: json['category'] as String? ?? '',
       publishedAt:
           DateTime.tryParse(json['publishedAt'] as String? ?? '') ??
@@ -20,8 +22,8 @@ class CurrentAffairItem {
   }
 
   final String id;
-  final String titleEn;
-  final String bodyEn;
+  final String title;
+  final String body;
   final String category;
   final DateTime publishedAt;
 

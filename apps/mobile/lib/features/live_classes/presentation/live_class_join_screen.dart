@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/embed_webview_guard.dart';
@@ -73,7 +74,7 @@ class _LiveClassJoinScreenState extends ConsumerState<LiveClassJoinScreen> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: AppColors.navy900,
-        title: const Text('Live class'),
+        title: Text(tr('Live class')),
       ),
       body: _error != null
           ? Center(

@@ -1,9 +1,11 @@
+import '../../../core/i18n/i18n.dart';
+
 class NotificationItem {
   NotificationItem({
     required this.id,
     required this.category,
-    required this.titleEn,
-    required this.bodyEn,
+    required this.title,
+    required this.body,
     required this.read,
     required this.createdAt,
   });
@@ -12,8 +14,8 @@ class NotificationItem {
     return NotificationItem(
       id: json['id'] as String,
       category: json['category'] as String? ?? '',
-      titleEn: json['titleEn'] as String? ?? '',
-      bodyEn: json['bodyEn'] as String?,
+      title: localized(json, 'title') ?? '',
+      body: localized(json, 'body'),
       read: json['read'] as bool? ?? false,
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
@@ -22,8 +24,8 @@ class NotificationItem {
 
   final String id;
   final String category;
-  final String titleEn;
-  final String? bodyEn;
+  final String title;
+  final String? body;
   final bool read;
   final DateTime createdAt;
 }
@@ -92,19 +94,19 @@ const mutableNotificationCategories = [
 ];
 
 String categoryLabel(String category) => switch (category) {
-  'COURSE_ACCESS' => 'Course access',
-  'NEW_LESSON' => 'New lessons',
-  'TEST_REMINDER' => 'Test reminders',
-  'DAILY_PLAN' => 'Daily study plan',
-  'DOUBT_ANSWER' => 'Doubt answers',
-  'EXAM_NOTICE' => 'Exam notices',
-  'EXPIRY' => 'Plan/course expiry',
-  'SUPPORT' => 'Support replies',
-  'CURRENT_AFFAIRS' => 'Current affairs',
-  'ANNOUNCEMENT' => 'Announcements',
-  'NEW_COURSE' => 'New courses',
-  'NEW_CONTENT' => 'New content',
-  'SECURITY' => 'Security',
-  'PAYMENT' => 'Payments',
+  'COURSE_ACCESS' => tr('Course access'),
+  'NEW_LESSON' => tr('New lessons'),
+  'TEST_REMINDER' => tr('Test reminders'),
+  'DAILY_PLAN' => tr('Daily study plan'),
+  'DOUBT_ANSWER' => tr('Doubt answers'),
+  'EXAM_NOTICE' => tr('Exam notices'),
+  'EXPIRY' => tr('Plan/course expiry'),
+  'SUPPORT' => tr('Support replies'),
+  'CURRENT_AFFAIRS' => tr('Current affairs'),
+  'ANNOUNCEMENT' => tr('Announcements'),
+  'NEW_COURSE' => tr('New courses'),
+  'NEW_CONTENT' => tr('New content'),
+  'SECURITY' => tr('Security'),
+  'PAYMENT' => tr('Payments'),
   _ => category,
 };

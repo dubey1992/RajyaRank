@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../i18n/i18n.dart';
 import '../auth/auth_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
@@ -34,7 +35,7 @@ class _AppUpdateBannerState extends ConsumerState<AppUpdateBanner> {
             Uri.parse(release.downloadUrl),
             mode: LaunchMode.externalApplication,
           );
-      if (!opened) failure = 'Could not open the download. Please try again.';
+      if (!opened) failure = tr('Could not open the download. Please try again.');
     } catch (error) {
       failure = apiErrorMessage(error);
     }
@@ -51,7 +52,7 @@ class _AppUpdateBannerState extends ConsumerState<AppUpdateBanner> {
   Widget build(BuildContext context) {
     final release = ref.watch(availableUpdateProvider).valueOrNull;
     if (release == null) return const SizedBox.shrink();
-    final notes = release.releaseNotesEn;
+    final notes = release.releaseNotes;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -65,7 +66,7 @@ class _AppUpdateBannerState extends ConsumerState<AppUpdateBanner> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Update available: ${release.versionName}',
+                    tr('Update available: {0}', args: [release.versionName]),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   if (notes != null && notes.isNotEmpty)
@@ -84,7 +85,7 @@ class _AppUpdateBannerState extends ConsumerState<AppUpdateBanner> {
             const SizedBox(width: 8),
             TextButton(
               onPressed: _opening ? null : _download,
-              child: Text(_opening ? 'Opening…' : 'Update'),
+              child: Text(_opening ? tr('Opening…') : tr('Update')),
             ),
           ],
         ),

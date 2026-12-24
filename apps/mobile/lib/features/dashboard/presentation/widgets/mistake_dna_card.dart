@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../data/dashboard_models.dart';
@@ -38,8 +39,8 @@ class _Body extends ConsumerWidget {
         children: [
           const _Title(),
           const SizedBox(height: 10),
-          const Text(
-            'Take a few tests to see your mistake patterns here.',
+          Text(
+            tr('Take a few tests to see your mistake patterns here.'),
             style: TextStyle(color: AppColors.muted),
           ),
         ],
@@ -56,7 +57,7 @@ class _Body extends ConsumerWidget {
         const _Title(),
         const SizedBox(height: 4),
         Text(
-          '${data.totalWrong} wrong answers · last ${data.windowDays} days',
+          tr('{0} wrong answers · last {1} days', args: [data.totalWrong, data.windowDays]),
           style: const TextStyle(color: AppColors.muted, fontSize: 12),
         ),
         const SizedBox(height: 14),
@@ -104,7 +105,7 @@ class _Body extends ConsumerWidget {
             alignment: Alignment.centerLeft,
           ),
           onPressed: () => _showCoach(context, ref),
-          child: const Text('3-day Mistake Coach →'),
+          child: Text(tr('3-day Mistake Coach →')),
         ),
       ],
     );
@@ -127,12 +128,12 @@ class _Body extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Mistake Coach',
+                  tr('Mistake Coach'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Up to 3 pending drills targeting your recent mistakes.',
+                Text(
+                  tr('Up to 3 pending drills targeting your recent mistakes.'),
                   style: TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 16),
@@ -141,8 +142,8 @@ class _Body extends ConsumerWidget {
                     padding: EdgeInsets.symmetric(vertical: 20),
                     child: Center(child: CircularProgressIndicator()),
                   ),
-                  error: (_, _) => const Text(
-                    'Could not load your study plan.',
+                  error: (_, _) => Text(
+                    tr('Could not load your study plan.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                   data: (items) {
@@ -151,8 +152,8 @@ class _Body extends ConsumerWidget {
                         .take(3)
                         .toList();
                     if (coachItems.isEmpty) {
-                      return const Text(
-                        'No drills scheduled yet.',
+                      return Text(
+                        tr('No drills scheduled yet.'),
                         style: TextStyle(color: AppColors.muted),
                       );
                     }
@@ -162,10 +163,9 @@ class _Body extends ConsumerWidget {
                           Card(
                             margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
-                              title: Text(item.titleEn),
+                              title: Text(item.title),
                               subtitle: Text(
-                                '${item.date} · ${item.estimatedMinutes} min'
-                                '${item.triggerMistakeType != null ? ' · ${MistakeTypeCount(type: item.triggerMistakeType!, count: 0, percent: 0).label}' : ''}',
+                                tr('{0} · {1} min{2}', args: [item.date, item.estimatedMinutes, item.triggerMistakeType != null ? ' · ${MistakeTypeCount(type: item.triggerMistakeType!, count: 0, percent: 0).label}' : '']),
                               ),
                             ),
                           ),
@@ -187,7 +187,7 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
         Icon(
           Icons.psychology_alt_outlined,
@@ -196,7 +196,7 @@ class _Title extends StatelessWidget {
         ),
         SizedBox(width: 8),
         Text(
-          'Mistake DNA',
+          tr('Mistake DNA'),
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
         ),
       ],

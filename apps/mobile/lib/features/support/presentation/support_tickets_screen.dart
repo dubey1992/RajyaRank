@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/support_repository.dart';
@@ -23,13 +24,13 @@ class SupportTicketsScreen extends ConsumerWidget {
     final tickets = ref.watch(supportTicketsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Support')),
+      appBar: AppBar(title: Text(tr('Support'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const NewTicketScreen()),
         ),
         icon: const Icon(Icons.add),
-        label: const Text('New ticket'),
+        label: Text(tr('New ticket')),
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(supportTicketsProvider),
@@ -42,9 +43,9 @@ class SupportTicketsScreen extends ConsumerWidget {
             ),
           ),
           data: (list) => list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    'No support tickets yet.',
+                    tr('No support tickets yet.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
@@ -58,7 +59,7 @@ class SupportTicketsScreen extends ConsumerWidget {
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
                         title: Text(ticket.subject),
-                        subtitle: Text(ticket.category),
+                        subtitle: Text(tr(ticket.category)),
                         trailing: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -69,7 +70,7 @@ class SupportTicketsScreen extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            ticket.status,
+                            tr(ticket.status),
                             style: TextStyle(
                               color: color,
                               fontSize: 10,

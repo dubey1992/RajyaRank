@@ -19,7 +19,7 @@ class _FakeUpdateRepository implements AppUpdateRepository {
     if (version == null) return null;
     return AppRelease(
       versionName: version,
-      releaseNotesEn: 'Live classes and the AI tutor',
+      releaseNotes: 'Live classes and the AI tutor',
       downloadUrl: 'https://example.com/app.apk',
     );
   }

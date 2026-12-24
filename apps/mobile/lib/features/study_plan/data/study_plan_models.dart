@@ -1,3 +1,5 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Hand-ported from `PlanItemView`/`StudyPlanDay` in
 /// packages/contracts/src/student.ts.
 enum PlanItemStatus { pending, done, skipped, missed, rescheduled }
@@ -26,7 +28,7 @@ class PlanItemView {
     required this.id,
     required this.kind,
     required this.status,
-    required this.titleEn,
+    required this.title,
     required this.lessonId,
     required this.customTopicId,
     required this.noteText,
@@ -41,7 +43,7 @@ class PlanItemView {
       id: json['id'] as String,
       kind: _parseKind(json['kind'] as String?),
       status: _parseStatus(json['status'] as String?),
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
       lessonId: json['lessonId'] as String?,
       customTopicId: json['customTopicId'] as String?,
       noteText: json['noteText'] as String?,
@@ -55,7 +57,7 @@ class PlanItemView {
   final String id;
   final PlanItemKind kind;
   final PlanItemStatus status;
-  final String titleEn;
+  final String title;
   final String? lessonId;
   final String? customTopicId;
   final String? noteText;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/dashboard_models.dart';
 import '../../data/dashboard_repository.dart';
@@ -49,15 +50,15 @@ class _Body extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             onboardingIncomplete
-                ? 'Set a target exam to see your readiness score.'
-                : 'Not yet available for your exam.',
+                ? tr('Set a target exam to see your readiness score.')
+                : tr('Not yet available for your exam.'),
             style: const TextStyle(color: AppColors.muted),
           ),
           if (onboardingIncomplete) ...[
             const SizedBox(height: 10),
             TextButton(
               onPressed: () => context.push('/account'),
-              child: const Text('Set target exam'),
+              child: Text(tr('Set target exam')),
             ),
           ],
         ],
@@ -94,8 +95,8 @@ class _Body extends StatelessWidget {
                         '${data.score}%',
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
                       ),
-                      const Text(
-                        'READY',
+                      Text(
+                        tr('READY'),
                         style: TextStyle(fontSize: 9, color: AppColors.muted, letterSpacing: 0.6),
                       ),
                     ],
@@ -109,8 +110,8 @@ class _Body extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Not a rank or selection predictor — a study-behaviour signal.',
+                  Text(
+                    tr('Not a rank or selection predictor — a study-behaviour signal.'),
                     style: TextStyle(color: AppColors.muted, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
@@ -121,7 +122,7 @@ class _Body extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                     ),
                     onPressed: () => _showBreakdown(context, data.breakdown!),
-                    child: const Text('How is this calculated?'),
+                    child: Text(tr('How is this calculated?')),
                   ),
                 ],
               ),
@@ -152,10 +153,10 @@ class _Body extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Readiness breakdown', style: Theme.of(context).textTheme.titleMedium),
+            Text(tr('Readiness breakdown'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
-            const Text(
-              'Five weighted dimensions, not a rank or selection predictor.',
+            Text(
+              tr('Five weighted dimensions, not a rank or selection predictor.'),
               style: TextStyle(color: AppColors.muted, fontSize: 12),
             ),
             const SizedBox(height: 16),
@@ -169,7 +170,7 @@ class _Body extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '$name · $weight%',
+                            '${tr(name)} · $weight%',
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
@@ -177,7 +178,7 @@ class _Body extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(desc, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    Text(tr(desc), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                     const SizedBox(height: 6),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
@@ -204,11 +205,11 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
         Icon(Icons.speed_rounded, size: 18, color: AppColors.teal500),
         SizedBox(width: 8),
-        Text('Exam readiness', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        Text(tr('Exam readiness'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
       ],
     );
   }

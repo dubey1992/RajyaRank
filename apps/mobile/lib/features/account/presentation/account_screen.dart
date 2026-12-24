@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
+import '../../../core/i18n/language_switch.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_buttons.dart';
@@ -24,7 +26,7 @@ class AccountScreen extends ConsumerWidget {
     final profile = ref.watch(profileProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
+      appBar: AppBar(title: Text(tr('Account'))),
       body: profile.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
@@ -67,7 +69,7 @@ class AccountScreen extends ConsumerWidget {
                             Text(
                               (data.fullName?.isNotEmpty ?? false)
                                   ? data.fullName!
-                                  : (data.displayName ?? 'Student'),
+                                  : (data.displayName ?? tr('Student')),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
@@ -95,7 +97,7 @@ class AccountScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                   OutlineBrandButton(
-                    label: 'Edit profile',
+                    label: tr('Edit profile'),
                     onPressed: () async {
                       final saved = await Navigator.of(context).push<bool>(
                         MaterialPageRoute(
@@ -114,8 +116,8 @@ class AccountScreen extends ConsumerWidget {
             AppCard(
               padding: EdgeInsets.zero,
               child: ListTile(
-                title: const Text('Study goals'),
-                subtitle: const Text('Target exam, qualification, daily time'),
+                title: Text(tr('Study goals')),
+                subtitle: Text(tr('Target exam, qualification, daily time')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   final goals = await ref.read(studyGoalsProvider.future);
@@ -135,22 +137,30 @@ class AccountScreen extends ConsumerWidget {
               child: Column(
                 children: [
                   ListTile(
+                    leading: const Icon(Icons.translate),
+                    title: Text(tr('Language')),
+                    subtitle: Text(isHindi ? 'हिंदी' : 'English'),
+                    trailing: const LanguageSwitchButton(),
+                    onTap: () => switchLanguage(context, ref),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
                     leading: const Icon(Icons.receipt_long_outlined),
-                    title: const Text('Order history'),
+                    title: Text(tr('Order history')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/account/orders'),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.credit_card_outlined),
-                    title: const Text('Saved cards'),
+                    title: Text(tr('Saved cards')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/account/cards'),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.workspace_premium_outlined),
-                    title: const Text('Plans & courses'),
+                    title: Text(tr('Plans & courses')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/pricing'),
                   ),
@@ -164,35 +174,35 @@ class AccountScreen extends ConsumerWidget {
                 children: [
                   ListTile(
                     leading: const Icon(Icons.history_edu_outlined),
-                    title: const Text('Previous Year Questions'),
+                    title: Text(tr('Previous Year Questions')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/pyq'),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.help_outline),
-                    title: const Text('Doubts'),
+                    title: Text(tr('Doubts')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/doubts'),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.newspaper_outlined),
-                    title: const Text('Current Affairs'),
+                    title: Text(tr('Current Affairs')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/current-affairs'),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.favorite_border),
-                    title: const Text('Wishlist'),
+                    title: Text(tr('Wishlist')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/wishlist'),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.support_agent_outlined),
-                    title: const Text('Support'),
+                    title: Text(tr('Support')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/support'),
                   ),
@@ -205,7 +215,7 @@ class AccountScreen extends ConsumerWidget {
                 padding: EdgeInsets.zero,
                 child: ListTile(
                   leading: const Icon(Icons.lock_outline),
-                  title: const Text('Change password'),
+                  title: Text(tr('Change password')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
@@ -221,23 +231,21 @@ class AccountScreen extends ConsumerWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.danger,
               ),
-              child: const Text('Sign out'),
+              child: Text(tr('Sign out')),
             ),
             const SizedBox(height: 24),
             const Divider(),
             const SizedBox(height: 12),
-            const Text(
-              'Danger zone',
+            Text(
+              tr('Danger zone'),
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 color: AppColors.danger,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Deleting your account removes your name, email, and phone number '
-              'permanently and signs you out everywhere. Order and payment '
-              'records are kept for legal/accounting reasons.',
+            Text(
+              tr('Deleting your account removes your name, email, and phone number permanently and signs you out everywhere. Order and payment records are kept for legal/accounting reasons.'),
               style: TextStyle(color: AppColors.muted, fontSize: 12.5),
             ),
             const SizedBox(height: 10),
@@ -246,7 +254,7 @@ class AccountScreen extends ConsumerWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.danger,
               ),
-              child: const Text('Delete my account'),
+              child: Text(tr('Delete my account')),
             ),
           ],
         ),
@@ -272,21 +280,19 @@ Future<void> _requestAccountDeletion(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Delete your account?'),
-      content: const Text(
-        'This permanently removes your name, email, and phone number, and '
-        "signs you out of every device. It can't be undone. We'll process "
-        'the request within a few business days.',
+      title: Text(tr('Delete your account?')),
+      content: Text(
+        tr("This permanently removes your name, email, and phone number, and signs you out of every device. It can't be undone. We'll process the request within a few business days."),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(true),
-          child: const Text(
-            'Delete my account',
+          child: Text(
+            tr('Delete my account'),
             style: TextStyle(color: AppColors.danger),
           ),
         ),
@@ -307,9 +313,9 @@ Future<void> _requestAccountDeletion(
         );
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            "Request received — we'll process it within a few business days.",
+            tr("Request received — we'll process it within a few business days."),
           ),
         ),
       );
@@ -362,19 +368,18 @@ class _InstitutionCardState extends ConsumerState<_InstitutionCard> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Leave institution'),
+        title: Text(tr('Leave institution')),
         content: Text(
-          'Leave ${widget.profile.institution?.name ?? 'this institution'}? '
-          "You'll lose access to any institute-only courses.",
+          tr("Leave {0}? You'll lose access to any institute-only courses.", args: [widget.profile.institution?.name ?? tr('this institution')]),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Leave'),
+            child: Text(tr('Leave')),
           ),
         ],
       ),
@@ -410,14 +415,14 @@ class _InstitutionCardState extends ConsumerState<_InstitutionCard> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : TextButton(onPressed: _leave, child: const Text('Leave')),
+                    : TextButton(onPressed: _leave, child: Text(tr('Leave'))),
               ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Joining through an institute?',
+                Text(
+                  tr('Joining through an institute?'),
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
@@ -427,8 +432,8 @@ class _InstitutionCardState extends ConsumerState<_InstitutionCard> {
                       child: TextField(
                         controller: _codeController,
                         textCapitalization: TextCapitalization.characters,
-                        decoration: const InputDecoration(
-                          labelText: 'Access code',
+                        decoration: InputDecoration(
+                          labelText: tr('Access code'),
                         ),
                       ),
                     ),
@@ -441,7 +446,7 @@ class _InstitutionCardState extends ConsumerState<_InstitutionCard> {
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Join'),
+                          : Text(tr('Join')),
                     ),
                   ],
                 ),

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../i18n/i18n.dart';
 import '../api/api_client.dart';
 import 'token_store.dart';
 
@@ -20,14 +21,14 @@ String apiErrorMessage(Object error) {
     final data = error.response?.data;
     if (data is Map && data['error'] is Map) {
       final message = (data['error'] as Map)['message'];
-      if (message is String && message.isNotEmpty) return message;
+      if (message is String && message.isNotEmpty) return tr(message);
     }
     if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.connectionError) {
-      return 'Could not reach RajyaRank. Check your internet connection.';
+      return tr('Could not reach RajyaRank. Check your internet connection.');
     }
   }
-  return 'Something went wrong. Please try again.';
+  return tr('Something went wrong. Please try again.');
 }
 
 /// Extracts the API error envelope's machine-readable `code` (e.g.

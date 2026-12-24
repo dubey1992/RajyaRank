@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/navigation/home_shell.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -23,9 +24,9 @@ class NeedsAttentionCard extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Needs attention',
+                      tr('Needs attention'),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
@@ -39,7 +40,7 @@ class NeedsAttentionCard extends ConsumerWidget {
                     ),
                     onPressed: () =>
                         ref.read(homeTabIndexProvider.notifier).state = 4,
-                    child: const Text('Revise'),
+                    child: Text(tr('Revise')),
                   ),
                 ],
               ),
@@ -54,7 +55,7 @@ class NeedsAttentionCard extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              topic.nameEn,
+                              topic.name,
                               style: const TextStyle(fontSize: 13),
                             ),
                           ),

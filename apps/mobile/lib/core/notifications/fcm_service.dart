@@ -52,6 +52,10 @@ Future<void> registerFcmToken(WidgetRef ref) async {
 
 bool _tapHandlingAttached = false;
 
+/// The router currently on screen. Switching language rebuilds the app with a
+/// new one, so the listener below must not hold on to the first.
+GoRouter? _tapRouter;
+
 /// Tapping a notification (from background or a cold start) lands on the
 /// in-app notifications list — every push already has a matching Notification
 /// row (see NotificationService.emit), so this is never a dead end even
@@ -62,17 +66,18 @@ bool _tapHandlingAttached = false;
 /// app startup if Firebase isn't ready for any reason (also what makes the
 /// widget test runnable without a full Firebase platform mock).
 void setupNotificationTapHandling(GoRouter router) {
+  _tapRouter = router;
   if (_tapHandlingAttached) return;
   _tapHandlingAttached = true;
   try {
     FirebaseMessaging.onMessageOpenedApp.listen(
-      (message) => router.go('/notifications'),
+      (message) => _tapRouter?.go('/notifications'),
       onError: (_) {},
     );
     FirebaseMessaging.instance
         .getInitialMessage()
         .then((message) {
-          if (message != null) router.go('/notifications');
+          if (message != null) _tapRouter?.go('/notifications');
         })
         .catchError((_) {});
   } catch (_) {

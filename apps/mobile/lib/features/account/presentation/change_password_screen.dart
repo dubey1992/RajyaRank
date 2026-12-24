@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validation/password_rules.dart';
@@ -39,11 +40,11 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
 
   Future<void> _save() async {
     if (_currentController.text.isEmpty) {
-      setState(() => _error = 'Enter your current password');
+      setState(() => _error = tr('Enter your current password'));
       return;
     }
     if (!isValidPassword(_newController.text)) {
-      setState(() => _error = 'New password does not meet all requirements');
+      setState(() => _error = tr('New password does not meet all requirements'));
       return;
     }
     setState(() {
@@ -72,7 +73,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Change Password')),
+      appBar: AppBar(title: Text(tr('Change Password'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -81,13 +82,13 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             TextField(
               controller: _currentController,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Current password'),
+              decoration: InputDecoration(labelText: tr('Current password')),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _newController,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'New password'),
+              decoration: InputDecoration(labelText: tr('New password')),
             ),
             const SizedBox(height: 10),
             PasswordChecklist(password: _newController.text),
@@ -115,7 +116,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Change password'),
+                  : Text(tr('Change password')),
             ),
           ],
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../data/marketing_models.dart';
@@ -26,7 +27,7 @@ class TestimonialsSection extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Text(
-                'What students say',
+                tr('What students say'),
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
@@ -75,7 +76,7 @@ class _TestimonialCard extends StatelessWidget {
             const SizedBox(height: 8),
             Expanded(
               child: Text(
-                '"${item.quoteEn}"',
+                '"${item.quote}"',
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -115,7 +116,7 @@ class _TestimonialCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${item.examLabel} aspirant',
+                        tr('{0} aspirant', args: [item.examLabel]),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

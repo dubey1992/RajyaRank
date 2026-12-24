@@ -5,15 +5,21 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/auth/auth_repository.dart';
+import 'core/i18n/i18n.dart';
+import 'core/i18n/language_scope.dart';
 import 'core/notifications/fcm_service.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // A local read with its own short timeout, so the first frame is already in
+  // the right language.
+  await loadLanguage();
   // runApp() first, unconditionally — the native splash only dismisses once
   // Flutter renders its first frame, so nothing before this line may ever
   // await Firebase. Firebase.initializeApp() and Crashlytics setup used to
@@ -23,7 +29,11 @@ void main() {
   // splash screen forever — reproducing on every relaunch since the
   // underlying network condition wasn't transient. Push notifications and
   // crash reporting are best-effort features; the app starting is not.
-  runApp(const ProviderScope(child: RajyaRankApp()));
+  runApp(
+    LanguageScope(
+      builder: (_) => const ProviderScope(child: RajyaRankApp()),
+    ),
+  );
   unawaited(_initFirebase());
 }
 
@@ -69,6 +79,9 @@ class RajyaRankApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       routerConfig: router,
+      locale: Locale(currentLanguage.name),
+      supportedLocales: const [Locale('en'), Locale('hi')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
     );
   }
 }

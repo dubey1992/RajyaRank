@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/marketing_repository.dart';
 
@@ -24,7 +25,7 @@ class FaqSection extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Common questions',
+                tr('Common questions'),
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
@@ -54,7 +55,7 @@ class FaqSection extends ConsumerWidget {
                             14,
                           ),
                           title: Text(
-                            top[i].questionEn,
+                            top[i].question,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
@@ -63,7 +64,7 @@ class FaqSection extends ConsumerWidget {
                           expandedAlignment: Alignment.centerLeft,
                           children: [
                             Text(
-                              top[i].answerEn,
+                              top[i].answer,
                               style: const TextStyle(
                                 color: AppColors.muted,
                                 fontSize: 12.5,

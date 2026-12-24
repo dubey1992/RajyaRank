@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../study_plan/data/study_plan_repository.dart';
@@ -54,11 +55,11 @@ class _MyQuizzesScreenState extends ConsumerState<MyQuizzesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Practice Tests'),
+        title: Text(tr('My Practice Tests')),
         actions: [
           IconButton(
             icon: Icon(_creating ? Icons.close : Icons.add),
-            tooltip: _creating ? 'Cancel' : 'Create',
+            tooltip: _creating ? tr('Cancel') : tr('Create'),
             onPressed: () => setState(() => _creating = !_creating),
           ),
         ],
@@ -73,7 +74,7 @@ class _MyQuizzesScreenState extends ConsumerState<MyQuizzesScreen> {
                 children: [
                   TextField(
                     controller: _titleController,
-                    decoration: const InputDecoration(hintText: 'Quiz title', border: OutlineInputBorder()),
+                    decoration: InputDecoration(hintText: tr('Quiz title'), border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
                   topics.maybeWhen(
@@ -81,9 +82,9 @@ class _MyQuizzesScreenState extends ConsumerState<MyQuizzesScreen> {
                         ? const SizedBox.shrink()
                         : DropdownButtonFormField<String?>(
                             initialValue: _topicId,
-                            decoration: const InputDecoration(labelText: 'Link to topic (optional)', border: OutlineInputBorder()),
+                            decoration: InputDecoration(labelText: tr('Link to topic (optional)'), border: OutlineInputBorder()),
                             items: [
-                              const DropdownMenuItem(value: null, child: Text('None')),
+                              DropdownMenuItem(value: null, child: Text(tr('None'))),
                               for (final t in list) DropdownMenuItem(value: t.id, child: Text(t.name, overflow: TextOverflow.ellipsis)),
                             ],
                             onChanged: (v) => setState(() => _topicId = v),
@@ -99,7 +100,7 @@ class _MyQuizzesScreenState extends ConsumerState<MyQuizzesScreen> {
                     onPressed: _saving ? null : _create,
                     child: _saving
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-                        : const Text('Create'),
+                        : Text(tr('Create')),
                   ),
                 ],
               ),
@@ -111,7 +112,7 @@ class _MyQuizzesScreenState extends ConsumerState<MyQuizzesScreen> {
               error: (error, _) => Center(child: Text(apiErrorMessage(error))),
               data: (list) {
                 if (list.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: Column(
@@ -120,16 +121,12 @@ class _MyQuizzesScreenState extends ConsumerState<MyQuizzesScreen> {
                           Icon(Icons.edit_note, size: 40, color: AppColors.muted),
                           SizedBox(height: 10),
                           Text(
-                            'No practice tests yet',
+                            tr('No practice tests yet'),
                             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                           ),
                           SizedBox(height: 6),
                           Text(
-                            'Build your own MCQ test: type questions one at a time, or '
-                            'paste/upload a block of many at once and they\'ll be parsed '
-                            'automatically. Take it whenever you\'re ready for an instant '
-                            'score with explanations — link it to a study topic and a '
-                            'wrong answer will auto-schedule a revision session for you.',
+                            tr("Build your own MCQ test: type questions one at a time, or paste/upload a block of many at once and they'll be parsed automatically. Take it whenever you're ready for an instant score with explanations — link it to a study topic and a wrong answer will auto-schedule a revision session for you."),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.4),
                           ),
@@ -148,9 +145,9 @@ class _MyQuizzesScreenState extends ConsumerState<MyQuizzesScreen> {
                       margin: EdgeInsets.zero,
                       child: ListTile(
                         title: Text(q.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text('${q.questionCount} questions'),
+                        subtitle: Text(tr('{0} questions', args: [q.questionCount])),
                         trailing: q.bestScore != null
-                            ? Text('${q.bestScore!.round()}% best', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.success))
+                            ? Text(tr('{0}% best', args: [q.bestScore!.round()]), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.success))
                             : null,
                         onTap: () => context.push('/my-quizzes/${q.id}'),
                       ),

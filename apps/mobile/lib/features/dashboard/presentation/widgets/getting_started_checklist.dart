@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../account/data/account_repository.dart';
 import '../../../my_papers/data/my_papers_repository.dart';
@@ -76,11 +77,11 @@ class _GettingStartedChecklistState extends ConsumerState<GettingStartedChecklis
     final hasPaper = papers.maybeWhen(data: (list) => list.isNotEmpty, orElse: () => false);
 
     final steps = [
-      (hasGoal, 'Set your study goal', '/dashboard'),
-      (hasTopic, 'Add your first topic', '/dashboard'),
-      (hasCompletedTask, 'Complete your first task', '/dashboard'),
-      (hasQuiz, 'Try a practice test', '/my-quizzes'),
-      (hasPaper, 'Explore Previous Year Papers', '/my-papers'),
+      (hasGoal, tr('Set your study goal'), '/dashboard'),
+      (hasTopic, tr('Add your first topic'), '/dashboard'),
+      (hasCompletedTask, tr('Complete your first task'), '/dashboard'),
+      (hasQuiz, tr('Try a practice test'), '/my-quizzes'),
+      (hasPaper, tr('Explore Previous Year Papers'), '/my-papers'),
     ];
     final doneCount = steps.where((s) => s.$1).length;
     if (doneCount == steps.length) return const SizedBox.shrink();
@@ -102,15 +103,15 @@ class _GettingStartedChecklistState extends ConsumerState<GettingStartedChecklis
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Getting started', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                    Text('$doneCount/${steps.length} done', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                    Text(tr('Getting started'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    Text(tr('{0}/{1} done', args: [doneCount, steps.length]), style: const TextStyle(color: AppColors.muted, fontSize: 11)),
                   ],
                 ),
               ),
               IconButton(
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: _dismiss,
-                tooltip: 'Hide',
+                tooltip: tr('Hide'),
               ),
             ],
           ),

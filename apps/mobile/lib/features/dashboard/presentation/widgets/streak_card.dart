@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 
 const _weekdayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const _weekdayLabelsHi = ['सो', 'मं', 'बु', 'गु', 'शु', 'श', 'र'];
 
 /// 7-day activity grid — mirrors dashboard/page.tsx:230-248 on web.
 /// [streakWeek] is oldest-first with index 6 = today, matching
@@ -35,7 +37,7 @@ class StreakCard extends StatelessWidget {
               const Icon(Icons.local_fire_department_rounded, color: Colors.white),
               const SizedBox(width: 8),
               Text(
-                '$studyStreakDays-day streak',
+                tr('{0}-day streak', args: [studyStreakDays]),
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
@@ -67,7 +69,7 @@ class StreakCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _weekdayLabels[now.subtract(Duration(days: 6 - i)).weekday - 1],
+                    (isHindi ? _weekdayLabelsHi : _weekdayLabels)[now.subtract(Duration(days: 6 - i)).weekday - 1],
                     style: const TextStyle(color: Colors.white70, fontSize: 10),
                   ),
                 ],

@@ -1,3 +1,5 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Hand-ported from packages/contracts/src/test.ts.
 enum QuestionType {
   singleChoice,
@@ -33,7 +35,7 @@ bool isSingleKeyType(QuestionType type) =>
 class StudentTestListItem {
   StudentTestListItem({
     required this.testVersionId,
-    required this.titleEn,
+    required this.title,
     required this.type,
     required this.durationMinutes,
     required this.questionCount,
@@ -44,7 +46,7 @@ class StudentTestListItem {
   factory StudentTestListItem.fromJson(Map<String, dynamic> json) {
     return StudentTestListItem(
       testVersionId: json['testVersionId'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
       type: json['type'] as String? ?? '',
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
       questionCount: (json['questionCount'] as num?)?.toInt() ?? 0,
@@ -54,7 +56,7 @@ class StudentTestListItem {
   }
 
   final String testVersionId;
-  final String titleEn;
+  final String title;
   final String type;
   final int durationMinutes;
   final int questionCount;
@@ -68,7 +70,7 @@ class QuestionOption {
   factory QuestionOption.fromJson(Map<String, dynamic> json) {
     return QuestionOption(
       key: json['key'] as String,
-      en: json['en'] as String? ?? json['hi'] as String? ?? '',
+      en: localizedPair(json) ?? '',
     );
   }
 
@@ -80,7 +82,7 @@ class AttemptQuestion {
   AttemptQuestion({
     required this.questionVersionId,
     required this.type,
-    required this.textEn,
+    required this.text,
     required this.options,
     required this.marks,
     required this.negativeMarks,
@@ -91,7 +93,7 @@ class AttemptQuestion {
     return AttemptQuestion(
       questionVersionId: json['questionVersionId'] as String,
       type: _parseQuestionType(json['type'] as String?),
-      textEn: json['textEn'] as String? ?? json['textHi'] as String? ?? '',
+      text: localized(json, 'text') ?? '',
       options: optionsJson
           .cast<Map<String, dynamic>>()
           .map(QuestionOption.fromJson)
@@ -103,19 +105,19 @@ class AttemptQuestion {
 
   final String questionVersionId;
   final QuestionType type;
-  final String textEn;
+  final String text;
   final List<QuestionOption> options;
   final double marks;
   final double negativeMarks;
 }
 
 class AttemptSection {
-  AttemptSection({required this.nameEn, required this.questions});
+  AttemptSection({required this.name, required this.questions});
 
   factory AttemptSection.fromJson(Map<String, dynamic> json) {
     final questionsJson = (json['questions'] as List<dynamic>?) ?? const [];
     return AttemptSection(
-      nameEn: json['nameEn'] as String? ?? json['nameHi'] as String? ?? '',
+      name: localized(json, 'name') ?? '',
       questions: questionsJson
           .cast<Map<String, dynamic>>()
           .map(AttemptQuestion.fromJson)
@@ -123,7 +125,7 @@ class AttemptSection {
     );
   }
 
-  final String nameEn;
+  final String name;
   final List<AttemptQuestion> questions;
 }
 
@@ -178,13 +180,13 @@ class ResultQuestion {
   ResultQuestion({
     required this.questionVersionId,
     required this.type,
-    required this.textEn,
+    required this.text,
     required this.options,
     required this.response,
     required this.isCorrect,
     required this.awarded,
     required this.correctAnswer,
-    required this.explanationEn,
+    required this.explanation,
     required this.mistakeType,
   });
 
@@ -193,7 +195,7 @@ class ResultQuestion {
     return ResultQuestion(
       questionVersionId: json['questionVersionId'] as String,
       type: _parseQuestionType(json['type'] as String?),
-      textEn: json['textEn'] as String? ?? json['textHi'] as String? ?? '',
+      text: localized(json, 'text') ?? '',
       options: optionsJson
           .cast<Map<String, dynamic>>()
           .map(QuestionOption.fromJson)
@@ -202,21 +204,21 @@ class ResultQuestion {
       isCorrect: json['isCorrect'] as bool?,
       awarded: (json['awarded'] as num?)?.toDouble(),
       correctAnswer: json['correctAnswer'],
-      explanationEn:
-          json['explanationEn'] as String? ?? json['explanationHi'] as String?,
+      explanation:
+          localized(json, 'explanation'),
       mistakeType: json['mistakeType'] as String?,
     );
   }
 
   final String questionVersionId;
   final QuestionType type;
-  final String textEn;
+  final String text;
   final List<QuestionOption> options;
   final Object? response;
   final bool? isCorrect;
   final double? awarded;
   final Object? correctAnswer;
-  final String? explanationEn;
+  final String? explanation;
   final String? mistakeType;
 
   /// Normalizes both scalar (`"B"`) and array (`["A","C"]`) response/

@@ -1,13 +1,15 @@
+import '../../../core/i18n/i18n.dart';
+
 class WishlistCourse {
-  WishlistCourse({required this.id, required this.titleEn});
+  WishlistCourse({required this.id, required this.title});
 
   factory WishlistCourse.fromJson(Map<String, dynamic> json) {
     return WishlistCourse(
       id: json['id'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
     );
   }
 
   final String id;
-  final String titleEn;
+  final String title;
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/study_plan_models.dart';
@@ -42,11 +43,11 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Study Plan'),
+        title: Text(tr('Study Plan')),
         actions: [
           IconButton(
             icon: const Icon(Icons.checklist, color: Colors.white),
-            tooltip: 'My topics',
+            tooltip: tr('My topics'),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const CustomTopicsScreen()),
             ),
@@ -75,7 +76,7 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
                       size: 16,
                       color: Colors.white,
                     ),
-                    label: const Text('Regenerate plan'),
+                    label: Text(tr('Regenerate plan')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white70),
@@ -125,8 +126,8 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
                     final date = DateTime.tryParse(days[i].date);
                     final selected = i == index;
                     final dayLabel = i == 0
-                        ? 'Today'
-                        : (date != null ? _weekdayLabel(date) : 'Day ${i + 1}');
+                        ? tr('Today')
+                        : (date != null ? _weekdayLabel(date) : tr('Day {0}', args: [i + 1]));
                     return Semantics(
                       button: true,
                       selected: selected,
@@ -150,7 +151,7 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
                             children: [
                               Text(
                                 i == 0
-                                    ? 'Today'
+                                    ? tr('Today')
                                     : (date != null ? _weekdayLabel(date) : ''),
                                 style: TextStyle(
                                   fontSize: 11,
@@ -179,9 +180,9 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
               const Divider(height: 1, color: AppColors.line),
               Expanded(
                 child: day.items.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
-                          'Nothing planned for this day.',
+                          tr('Nothing planned for this day.'),
                           style: TextStyle(color: AppColors.muted),
                         ),
                       )
@@ -203,7 +204,7 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
 
   String _weekdayLabel(DateTime date) {
     const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return labels[date.weekday - 1];
+    return tr(labels[date.weekday - 1]);
   }
 }
 
@@ -253,13 +254,13 @@ class _PlanItemCardState extends ConsumerState<_PlanItemCard> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('A subscription plan is needed'),
-        content: const Text(
-          'You\'ve used your free custom topics. Do you want to continue to purchase a plan for unlimited topics?',
+        title: Text(tr('A subscription plan is needed')),
+        content: Text(
+          tr("You've used your free custom topics. Do you want to continue to purchase a plan for unlimited topics?"),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('View plans')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr('View plans'))),
         ],
       ),
     );
@@ -321,7 +322,7 @@ class _PlanItemCardState extends ConsumerState<_PlanItemCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    item.titleEn,
+                    item.title,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -332,7 +333,7 @@ class _PlanItemCardState extends ConsumerState<_PlanItemCard> {
             Row(
               children: [
                 Text(
-                  '${item.estimatedMinutes} min',
+                  tr('{0} min', args: [item.estimatedMinutes]),
                   style: const TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
                 if (item.kind == PlanItemKind.custom) ...[
@@ -343,8 +344,8 @@ class _PlanItemCardState extends ConsumerState<_PlanItemCard> {
                       color: AppColors.teal500.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
-                      'My topic',
+                    child: Text(
+                      tr('My topic'),
                       style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: AppColors.teal500),
                     ),
                   ),
@@ -370,27 +371,37 @@ class _PlanItemCardState extends ConsumerState<_PlanItemCard> {
             ],
             if (isPending) ...[
               const SizedBox(height: 10),
-              Row(
+              // Moves the actions to a second line when they don't fit, which
+              // Hindi labels or a narrow phone can cause.
+              OverflowBar(
+                alignment: item.lessonId != null
+                    ? MainAxisAlignment.spaceBetween
+                    : MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
                 children: [
                   if (item.lessonId != null)
                     TextButton(
                       onPressed: _busy
                           ? null
                           : () => context.push('/learn/${item.lessonId}'),
-                      child: Text(item.freePreview ? 'Open' : 'Unlock'),
+                      child: Text(item.freePreview ? tr('Open') : tr('Unlock')),
                     ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: _busy ? null : _reschedule,
-                    child: const Text('Reschedule'),
-                  ),
-                  TextButton(
-                    onPressed: _busy ? null : () => _setStatus('SKIPPED'),
-                    child: const Text('Skip'),
-                  ),
-                  ElevatedButton(
-                    onPressed: _busy ? null : () => _setStatus('DONE'),
-                    child: const Text('Done'),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        onPressed: _busy ? null : _reschedule,
+                        child: Text(tr('Reschedule')),
+                      ),
+                      TextButton(
+                        onPressed: _busy ? null : () => _setStatus('SKIPPED'),
+                        child: Text(tr('Skip')),
+                      ),
+                      ElevatedButton(
+                        onPressed: _busy ? null : () => _setStatus('DONE'),
+                        child: Text(tr('Done', note: 'button')),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -419,11 +430,11 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
-      PlanItemStatus.done => ('Done', AppColors.success),
-      PlanItemStatus.skipped => ('Skipped', AppColors.muted),
-      PlanItemStatus.missed => ('Missed', AppColors.danger),
-      PlanItemStatus.rescheduled => ('Rescheduled', AppColors.warning),
-      PlanItemStatus.pending => ('Pending', AppColors.navy800),
+      PlanItemStatus.done => (tr('Done'), AppColors.success),
+      PlanItemStatus.skipped => (tr('Skipped'), AppColors.muted),
+      PlanItemStatus.missed => (tr('Missed'), AppColors.danger),
+      PlanItemStatus.rescheduled => (tr('Rescheduled'), AppColors.warning),
+      PlanItemStatus.pending => (tr('Pending'), AppColors.navy800),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

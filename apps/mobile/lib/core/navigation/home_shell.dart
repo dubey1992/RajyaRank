@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../i18n/i18n.dart';
 import '../../features/courses/presentation/my_courses_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/revision/presentation/revision_screen.dart';
@@ -39,31 +40,31 @@ class HomeShell extends ConsumerWidget {
             ref.read(homeTabIndexProvider.notifier).state = i,
         backgroundColor: Colors.white,
         indicatorColor: AppColors.navy100,
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home, color: AppColors.navy900),
-            label: 'Home',
+            label: tr('Home'),
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book, color: AppColors.navy900),
-            label: 'Courses',
+            label: tr('Courses'),
           ),
           NavigationDestination(
             icon: Icon(Icons.quiz_outlined),
             selectedIcon: Icon(Icons.quiz, color: AppColors.navy900),
-            label: 'Tests',
+            label: tr('Tests'),
           ),
           NavigationDestination(
             icon: Icon(Icons.event_note_outlined),
             selectedIcon: Icon(Icons.event_note, color: AppColors.navy900),
-            label: 'Study Plan',
+            label: tr('Study Plan'),
           ),
           NavigationDestination(
             icon: Icon(Icons.bookmark_outline),
             selectedIcon: Icon(Icons.bookmark, color: AppColors.navy900),
-            label: 'Revision',
+            label: tr('Revision'),
           ),
         ],
       ),

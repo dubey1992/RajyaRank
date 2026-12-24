@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/wishlist_repository.dart';
@@ -14,7 +15,7 @@ class WishlistScreen extends ConsumerWidget {
     final courses = ref.watch(wishlistCoursesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Wishlist')),
+      appBar: AppBar(title: Text(tr('Wishlist'))),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(wishlistCoursesProvider),
         child: courses.when(
@@ -26,9 +27,9 @@ class WishlistScreen extends ConsumerWidget {
             ),
           ),
           data: (list) => list.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    'Tap the heart on a course to save it here.',
+                    tr('Tap the heart on a course to save it here.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
@@ -40,9 +41,9 @@ class WishlistScreen extends ConsumerWidget {
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
-                        title: Text(course.titleEn),
+                        title: Text(course.title),
                         trailing: IconButton(
-                          tooltip: 'Remove from wishlist',
+                          tooltip: tr('Remove from wishlist'),
                           icon: const Icon(Icons.favorite, color: AppColors.danger),
                           onPressed: () async {
                             await ref

@@ -1,3 +1,5 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Hand-ported from packages/contracts/src/content-products.ts's
 /// ContentProductView — a lesson, a standalone test, or a curated pack of
 /// several, each sellable on its own (see apps/api/src/content-products).
@@ -5,27 +7,27 @@ class ContentProductItem {
   ContentProductItem({
     required this.kind,
     required this.id,
-    required this.titleEn,
+    required this.title,
   });
 
   factory ContentProductItem.fromJson(Map<String, dynamic> json) {
     return ContentProductItem(
       kind: json['kind'] as String? ?? '',
       id: json['id'] as String? ?? '',
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
     );
   }
 
   final String kind;
   final String id;
-  final String titleEn;
+  final String title;
 }
 
 class ContentProduct {
   ContentProduct({
     required this.id,
     required this.kind,
-    required this.titleEn,
+    required this.title,
     required this.priceMinor,
     required this.originalPriceMinor,
     required this.currency,
@@ -37,7 +39,7 @@ class ContentProduct {
     return ContentProduct(
       id: json['id'] as String,
       kind: json['kind'] as String? ?? '',
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
       priceMinor: (json['priceMinor'] as num?)?.toInt() ?? 0,
       originalPriceMinor: (json['originalPriceMinor'] as num?)?.toInt(),
       currency: json['currency'] as String? ?? 'INR',
@@ -52,7 +54,7 @@ class ContentProduct {
 
   final String id;
   final String kind;
-  final String titleEn;
+  final String title;
   final int priceMinor;
   final int? originalPriceMinor;
   final String currency;

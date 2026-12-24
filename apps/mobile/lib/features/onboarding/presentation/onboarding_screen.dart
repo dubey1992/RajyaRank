@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../dashboard/data/dashboard_repository.dart';
@@ -145,7 +146,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(width: 12),
                   TextButton(
                     onPressed: _submitting ? null : _skip,
-                    child: const Text('Skip'),
+                    child: Text(tr('Skip')),
                   ),
                 ],
               ),
@@ -199,7 +200,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   if (_step > 0)
                     OutlinedButton(
                       onPressed: _submitting ? null : () => _goTo(_step - 1),
-                      child: const Text('Back'),
+                      child: Text(tr('Back')),
                     ),
                   if (_step > 0) const SizedBox(width: 12),
                   Expanded(
@@ -215,7 +216,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               ),
                             )
                           : Text(
-                              _step == _totalSteps - 1 ? 'Finish' : 'Continue',
+                              _step == _totalSteps - 1 ? tr('Finish') : tr('Continue'),
                             ),
                     ),
                   ),
@@ -267,8 +268,8 @@ class _StateStep extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final states = ref.watch(statesProvider);
     return _StepScaffold(
-      title: 'Where are you preparing from?',
-      subtitle: 'This helps us surface the right state-level exams for you.',
+      title: tr('Where are you preparing from?'),
+      subtitle: tr('This helps us surface the right state-level exams for you.'),
       child: states.when(
         loading: () => const Center(
           child: Padding(
@@ -281,7 +282,7 @@ class _StateStep extends ConsumerWidget {
           style: const TextStyle(color: AppColors.danger),
         ),
         data: (list) => _OptionList(
-          items: [for (final s in list) (id: s.id, label: s.nameEn)],
+          items: [for (final s in list) (id: s.id, label: s.name)],
           selected: selected,
           onSelect: onSelect,
         ),
@@ -299,8 +300,8 @@ class _ExamStep extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final exams = ref.watch(examsProvider);
     return _StepScaffold(
-      title: 'Which exam are you targeting?',
-      subtitle: 'Your dashboard and study plan build around this exam.',
+      title: tr('Which exam are you targeting?'),
+      subtitle: tr('Your dashboard and study plan build around this exam.'),
       child: exams.when(
         loading: () => const Center(
           child: Padding(
@@ -313,7 +314,7 @@ class _ExamStep extends ConsumerWidget {
           style: const TextStyle(color: AppColors.danger),
         ),
         data: (list) => _OptionList(
-          items: [for (final e in list) (id: e.id, label: e.nameEn)],
+          items: [for (final e in list) (id: e.id, label: e.name)],
           selected: selected,
           onSelect: onSelect,
         ),
@@ -330,8 +331,8 @@ class _QualificationStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _StepScaffold(
-      title: "What's your current qualification?",
-      subtitle: 'We use this to recommend the right starting difficulty.',
+      title: tr("What's your current qualification?"),
+      subtitle: tr('We use this to recommend the right starting difficulty.'),
       child: Wrap(
         spacing: 10,
         runSpacing: 10,
@@ -361,12 +362,12 @@ class _StudyTimeStep extends StatelessWidget {
     final hours = minutes ~/ 60;
     final mins = minutes % 60;
     return _StepScaffold(
-      title: 'How much can you study daily?',
-      subtitle: "We'll fit your study plan into this budget — you can change it later.",
+      title: tr('How much can you study daily?'),
+      subtitle: tr("We'll fit your study plan into this budget — you can change it later."),
       child: Column(
         children: [
           Text(
-            hours > 0 ? '${hours}h ${mins}m / day' : '${mins}m / day',
+            hours > 0 ? tr('{0}h {1}m / day', args: [hours, mins]) : tr('{0}m / day', args: [mins]),
             style: Theme.of(context).textTheme.headlineMedium
                 ?.copyWith(color: AppColors.navy900),
           ),
@@ -375,7 +376,7 @@ class _StudyTimeStep extends StatelessWidget {
             min: 15,
             max: 480,
             divisions: 31,
-            label: '$minutes min',
+            label: tr('{0} min', args: [minutes]),
             onChanged: (v) => onChanged(v.round()),
           ),
         ],
@@ -391,13 +392,13 @@ class _InstituteCodeStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _StepScaffold(
-      title: 'Joining through an institute?',
-      subtitle: "If your coaching institute gave you an access code, enter it here. Otherwise, just tap Finish.",
+      title: tr('Joining through an institute?'),
+      subtitle: tr('If your coaching institute gave you an access code, enter it here. Otherwise, just tap Finish.'),
       child: TextField(
         controller: controller,
         textCapitalization: TextCapitalization.characters,
-        decoration: const InputDecoration(
-          labelText: 'Institute access code (optional)',
+        decoration: InputDecoration(
+          labelText: tr('Institute access code (optional)'),
         ),
       ),
     );

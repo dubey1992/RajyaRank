@@ -1,10 +1,13 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Hand-ported from packages/contracts/src/payment.ts.
 class ProductView {
   ProductView({
+    this.titleEn = '',
     required this.id,
     required this.kind,
     required this.courseId,
-    required this.titleEn,
+    required this.title,
     required this.priceMinor,
     required this.originalPriceMinor,
     required this.currency,
@@ -18,6 +21,7 @@ class ProductView {
       id: json['id'] as String,
       kind: json['kind'] as String? ?? '',
       courseId: json['courseId'] as String?,
+      title: localized(json, 'title') ?? '',
       titleEn: json['titleEn'] as String? ?? '',
       priceMinor: (json['priceMinor'] as num?)?.toInt() ?? 0,
       originalPriceMinor: (json['originalPriceMinor'] as num?)?.toInt(),
@@ -31,6 +35,10 @@ class ProductView {
   final String id;
   final String kind;
   final String? courseId;
+  final String title;
+
+  /// English regardless of the app's language: the API identifies what a
+  /// student owns by this title, see [EntitlementView.productTitleEn].
   final String titleEn;
   final int priceMinor;
   final int? originalPriceMinor;

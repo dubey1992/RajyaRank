@@ -9,6 +9,7 @@ import 'package:pdfx/pdfx.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
@@ -208,11 +209,11 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
       });
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Lesson marked complete')));
+      ).showSnackBar(SnackBar(content: Text(tr('Lesson marked complete'))));
     } catch (error) {
       final code = apiErrorCode(error);
       final message = code == 'LESSON_ENGAGEMENT_INSUFFICIENT'
-          ? "Spend a little more time on this lesson before marking it complete."
+          ? tr('Spend a little more time on this lesson before marking it complete.')
           : apiErrorMessage(error);
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -241,12 +242,12 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          lessonAsync.maybeWhen(data: (l) => l.titleEn, orElse: () => 'Lesson'),
+          lessonAsync.maybeWhen(data: (l) => l.title, orElse: () => tr('Lesson')),
         ),
         actions: [
           if (lessonAsync.hasValue)
             IconButton(
-              tooltip: _bookmarked ? 'Remove bookmark' : 'Bookmark this lesson',
+              tooltip: _bookmarked ? tr('Remove bookmark') : tr('Bookmark this lesson'),
               icon: Icon(_bookmarked ? Icons.bookmark : Icons.bookmark_border),
               onPressed: _toggleBookmark,
             ),
@@ -288,10 +289,10 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (lesson.summaryEn != null &&
-                          lesson.summaryEn!.isNotEmpty) ...[
+                      if (lesson.summary != null &&
+                          lesson.summary!.isNotEmpty) ...[
                         Text(
-                          lesson.summaryEn!,
+                          lesson.summary!,
                           style: const TextStyle(color: AppColors.muted),
                         ),
                         const SizedBox(height: 16),
@@ -313,16 +314,16 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                         children: [
                           Text(
                             _completed
-                                ? 'Completed'
-                                : '$_percentComplete% watched',
+                                ? tr('Completed')
+                                : tr('{0}% watched', args: [_percentComplete]),
                             style: const TextStyle(
                               color: AppColors.muted,
                               fontSize: 12,
                             ),
                           ),
                           if (_completed)
-                            const PillBadge(
-                              label: 'Completed',
+                            PillBadge(
+                              label: tr('Completed'),
                               tone: PillTone.teal,
                             ),
                         ],
@@ -342,7 +343,7 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                                 ),
                               )
                             : Text(
-                                _completed ? 'Completed ✓' : 'Mark as complete',
+                                _completed ? tr('Completed ✓') : tr('Mark as complete'),
                               ),
                       ),
                     ],
@@ -362,10 +363,10 @@ class _LockedState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: EmptyState(
         icon: Icons.lock_outline,
-        title: "This lesson isn't included in your current plan.",
+        title: tr("This lesson isn't included in your current plan."),
       ),
     );
   }
@@ -426,7 +427,7 @@ class _PlayerArea extends StatelessWidget {
                       ],
                       ElevatedButton(
                         onPressed: onLoad,
-                        child: Text(error != null ? 'Retry' : 'Load lesson'),
+                        child: Text(error != null ? tr('Retry') : tr('Load lesson')),
                       ),
                     ],
                   ),

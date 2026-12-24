@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/my_quizzes_models.dart';
@@ -26,11 +27,11 @@ T? _firstOrNull<T>(Iterable<T> it) {
 }
 
 String _typeLabel(QuestionType t) => switch (t) {
-  QuestionType.singleChoice => 'Single choice',
-  QuestionType.multipleChoice => 'Multiple choice',
-  QuestionType.trueFalse => 'True / False',
-  QuestionType.numeric => 'Numeric',
-  _ => 'Other',
+  QuestionType.singleChoice => tr('Single choice'),
+  QuestionType.multipleChoice => tr('Multiple choice'),
+  QuestionType.trueFalse => tr('True / False'),
+  QuestionType.numeric => tr('Numeric'),
+  _ => tr('Other'),
 };
 
 const _bulkTemplate = '''Q: Capital of India?
@@ -106,7 +107,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
   Future<void> _addQuestion() async {
     final text = _questionTextController.text.trim();
     if (text.isEmpty) {
-      setState(() => _error = 'Add the question text.');
+      setState(() => _error = tr('Add the question text.'));
       return;
     }
 
@@ -116,12 +117,12 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
     if (_newType == QuestionType.numeric) {
       final value = num.tryParse(_numericController.text.trim());
       if (value == null) {
-        setState(() => _error = 'Enter a valid number.');
+        setState(() => _error = tr('Enter a valid number.'));
         return;
       }
       correctAnswer = {'value': value};
     } else if (_newType == QuestionType.trueFalse) {
-      options = [PersonalQuizOption(key: 'TRUE', text: 'True'), PersonalQuizOption(key: 'FALSE', text: 'False')];
+      options = [PersonalQuizOption(key: 'TRUE', text: tr('True')), PersonalQuizOption(key: 'FALSE', text: tr('False'))];
       correctAnswer = [_trueFalseAnswer ? 'TRUE' : 'FALSE'];
     } else {
       final keys = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -135,11 +136,11 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
         if (_correctOptionIndexes.contains(i)) correctKeys.add(key);
       }
       if (nonEmpty.length < 2) {
-        setState(() => _error = 'Add at least 2 options.');
+        setState(() => _error = tr('Add at least 2 options.'));
         return;
       }
       if (correctKeys.isEmpty) {
-        setState(() => _error = 'Mark at least one option as correct.');
+        setState(() => _error = tr('Mark at least one option as correct.'));
         return;
       }
       options = nonEmpty;
@@ -174,10 +175,10 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove question?'),
+        title: Text(tr('Remove question?')),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr('Remove'))),
         ],
       ),
     );
@@ -272,7 +273,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(detail.maybeWhen(data: (d) => d.title, orElse: () => 'Practice Test')),
+        title: Text(detail.maybeWhen(data: (d) => d.title, orElse: () => tr('Practice Test'))),
       ),
       body: detail.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -293,12 +294,10 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (quiz.questions.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 12),
               child: Text(
-                'Add at least one question to take this test. Use "Add question" for '
-                'single/multiple choice, true-false, or numeric answers, or "Bulk import" '
-                'to add many at once from a pasted block or a .txt file.',
+                tr('Add at least one question to take this test. Use "Add question" for single/multiple choice, true-false, or numeric answers, or "Bulk import" to add many at once from a pasted block or a .txt file.'),
                 style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.4),
               ),
             ),
@@ -307,14 +306,14 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => setState(() => _showBulk = !_showBulk),
-                  child: Text(_showBulk ? 'Hide bulk import' : 'Bulk import'),
+                  child: Text(_showBulk ? tr('Hide bulk import') : tr('Bulk import')),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => setState(() => _showAddForm = !_showAddForm),
-                  child: Text(_showAddForm ? 'Hide form' : 'Add question'),
+                  child: Text(_showAddForm ? tr('Hide form') : tr('Add question')),
                 ),
               ),
             ],
@@ -322,16 +321,14 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
           const SizedBox(height: 10),
           ElevatedButton(
             onPressed: (_busy || quiz.questionCount == 0) ? null : _startTake,
-            child: Text(quiz.questionCount == 0 ? 'Add a question to take the test' : 'Take test'),
+            child: Text(quiz.questionCount == 0 ? tr('Add a question to take the test') : tr('Take test')),
           ),
           if (_showBulk) ...[
             const SizedBox(height: 16),
-            const Text('Paste questions or upload a .txt file', style: TextStyle(fontWeight: FontWeight.w600)),
+            Text(tr('Paste questions or upload a .txt file'), style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            const Text(
-              'One answer key letter = single choice, more than one (comma-separated) = '
-              'multiple choice. "---" between questions is optional. Each question is '
-              'checked and saved on its own, so a mistake in one block never blocks the rest.',
+            Text(
+              tr('One answer key letter = single choice, more than one (comma-separated) = multiple choice. "---" between questions is optional. Each question is checked and saved on its own, so a mistake in one block never blocks the rest.'),
               style: TextStyle(color: AppColors.muted, fontSize: 11.5, height: 1.35),
             ),
             const SizedBox(height: 8),
@@ -349,22 +346,22 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
                 OutlinedButton.icon(
                   onPressed: _pickTextFile,
                   icon: const Icon(Icons.upload_file, size: 16),
-                  label: const Text('Upload .txt'),
+                  label: Text(tr('Upload .txt')),
                 ),
                 const Spacer(),
                 ElevatedButton(
                   onPressed: _busy ? null : _submitBulkImport,
                   child: _busy
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-                      : const Text('Import'),
+                      : Text(tr('Import')),
                 ),
               ],
             ),
             if (_bulkResult != null) ...[
               const SizedBox(height: 8),
-              Text('${_bulkResult!.imported} question(s) imported.', style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w700)),
+              Text(tr('{0} question(s) imported.', args: [_bulkResult!.imported]), style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w700)),
               for (final e in _bulkResult!.errors)
-                Text('Block ${e.block}: ${e.message}', style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700)),
+                Text(tr('Block {0}: {1}', args: [e.block, e.message]), style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700)),
             ],
           ],
           if (_showAddForm) ...[
@@ -376,7 +373,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
           const SizedBox(height: 20),
           const Divider(),
           const SizedBox(height: 8),
-          Text('Questions (${quiz.questions.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(tr('Questions ({0})', args: [quiz.questions.length]), style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           for (var i = 0; i < quiz.questions.length; i++) _QuestionListTile(index: i, question: quiz.questions[i], onRemove: () => _removeQuestion(quiz.questions[i].id)),
         ],
@@ -390,7 +387,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
       children: [
         DropdownButtonFormField<QuestionType>(
           initialValue: _newType,
-          decoration: const InputDecoration(labelText: 'Type', border: OutlineInputBorder()),
+          decoration: InputDecoration(labelText: tr('Type'), border: OutlineInputBorder()),
           items: [for (final t in _builderTypes) DropdownMenuItem(value: t, child: Text(_typeLabel(t)))],
           onChanged: (t) => setState(() => _newType = t ?? QuestionType.singleChoice),
         ),
@@ -398,23 +395,23 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
         TextField(
           controller: _questionTextController,
           maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Question text', border: OutlineInputBorder()),
+          decoration: InputDecoration(labelText: tr('Question text'), border: OutlineInputBorder()),
         ),
         const SizedBox(height: 10),
         if (_newType == QuestionType.numeric)
           TextField(
             controller: _numericController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Correct answer (number)', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: tr('Correct answer (number)'), border: OutlineInputBorder()),
           )
         else if (_newType == QuestionType.trueFalse)
           RadioGroup<bool>(
             groupValue: _trueFalseAnswer,
             onChanged: (v) => setState(() => _trueFalseAnswer = v ?? true),
             child: Row(
-              children: const [
-                Expanded(child: RadioListTile<bool>(value: true, title: Text('True'))),
-                Expanded(child: RadioListTile<bool>(value: false, title: Text('False'))),
+              children: [
+                Expanded(child: RadioListTile<bool>(value: true, title: Text(tr('True')))),
+                Expanded(child: RadioListTile<bool>(value: false, title: Text(tr('False')))),
               ],
             ),
           )
@@ -448,7 +445,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
                         Expanded(
                           child: TextField(
                             controller: _optionControllers[i],
-                            decoration: InputDecoration(hintText: 'Option ${String.fromCharCode(65 + i)}', border: const OutlineInputBorder()),
+                            decoration: InputDecoration(hintText: tr('Option {0}', args: [String.fromCharCode(65 + i)]), border: const OutlineInputBorder()),
                           ),
                         ),
                       ],
@@ -457,7 +454,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
                 if (_optionControllers.length < 6)
                   TextButton(
                     onPressed: () => setState(() => _optionControllers.add(TextEditingController())),
-                    child: const Text('+ Add option'),
+                    child: Text(tr('+ Add option')),
                   ),
               ],
             ),
@@ -466,7 +463,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
         TextField(
           controller: _explanationController,
           maxLines: 2,
-          decoration: const InputDecoration(labelText: 'Explanation (optional)', border: OutlineInputBorder()),
+          decoration: InputDecoration(labelText: tr('Explanation (optional)'), border: OutlineInputBorder()),
         ),
         if (_error != null) ...[
           const SizedBox(height: 8),
@@ -477,7 +474,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
           onPressed: _busy ? null : _addQuestion,
           child: _busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-              : const Text('Add'),
+              : Text(tr('Add')),
         ),
       ],
     );
@@ -501,7 +498,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => setState(() => _mode = _Mode.edit),
-                  child: const Text('Cancel'),
+                  child: Text(tr('Cancel')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -510,7 +507,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
                   onPressed: _busy ? null : _submitAttempt,
                   child: _busy
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-                      : const Text('Submit'),
+                      : Text(tr('Submit')),
                 ),
               ),
             ],
@@ -549,7 +546,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                'Added a revision session for this topic on ${result.revisionScheduledFor} — see Study Plan.',
+                tr('Added a revision session for this topic on {0} — see Study Plan.', args: [result.revisionScheduledFor]),
                 style: const TextStyle(color: AppColors.navy900),
               ),
             ),
@@ -563,7 +560,7 @@ class _MyQuizDetailScreenState extends ConsumerState<MyQuizDetailScreen> {
           const SizedBox(height: 10),
           OutlinedButton(
             onPressed: () => setState(() => _mode = _Mode.edit),
-            child: const Text('Back'),
+            child: Text(tr('Back')),
           ),
         ],
       ),
@@ -590,7 +587,7 @@ class _QuestionListTile extends StatelessWidget {
             Text(_typeLabel(question.type), style: const TextStyle(fontSize: 11, color: AppColors.muted)),
             if (question.generatedByAi) ...[
               const SizedBox(width: 6),
-              const Text('AI-generated', style: TextStyle(fontSize: 10, color: AppColors.orange500)),
+              Text(tr('AI-generated'), style: TextStyle(fontSize: 10, color: AppColors.orange500)),
             ],
           ],
         ),
@@ -622,7 +619,7 @@ class _TakeQuestionCard extends StatelessWidget {
             if (question.type == QuestionType.numeric)
               TextField(
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Your answer', border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('Your answer'), border: OutlineInputBorder()),
                 onChanged: (text) => onChanged(num.tryParse(text)),
               )
             else if (question.type == QuestionType.multipleChoice)
@@ -689,7 +686,7 @@ class _ResultQuestionCard extends StatelessWidget {
             Text(question.text, style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Text(
-              correct ? '✓ Correct' : '✗ Incorrect',
+              correct ? tr('✓ Correct') : tr('✗ Incorrect'),
               style: TextStyle(color: correct ? AppColors.success : AppColors.danger, fontWeight: FontWeight.w700),
             ),
             if (breakdown?.explanation != null) ...[

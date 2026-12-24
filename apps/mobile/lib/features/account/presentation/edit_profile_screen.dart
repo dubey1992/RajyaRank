@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/account_models.dart';
@@ -56,7 +57,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit Profile')),
+      appBar: AppBar(title: Text(tr('Edit Profile'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -64,25 +65,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           children: [
             TextField(
               controller: _fullNameController,
-              decoration: const InputDecoration(labelText: 'Full name'),
+              decoration: InputDecoration(labelText: tr('Full name')),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _displayNameController,
-              decoration: const InputDecoration(labelText: 'Display name'),
+              decoration: InputDecoration(labelText: tr('Display name')),
             ),
             const SizedBox(height: 14),
             TextField(
               enabled: false,
               controller: TextEditingController(text: widget.profile.email ?? ''),
-              decoration: const InputDecoration(labelText: 'Email'),
+              decoration: InputDecoration(labelText: tr('Email')),
             ),
             if (widget.profile.phone != null) ...[
               const SizedBox(height: 14),
               TextField(
                 enabled: false,
                 controller: TextEditingController(text: widget.profile.phone),
-                decoration: const InputDecoration(labelText: 'Phone'),
+                decoration: InputDecoration(labelText: tr('Phone')),
               ),
             ],
             if (_error != null) ...[
@@ -109,7 +110,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Save'),
+                  : Text(tr('Save')),
             ),
           ],
         ),

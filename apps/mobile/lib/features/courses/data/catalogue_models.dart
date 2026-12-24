@@ -1,3 +1,4 @@
+import '../../../core/i18n/i18n.dart';
 import '../../payments/data/payment_models.dart';
 
 /// Hand-ported from `CourseListItem`/`toFilterableCourses` in
@@ -6,9 +7,10 @@ import '../../payments/data/payment_models.dart';
 /// unauthenticated catalogue row web's `/courses` page renders.
 class PublicCourse {
   PublicCourse({
+    this.searchText = '',
     required this.id,
     required this.code,
-    required this.titleEn,
+    required this.title,
     required this.stateId,
     required this.examId,
     required this.orgId,
@@ -23,7 +25,9 @@ class PublicCourse {
     return PublicCourse(
       id: json['id'] as String,
       code: json['code'] as String? ?? '',
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
+      searchText: '${json['code']} ${json['titleEn']} ${json['titleHi']}'
+          .toLowerCase(),
       stateId: json['stateId'] as String?,
       examId: json['examId'] as String?,
       orgId: json['orgId'] as String?,
@@ -38,7 +42,10 @@ class PublicCourse {
 
   final String id;
   final String code;
-  final String titleEn;
+  final String title;
+
+  /// Code plus both titles, so search works whichever language is typed.
+  final String searchText;
   final String? stateId;
   final String? examId;
   final String? orgId;
@@ -63,31 +70,31 @@ class FilterableCourse {
 }
 
 class ExamRef {
-  ExamRef({required this.id, required this.nameEn});
+  ExamRef({required this.id, required this.name});
 
   factory ExamRef.fromJson(Map<String, dynamic> json) {
     return ExamRef(
       id: json['id'] as String,
-      nameEn: json['nameEn'] as String? ?? '',
+      name: localized(json, 'name') ?? '',
     );
   }
 
   final String id;
-  final String nameEn;
+  final String name;
 }
 
 class StateRef {
-  StateRef({required this.id, required this.nameEn});
+  StateRef({required this.id, required this.name});
 
   factory StateRef.fromJson(Map<String, dynamic> json) {
     return StateRef(
       id: json['id'] as String,
-      nameEn: json['nameEn'] as String? ?? '',
+      name: localized(json, 'name') ?? '',
     );
   }
 
   final String id;
-  final String nameEn;
+  final String name;
 }
 
 /// Hand-ported from `CourseOutlineView` in packages/contracts/src/course.ts
@@ -97,7 +104,7 @@ class StateRef {
 class CourseOutlineLesson {
   CourseOutlineLesson({
     required this.id,
-    required this.titleEn,
+    required this.title,
     required this.lessonType,
     required this.freePreview,
     required this.estimatedMinutes,
@@ -108,7 +115,7 @@ class CourseOutlineLesson {
   factory CourseOutlineLesson.fromJson(Map<String, dynamic> json) {
     return CourseOutlineLesson(
       id: json['id'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
+      title: localized(json, 'title') ?? '',
       lessonType: json['lessonType'] as String? ?? '',
       freePreview: json['freePreview'] as bool? ?? false,
       estimatedMinutes: (json['estimatedMinutes'] as num?)?.toInt(),
@@ -118,7 +125,7 @@ class CourseOutlineLesson {
   }
 
   final String id;
-  final String titleEn;
+  final String title;
   final String lessonType;
   final bool freePreview;
   final int? estimatedMinutes;
@@ -130,7 +137,7 @@ class CourseOutlineLesson {
 }
 
 class CourseOutlineSubject {
-  CourseOutlineSubject({required this.nameEn, required this.lessons});
+  CourseOutlineSubject({required this.name, required this.lessons});
 
   factory CourseOutlineSubject.fromJson(Map<String, dynamic> json) {
     final chapters = (json['chapters'] as List<dynamic>?) ?? const [];
@@ -147,23 +154,23 @@ class CourseOutlineSubject {
       }
     }
     return CourseOutlineSubject(
-      nameEn: json['nameEn'] as String? ?? '',
+      name: localized(json, 'name') ?? '',
       lessons: lessons,
     );
   }
 
-  final String nameEn;
+  final String name;
   final List<CourseOutlineLesson> lessons;
 }
 
 class CourseOutline {
   CourseOutline({
     required this.id,
-    required this.titleEn,
-    required this.descEn,
+    required this.title,
+    required this.desc,
     required this.orgId,
     required this.orgName,
-    required this.coursePromiseEn,
+    required this.coursePromise,
     required this.learningOutcomes,
     required this.subjects,
   });
@@ -174,11 +181,11 @@ class CourseOutline {
         (json['learningOutcomes'] as List<dynamic>?) ?? const [];
     return CourseOutline(
       id: json['id'] as String,
-      titleEn: json['titleEn'] as String? ?? '',
-      descEn: json['descEn'] as String?,
+      title: localized(json, 'title') ?? '',
+      desc: localized(json, 'desc'),
       orgId: json['orgId'] as String?,
       orgName: json['orgName'] as String?,
-      coursePromiseEn: json['coursePromiseEn'] as String?,
+      coursePromise: localized(json, 'coursePromise'),
       learningOutcomes: outcomesJson.cast<String>(),
       subjects: subjectsJson
           .cast<Map<String, dynamic>>()
@@ -188,11 +195,11 @@ class CourseOutline {
   }
 
   final String id;
-  final String titleEn;
-  final String? descEn;
+  final String title;
+  final String? desc;
   final String? orgId;
   final String? orgName;
-  final String? coursePromiseEn;
+  final String? coursePromise;
   final List<String> learningOutcomes;
   final List<CourseOutlineSubject> subjects;
 }

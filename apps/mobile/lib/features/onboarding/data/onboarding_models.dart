@@ -1,24 +1,26 @@
+import '../../../core/i18n/i18n.dart';
+
 /// Mirrors GET /states (apps/api/src/catalogue/catalogue.controller.ts).
 class StateOption {
-  StateOption({required this.id, required this.nameEn});
+  StateOption({required this.id, required this.name});
 
   factory StateOption.fromJson(Map<String, dynamic> json) =>
-      StateOption(id: json['id'] as String, nameEn: json['nameEn'] as String);
+      StateOption(id: json['id'] as String, name: localized(json, 'name') ?? '');
 
   final String id;
-  final String nameEn;
+  final String name;
 }
 
 /// Mirrors GET /exams — same list the admin exam dropdown and the public
 /// exams page use.
 class ExamOption {
-  ExamOption({required this.id, required this.nameEn});
+  ExamOption({required this.id, required this.name});
 
   factory ExamOption.fromJson(Map<String, dynamic> json) =>
-      ExamOption(id: json['id'] as String, nameEn: json['nameEn'] as String);
+      ExamOption(id: json['id'] as String, name: localized(json, 'name') ?? '');
 
   final String id;
-  final String nameEn;
+  final String name;
 }
 
 /// Matches `qualificationSchema` in packages/contracts/src/student.ts exactly
@@ -35,10 +37,10 @@ extension QualificationLabel on Qualification {
   };
 
   String get label => switch (this) {
-    Qualification.tenth => '10th pass',
-    Qualification.twelfth => '12th pass',
-    Qualification.graduate => 'Graduate',
-    Qualification.postgraduate => 'Postgraduate',
-    Qualification.technical => 'Technical / diploma',
+    Qualification.tenth => tr('10th pass'),
+    Qualification.twelfth => tr('12th pass'),
+    Qualification.graduate => tr('Graduate'),
+    Qualification.postgraduate => tr('Postgraduate'),
+    Qualification.technical => tr('Technical / diploma'),
   };
 }

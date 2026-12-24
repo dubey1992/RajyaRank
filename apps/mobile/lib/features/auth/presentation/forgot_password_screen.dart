@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validation/password_rules.dart';
@@ -41,7 +42,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Future<void> _requestCode() async {
     final email = _emailController.text.trim();
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-      setState(() => _error = 'Please enter a valid email address.');
+      setState(() => _error = tr('Please enter a valid email address.'));
       return;
     }
     setState(() {
@@ -62,11 +63,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final code = _codeController.text.trim();
     final password = _passwordController.text;
     if (code.length != 6) {
-      setState(() => _error = 'Enter the 6-digit code from your email.');
+      setState(() => _error = tr('Enter the 6-digit code from your email.'));
       return;
     }
     if (!isValidPassword(password)) {
-      setState(() => _error = 'Password does not meet all requirements.');
+      setState(() => _error = tr('Password does not meet all requirements.'));
       return;
     }
     setState(() {
@@ -150,12 +151,12 @@ class _RequestStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Reset your password',
+          tr('Reset your password'),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 6),
-        const Text(
-          "Enter the email on your account and we'll send you a verification code.",
+        Text(
+          tr("Enter the email on your account and we'll send you a verification code."),
           style: TextStyle(color: AppColors.muted),
         ),
         const SizedBox(height: 22),
@@ -163,7 +164,7 @@ class _RequestStep extends StatelessWidget {
           controller: emailController,
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
-          decoration: const InputDecoration(labelText: 'Email'),
+          decoration: InputDecoration(labelText: tr('Email')),
           onSubmitted: (_) => onSubmit(),
         ),
         if (error != null) ...[
@@ -182,7 +183,7 @@ class _RequestStep extends StatelessWidget {
                     color: Colors.white,
                   ),
                 )
-              : const Text('Send code'),
+              : Text(tr('Send code')),
         ),
       ],
     );
@@ -235,13 +236,12 @@ class _ResetStepState extends State<_ResetStep> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Enter your code',
+          tr('Enter your code'),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 6),
         Text(
-          'If that email exists, a code has been sent to ${widget.email}. '
-          'Enter the code and a new password below.',
+          tr('If that email exists, a code has been sent to {0}. Enter the code and a new password below.', args: [widget.email]),
           style: const TextStyle(color: AppColors.muted),
         ),
         const SizedBox(height: 22),
@@ -256,8 +256,8 @@ class _ResetStepState extends State<_ResetStep> {
             letterSpacing: 8,
             fontWeight: FontWeight.w700,
           ),
-          decoration: const InputDecoration(
-            labelText: 'Verification code',
+          decoration: InputDecoration(
+            labelText: tr('Verification code'),
             counterText: '',
           ),
         ),
@@ -267,9 +267,9 @@ class _ResetStepState extends State<_ResetStep> {
           obscureText: widget.obscure,
           autofillHints: const [AutofillHints.newPassword],
           decoration: InputDecoration(
-            labelText: 'New password',
+            labelText: tr('New password'),
             suffixIcon: IconButton(
-              tooltip: widget.obscure ? 'Show password' : 'Hide password',
+              tooltip: widget.obscure ? tr('Show password') : tr('Hide password'),
               icon: Icon(
                 widget.obscure
                     ? Icons.visibility_outlined
@@ -298,7 +298,7 @@ class _ResetStepState extends State<_ResetStep> {
                     color: Colors.white,
                   ),
                 )
-              : const Text('Reset password'),
+              : Text(tr('Reset password')),
         ),
       ],
     );
@@ -322,16 +322,16 @@ class _DoneStep extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'Password reset',
+          tr('Password reset'),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Your password has been reset. You can now sign in with your new password.',
+        Text(
+          tr('Your password has been reset. You can now sign in with your new password.'),
           style: TextStyle(color: AppColors.muted),
         ),
         const SizedBox(height: 22),
-        ElevatedButton(onPressed: onGoToLogin, child: const Text('Go to login')),
+        ElevatedButton(onPressed: onGoToLogin, child: Text(tr('Go to login'))),
       ],
     );
   }
