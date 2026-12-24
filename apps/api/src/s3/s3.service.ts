@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { CopyObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ENV } from '../config/config.module';
 import type { ApiEnv } from '@rajyarank/config/env';
+import { AppError } from '../common/errors/app-error';
 
 /**
  * Private S3-compatible storage access. Uploads and reads always go through
@@ -47,6 +48,31 @@ export class S3Service {
     return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
       expiresIn,
     });
+  }
+
+  /** Read URL for an uploaded MediaAsset. The one way to open such a file:
+   *  it refuses anything that has not passed its upload check. */
+  async presignAsset(asset: { status: string; storageKey: string | null }, expiresIn = 300): Promise<string> {
+    if (asset.status !== 'READY' || !asset.storageKey) throw AppError.assetNotReady('This file is not available yet.');
+    return this.presignGet(asset.storageKey, expiresIn);
+  }
+
+  /** The object's real size, or null when nothing was uploaded under the key. */
+  async sizeOf(key: string): Promise<number | null> {
+    try {
+      const head = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return head.ContentLength ?? 0;
+    } catch (e) {
+      const err = e as { name?: string; $metadata?: { httpStatusCode?: number } };
+      if (err.name === 'NotFound' || err.name === 'NoSuchKey' || err.$metadata?.httpStatusCode === 404) return null;
+      throw e;
+    }
+  }
+
+  /** Copies inside the bucket, without the bytes passing through this server. */
+  async copy(from: string, to: string): Promise<void> {
+    const source = `${this.bucket}/${from.split('/').map(encodeURIComponent).join('/')}`;
+    await this.client.send(new CopyObjectCommand({ Bucket: this.bucket, Key: to, CopySource: source }));
   }
 
   /** Fetches just the first `byteCount` bytes of an object — used to sniff

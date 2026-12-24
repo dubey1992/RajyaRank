@@ -193,11 +193,11 @@ export class PreviousYearPapersService {
         deletedAt: null,
         OR: [{ orgId: principal.orgId ?? undefined }, { orgId: null }],
       },
-      include: { asset: { select: { storageKey: true } } },
+      include: { asset: { select: { status: true, storageKey: true } } },
     });
-    if (!row || !row.asset.storageKey) throw AppError.notFound('Paper not found.');
+    if (!row) throw AppError.notFound('Paper not found.');
     const expiresInSeconds = 300;
-    const url = await this.s3.presignGet(row.asset.storageKey, expiresInSeconds);
+    const url = await this.s3.presignAsset(row.asset, expiresInSeconds);
     return { url, expiresInSeconds };
   }
 

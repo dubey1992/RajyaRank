@@ -855,10 +855,10 @@ export class AttendanceService {
     const session = await this.prisma.batchSession.findFirst({ where: { id: sessionId, batchId } });
     if (!session || !session.noteFileId) throw AppError.notFound('No file attached to this class.');
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: session.noteFileId } });
-    if (!asset || !asset.storageKey) throw AppError.notFound('File not found.');
+    if (!asset) throw AppError.notFound('File not found.');
 
     const expiresInSeconds = 300;
-    const url = await this.s3.presignGet(asset.storageKey, expiresInSeconds);
+    const url = await this.s3.presignAsset(asset, expiresInSeconds);
     return { url, expiresInSeconds };
   }
 }

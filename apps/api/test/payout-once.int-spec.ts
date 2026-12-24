@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import type { ApiEnv } from '@rajyarank/config/env';
+import type { AssetScanService } from '../src/assets/asset-scan.service';
 import type { AuditService } from '../src/audit/audit.service';
 import type { NotifierService } from '../src/notifications/notifier.service';
 import { RazorpayService } from '../src/payments/razorpay.service';
@@ -29,6 +30,7 @@ const settlements = new SettlementsService(
   new RazorpayService(env),
   {} as S3Service,
   {} as NotifierService,
+  {} as AssetScanService,
 );
 const admin = { userId: 'seed-super-admin', roleKeys: ['SUPER_ADMIN'] } as unknown as Principal;
 
