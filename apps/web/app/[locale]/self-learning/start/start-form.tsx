@@ -272,7 +272,7 @@ export default function SelfLearningStartForm() {
           </label>
           {goal !== 'parent' ? (
             <p className="-mt-2 mb-4 text-xs text-muted">
-              {L('18 वर्ष से कम? सीखना शुरू होने से पहले माता-पिता फ़ोन OTP से पुष्टि करेंगे।', 'Under 18? A parent confirms by phone OTP before learning starts.')}
+              {L('18 वर्ष से कम? सीखना शुरू होने से पहले माता-पिता ईमेल पर भेजे गए कोड से पुष्टि करेंगे।', 'Under 18? A parent confirms with a code we email them before learning starts.')}
             </p>
           ) : null}
 

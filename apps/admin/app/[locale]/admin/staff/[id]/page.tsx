@@ -28,7 +28,7 @@ export default async function StaffAssignmentsPage({ params }: { params: { local
   const cookie = cookies().toString();
   const staff = await apiFetchServer<StaffDetail>(`/admin/staff/${params.id}`, cookie);
   const states = (await apiFetchServer<CatalogRef[]>('/states', cookie)) ?? [];
-  const exams = (await apiFetchServer<CatalogRef[]>('/exams', cookie)) ?? [];
+  const exams = (await apiFetchServer<CatalogRef[]>('/exams?school=1', cookie)) ?? [];
 
   return (
     <Shell me={me} locale={locale} title={title}>
