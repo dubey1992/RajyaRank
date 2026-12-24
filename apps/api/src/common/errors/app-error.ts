@@ -88,6 +88,11 @@ export class AppError extends HttpException {
   static conflict(message = 'Conflict.') {
     return new AppError('CONFLICT', HttpStatus.CONFLICT, message);
   }
+  /** 409, not 503: a pause is deliberate, and a 5xx would set off outage alarms
+   *  and make the web server retry. Clients branch on the code. */
+  static featurePaused(message = 'This feature is paused. Please try again later.') {
+    return new AppError('FEATURE_PAUSED', HttpStatus.CONFLICT, message);
+  }
   static lessonEngagementInsufficient(message = 'Spend a bit more time on this lesson before marking it complete.') {
     return new AppError('LESSON_ENGAGEMENT_INSUFFICIENT', HttpStatus.CONFLICT, message);
   }

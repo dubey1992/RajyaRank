@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { QuickQuestionForm } from '@/components/QuickQuestionForm';
@@ -31,7 +31,7 @@ export default async function QuestionBankPage({ params }: { params: { locale: s
     <Shell me={me} locale={locale} title={hi ? 'प्रश्न बैंक' : 'Question Bank'}>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="grid gap-6">
-          <AiQuestionDraftPanel locale={locale} />
+          {isPaused(me, 'staff_assistant') || isPaused(me, 'ai_question_drafts') ? null : <AiQuestionDraftPanel locale={locale} />}
           <QuickQuestionForm locale={locale} />
           {can(me, 'question.import') ? <QuestionImport locale={locale} /> : null}
         </div>

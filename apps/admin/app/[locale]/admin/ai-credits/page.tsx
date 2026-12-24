@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
+import { isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AiCreditsPanel } from '@/components/AiCreditsPanel';
@@ -43,7 +44,7 @@ export default async function AiCreditsPage({ params }: { params: { locale: stri
         )}
       </p>
       {balance && usage && topUpPacks ? (
-        <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} purchases={purchases ?? []} locale={locale} />
+        <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} purchases={purchases ?? []} topUpsPaused={isPaused(me, 'ai_credit_top_ups')} locale={locale} />
       ) : (
         <p className="text-sm text-muted">{L('लोड नहीं हो सका।', 'Could not load.')}</p>
       )}

@@ -1,9 +1,10 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { FeaturePaused } from '@/components/FeaturePaused';
 import SelfLearningSessionClient from './session-client';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,11 @@ export default async function SelfLearningSessionPage({ params }: { params: { lo
           { label: L('सेशन', 'Session') },
         ]}
       />
-      <SelfLearningSessionClient />
+      {isPaused(me, 'self_learning') || isPaused(me, 'student_tutor') ? (
+        <FeaturePaused locale={locale} title={isPaused(me, 'self_learning') ? L('सेल्फ़-लर्निंग', 'Self-learning') : L('AI ट्यूटर', 'The AI tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
+      ) : (
+        <SelfLearningSessionClient />
+      )}
     </StudentShell>
   );
 }

@@ -3,9 +3,10 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { FeaturePaused } from '@/components/FeaturePaused';
 import { Button, Card } from '@rajyarank/ui';
 import type { PlacementResultView } from '@rajyarank/contracts';
 
@@ -26,6 +27,14 @@ export default async function SelfLearningPathPage({ params }: { params: { local
     { label: L('सेल्फ़-लर्निंग', 'Self-learning'), href: `/${locale}/self-learning/start` },
     { label: L('आपका रास्ता', 'Your path') },
   ];
+
+  if (isPaused(me, 'self_learning')) {
+    return (
+      <StudentShell {...shellProps}>
+        <FeaturePaused locale={locale} title={L('सेल्फ़-लर्निंग', 'Self-learning')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
+      </StudentShell>
+    );
+  }
 
   const result = await apiFetchServer<PlacementResultView>('/self-learning/path', cookie);
 

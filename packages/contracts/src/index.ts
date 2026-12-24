@@ -39,3 +39,4 @@ export * from './parent-consent';
 export * from './self-learning';
 export * from './self-learning-plans';
 export * from './ai-credits';
+export * from './feature-flags';

@@ -4,8 +4,9 @@ import { redirect } from 'next/navigation';
 import type { TutorStatusView } from '@rajyarank/contracts';
 import { apiFetchServer } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
+import { FeaturePaused } from '@/components/FeaturePaused';
 import { TutorChat } from '@/components/TutorChat';
 
 export const dynamic = 'force-dynamic';
@@ -23,10 +24,12 @@ export default async function TutorPage({ params, searchParams }: { params: { lo
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/tutor`)}`);
+  const paused = isPaused(me, 'student_tutor');
   const status = await apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie);
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('AI ट्यूटर', 'AI Tutor')} hasInstitute={Boolean(me.orgId)}>
+      {paused ? <FeaturePaused locale={locale} title={L('AI ट्यूटर', 'The AI tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : (
       <div className="mx-auto max-w-3xl">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('AI ट्यूटर', 'AI Tutor')}</h1>
         <p className="mb-4 mt-1 text-sm text-muted">{L('अपनी पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', 'Ask any question about your studies and get an answer right away.')}</p>
@@ -36,6 +39,7 @@ export default async function TutorPage({ params, searchParams }: { params: { lo
           initialDraft={searchParams.ask === 'retest' ? L('मेरा बाकी पुनः-परीक्षण शुरू करें।', 'Start the re-test I have due.') : ''}
         />
       </div>
+      )}
     </StudentShell>
   );
 }

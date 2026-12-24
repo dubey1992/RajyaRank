@@ -1126,6 +1126,8 @@ const PARENT_SUMMARY_LOOKBACK_DAYS = 7;
 async function sweepParentWeeklySummary() {
   const now = new Date();
   if (now.getUTCDay() !== 0) return;
+  // Super Admin switch (UF-03). No saved row means on.
+  if ((await prisma.featureFlag.findUnique({ where: { key: 'parent_summary' } }))?.enabled === false) return;
   const dateKey = now.toISOString().slice(0, 10);
   const weekAgo = new Date(now.getTime() - PARENT_SUMMARY_LOOKBACK_DAYS * 86_400_000);
 

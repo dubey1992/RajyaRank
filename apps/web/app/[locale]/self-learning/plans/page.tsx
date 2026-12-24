@@ -2,10 +2,11 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import type { StudentSubscriptionPlanView, MyStudentSubscriptionView } from '@rajyarank/contracts';
+import { FeaturePaused } from '@/components/FeaturePaused';
 import SelfLearningPlansClient from './plans-client';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +41,12 @@ export default async function SelfLearningPlansPage({ params }: { params: { loca
             {L('हर प्लान में पाठ खुले रहते हैं — फ़र्क़ सिर्फ़ रोज़ाना AI ट्यूटर से पूछे जा सकने वाले सवालों की संख्या में है।', 'Lessons stay open on every plan — the only difference is how many questions you can ask the AI tutor each day.')}
           </p>
         </div>
-        <SelfLearningPlansClient plans={plans ?? []} initialMine={mine ?? null} locale={locale} />
+        {/* While paused, someone with a plan can still see and cancel it. */}
+        {isPaused(me, 'self_learning') && !mine ? (
+          <FeaturePaused locale={locale} title={L('सेल्फ़-लर्निंग', 'Self-learning')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
+        ) : (
+        <SelfLearningPlansClient plans={isPaused(me, 'self_learning') ? [] : (plans ?? [])} initialMine={mine ?? null} locale={locale} />
+        )}
       </div>
     </StudentShell>
   );

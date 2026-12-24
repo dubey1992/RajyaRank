@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
+import { RequireFeature } from '../feature-flags/feature.guard';
 import { PaymentsService } from './payments.service';
 
 // Not .uuid() — real Product ids are UUIDs, but seeded dev catalog rows use
@@ -20,6 +21,7 @@ export class AiCreditTopUpController {
   constructor(private readonly payments: PaymentsService) {}
 
   @Post()
+  @RequireFeature('ai_credit_top_ups')
   @RequirePermission('course.manage', { assurance: 'AAL2', bypassSubscriptionGate: true, roles: ['ACADEMIC_HEAD'] })
   create(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(createTopUpOrderSchema)) body: { productId: string }) {
     return this.payments.createTopUpOrder(p, body.productId);

@@ -4,6 +4,7 @@ import { subscribeStudentPlanSchema, confirmStudentPlanPaymentSchema, type Subsc
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { RequireFeature } from '../feature-flags/feature.guard';
 import { StudentSubscriptionsService } from './student-subscriptions.service';
 
 /** Student self-serve: the 5 self-learning plans (Free/Subject/Class/
@@ -29,7 +30,10 @@ export class SelfLearningPlansController {
     return this.plans.getMySubscription(p);
   }
 
+  // Only the start is paused: verify and cancel must keep working for people
+  // who have already paid.
   @Post('subscribe')
+  @RequireFeature('self_learning')
   subscribe(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(subscribeStudentPlanSchema)) body: SubscribeStudentPlan) {
     return this.plans.subscribe(p, body);
   }

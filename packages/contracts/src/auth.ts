@@ -114,6 +114,9 @@ export const meResponseSchema = z.object({
    *  see MetaPixel.tsx — so a page that needs that decision doesn't have to
    *  make its own extra round-trip to get it. */
   isMinor: z.boolean(),
+  /** Features switched off for this person. Listed as "off" rather than "on"
+   *  so a client that has never heard of a key keeps showing the feature. */
+  pausedFeatures: z.array(z.string()),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

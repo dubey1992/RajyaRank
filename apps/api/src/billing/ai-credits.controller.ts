@@ -12,6 +12,7 @@ import { CurrentPrincipal } from '../common/decorators/current-principal.decorat
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
 import { AppError } from '../common/errors/app-error';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AiCreditsService } from './ai-credits.service';
 
 /** Academic Head: the Inst-AI-Credits admin page (Phase 11) — same
@@ -22,7 +23,10 @@ import { AiCreditsService } from './ai-credits.service';
  *  fail). */
 @Controller('academic/ai-credits')
 export class AiCreditsController {
-  constructor(private readonly aiCredits: AiCreditsService) {}
+  constructor(
+    private readonly aiCredits: AiCreditsService,
+    private readonly features: FeatureFlagsService,
+  ) {}
 
   private orgId(p: Principal): string {
     if (!p.orgId) throw AppError.conflict('You are not linked to an institution.');
@@ -49,7 +53,8 @@ export class AiCreditsController {
 
   @Post('auto-top-up')
   @RequirePermission('course.manage', { assurance: 'AAL2', bypassSubscriptionGate: true, roles: ['ACADEMIC_HEAD'] })
-  setAutoTopUp(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(setAutoTopUpSchema)) body: SetAutoTopUp) {
+  async setAutoTopUp(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(setAutoTopUpSchema)) body: SetAutoTopUp) {
+    if (body.enabled) await this.features.assertOn('ai_credit_top_ups', p); // turning it off always works
     return this.aiCredits.setAutoTopUp(p, this.orgId(p), body.enabled, body.packProductId);
   }
 

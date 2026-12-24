@@ -3193,6 +3193,21 @@ model AiCreditTransaction {
   @@map("ai_credit_transactions")
 }
 
+// On/off switches a Super Admin can flip without a deploy (UF-03). The list of
+// features and their defaults lives in packages/contracts/src/feature-flags.ts;
+// a row exists only once someone has saved that switch.
+model FeatureFlag {
+  key             String   @id
+  enabled         Boolean
+  orgIds          String[] @default([]) @map("org_ids")
+  percent         Int?
+  updatedByUserId String?  @map("updated_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("feature_flags")
+}
+
 model AuditLog {
   id            String      @id @default(uuid())
   correlationId String?     @map("correlation_id")

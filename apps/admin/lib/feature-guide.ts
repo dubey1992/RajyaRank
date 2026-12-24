@@ -412,6 +412,17 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     firstSteps: { hi: ['"नई रिलीज़" पर क्लिक करके APK अपलोड करें।'], en: ['Click "New release" and upload the APK.'] },
     goodToKnow: { hi: 'ऐप Play Store पर नहीं है — APK सीधे वेबसाइट से डाउनलोड होता है।', en: 'The app isn\u2019t on the Play Store — the APK downloads directly from the website.' },
   },
+  '/admin/feature-switches': {
+    summary: { hi: 'किसी सुविधा को नई रिलीज़ के बिना बंद, चालू या सीमित करें।', en: 'Turn a feature off, on, or limit who gets it, without a new release.' },
+    whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },
+    whatYouCanDo: {
+      hi: ['गड़बड़ सुविधा को तुरंत बंद करें।', 'सुविधा केवल चुने हुए संस्थानों या कुछ प्रतिशत छात्रों को दें।', 'देखें कि किसने और कब बदला।'],
+      en: ['Turn off a feature that is misbehaving.', 'Give a feature only to chosen institutes or a percent of students.', 'See who changed a switch and when.'],
+    },
+    firstSteps: { hi: ['हर स्विच के नीचे पढ़ें कि बंद करने पर क्या रुकेगा, फिर "बंद करें" दबाएँ।'], en: ['Read what stops under each switch, then click "Turn off".'] },
+    goodToKnow: { hi: 'बदलाव 30 सेकंड के अंदर लागू होता है। शुरू हो चुके भुगतान रुकते नहीं।', en: 'Changes apply within 30 seconds. Payments already started are not stopped.' },
+    related: ['/admin/activities'],
+  },
   '/admin/my-content': {
     summary: { hi: 'आपके द्वारा लिखा गया कंटेंट और उसकी समीक्षा स्थिति।', en: "Content you've authored and its review status." },
     whoUses: { hi: 'content.create वाला स्टाफ़ — Content Admin, Teacher, Question Setter।', en: 'Staff holding content.create — Content Admin, Teacher, Question Setter.' },

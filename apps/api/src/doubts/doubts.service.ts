@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { NotificationService } from '../notifications/notification.service';
 import { EntitlementService } from '../payments/entitlement.service';
 import { doubtAnsweredEmail } from '../notifications/email-templates/support';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AppError } from '../common/errors/app-error';
 
 @Injectable()
@@ -15,6 +16,7 @@ export class DoubtsService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationService,
     private readonly entitlements: EntitlementService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -42,6 +44,8 @@ export class DoubtsService {
     // org (unchanged pre-existing behaviour) whenever access can't be
     // confirmed, rather than trusting the lessonId blindly.
     const orgId = dto.lessonId ? await this.courseOrgIdForLesson(dto.lessonId, studentId, p.orgId ?? null) : (p.orgId ?? null);
+    // No institute means it goes to the RajyaRank experts.
+    if (!orgId) await this.features.assertOn('expert_doubts', p);
     const doubt = await this.prisma.doubt.create({
       data: {
         studentId,
@@ -81,6 +85,7 @@ export class DoubtsService {
     const doubt = await this.prisma.doubt.findFirst({ where: { id, studentId } });
     if (!doubt) throw AppError.notFound('Doubt not found.');
     if (!['ANSWERED', 'RESOLVED', 'CLOSED'].includes(doubt.status)) throw AppError.contentStateInvalid();
+    if (!doubt.orgId) await this.features.assertOn('expert_doubts', p);
     await this.prisma.doubt.update({ where: { id }, data: { status: 'REOPENED' } });
     return this.view(id);
   }

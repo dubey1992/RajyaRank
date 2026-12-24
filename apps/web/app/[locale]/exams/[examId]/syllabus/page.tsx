@@ -9,6 +9,7 @@ import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
 import { StudentShell } from '@/components/StudentShell';
 import type { ExamRef } from '@/components/ExamExplorer';
+import FeaturePausedPage from '../../../feature-paused/page';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,7 +95,10 @@ export default async function ExamSyllabusPage({ params }: { params: { locale: s
     apiFetchServer<PublicSyllabusView>(`/exams/${params.examId}/syllabus`, ''),
   ]);
   const exam = exams?.find((e) => e.id === params.examId);
-  if (!exam || !syllabus) notFound();
+  if (!exam) notFound();
+  // The API always answers for a real exam unless the pages are paused. The
+  // middleware normally catches that first, with a 503.
+  if (!syllabus) return <FeaturePausedPage params={params} />;
   const isStudent = !!me && me.kind === 'STUDENT';
 
   const breadcrumbJsonLd = {
