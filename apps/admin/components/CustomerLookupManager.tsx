@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, ConfirmDialog, Toast, formatDate } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { SearchInput } from './SearchInput';
+import { StudentConsentCard } from './StudentConsentCard';
 import type { CustomerDetail, CustomerSearchResult } from '@rajyarank/contracts';
 
 const STATUS_TONE: Record<string, string> = {
@@ -161,6 +162,8 @@ export function CustomerLookupManager({ locale }: { locale: 'hi' | 'en' }) {
         </aside>
 
         <div className="grid gap-4">
+          <StudentConsentCard key={detail.id} studentId={detail.id} locale={locale} />
+
           <section className="rounded-lg border border-line bg-white p-5">
             <h3 className="mb-3 text-sm font-black text-navy-900">{L('ऑर्डर व भुगतान', 'Orders & payments')}</h3>
             {detail.orders.length === 0 ? (

@@ -3,10 +3,11 @@ import { notFound } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { TabbedSections, type TabSection } from '@/components/TabbedSections';
+import { BatchConsentPanel } from '@/components/BatchConsentPanel';
 import { BatchMembersManager } from '@/components/BatchMembersManager';
 import { BatchTimetableManager } from '@/components/BatchTimetableManager';
 import { BatchAttendanceSummary } from '@/components/BatchAttendanceSummary';
@@ -45,8 +46,9 @@ export default async function BatchDetailPage({ params }: { params: { locale: st
   const states = (await apiFetchServer<CatalogRef[]>('/states', cookie)) ?? [];
   const exams = (await apiFetchServer<CatalogRef[]>('/exams?school=1', cookie)) ?? [];
 
+  const canRecordConsent = can(me, 'user.manage') && !!me.orgId && !isPaused(me, 'institute_parent_consent');
   const sections: TabSection[] = [
-    { key: 'students', label: hi ? 'छात्र' : 'Students', content: <BatchMembersManager batchId={batch.id} locale={locale} states={states} exams={exams} /> },
+    { key: 'students', label: hi ? 'छात्र' : 'Students', content: <>{canRecordConsent ? <BatchConsentPanel batchId={batch.id} locale={locale} /> : null}<BatchMembersManager batchId={batch.id} locale={locale} states={states} exams={exams} /></> },
     { key: 'timetable', label: hi ? 'समय-सारणी' : 'Timetable', content: <BatchTimetableManager batchId={batch.id} courseId={batch.courseId} locale={locale} /> },
     { key: 'attendance', label: hi ? 'उपस्थिति' : 'Attendance', content: <BatchAttendanceSummary batchId={batch.id} locale={locale} /> },
     { key: 'courses', label: hi ? 'कोर्स' : 'Courses', content: <BatchCoursesManager batchId={batch.id} locale={locale} /> },

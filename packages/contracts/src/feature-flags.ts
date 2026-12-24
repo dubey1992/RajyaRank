@@ -11,6 +11,7 @@ export const FEATURE_KEYS = [
   'ai_question_drafts',
   'ai_credit_top_ups',
   'tutor_parent_consent',
+  'institute_parent_consent',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -90,6 +91,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: '18 साल से कम उम्र के छात्र अभिभावक की सहमति के बिना भी AI ट्यूटर इस्तेमाल कर सकेंगे।',
     descEn: 'Students under 18 can use the AI tutor without a parent’s consent.',
     defaultOn: false, orgs: false, percent: false,
+  },
+  institute_parent_consent: {
+    nameHi: 'संस्थान अभिभावक की सहमति दर्ज करे', nameEn: 'Institutes record parent consent',
+    descHi: 'संस्थान प्रमुख नई सहमति दर्ज नहीं कर सकेंगे। पहले से दर्ज सहमति मान्य रहेगी।',
+    descEn: 'Academic Heads can’t record new consent. Consent already recorded still counts.',
+    defaultOn: false, orgs: true, percent: false,
   },
 };
 

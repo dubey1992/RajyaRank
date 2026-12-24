@@ -5,7 +5,8 @@ import { apiFetch, type ApiError } from '@/lib/api';
 import { serverFieldErrors } from '@/lib/form';
 import { SearchInput } from './SearchInput';
 import { RowActionsMenu } from './RowActionsMenu';
-import { PASSWORD_RULES, type StudentListItem } from '@rajyarank/contracts';
+import { CONSENT_LABEL } from '@/lib/consent';
+import { PASSWORD_RULES, type StudentConsentView, type StudentListItem } from '@rajyarank/contracts';
 
 type Status = StudentListItem['status'];
 
@@ -38,10 +39,12 @@ export function StudentsManager({
   initial,
   locale,
   canDisable,
+  canRecordConsent = false,
 }: {
   initial: StudentListItem[];
   locale: 'hi' | 'en';
   canDisable: boolean;
+  canRecordConsent?: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -145,6 +148,22 @@ export function StudentsManager({
     });
   }
 
+  function confirmConsent(s: StudentListItem) {
+    setPending({
+      id: s.id,
+      title: L('क्या आपके पास अभिभावक की सहमति है?', 'Do you have the parent’s consent?'),
+      message:
+        (s.consent === 'WITHDRAWN' ? L('इस छात्र की सहमति पहले वापस ली गई थी। अभिभावक से दोबारा पूछने के बाद ही आगे बढ़ें। ', 'Consent for this student was withdrawn earlier. Continue only if you have asked the parent again. ') : '') +
+        L(`आप पुष्टि कर रहे हैं कि ${s.fullName || s.phone} के अभिभावक ने आपके संस्थान को AI ट्यूटर के लिए सहमति दी है। यह आपके नाम से दर्ज होगा।`, `You confirm that a parent of ${s.fullName || s.phone} agreed, to your institute, that their child may use the AI tutor. This is saved with your name.`),
+      danger: s.consent === 'WITHDRAWN',
+      run: async () => {
+        const res = await apiFetch<StudentConsentView>(`/admin/students/${s.id}/parent-consent`, { method: 'POST' });
+        setRows((r) => r.map((row) => (row.id === s.id ? { ...row, consent: res.state } : row)));
+        setToast(L('सहमति दर्ज हुई।', 'Consent recorded.'));
+      },
+    });
+  }
+
   // Fulfils an ACCOUNT_DELETION support ticket (or a direct staff decision) —
   // scrubs the student's identifying info server-side and marks the row
   // deleted here too, so it's clear in the UI this isn't just a status flip.
@@ -228,7 +247,14 @@ export function StudentsManager({
               <tbody className="divide-y divide-line">
                 {rows.map((s) => (
                   <tr key={s.id} className={busyId === s.id ? 'opacity-50' : ''}>
-                    <td className="px-3 py-2 font-bold text-ink">{s.fullName || '—'}</td>
+                    <td className="px-3 py-2 font-bold text-ink">
+                      {s.fullName || '—'}
+                      {s.consent && s.consent !== 'NOT_NEEDED' ? (
+                        <div className="whitespace-nowrap text-xs font-normal text-muted">
+                          {L('अभिभावक की सहमति', 'Parent consent')}: <span className={`font-bold ${CONSENT_LABEL[s.consent].tone}`}>{hi ? CONSENT_LABEL[s.consent].hi : CONSENT_LABEL[s.consent].en}</span>
+                        </div>
+                      ) : null}
+                    </td>
                     <td className="px-3 py-2 text-muted">{s.phone}</td>
                     <td className="px-3 py-2 text-muted">{s.email ?? '—'}</td>
                     <td className="px-3 py-2">
@@ -247,6 +273,14 @@ export function StudentsManager({
                             disabled: busyId === s.id,
                             onClick: () => { setEditFor(s); setEditName(s.fullName); setEditErrors({}); },
                           },
+                          ...(canRecordConsent && (s.consent === 'MISSING' || s.consent === 'WITHDRAWN')
+                            ? [{
+                                key: 'record-consent',
+                                label: L('अभिभावक की सहमति दर्ज करें', 'Record parent consent'),
+                                disabled: busyId === s.id,
+                                onClick: () => confirmConsent(s),
+                              }]
+                            : []),
                           ...(canDisable
                             ? (['ACTIVE', 'SUSPENDED', 'DISABLED'] as const)
                                 .filter((st) => st !== s.status)

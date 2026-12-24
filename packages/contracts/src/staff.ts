@@ -25,6 +25,8 @@ export const studentListItemSchema = z.object({
   // already had an unaffiliated account that just got linked to this org,
   // rather than a brand-new account being created.
   reattached: z.boolean().optional(),
+  // Only set by list(). Same values as ConsentState in parent-consent.ts.
+  consent: z.enum(['NOT_NEEDED', 'MISSING', 'PARENT', 'INSTITUTE', 'WITHDRAWN']).optional(),
 });
 export type StudentListItem = z.infer<typeof studentListItemSchema>;
 

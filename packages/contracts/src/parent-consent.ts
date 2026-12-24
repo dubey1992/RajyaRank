@@ -32,3 +32,34 @@ export interface ParentConsentStatus {
   verified: boolean;
   verifiedAt: string | null;
 }
+
+// ── What staff see and do (SS-01) ──────────────────────────────────────
+
+/** NOT_NEEDED: an adult, or no date of birth on record. PARENT: confirmed by
+ *  the parent's code. INSTITUTE: the student's institute says it has consent. */
+export type ConsentState = 'NOT_NEEDED' | 'MISSING' | 'PARENT' | 'INSTITUTE' | 'WITHDRAWN';
+
+export interface StudentConsentView {
+  state: ConsentState;
+  /** YYYY-MM-DD, or null when the student was never asked. */
+  dateOfBirth: string | null;
+  isMinor: boolean;
+}
+
+export interface BatchConsentResult {
+  recorded: number;
+  alreadyRecorded: number;
+  /** A parent withdrew consent. Record these one at a time, after asking. */
+  withdrawn: number;
+  adults: number;
+  otherInstitute: number;
+}
+
+export const correctDateOfBirthSchema = z.object({
+  dateOfBirth: z
+    .string()
+    .date()
+    .refine((d) => new Date(d) < new Date() && new Date(d) > new Date('1920-01-01'), 'Enter a real date of birth.'),
+  reason: z.string().trim().min(5, 'Say how you checked the date.').max(300),
+});
+export type CorrectDateOfBirth = z.infer<typeof correctDateOfBirthSchema>;

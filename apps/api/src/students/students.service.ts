@@ -13,6 +13,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { studentAccountStatusChangedEmail, studentForcedPasswordResetEmail } from '../notifications/email-templates/auth';
 import { institutionJoinedEmail } from '../notifications/email-templates/engagement';
 import { AppError } from '../common/errors/app-error';
+import { consentState } from '../student/parent-consent.util';
 import { assertCanAddStudent } from '../common/assert-student-seat.util';
 
 /**
@@ -46,7 +47,7 @@ export class StudentsService {
           ? { OR: [{ phone: { contains: search } }, { displayName: { contains: search, mode: 'insensitive' } }] }
           : {}),
       },
-      include: { studentProfile: true },
+      include: { studentProfile: { include: { parentConsent: true, instituteConsents: true } } },
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
@@ -57,6 +58,7 @@ export class StudentsService {
       email: u.email,
       status: u.status,
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+      consent: consentState(u.studentProfile && { ...u.studentProfile, user: { orgId: u.orgId } }),
     }));
   }
 

@@ -45,10 +45,22 @@ describe('ParentConsentService', () => {
     expect(prisma.parentConsent.upsert).not.toHaveBeenCalled();
   });
 
-  it('a new request cancels consent given by the previous contact', async () => {
+  it('a new request cancels consent given by the previous contact, but keeps a withdrawal on record', async () => {
     const { service, prisma } = build();
     await service.request(child, contact);
-    expect(prisma.parentConsent.upsert.mock.calls[0][0].update).toMatchObject({ otpVerifiedAt: null, verifiedBy: null, revokedAt: null });
+    const { update } = prisma.parentConsent.upsert.mock.calls[0][0];
+    expect(update).toMatchObject({ otpVerifiedAt: null, verifiedBy: null });
+    expect(update).not.toHaveProperty('revokedAt');
+  });
+
+  it('after a withdrawal, only a code sent later counts', async () => {
+    const revokedAt = new Date('2026-12-24T10:00:00Z');
+    const old = build({ consent: { id: 'c1', ...contact, revokedAt, otpSentAt: new Date('2026-12-24T09:50:00Z') } });
+    await expect(old.service.verify(child, '123456')).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(old.otp.verify).not.toHaveBeenCalled();
+    const fresh = build({ consent: { id: 'c1', ...contact, revokedAt, otpSentAt: new Date('2026-12-24T10:10:00Z') } });
+    await fresh.service.verify(child, '123456');
+    expect(fresh.prisma.parentConsent.update.mock.calls[0]![0].data).toMatchObject({ revokedAt: null });
   });
 
   it('checks the code against the email, records how, and keeps contacts out of the audit log', async () => {

@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { StudentsManager } from '@/components/StudentsManager';
@@ -33,7 +33,7 @@ export default async function StudentsPage({ params }: { params: { locale: strin
           ? 'अपने संस्थान के छात्रों को नामांकित व प्रबंधित करें। नामांकित छात्र ईमेल व पासवर्ड से लॉगिन करते हैं।'
           : 'Enroll and manage your institution’s students. Enrolled students sign in with their email & password.'}
       </p>
-      <StudentsManager initial={students} locale={locale} canDisable={can(me, 'user.disable')} />
+      <StudentsManager initial={students} locale={locale} canDisable={can(me, 'user.disable')} canRecordConsent={!!me.orgId && !isPaused(me, 'institute_parent_consent')} />
     </Shell>
   );
 }

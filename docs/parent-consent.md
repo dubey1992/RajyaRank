@@ -10,6 +10,31 @@ A student is under 18 if the date of birth given at self-learning sign-up says s
 
 The phone number is **not proven**. Never send it anything about the child. Rows with an empty `verifiedBy` are older and were proven by SMS.
 
+## When an institute already has consent
+
+An Academic Head can record that the institute holds a parent's consent. This needs the **Institutes record parent consent** switch (`institute_parent_consent`), which starts off and can be limited to chosen institutes.
+
+- **One student:** Manage Students → the student's menu → Record parent consent.
+- **A whole batch:** open the batch → Students tab → Record consent. It skips adults, students of other institutes, and anyone whose consent was withdrawn. It includes students whose age isn't known, because it may be asked for later.
+
+It is saved in `institute_parent_consents` with who recorded it and when, and in the audit log. It counts only while the student belongs to that institute. Turning the switch off stops new records; the ones already made still count.
+
+An institute's record has no parent contact, so it can't be used to email a parent or send a payment link.
+
+## Withdrawing consent, or correcting a date of birth
+
+Customer Lookup → the student → **Age and parent consent**. Super Admin and support staff can do this, and an Academic Head can for their own students. There is no switch, because a parent must always be able to withdraw.
+
+- **Withdraw** ends every consent on record and stops the tutor at once. A code sent before that no longer works. A parent can agree again with a new code, or the Head can record it again for that one student.
+- **Correct date of birth** needs a note on how it was checked. The audit log keeps the note and whether the student is under 18, but not the dates. Don't write private details in the note.
+
+| Audit action | When |
+| --- | --- |
+| `parent_consent.verified` | A parent's code was entered |
+| `parent_consent.institute_recorded` / `parent_consent.institute_recorded_batch` | A Head recorded consent |
+| `parent_consent.withdrawn` | Staff withdrew it |
+| `student.date_of_birth_corrected` | Staff corrected the date |
+
 ## What it blocks
 
 | Where | When |
@@ -23,10 +48,12 @@ The Android app shows the message and sends the student to the website, because 
 
 ## Before turning the switch on
 
+If institutes already hold consent, turn on **Institutes record parent consent** first and give Heads time to record it. Otherwise their students are stopped until a parent confirms.
+
 Deploy the API, then sign up a test student under 18 on the live site and check that the parent email arrives.
 
 ## Limits
 
 - Email is weaker proof than a parent's phone. The student's own address is refused, but they could use another one they control.
 - An account marked under 18 can't be changed to an adult date of birth by the student.
-- There is no admin screen yet to correct a date of birth or to withdraw consent. Until then a developer sets `is_minor` / `date_of_birth`, or `parent_consents.revoked_at`.
+- Only students who gave a date of birth can be known to be under 18. Most institute students have none.
