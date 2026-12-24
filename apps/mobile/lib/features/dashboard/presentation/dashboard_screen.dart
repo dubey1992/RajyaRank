@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/updates/app_update_banner.dart';
 import '../../../core/widgets/confirm_logout.dart';
 import '../data/dashboard_models.dart';
 import '../data/dashboard_repository.dart';
@@ -141,6 +142,7 @@ class _DashboardBody extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            const AppUpdateBanner(),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
