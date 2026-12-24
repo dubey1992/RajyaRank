@@ -3243,13 +3243,25 @@ model AiCreditTransaction {
   ledgerId  String                  @map("ledger_id")
   kind      AiCreditTransactionKind
   amount    Int
-  reason    String // monthly_allotment | staff_assistant_turn | student_tutor_turn | top_up | admin_adjustment
+  reason    String // monthly_allotment | staff_assistant_turn | student_tutor_turn | failed_turn_refund | top_up | admin_adjustment
   action    String? // the primary tool invoked, for a DEBIT — e.g. draft_nudge
   batchId   String?                 @map("batch_id")
   createdAt DateTime                @default(now()) @map("created_at")
 
-  ledger OrgAiCreditLedger @relation(fields: [ledgerId], references: [id], onDelete: Cascade)
+  // Who spent it (CL-01). Plain ids, like batchId, so the log outlives what it
+  // points to. A DEBIT with no role is from before this was recorded.
+  userId     String? @map("user_id")
+  role       String? // STUDENT | TEACHER | ACADEMIC_HEAD | OTHER_STAFF
+  chatId     String? @map("chat_id")
+  topicId    String? @map("topic_id")
+  // On a failed_turn_refund: the DEBIT it gives back. Unique, so never twice.
+  refundOfId String? @unique @map("refund_of_id")
 
+  ledger   OrgAiCreditLedger    @relation(fields: [ledgerId], references: [id], onDelete: Cascade)
+  refundOf AiCreditTransaction? @relation("AiCreditRefund", fields: [refundOfId], references: [id], onDelete: Cascade)
+  refund   AiCreditTransaction? @relation("AiCreditRefund")
+
+  @@index([ledgerId, userId, createdAt])
   @@index([ledgerId, createdAt])
   @@index([ledgerId, action])
   @@index([ledgerId, batchId])
