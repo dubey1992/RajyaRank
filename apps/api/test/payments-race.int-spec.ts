@@ -25,8 +25,9 @@ const prisma = new PrismaClient();
 let payments: PaymentsService;
 let app: INestApplication;
 
-const STUDENT_A = 'seed-student';
-const STUDENT_B = 'seed-student-greenvalley';
+// New students every run: someone who already owns the product can't buy it again.
+let STUDENT_A: string;
+let STUDENT_B: string;
 const PRODUCT_ID = 'seed-product-bpsc';
 
 function principalFor(userId: string): Principal {
@@ -43,6 +44,9 @@ function principalFor(userId: string): Principal {
 }
 
 beforeAll(async () => {
+  const newStudent = async () => (await prisma.user.create({ data: { kind: 'STUDENT', status: 'ACTIVE', displayName: 'Payment race test' } })).id;
+  STUDENT_A = await newStudent();
+  STUDENT_B = await newStudent();
   // Real signature verification needs live Razorpay keys we don't have in
   // test — swap in a mock that always "verifies" so /verify's own code path
   // (not Razorpay's) is what's under test here.
@@ -54,6 +58,9 @@ beforeAll(async () => {
       createOrder: async (_amountMinor: number, _currency: string, receipt: string) => `order_test_${receipt}`,
       verifyPaymentSignature: () => true,
       verifyWebhookSignature: () => false,
+      createCustomer: async () => `cust_test_${Date.now()}_${Math.random()}`,
+      getPaymentTokenId: async () => null,
+      findTransfer: async () => null,
       createTransfer: async () => 'trf_test',
     })
     .compile();

@@ -3,6 +3,15 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ENV } from '../config/config.module';
 import type { ApiEnv } from '@rajyarank/config/env';
 
+/** Payouts run while holding a row lock, so they must not wait forever. */
+const TRANSFER_TIMEOUT_MS = 10_000;
+
+interface RazorpayTransfer {
+  id: string;
+  recipient: string;
+  status: string;
+}
+
 /**
  * Razorpay provider. Order creation calls the Razorpay REST API when keys are
  * configured; signature/webhook verification is pure HMAC (no SDK). All
@@ -180,10 +189,37 @@ export class RazorpayService {
       this.logger.warn('Razorpay Route not configured — returning a dev transfer id; no real payout will occur.');
       return `trf_dev_${razorpayPaymentId}_${amountMinor}`;
     }
-    const data = await this.request<{ id: string }>('POST', `/payments/${razorpayPaymentId}/transfers`, {
-      transfers: [{ account: razorpayAccountId, amount: amountMinor, currency: 'INR', on_hold: 0 }],
-    });
-    return data.id;
+    // Razorpay answers with a collection, even for a single transfer.
+    const data = await this.request<{ items?: RazorpayTransfer[] }>(
+      'POST',
+      `/payments/${razorpayPaymentId}/transfers`,
+      { transfers: [{ account: razorpayAccountId, amount: amountMinor, currency: 'INR', on_hold: 0 }] },
+      TRANSFER_TIMEOUT_MS,
+    );
+    const transfer = data.items?.[0];
+    if (!transfer?.id || transfer.status === 'failed') throw new Error(`Razorpay did not create a transfer for ${razorpayPaymentId}`);
+    return transfer.id;
+  }
+
+  /** The transfer already made from this payment to this account, if any.
+   *  Razorpay has no idempotency key for payment transfers, so this is how a
+   *  retry finds out that an earlier attempt, whose answer never reached us,
+   *  did pay. A reversed transfer throws: a person has to decide that one. */
+  async findTransfer(razorpayPaymentId: string, razorpayAccountId: string): Promise<string | null> {
+    if (!this.configured || razorpayAccountId.startsWith('acc_dev_')) return null;
+    const data = await this.request<{ items?: RazorpayTransfer[] }>(
+      'GET',
+      `/payments/${razorpayPaymentId}/transfers`,
+      {},
+      TRANSFER_TIMEOUT_MS,
+    );
+    if (!Array.isArray(data.items)) throw new Error(`Could not read the transfers of ${razorpayPaymentId}`);
+    const transfer = data.items.find((t) => t.recipient === razorpayAccountId && t.status !== 'failed');
+    if (!transfer) return null;
+    if (transfer.status === 'reversed' || transfer.status === 'partially_reversed') {
+      throw new Error(`Transfer ${transfer.id} was ${transfer.status} at Razorpay — not paying again`);
+    }
+    return transfer.id;
   }
 
   // ── Saved payment methods (card tokenization) ──────────────────────────────
@@ -258,7 +294,7 @@ export class RazorpayService {
     await this.request('DELETE', `/customers/${customerId}/tokens/${tokenId}`, {});
   }
 
-  private async request<T>(method: string, path: string, body: Record<string, unknown>): Promise<T> {
+  private async request<T>(method: string, path: string, body: Record<string, unknown>, timeoutMs?: number): Promise<T> {
     const auth = Buffer.from(`${this.env.RAZORPAY_KEY_ID}:${this.env.RAZORPAY_KEY_SECRET}`).toString('base64');
     // fetch (undici) throws on a GET/HEAD request carrying a body — every
     // caller so far passed one anyway (harmless for POST/PATCH/DELETE), but
@@ -268,6 +304,7 @@ export class RazorpayService {
       method,
       headers: { 'content-type': 'application/json', authorization: `Basic ${auth}` },
       ...(hasBody ? { body: JSON.stringify(body) } : {}),
+      ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');

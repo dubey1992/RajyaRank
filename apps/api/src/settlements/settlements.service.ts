@@ -109,22 +109,12 @@ export class SettlementsService {
       // institute (gross sales, order list) while correctly excluding it from
       // "available payout" until someone resolves the underlying Razorpay
       // issue and reconciles it.
-      let razorpayTransferId: string | null = null;
-      let status: 'PROCESSED' | 'ON_HOLD' = 'PROCESSED';
-      if (providerPaymentId) {
-        try {
-          razorpayTransferId = await this.razorpay.createTransfer(providerPaymentId, linkedAccount.razorpayAccountId ?? '', netMinor);
-        } catch (e) {
-          this.logger.error(`Razorpay transfer failed for order ${orderId} — recording as on-hold for manual reconciliation: ${(e as Error).message}`);
-          status = 'ON_HOLD';
-        }
-      } else {
-        status = 'ON_HOLD';
-      }
-
-      await this.prisma.$transaction([
-        this.prisma.transfer.create({
-          data: {
+      //
+      // The row is written BEFORE any money moves: its unique orderId lets only
+      // one caller continue, and a crash mid-payout still leaves a trace.
+      const { count } = await this.prisma.transfer.createMany({
+        data: [
+          {
             orderId,
             linkedAccountId: linkedAccount.id,
             grossMinor: gross,
@@ -132,19 +122,49 @@ export class SettlementsService {
             platformFeeMinor,
             reserveMinor,
             netMinor,
-            razorpayTransferId,
-            status,
+            status: 'ON_HOLD',
           },
-        }),
-        // Only a genuinely PROCESSED transfer actually moved money we need to
-        // hold reserve against — an ON_HOLD row hasn't settled anywhere yet.
-        ...(status === 'PROCESSED'
-          ? [this.prisma.instituteLinkedAccount.update({ where: { id: linkedAccount.id }, data: { reserveHeldMinor: { increment: reserveMinor } } })]
-          : []),
-      ]);
+        ],
+        skipDuplicates: true,
+      });
+      if (count === 0 || !providerPaymentId) return;
+      const transfer = await this.prisma.transfer.findUniqueOrThrow({ where: { orderId }, select: { id: true } });
+      try {
+        await this.payOut(transfer.id, providerPaymentId);
+      } catch (e) {
+        this.logger.error(`Razorpay transfer failed for order ${orderId} — recorded as on-hold for manual reconciliation: ${(e as Error).message}`);
+      }
     } catch (e) {
       this.logger.error(`Settlement split failed for order ${orderId}: ${(e as Error).message}`);
     }
+  }
+
+  /** The only place that pays an institute. Holds the row lock for the whole
+   *  payout, so concurrent callers queue up and find it already PROCESSED, and
+   *  asks Razorpay first whether an earlier attempt went through after all.
+   *  Returns false when there was nothing left to pay; throws if it failed. */
+  private async payOut(transferId: string, providerPaymentId: string): Promise<boolean> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const [row] = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM transfers WHERE id = ${transferId} FOR UPDATE`;
+        if (row?.status !== 'ON_HOLD') return false;
+        const transfer = await tx.transfer.findUniqueOrThrow({ where: { id: transferId }, include: { linkedAccount: true } });
+        const account = transfer.linkedAccount.razorpayAccountId ?? '';
+        const razorpayTransferId =
+          (await this.razorpay.findTransfer(providerPaymentId, account)) ??
+          (await this.razorpay.createTransfer(providerPaymentId, account, transfer.netMinor));
+        await tx.transfer.update({ where: { id: transferId }, data: { status: 'PROCESSED', razorpayTransferId } });
+        // Only a genuinely PROCESSED transfer actually moved money we need to
+        // hold reserve against — an ON_HOLD row hasn't settled anywhere yet.
+        await tx.instituteLinkedAccount.update({
+          where: { id: transfer.linkedAccountId },
+          data: { reserveHeldMinor: { increment: transfer.reserveMinor } },
+        });
+        return true;
+      },
+      // Longer than two Razorpay calls at their own timeout, plus a queued one.
+      { maxWait: 10_000, timeout: 50_000 },
+    );
   }
 
   /** Super Admin: re-attempt the Razorpay transfer for an ON_HOLD row — e.g.
@@ -155,13 +175,15 @@ export class SettlementsService {
    *  (the row just stays ON_HOLD) — only a missing payment/transfer is a
    *  real error, since retrying is meaningless without one. */
   async retryTransfer(actor: Principal, transferId: string) {
-    const transfer = await this.prisma.transfer.findUnique({
-      where: { id: transferId },
-      include: { order: { include: { product: true, payments: { where: { status: 'PAID' }, take: 1 } } }, linkedAccount: true },
-    });
+    const load = () =>
+      this.prisma.transfer.findUnique({
+        where: { id: transferId },
+        include: { order: { include: { product: true, payments: { where: { status: 'PAID' }, take: 1 } } } },
+      });
+    const transfer = await load();
     if (!transfer) throw AppError.notFound('Transfer not found.');
 
-    const toView = (t: typeof transfer) => ({
+    const toView = (t: NonNullable<typeof transfer>) => ({
       id: t.id,
       orderId: t.orderId,
       productTitle: t.order.product.titleEn,
@@ -181,17 +203,13 @@ export class SettlementsService {
     if (!providerPaymentId) throw AppError.conflict('No paid payment found for this order — cannot retry.');
 
     try {
-      const razorpayTransferId = await this.razorpay.createTransfer(providerPaymentId, transfer.linkedAccount.razorpayAccountId ?? '', transfer.netMinor);
-      const [updated] = await this.prisma.$transaction([
-        this.prisma.transfer.update({ where: { id: transferId }, data: { status: 'PROCESSED', razorpayTransferId }, include: { order: { include: { product: true, payments: { where: { status: 'PAID' }, take: 1 } } }, linkedAccount: true } }),
-        this.prisma.instituteLinkedAccount.update({ where: { id: transfer.linkedAccountId }, data: { reserveHeldMinor: { increment: transfer.reserveMinor } } }),
-      ]);
-      await this.audit.record({ actorUserId: actor.userId, actorRole: actor.roleKeys.join(','), action: 'settlements.transfer_retried', targetType: 'Transfer', targetId: transferId, result: 'SUCCESS' });
-      return toView(updated);
+      if (await this.payOut(transferId, providerPaymentId)) {
+        await this.audit.record({ actorUserId: actor.userId, actorRole: actor.roleKeys.join(','), action: 'settlements.transfer_retried', targetType: 'Transfer', targetId: transferId, result: 'SUCCESS' });
+      }
     } catch (e) {
       this.logger.error(`Retry failed for transfer ${transferId} — remains on-hold: ${(e as Error).message}`);
-      return toView(transfer);
     }
+    return toView((await load()) ?? transfer);
   }
 
   /** Whether an order's sale has already been settled to the institute —

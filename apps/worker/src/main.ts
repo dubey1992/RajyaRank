@@ -381,14 +381,15 @@ function trialReminderHtml(locale: 'hi' | 'en', orgName: string, daysLeft: numbe
   return { subject, html };
 }
 
-/** Same duplicated-shell convention as entitlementExpiringHtml above. */
+/** Same duplicated-shell convention as entitlementExpiringHtml above. Names no
+ *  trial length: a Super Admin can change any institute's end date. */
 function trialExpiredHtml(locale: 'hi' | 'en', orgName: string): { subject: string; html: string } {
   const hi = locale === 'hi';
   const heading = hi ? 'आपका निःशुल्क ट्रायल समाप्त हो गया' : 'Your free trial has ended';
   const subject = hi ? 'RajyaRank — ट्रायल समाप्त हो गया' : 'RajyaRank — your trial has ended';
   const body = hi
-    ? `${orgName} के लिए RajyaRank का 30-दिन का निःशुल्क ट्रायल समाप्त हो गया है। छात्र जोड़ने, स्टाफ़ आमंत्रित करने व अन्य सुविधाओं तक पहुँच फिर से शुरू करने के लिए एक योजना चुनें।`
-    : `${orgName}'s 30-day RajyaRank free trial has ended. Pick a plan to restore access to adding students, inviting staff, and other institution features.`;
+    ? `${orgName} के लिए RajyaRank का निःशुल्क ट्रायल समाप्त हो गया है। छात्र जोड़ने, स्टाफ़ आमंत्रित करने व अन्य सुविधाओं तक पहुँच फिर से शुरू करने के लिए एक योजना चुनें।`
+    : `${orgName}'s RajyaRank free trial has ended. Pick a plan to restore access to adding students, inviting staff, and other institution features.`;
   const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F4F6F8;font-family:Arial,Helvetica,sans-serif;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6F8;padding:24px 12px;"><tr><td align="center">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;">
