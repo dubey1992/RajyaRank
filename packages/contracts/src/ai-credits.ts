@@ -74,7 +74,87 @@ export interface AiCreditTransactionAdminView {
   userName?: string | null;
 }
 
-export type AiCreditUserRole = 'STUDENT' | 'TEACHER' | 'ACADEMIC_HEAD' | 'OTHER_STAFF';
+export const AI_CREDIT_USER_ROLES = ['STUDENT', 'TEACHER', 'ACADEMIC_HEAD', 'OTHER_STAFF'] as const;
+export type AiCreditUserRole = (typeof AI_CREDIT_USER_ROLES)[number];
+export const AI_CREDIT_ROLE_LABELS: Record<AiCreditUserRole, { hi: string; en: string }> = {
+  STUDENT: { hi: 'छात्र', en: 'Student' },
+  TEACHER: { hi: 'शिक्षक', en: 'Teacher' },
+  ACADEMIC_HEAD: { hi: 'अकादमिक प्रमुख', en: 'Academic Head' },
+  OTHER_STAFF: { hi: 'अन्य स्टाफ', en: 'Other staff' },
+};
+export const AI_CREDIT_BEFORE_TRACKING = { hi: 'ट्रैकिंग शुरू होने से पहले', en: 'Before tracking started' };
+
+/** What a credit was used for, in the Head's words (CL-02). */
+export const AI_CREDIT_FEATURES = ['TUTOR_QUESTION', 'NUDGE_DRAFT', 'QUESTION_DRAFT', 'RADAR_EXPLANATION', 'STAFF_CHAT'] as const;
+export type AiCreditFeature = (typeof AI_CREDIT_FEATURES)[number];
+export const AI_CREDIT_FEATURE_LABELS: Record<AiCreditFeature, { hi: string; en: string }> = {
+  TUTOR_QUESTION: { hi: 'ट्यूटर से सवाल', en: 'Tutor question' },
+  NUDGE_DRAFT: { hi: 'संदेश ड्राफ्ट', en: 'Nudge draft' },
+  QUESTION_DRAFT: { hi: 'प्रश्न ड्राफ्ट', en: 'Question draft' },
+  RADAR_EXPLANATION: { hi: 'रडार की जानकारी', en: 'Radar explanation' },
+  STAFF_CHAT: { hi: 'स्टाफ़ चैट', en: 'Staff chat' },
+};
+
+/** The log reaches back 13 months. */
+export const AI_ACTIVITY_MAX_DAYS = 397;
+export const AI_ACTIVITY_PAGE_SIZE = 50;
+
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d), 'Not a real date.');
+
+/** `from` and `to` are days in Indian time, both included. */
+export const aiActivityQuerySchema = z
+  .object({
+    from: isoDay,
+    to: isoDay,
+    userId: z.string().min(1).max(80).optional(),
+    name: z.string().trim().min(2).max(80).optional(),
+    role: z.enum(AI_CREDIT_USER_ROLES).optional(),
+    batchId: z.string().min(1).max(80).optional(),
+    feature: z.enum(AI_CREDIT_FEATURES).optional(),
+    page: z.coerce.number().int().min(1).max(100_000).default(1),
+    locale: z.enum(['hi', 'en']).default('en'),
+  })
+  .refine((q) => q.from <= q.to, { message: 'The start date must be before the end date.', path: ['from'] })
+  .refine((q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 < AI_ACTIVITY_MAX_DAYS, { message: 'Choose 13 months or less.', path: ['from'] });
+export type AiActivityQuery = z.infer<typeof aiActivityQuerySchema>;
+
+/** One credit used. Never the question or the answer. */
+export interface AiActivityRow {
+  id: string;
+  createdAt: string;
+  userId: string | null;
+  userName: string | null;
+  /** null: used before the person was recorded. */
+  role: AiCreditUserRole | null;
+  batch: { id: string; nameHi: string; nameEn: string } | null;
+  feature: AiCreditFeature;
+  topic: { nameHi: string; nameEn: string } | null;
+  credits: number;
+}
+
+export interface AiActivityPage {
+  rows: AiActivityRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AiActivitySummary {
+  creditsUsed: number;
+  /** Top-ups and monthly credits in these dates, whatever the other filters. */
+  creditsAdded: number;
+  /** Every day in the range, including those with none. */
+  byDay: { day: string; credits: number }[];
+  topPeople: { userId: string; userName: string | null; role: AiCreditUserRole; credits: number }[];
+  byRole: { role: AiCreditUserRole | null; credits: number }[];
+  byFeature: { feature: AiCreditFeature; credits: number }[];
+  byBatch: { batchId: string; nameHi: string; nameEn: string; credits: number }[];
+  /** Set when one person is chosen. dailyLimit is null for staff. */
+  person: { userId: string; userName: string | null; role: AiCreditUserRole; dailyLimit: number | null } | null;
+}
 
 /** An institute's own AI-credit top-up purchase history — academic/ai-credits/
  *  purchases. Separate from InstitutionInvoiceView (subscription invoices):
