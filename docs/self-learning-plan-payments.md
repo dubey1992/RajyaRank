@@ -1,6 +1,6 @@
 # Self-learning plan payments
 
-How a student's own plan (Free, Subject, Class, Family, Exam) starts, changes and ends.
+How a student's own plan (Free, Subject, Class, Family, Early years) starts, changes and ends.
 
 ## Rules
 
