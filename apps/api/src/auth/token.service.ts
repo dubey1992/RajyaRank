@@ -28,7 +28,21 @@ export class TokenService {
   }
 
   verifyAccess(token: string): AccessClaims {
-    return this.jwt.verify<AccessClaims>(token, { secret: this.env.JWT_ACCESS_SECRET });
+    const claims = this.jwt.verify<AccessClaims & { purpose?: string }>(token, {
+      secret: this.env.JWT_ACCESS_SECRET,
+    });
+    // The MFA challenge and course-preview tokens below share this secret. They
+    // must never open a session: the challenge is issued after the password alone.
+    if (
+      claims.purpose !== undefined ||
+      !claims.sub ||
+      !claims.sid ||
+      !['student', 'admin'].includes(claims.aud) ||
+      !['AAL1', 'AAL2'].includes(claims.assurance)
+    ) {
+      throw new Error('Not an access token');
+    }
+    return claims;
   }
 
   /** Short-lived token bridging staff login → MFA verify (AAL1 → AAL2). Carries
