@@ -11,13 +11,16 @@ import { ParentConsentController } from './parent-consent.controller';
 import { PaymentsModule } from '../payments/payments.module';
 import { AssetsModule } from '../assets/assets.module';
 import { AuthModule } from '../auth/auth.module';
+import { StudentTestsModule } from '../student-tests/student-tests.module';
 
 @Module({
-  imports: [PaymentsModule, AssetsModule, AuthModule], // PaymentsModule: EntitlementService; AssetsModule: reused upload-intent/complete flow; AuthModule: OtpService (ParentConsentService)
+  imports: [PaymentsModule, AssetsModule, AuthModule, StudentTestsModule], // PaymentsModule: EntitlementService; AssetsModule: reused upload-intent/complete flow; AuthModule: OtpService (ParentConsentService); StudentTestsModule: MistakeRetestService (AT-07's due-retests on the revision page)
   controllers: [StudentController, ParentConsentController],
   providers: [StudentService, StudyPlanService, ReadinessService, MistakeDnaService, PersonalQuizzesService, StudentPapersService, ParentConsentService],
   // Reused as-is by the agent's get_readiness/get_study_plan/change_study_plan/
-  // create_practice_quiz tools (apps/api/src/agent).
-  exports: [ReadinessService, StudyPlanService, PersonalQuizzesService],
+  // create_practice_quiz tools (apps/api/src/agent). StudentService itself is
+  // reused by AT-05's get_exam_notices/check_eligibility/
+  // save_eligibility_profile_field tools (checkNoticeEligibility/updateGoals).
+  exports: [ReadinessService, StudyPlanService, PersonalQuizzesService, StudentService],
 })
 export class StudentModule {}

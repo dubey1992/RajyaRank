@@ -465,6 +465,20 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     whatYouCanDo: { hi: ['कॉन्सेप्ट बनाएँ और उन्हें आपस में जोड़ें।'], en: ['Create concepts and link them to each other.'] },
     firstSteps: { hi: ['मौजूदा कॉन्सेप्ट ग्राफ़ देखें।'], en: ['Browse the existing concept graph.'] },
   },
+  '/admin/exam-syllabus-coverage': {
+    summary: { hi: 'हर परीक्षा में कितने कॉन्सेप्ट में अभी तक कोई पाठ नहीं जुड़ा, यह देखें।', en: 'See how many concepts in each exam still have no lesson linked.' },
+    whoUses: { hi: 'course.manage वाला स्टाफ़।', en: 'Staff holding course.manage.' },
+    whatYouCanDo: { hi: ['हर परीक्षा के लिए कॉन्सेप्ट और बिना-पाठ कॉन्सेप्ट की संख्या देखें।'], en: ['See each exam’s concept count and how many have no lesson yet.'] },
+    firstSteps: { hi: ['सबसे ज़्यादा खाली कॉन्सेप्ट वाली परीक्षा खोलें और कॉन्सेप्ट ग्राफ़ में पाठ जोड़ें।'], en: ['Open the exam with the most uncovered concepts and link lessons to them in the Concept Graph.'] },
+    related: ['/admin/concepts'],
+  },
+  '/admin/self-learning-readiness': {
+    summary: { hi: 'हर स्कूल कक्षा में कितने प्लेसमेंट प्रश्न प्रकाशित हैं और कौन सी कक्षा छात्रों के लिए तैयार है, यह देखें।', en: 'See how many placement questions are published per school class, and which classes are ready for students.' },
+    whoUses: { hi: 'course.manage वाला स्टाफ़।', en: 'Staff holding course.manage.' },
+    whatYouCanDo: { hi: ['हर कक्षा के हर टॉपिक पर प्रकाशित प्रश्नों की संख्या देखें।', 'देखें कि कौन सी कक्षा /self-learning/start पर छात्रों को दिखेगी।'], en: ['See the published question count on every topic of every class.', 'See which class will actually appear to students on /self-learning/start.'] },
+    firstSteps: { hi: ['कम प्रश्नों वाले टॉपिक के लिए प्रश्न बैंक में प्रश्न लिखें और प्रकाशित करें।'], en: ['Author and publish more questions in the question bank for any topic that is short.'] },
+    related: ['/admin/question-bank'],
+  },
   '/admin/content-packs': {
     summary: { hi: 'कई पाठ और टेस्ट एक साथ एक कीमत पर बेचें।', en: 'Sell several lessons and tests together at one price.' },
     whoUses: { hi: 'course.manage वाला स्टाफ़।', en: 'Staff holding course.manage.' },

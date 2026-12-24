@@ -5,7 +5,7 @@ import { apiFetchServer } from '@/lib/api';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AiCreditsPanel } from '@/components/AiCreditsPanel';
-import type { AiCreditsBalanceView, AiCreditsUsageView, ProductView } from '@rajyarank/contracts';
+import type { AiCreditsBalanceView, AiCreditsUsageView, ProductView, AiCreditPurchaseView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,22 +27,23 @@ export default async function AiCreditsPage({ params }: { params: { locale: stri
     );
   }
   const cookieHeader = cookies().toString();
-  const [balance, usage, topUpPacks] = await Promise.all([
+  const [balance, usage, topUpPacks, purchases] = await Promise.all([
     apiFetchServer<AiCreditsBalanceView>('/academic/ai-credits', cookieHeader),
     apiFetchServer<AiCreditsUsageView>('/academic/ai-credits/usage', cookieHeader),
     apiFetchServer<ProductView[]>('/academic/ai-credits/top-up-packs', cookieHeader),
+    apiFetchServer<AiCreditPurchaseView[]>('/academic/ai-credits/purchases', cookieHeader),
   ]);
 
   return (
     <Shell me={me} locale={locale} title={L('एआई क्रेडिट', 'AI Credits')}>
       <p className="mb-4 text-sm text-muted">
         {L(
-          'आपकी टीम के स्टाफ़-साइड एआई सहायक (सुझाव और सवाल ड्राफ़्ट) की खपत यहाँ से ट्रैक करें और नियंत्रित करें।',
-          "Track and control what your team's staff-side AI assistant (nudge and question drafts) is using.",
+          'आपकी टीम के स्टाफ़-साइड एआई सहायक (सुझाव और सवाल ड्राफ़्ट) और आपके छात्रों के एआई ट्यूटर उपयोग, दोनों की खपत यहाँ से ट्रैक करें और नियंत्रित करें।',
+          "Track and control what your team's staff-side AI assistant (nudge and question drafts) and your students' AI tutor usage are both using.",
         )}
       </p>
       {balance && usage && topUpPacks ? (
-        <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} locale={locale} />
+        <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} purchases={purchases ?? []} locale={locale} />
       ) : (
         <p className="text-sm text-muted">{L('लोड नहीं हो सका।', 'Could not load.')}</p>
       )}

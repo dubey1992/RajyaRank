@@ -3,8 +3,10 @@ import { RedisService } from '../redis/redis.service';
 
 // Free-tier default from the approved plan ("5 tutor questions a day" on the
 // prototype's Free plan card). Phase 11 ties this to the student's actual
-// plan; until then every student gets the Free-plan cap.
-const DEFAULT_DAILY_STUDENT_MESSAGES = 5;
+// plan; until then every student gets the Free-plan cap. Exported so AT-03's
+// tutor-status endpoint can show the same number a student with no plan and
+// no Plus/Pro entitlement is actually capped at.
+export const DEFAULT_DAILY_STUDENT_MESSAGES = 5;
 const DAY_SECONDS = 24 * 60 * 60;
 
 /** Per-user daily message quota (Phase 9) — a fixed-window Redis counter,
@@ -17,5 +19,21 @@ export class AgentQuotaService {
   async consume(userId: string, limit = DEFAULT_DAILY_STUDENT_MESSAGES): Promise<boolean> {
     const day = new Date().toISOString().slice(0, 10);
     return this.redis.allow(`agent:quota:${userId}:${day}`, limit, DAY_SECONDS);
+  }
+
+  /** AT-02 — the Academic Head's own per-student daily cap on
+   *  institute-paid STUDENT_TUTOR turns, scoped per org per student so one
+   *  institute's limit never shares a counter with another (or with the
+   *  student's own personal plan cap above, which is a separate key). */
+  async consumeOrgStudentDaily(orgId: string, studentId: string, limit: number): Promise<boolean> {
+    const day = new Date().toISOString().slice(0, 10);
+    return this.redis.allow(`agent:org-quota:${orgId}:${studentId}:${day}`, limit, DAY_SECONDS);
+  }
+
+  /** AT-03 — today's personal-cap usage so far, for the tutor-status
+   *  endpoint. Same key as consume() above; never increments it. */
+  async usedToday(userId: string): Promise<number> {
+    const day = new Date().toISOString().slice(0, 10);
+    return this.redis.peek(`agent:quota:${userId}:${day}`);
   }
 }

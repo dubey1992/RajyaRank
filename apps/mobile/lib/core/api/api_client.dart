@@ -2,11 +2,12 @@ import 'package:dio/dio.dart';
 
 import '../auth/token_store.dart';
 
-/// Points at production today — swapping this to a `--dart-define` per build
-/// flavor (dev/staging/prod) is a follow-up once the app talks to more than
-/// one environment; for now, this is the only backend reachable from a phone
-/// that isn't on the same LAN as the dev machine.
-const apiBaseUrl = 'https://api.rajyarank.com/api/v1';
+/// Production unless a build overrides it, e.g. for an emulator talking to a
+/// local API: `--dart-define=API_BASE_URL=http://10.0.2.2:4000/api/v1`.
+const apiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'https://api.rajyarank.com/api/v1',
+);
 
 /// Thin wrapper around a single shared [Dio] instance: attaches the stored
 /// Bearer access token to every request, and on a 401 tries exactly one

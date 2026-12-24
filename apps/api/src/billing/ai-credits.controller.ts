@@ -1,6 +1,13 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { setAutoTopUpSchema, setAssistantPausedSchema, type SetAutoTopUp, type SetAssistantPaused } from '@rajyarank/contracts';
+import {
+  setAutoTopUpSchema,
+  setAssistantPausedSchema,
+  setStudentDailyLimitSchema,
+  type SetAutoTopUp,
+  type SetAssistantPaused,
+  type SetStudentDailyLimit,
+} from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -50,5 +57,12 @@ export class AiCreditsController {
   @RequirePermission('course.manage', { bypassSubscriptionGate: true, roles: ['ACADEMIC_HEAD'] })
   setPaused(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(setAssistantPausedSchema)) body: SetAssistantPaused) {
     return this.aiCredits.setPaused(p, this.orgId(p), body.paused);
+  }
+
+  // AT-02 — the per-student daily cap on institute-paid STUDENT_TUTOR turns.
+  @Post('student-daily-limit')
+  @RequirePermission('course.manage', { bypassSubscriptionGate: true, roles: ['ACADEMIC_HEAD'] })
+  setStudentDailyLimit(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(setStudentDailyLimitSchema)) body: SetStudentDailyLimit) {
+    return this.aiCredits.setStudentDailyLimit(p, this.orgId(p), body.limit);
   }
 }

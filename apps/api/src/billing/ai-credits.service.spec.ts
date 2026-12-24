@@ -9,7 +9,15 @@ import { AiCreditsService } from './ai-credits.service';
  */
 
 function buildService(ledgerState: { balance: number; assistantPaused: boolean }) {
-  const ledgerRow = { id: 'ledger-1', orgId: 'org-1', balance: ledgerState.balance, assistantPaused: ledgerState.assistantPaused, autoTopUpEnabled: false, autoTopUpPackProductId: null };
+  const ledgerRow = {
+    id: 'ledger-1',
+    orgId: 'org-1',
+    balance: ledgerState.balance,
+    assistantPaused: ledgerState.assistantPaused,
+    autoTopUpEnabled: false,
+    autoTopUpPackProductId: null,
+    studentDailyTutorLimit: 10,
+  };
   const prisma = {
     orgAiCreditLedger: {
       findUnique: jest.fn().mockResolvedValue(ledgerRow),
@@ -29,6 +37,9 @@ function buildService(ledgerState: { balance: number; assistantPaused: boolean }
     aiCreditTransaction: {
       create: jest.fn().mockResolvedValue({ id: 'tx-1' }),
       findFirst: jest.fn(),
+    },
+    batchMembership: {
+      findFirst: jest.fn().mockResolvedValue(null),
     },
   };
   const audit = { record: jest.fn() };
@@ -74,6 +85,44 @@ describe('AiCreditsService.debitOneForTurn — Phase 11 hard-cap guarantee', () 
   it('exactly one of several concurrent debits against a balance of 1 succeeds', async () => {
     const { service } = buildService({ balance: 1, assistantPaused: false });
     const results = await Promise.all(Array.from({ length: 5 }, () => service.debitOneForTurn('org-1')));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+  });
+});
+
+describe('AiCreditsService.debitOneForStudentTurn — AT-02', () => {
+  it('denies with reason "paused" without touching balance', async () => {
+    const { service, prisma } = buildService({ balance: 100, assistantPaused: true });
+    const result = await service.debitOneForStudentTurn('org-1', 'student-1');
+    expect(result).toEqual({ ok: false, reason: 'paused' });
+    expect(prisma.orgAiCreditLedger.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('denies with reason "exhausted" at zero balance', async () => {
+    const { service } = buildService({ balance: 0, assistantPaused: false });
+    const result = await service.debitOneForStudentTurn('org-1', 'student-1');
+    expect(result).toEqual({ ok: false, reason: 'exhausted' });
+  });
+
+  it('tags the transaction with the student\'s own active batch and a student_tutor_turn reason', async () => {
+    const { service, prisma } = buildService({ balance: 5, assistantPaused: false });
+    prisma.batchMembership.findFirst.mockResolvedValue({ batchId: 'batch-9' });
+    const result = await service.debitOneForStudentTurn('org-1', 'student-1');
+    expect(result.ok).toBe(true);
+    expect(prisma.aiCreditTransaction.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ kind: 'DEBIT', amount: 1, reason: 'student_tutor_turn', action: 'student_tutor', batchId: 'batch-9' }) }),
+    );
+  });
+
+  it('leaves batchId null when the student has no active batch membership', async () => {
+    const { service, prisma } = buildService({ balance: 5, assistantPaused: false });
+    const result = await service.debitOneForStudentTurn('org-1', 'student-1');
+    expect(result.ok).toBe(true);
+    expect(prisma.aiCreditTransaction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ batchId: null }) }));
+  });
+
+  it('exactly one of several concurrent student debits against a balance of 1 succeeds', async () => {
+    const { service } = buildService({ balance: 1, assistantPaused: false });
+    const results = await Promise.all(Array.from({ length: 5 }, () => service.debitOneForStudentTurn('org-1', 'student-1')));
     expect(results.filter((r) => r.ok)).toHaveLength(1);
   });
 });

@@ -8,6 +8,8 @@ import { AccessDenied } from '@/components/AccessDenied';
 import { SubscriptionPlansManager } from '@/components/SubscriptionPlansManager';
 import { StudentPlansManager } from '@/components/StudentPlansManager';
 import { InstitutionBillingManager } from '@/components/InstitutionBillingManager';
+import { AiCreditPacksManager } from '@/components/AiCreditPacksManager';
+import { AiCreditTransactionsTable } from '@/components/AiCreditTransactionsTable';
 import { TabbedSections, type TabSection } from '@/components/TabbedSections';
 import type {
   SubscriptionPlanView,
@@ -16,6 +18,8 @@ import type {
   OrganizationView,
   StudentPlanView,
   Exam,
+  AiCreditPackView,
+  AiCreditTransactionAdminView,
 } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -37,13 +41,15 @@ export default async function ManagePlansPage({ params }: { params: { locale: st
   }
 
   const cookie = cookies().toString();
-  const [plans, subscriptions, invoices, orgs, studentPlans, exams] = await Promise.all([
+  const [plans, subscriptions, invoices, orgs, studentPlans, exams, aiCreditPacks, aiCreditTransactions] = await Promise.all([
     apiFetchServer<SubscriptionPlanView[]>('/admin/billing/plans', cookie),
     apiFetchServer<OrganizationSubscriptionView[]>('/admin/billing/subscriptions', cookie),
     apiFetchServer<InstitutionInvoiceView[]>('/admin/billing/invoices', cookie),
     apiFetchServer<OrganizationView[]>('/admin/organizations', cookie),
     apiFetchServer<StudentPlanView[]>('/admin/student-plans', cookie),
     apiFetchServer<Exam[]>('/exams', cookie),
+    apiFetchServer<AiCreditPackView[]>('/admin/ai-credits/packs', cookie),
+    apiFetchServer<AiCreditTransactionAdminView[]>('/admin/ai-credits/transactions', cookie),
   ]);
 
   // Matches BillingService.provisionSubscription's actual conflict rule —
@@ -113,6 +119,26 @@ export default async function ManagePlansPage({ params }: { params: { locale: st
             unsubscribedOrgs={unsubscribedOrgs}
             locale={locale}
           />
+        </>
+      ),
+    });
+  }
+
+  if (canInstitute) {
+    sections.push({
+      key: 'ai-credits',
+      label: hi ? 'एआई क्रेडिट' : 'AI Credits',
+      content: (
+        <>
+          <p className="mb-4 max-w-2xl text-sm text-muted">
+            {hi
+              ? 'संस्थानों के लिए टॉप-अप पैक मूल्य निर्धारित करें और हर संस्थान के एआई-क्रेडिट लेन-देन देखें।'
+              : 'Set top-up pack pricing for institutions and review every institution’s AI-credit transactions.'}
+          </p>
+          <div className="grid gap-4">
+            <AiCreditPacksManager initial={aiCreditPacks ?? []} locale={locale} />
+            <AiCreditTransactionsTable rows={aiCreditTransactions ?? []} locale={locale} />
+          </div>
         </>
       ),
     });

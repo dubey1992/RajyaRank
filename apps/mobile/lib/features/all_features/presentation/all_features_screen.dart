@@ -58,6 +58,7 @@ class AllFeaturesScreen extends ConsumerWidget {
       (
         'Get help',
         [
+          _Feature('🤖', 'Tutor', 'Ask the AI tutor a question, in Hindi or English.', onTap: () => context.push('/tutor')),
           _Feature('❓', 'My Doubts', 'Ask a question and get it answered.', onTap: () => context.push('/doubts')),
           _Feature('🎧', 'Help & Support', 'FAQs and contact options.', onTap: () => context.push('/support')),
         ],

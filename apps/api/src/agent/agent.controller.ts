@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import { agentChatRequestSchema, type AgentChatRequest } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
@@ -17,5 +17,10 @@ export class AgentController {
   @Post('chat')
   chat(@CurrentPrincipal() principal: Principal, @Body(new ZodValidationPipe(agentChatRequestSchema)) body: AgentChatRequest) {
     return this.agent.chat(principal, body);
+  }
+
+  @Get('tutor-status')
+  tutorStatus(@CurrentPrincipal() principal: Principal) {
+    return this.agent.getTutorStatus(principal);
   }
 }

@@ -2,7 +2,9 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe } from '@/lib/student';
+import { getMe, initialsOf } from '@/lib/student';
+import { StudentShell } from '@/components/StudentShell';
+import { Breadcrumbs } from '@/components/Breadcrumbs';
 import type { StudentSubscriptionPlanView, MyStudentSubscriptionView } from '@rajyarank/contracts';
 import SelfLearningPlansClient from './plans-client';
 
@@ -23,14 +25,23 @@ export default async function SelfLearningPlansPage({ params }: { params: { loca
   ]);
 
   return (
-    <main id="main" className="mx-auto max-w-md px-4 py-8">
-      <div className="mb-6 text-center">
-        <h1 className="text-xl font-bold text-navy-950">{L('सेल्फ-लर्निंग प्लान', 'Self-learning plans')}</h1>
-        <p className="mt-1 text-sm text-muted">
-          {L('हर प्लान में पाठ खुले रहते हैं — फ़र्क़ सिर्फ़ रोज़ाना AI ट्यूटर से पूछे जा सकने वाले सवालों की संख्या में है।', 'Lessons stay open on every plan — the only difference is how many questions you can ask the AI tutor each day.')}
-        </p>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सेल्फ-लर्निंग प्लान', 'Self-learning plans')} hasInstitute={Boolean(me.orgId)}>
+      <Breadcrumbs
+        items={[
+          { label: L('डैशबोर्ड', 'Dashboard'), href: `/${locale}/dashboard` },
+          { label: L('सेल्फ़-लर्निंग', 'Self-learning'), href: `/${locale}/self-learning/start` },
+          { label: L('प्लान', 'Plans') },
+        ]}
+      />
+      <div className="mx-auto max-w-md">
+        <div className="mb-6 text-center">
+          <h1 className="text-xl font-bold text-navy-950">{L('सेल्फ-लर्निंग प्लान', 'Self-learning plans')}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {L('हर प्लान में पाठ खुले रहते हैं — फ़र्क़ सिर्फ़ रोज़ाना AI ट्यूटर से पूछे जा सकने वाले सवालों की संख्या में है।', 'Lessons stay open on every plan — the only difference is how many questions you can ask the AI tutor each day.')}
+          </p>
+        </div>
+        <SelfLearningPlansClient plans={plans ?? []} initialMine={mine ?? null} locale={locale} />
       </div>
-      <SelfLearningPlansClient plans={plans ?? []} initialMine={mine ?? null} locale={locale} />
-    </main>
+    </StudentShell>
   );
 }

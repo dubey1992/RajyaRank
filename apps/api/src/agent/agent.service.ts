@@ -6,8 +6,9 @@ import type { ApiEnv } from '@rajyarank/config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import type { TutorStatusView } from '@rajyarank/contracts';
 import { ToolRegistryService } from './tools/tool-registry.service';
-import { AgentQuotaService } from './agent-quota.service';
+import { AgentQuotaService, DEFAULT_DAILY_STUDENT_MESSAGES } from './agent-quota.service';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AiCreditsService } from '../billing/ai-credits.service';
 import { redactForModel } from './redaction';
@@ -15,13 +16,40 @@ import { isCrisisMessage, CRISIS_RESPONSE_EN, CRISIS_RESPONSE_HI } from './self-
 
 const MAX_TOOL_ROUNDS = 4;
 
+type InstituteFallbackReason = 'paused' | 'exhausted' | 'daily_limit';
+
+/** AT-02 — shown only once the turn is actually blocked after an institute
+ *  fallback (not on every institute-paid turn, which would be noisy): names
+ *  which institute-side limit was hit, so the student isn't left guessing
+ *  why a plan they didn't choose stopped working today. */
+function instituteFallbackBlockedMessage(reason: InstituteFallbackReason, hi: boolean): string {
+  const institute = hi
+    ? {
+        paused: 'आपके संस्थान के लिए एआई ट्यूटर अभी रोका हुआ है',
+        exhausted: 'आपके संस्थान के एआई क्रेडिट खत्म हो गए हैं',
+        daily_limit: 'आपने आज अपने संस्थान की सीमा तक प्रश्न पूछ लिए हैं',
+      }[reason]
+    : {
+        paused: 'The AI tutor is currently paused for your institute',
+        exhausted: "Your institute's AI credits are used up for now",
+        daily_limit: "You've reached your institute's daily tutor limit for today",
+      }[reason];
+  return hi
+    ? `${institute}, और आपके अपने प्लान के आज के प्रश्न भी खत्म हो गए हैं। कल फिर कोशिश करें।`
+    : `${institute}, and you've also used today's questions on your own plan. Try again tomorrow.`;
+}
+
 const COMMON_RULES = `Ground every factual claim in a tool call — never estimate or invent a number.
 Exam facts (dates, vacancies, cut-offs, fees) are not something you know — say you don't know and point to the official notice instead of guessing.
 If a tool call is denied, say plainly that you can't see that, don't speculate about why.
 Keep replies short and in the language the user wrote in (Hindi, English, or a Hindi-English mix).`;
 
 const STUDENT_SYSTEM_PROMPT = `You are the RajyaRank study tutor, talking directly to a student. You teach with hints, you never just give the final answer outright — work the student toward it.
-change_study_plan and create_practice_quiz change the student's real account: only call them after the student has explicitly asked for that, in their own words, in this conversation.
+change_study_plan, create_practice_quiz, and save_eligibility_profile_field change the student's real account: only call them after the student has explicitly asked for that, in their own words, in this conversation.
+For any syllabus or topic question, call get_exam_syllabus first — never list topics from memory — and when you use a lesson hint from it, name the lesson it came from.
+For any exam date, fee, vacancy count or eligibility rule, call get_exam_notices and get your fact from there only — never from memory, even if get_exam_syllabus or search_content mentioned something related. If the notice doesn't have it, say plainly it isn't in the notice and link its sourceUrl instead of guessing. For "am I eligible", call check_eligibility; if a criterion comes back UNKNOWN, ask the student for that one fact and offer to save it, but only call save_eligibility_profile_field once they've clearly said yes.
+Call get_my_batch early in a conversation; if it says the student is in a batch, start from the topic their most recent class covered when it's relevant to their question.
+Call get_due_retests early too; if anything is due, offer a short re-test on those concepts in your own words, and only call create_practice_quiz once the student clearly agrees.
 ${COMMON_RULES}`;
 
 const STAFF_SYSTEM_PROMPT = `You are the RajyaRank academic assistant, talking to an institute's staff member about their own students. You explain and draft — you never send a message, publish content, or contact a student yourself.
@@ -56,6 +84,21 @@ export class AgentService {
 
   isEnabled(): boolean {
     return this.client !== null;
+  }
+
+  /** AT-03 — the student's own personal-cap standing (self-learning plan,
+   *  or a flat Plus/Pro cap, or the Free-tier default), for the session page
+   *  and the account page. Deliberately independent of AT-02's institute
+   *  credits: an institute-paid turn never touches this personal quota key,
+   *  so this is what the student would fall back to if the institute's
+   *  credits ran out today, not "how many turns are left right now". */
+  async getTutorStatus(principal: Principal): Promise<TutorStatusView> {
+    if (principal.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
+    const planCap = await this.studentSubscriptions.getActiveDailyTutorCap(principal.userId);
+    const dailyCap = planCap === undefined ? DEFAULT_DAILY_STUDENT_MESSAGES : planCap;
+    const usedToday = await this.quota.usedToday(principal.userId);
+    const remainingToday = dailyCap === null ? null : Math.max(0, dailyCap - usedToday);
+    return { dailyCap, usedToday, remainingToday };
   }
 
   async chat(principal: Principal, input: { chatId?: string; message: string }) {
@@ -94,6 +137,12 @@ export class AgentService {
 
     if (!this.client) throw AppError.conflict('The AI assistant is not available yet.');
 
+    // Institute AI-credits gate (Phase 11, extended by AT-02) — threaded
+    // through both the STUDENT_TUTOR and STAFF_ASSISTANT branches below so
+    // the tool-call loop can annotate (staff) or has already tagged at debit
+    // time (student, AT-02) the same transaction either way.
+    let creditTxId: string | null = null;
+
     if (kind === 'STUDENT_TUTOR') {
       // Test-time kill switch — the same "live timed attempt" state the
       // test engine itself tracks (student-tests.service.ts's own check),
@@ -104,25 +153,61 @@ export class AgentService {
       });
       if (activeAttempt) throw AppError.conflict('The coach is off while a timed test is running.');
 
-      // Plan-aware cap (Phase 11) — undefined (no active plan) falls back to
-      // quota.consume's own DEFAULT_DAILY_STUDENT_MESSAGES (today's Free-tier
-      // cap); null (an active plan whose own cap is "unlimited") skips the
-      // quota check entirely rather than being misread as "no plan".
-      const planCap = await this.studentSubscriptions.getActiveDailyTutorCap(principal.userId);
-      if (planCap !== null) {
-        const allowed = planCap === undefined ? await this.quota.consume(principal.userId) : await this.quota.consume(principal.userId, planCap);
-        if (!allowed) throw AppError.conflict("You've used today's tutor questions. The coach is resting until tomorrow.");
+      // AT-02 — an institute student's turn is paid from their institute's
+      // AI credits first, with the Academic Head's own per-student daily cap
+      // checked ahead of the ledger balance (cheaper Redis check before a DB
+      // write, and it must never let a paused/exhausted ledger block the
+      // check itself). `institutePaid` only ever becomes true on an actual
+      // successful debit — every other case falls straight through to the
+      // student's own plan cap below, so a student never sees a personal cap
+      // "used up" while their institute still has an allowance left.
+      let institutePaid = false;
+      let instituteFallbackReason: InstituteFallbackReason | null = null;
+      if (principal.orgId) {
+        const settings = await this.aiCredits.getStudentTutorSettings(principal.orgId);
+        if (settings.assistantPaused) {
+          instituteFallbackReason = 'paused';
+        } else {
+          const underDailyLimit = await this.quota.consumeOrgStudentDaily(principal.orgId, principal.userId, settings.studentDailyLimit);
+          if (!underDailyLimit) {
+            instituteFallbackReason = 'daily_limit';
+          } else {
+            const debited = await this.aiCredits.debitOneForStudentTurn(principal.orgId, principal.userId);
+            if (debited.ok) {
+              institutePaid = true;
+              creditTxId = debited.transactionId;
+            } else {
+              instituteFallbackReason = debited.reason;
+            }
+          }
+        }
+      }
+
+      if (!institutePaid) {
+        // Plan-aware cap (Phase 11) — undefined (no active plan) falls back to
+        // quota.consume's own DEFAULT_DAILY_STUDENT_MESSAGES (today's Free-tier
+        // cap); null (an active plan whose own cap is "unlimited") skips the
+        // quota check entirely rather than being misread as "no plan".
+        const planCap = await this.studentSubscriptions.getActiveDailyTutorCap(principal.userId);
+        if (planCap !== null) {
+          const allowed = planCap === undefined ? await this.quota.consume(principal.userId) : await this.quota.consume(principal.userId, planCap);
+          if (!allowed) {
+            const hi = /[\u0900-\u097F]/.test(input.message);
+            throw AppError.conflict(
+              instituteFallbackReason ? instituteFallbackBlockedMessage(instituteFallbackReason, hi) : "You've used today's tutor questions. The coach is resting until tomorrow.",
+            );
+          }
+        }
       }
     }
 
-    // Institute AI-credits gate (Phase 11) — "pause the AI coach" and an
-    // exhausted ledger both stop the turn before the model is ever called,
-    // same pre-paid shape as the student quota above. creditTxId is threaded
-    // through to the tool-call loop below so the transaction can be
-    // annotated with the real action/batchId once known (the create-
-    // pending-then-update-after idiom AgentToolCall itself already uses a
-    // few lines away).
-    let creditTxId: string | null = null;
+    // "Pause the AI coach" and an exhausted ledger both stop a staff turn
+    // before the model is ever called, same pre-paid shape as the student
+    // quota/credits check above. creditTxId is threaded through to the
+    // tool-call loop below so the transaction can be annotated with the
+    // real action/batchId once known (the create-pending-then-update-after
+    // idiom AgentToolCall itself already uses a few lines away) — unlike the
+    // student path above, which already knows its own batch at debit time.
     if (kind === 'STAFF_ASSISTANT' && principal.orgId) {
       const debited = await this.aiCredits.debitOneForTurn(principal.orgId);
       if (!debited.ok) {
@@ -197,8 +282,11 @@ export class AgentService {
         // (Phase 11) — draft_nudge is the one staff tool whose input names a
         // specific student, so it's the one case a batch is resolvable from;
         // every other tool leaves the transaction's batchId null. Never lets
-        // a lookup failure affect the actual tool outcome above.
-        if (creditTxId && !firstToolAction) {
+        // a lookup failure affect the actual tool outcome above. STAFF_ASSISTANT
+        // only — a STUDENT_TUTOR turn's transaction (AT-02) already has its
+        // real action/batchId set at debit time and must never be overwritten
+        // here with whichever tutor tool happens to run first.
+        if (kind === 'STAFF_ASSISTANT' && creditTxId && !firstToolAction) {
           firstToolAction = use.name;
           if (use.name === 'draft_nudge' && outcome.allowed) {
             try {
@@ -224,7 +312,7 @@ export class AgentService {
       messages = [...messages, { role: 'user', content: toolResultBlocks }];
     }
 
-    if (creditTxId) await this.aiCredits.annotateTransaction(creditTxId, { action: firstToolAction, batchId: firstToolBatchId });
+    if (kind === 'STAFF_ASSISTANT' && creditTxId) await this.aiCredits.annotateTransaction(creditTxId, { action: firstToolAction, batchId: firstToolBatchId });
 
     const reply = finalText || "Sorry, I couldn't put together an answer just now — try asking again in a moment.";
     const saved = await this.prisma.agentChatMessage.create({ data: { chatId: chatRow.id, role: 'ASSISTANT', bodyText: reply } });

@@ -11,8 +11,11 @@ import { DoubtsService } from '../../doubts/doubts.service';
 import { SupportService } from '../../support/support.service';
 import { QuestionBankService } from '../../question-bank/question-bank.service';
 import { StudentTestsService } from '../../student-tests/student-tests.service';
+import { StudentService } from '../../student/student.service';
+import { AttendanceService } from '../../batches/attendance.service';
+import { MistakeRetestService } from '../../student-tests/mistake-retest.service';
 import { AppError } from '../../common/errors/app-error';
-import type { CreateQuestion, CreateDoubt, CreateTicket, PersonalQuizQuestionInput } from '@rajyarank/contracts';
+import { qualificationSchema, type CreateQuestion, type CreateDoubt, type CreateTicket, type PersonalQuizQuestionInput, type UpdateGoals } from '@rajyarank/contracts';
 
 export type AgentChatKind = 'STUDENT_TUTOR' | 'STAFF_ASSISTANT';
 
@@ -42,6 +45,15 @@ const optionSchema = {
   properties: { key: { type: 'string' }, text: { type: 'string' } },
   required: ['key', 'text'],
 };
+
+// Dropped before word-level matching in search_content/get_exam_syllabus —
+// too common in either language to carry any signal on their own.
+const SEARCH_STOP_WORDS = new Set([
+  'the', 'a', 'an', 'of', 'for', 'and', 'is', 'in', 'to', 'on', 'what', 'how', 'are',
+  'ka', 'ki', 'ke', 'kya', 'hai', 'mein', 'ko', 'kaise', 'kyun', 'aur', 'se', 'hi', 'liye', 'wala',
+]);
+
+const MAX_SYLLABUS_CONCEPTS = 60;
 
 const practiceQuestionSchema = {
   type: 'object',
@@ -87,6 +99,9 @@ export class ToolRegistryService {
     private readonly support: SupportService,
     private readonly questionBank: QuestionBankService,
     private readonly studentTests: StudentTestsService,
+    private readonly studentService: StudentService,
+    private readonly attendance: AttendanceService,
+    private readonly mistakeRetests: MistakeRetestService,
   ) {}
 
   readonly specs: ToolSpec[] = [
@@ -140,7 +155,8 @@ export class ToolRegistryService {
     },
     {
       name: 'send_to_teacher',
-      description: "Post the student's doubt to their own teacher's queue, when you can't resolve it yourself or the student asks for a human. This is the student's own action on their own account, same as them filing it themselves — it does not notify you of a reply, the student sees it in their own doubts list.",
+      description:
+        "Post the student's doubt to be answered by a human — their own institute's teacher if they belong to one, a RajyaRank expert if they study independently — when you can't resolve it yourself or the student asks for a human. This is the student's own action on their own account, same as them filing it themselves — it does not notify you of a reply, the student sees it in their own doubts list. The result's respondedBy says which it actually is ('teacher' or 'rajyarank_expert') — always name that one when you tell the student who will answer, never assume from their orgId or anything else in this conversation.",
       inputSchema: {
         type: 'object',
         properties: { bodyText: { type: 'string' }, lessonId: { type: 'string' }, subjectId: { type: 'string' } },
@@ -167,6 +183,75 @@ export class ToolRegistryService {
     {
       name: 'get_order_status',
       description: "Get the student's own purchases/entitlements — what they have access to and until when.",
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'get_exam_syllabus',
+      description:
+        "Get the official concept/topic tree for an exam, with the student's own mastery per concept and up to 3 lessons they can open per concept. Call this FIRST for any syllabus or topic question — never list topics from memory. Omit both examQuery and examId to use the student's own target exam.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          examQuery: { type: 'string', description: "The exam name/code the student wrote, in their own words, e.g. 'BPSC TRE' or 'बिहार दरोगा'." },
+          examId: { type: 'string', description: 'A specific exam id, if already known from an earlier candidate list.' },
+          conceptQuery: { type: 'string', description: 'A topic name to narrow the syllabus to, e.g. "Reasoning".' },
+        },
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'get_exam_notices',
+      description:
+        "Get RajyaRank's own checked official notices for an exam — application/exam dates, eligibility rules, and any fee/vacancy details staff wrote into the notice, each with a link to the official PDF and the date RajyaRank last checked it. Call this before stating ANY exam fact (a date, fee, vacancy count, or eligibility rule) — never from memory, even if get_exam_syllabus or search_content mentioned something related. A null field means that fact isn't in the notice — say so plainly and point to sourceUrl, never guess a value. Omit both examQuery and examId to use the student's own target exam.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          examQuery: { type: 'string', description: "The exam name/code the student wrote, in their own words, e.g. 'BPSC TRE' or 'बिहार दरोगा'." },
+          examId: { type: 'string', description: 'A specific exam id, if already known from an earlier candidate list.' },
+        },
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'check_eligibility',
+      description:
+        "Check whether the student you're talking to (never anyone else) is eligible for one specific official notice, using RajyaRank's own rule-based matcher against their own saved profile (age, qualification, reservation category) — this is never guessed or modeled, only matched against the human-entered notice rules. Call get_exam_notices first to find the notice's id. A criterion can come back 'UNKNOWN' when the student's profile is missing that fact — then ask them for it in your reply, and only call save_eligibility_profile_field if they explicitly agree to save it.",
+      inputSchema: {
+        type: 'object',
+        properties: { noticeId: { type: 'string', description: "The official notice's id, from get_exam_notices." } },
+        required: ['noticeId'],
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'save_eligibility_profile_field',
+      description:
+        "Save the student's own qualification and/or reservation category to their profile, to fill a gap check_eligibility reported as unknown. This changes a real profile field — only call it after the student has explicitly said, in their own words in this conversation, that they want it saved. Never call it unprompted. Date of birth (needed for the age check) isn't collected through this tool — if that's the missing fact, tell the student it isn't saved on their account yet.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          qualification: { type: 'string', enum: ['10TH', '12TH', 'GRADUATE', 'POSTGRADUATE', 'TECHNICAL'], description: "The student's highest qualification, matched to the closest of these from what they told you." },
+          category: { type: 'string', description: "The student's self-reported reservation category (e.g. General/OBC/SC/ST/EWS)." },
+        },
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'get_my_batch',
+      description:
+        "Get the student's own institute batch(es) — the next scheduled sessions, the last 3 class notes their teacher posted (topic covered, homework, attached file name), and their own attendance percentage and absence count over the last 14 days. Call this before answering a question about today's class, homework, or attendance — never guess. Returns { inBatch: false } for a student who isn't in any institute batch (e.g. an independent student); when they are in a batch, start from the topic their most recent class covered if it's relevant to their question.",
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'get_due_retests',
+      description:
+        "Get the student's own wrong answers now due for a re-test (the Mistake Coach schedules one 3 days and again 10 days after a wrong answer). Call this early in a conversation. If anything is due, offer a short re-test on those concepts in your own words — never create it yet. Only call create_practice_quiz, with up to 5 questions on these concepts, after the student clearly says yes; creating it also marks these re-tests done. An empty result means nothing is due right now.",
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       allowedFor: ['STUDENT_TUTOR'],
     },
@@ -217,6 +302,21 @@ export class ToolRegistryService {
     return principal.userId;
   }
 
+  /** Word-by-word, case-insensitive exam match (code/nameEn/nameHi) — every
+   *  query word must appear somewhere in the exam's own text, in any order,
+   *  so "TRE BPSC" matches "BPSC Teacher Recruitment Examination (TRE)". */
+  private async resolveExamCandidates(query: string) {
+    const words = query.toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+    if (!words.length) return [];
+    const exams = await this.prisma.exam.findMany({
+      select: { id: true, code: true, nameHi: true, nameEn: true, state: { select: { nameHi: true, nameEn: true } } },
+    });
+    return exams.filter((e) => {
+      const haystack = `${e.code} ${e.nameEn} ${e.nameHi}`.toLowerCase();
+      return words.every((w) => haystack.includes(w));
+    });
+  }
+
   /** Never throws for a permission denial — that's a normal ToolResult the
    *  model is told about, so it can say "I can't see that" rather than the
    *  request crashing. */
@@ -240,26 +340,142 @@ export class ToolRegistryService {
           this.studentId(principal);
           const query = String(input.query ?? '').trim();
           if (query.length < 2) return { allowed: true, result: [] };
+          const words = query
+            .split(/\s+/)
+            .map((w) => w.trim())
+            .filter((w) => w.length >= 2 && !SEARCH_STOP_WORDS.has(w.toLowerCase()));
+          if (!words.length) return { allowed: true, result: [] };
           const candidates = await this.prisma.lessonVersion.findMany({
             where: {
               status: 'PUBLISHED',
-              OR: [
-                { titleEn: { contains: query, mode: 'insensitive' } },
-                { titleHi: { contains: query } },
-                { summaryEn: { contains: query, mode: 'insensitive' } },
-                { summaryHi: { contains: query } },
-              ],
+              OR: words.flatMap((w) => [
+                { titleEn: { contains: w, mode: 'insensitive' as const } },
+                { titleHi: { contains: w } },
+                { summaryEn: { contains: w, mode: 'insensitive' as const } },
+                { summaryHi: { contains: w } },
+              ]),
             },
-            select: { titleEn: true, titleHi: true, summaryEn: true, lessonId: true, lesson: { select: { freePreview: true } } },
-            take: 15,
+            select: { titleEn: true, titleHi: true, summaryEn: true, summaryHi: true, lessonId: true, lesson: { select: { freePreview: true } } },
+            take: 40,
           });
+          const ranked = candidates
+            .map((c) => {
+              const haystack = `${c.titleEn} ${c.titleHi} ${c.summaryEn ?? ''} ${c.summaryHi ?? ''}`.toLowerCase();
+              const score = words.filter((w) => haystack.includes(w.toLowerCase())).length;
+              return { c, score };
+            })
+            .filter((x) => x.score > 0)
+            .sort((a, b) => b.score - a.score);
           const accessible: { title: string; summary: string | null; lessonId: string }[] = [];
-          for (const c of candidates) {
+          for (const { c } of ranked) {
             if (accessible.length >= 5) break;
             const ok = c.lesson.freePreview || (await this.entitlements.hasLessonAccess(principal.userId, c.lessonId));
             if (ok) accessible.push({ title: c.titleEn || c.titleHi, summary: c.summaryEn, lessonId: c.lessonId });
           }
           return { allowed: true, result: accessible };
+        }
+        case 'get_exam_syllabus': {
+          const studentId = this.studentId(principal);
+          const examQuery = typeof input.examQuery === 'string' ? input.examQuery.trim() : '';
+          const conceptQuery = typeof input.conceptQuery === 'string' ? input.conceptQuery.trim() : '';
+          let examId = typeof input.examId === 'string' && input.examId ? input.examId : undefined;
+
+          if (!examId && examQuery) {
+            const candidates = await this.resolveExamCandidates(examQuery);
+            if (candidates.length === 0) return { allowed: true, result: { examResolved: false, candidates: [] } };
+            if (candidates.length > 1) {
+              return {
+                allowed: true,
+                result: { examResolved: false, candidates: candidates.slice(0, 5).map((c) => ({ id: c.id, nameEn: c.nameEn, nameHi: c.nameHi, state: c.state ? (c.state.nameEn || c.state.nameHi) : null })) },
+              };
+            }
+            examId = candidates[0]!.id;
+          }
+          if (!examId) {
+            const profile = await this.prisma.studentProfile.findUnique({ where: { userId: studentId }, select: { targetExamId: true } });
+            examId = profile?.targetExamId ?? undefined;
+            if (!examId) return { allowed: true, result: { examResolved: false, candidates: [], needsExam: true } };
+          }
+
+          const concepts = await this.prisma.concept.findMany({ where: { examId }, orderBy: { sequence: 'asc' } });
+          if (concepts.length === 0) return { allowed: true, result: { examId, syllabusAvailable: false } };
+
+          const conceptIds = concepts.map((c) => c.id);
+          const masteries = await this.prisma.studentConceptMastery.findMany({ where: { studentId, conceptId: { in: conceptIds } } });
+          const masteryByConcept = new Map(
+            masteries.filter((m) => m.attemptsCount > 0).map((m) => [m.conceptId, Math.round((m.correctCount / m.attemptsCount) * 100)]),
+          );
+
+          const links = await this.prisma.lessonConcept.findMany({
+            where: { conceptId: { in: conceptIds } },
+            select: { conceptId: true, lesson: { select: { id: true, freePreview: true, currentVersion: { select: { titleHi: true, titleEn: true, status: true } } } } },
+          });
+          const lessonsByConcept = new Map<string, typeof links>();
+          for (const l of links) {
+            if (l.lesson.currentVersion?.status !== 'PUBLISHED') continue;
+            const list = lessonsByConcept.get(l.conceptId) ?? [];
+            list.push(l);
+            lessonsByConcept.set(l.conceptId, list);
+          }
+
+          const byParent = new Map<string, typeof concepts>();
+          const roots: typeof concepts = [];
+          for (const c of concepts) {
+            if (c.parentConceptId) {
+              const list = byParent.get(c.parentConceptId) ?? [];
+              list.push(c);
+              byParent.set(c.parentConceptId, list);
+            } else {
+              roots.push(c);
+            }
+          }
+
+          let topLevel = roots;
+          if (conceptQuery) {
+            const q = conceptQuery.toLowerCase();
+            topLevel = concepts.filter((c) => c.nameEn.toLowerCase().includes(q) || c.nameHi.includes(conceptQuery) || c.code.toLowerCase().includes(q));
+          }
+
+          let budget = MAX_SYLLABUS_CONCEPTS;
+          const buildNode = async (c: (typeof concepts)[number]): Promise<Record<string, unknown> | null> => {
+            if (budget <= 0) return null;
+            budget -= 1;
+            const lessonRows = lessonsByConcept.get(c.id) ?? [];
+            const accessible: { lessonId: string; title: string }[] = [];
+            let lockedLessonCount = 0;
+            for (const l of lessonRows) {
+              const ok = l.lesson.freePreview || (await this.entitlements.hasLessonAccess(studentId, l.lesson.id));
+              if (ok && accessible.length < 3) accessible.push({ lessonId: l.lesson.id, title: l.lesson.currentVersion!.titleEn || l.lesson.currentVersion!.titleHi });
+              else if (!ok) lockedLessonCount += 1;
+            }
+            const childRows = conceptQuery ? [] : (byParent.get(c.id) ?? []);
+            const children: Record<string, unknown>[] = [];
+            for (const child of childRows) {
+              if (budget <= 0) break;
+              const node = await buildNode(child);
+              if (node) children.push(node);
+            }
+            return {
+              id: c.id,
+              code: c.code,
+              nameEn: c.nameEn,
+              nameHi: c.nameHi,
+              syllabusVersion: c.syllabusVersion,
+              masteryPercent: masteryByConcept.get(c.id) ?? null,
+              lessons: accessible,
+              lockedLessonCount,
+              children,
+            };
+          };
+
+          const tree: Record<string, unknown>[] = [];
+          for (const root of topLevel) {
+            if (budget <= 0) break;
+            const node = await buildNode(root);
+            if (node) tree.push(node);
+          }
+
+          return { allowed: true, result: { examId, syllabusAvailable: true, concepts: tree } };
         }
         case 'get_test_attempt': {
           const studentId = this.studentId(principal);
@@ -275,6 +491,150 @@ export class ToolRegistryService {
           }
           const result = await this.studentTests.result(principal, attemptId);
           return { allowed: true, result };
+        }
+        case 'get_exam_notices': {
+          const studentId = this.studentId(principal);
+          const examQuery = typeof input.examQuery === 'string' ? input.examQuery.trim() : '';
+          let examId = typeof input.examId === 'string' && input.examId ? input.examId : undefined;
+
+          // Same exam-resolution flow as get_exam_syllabus (AT-01), kept
+          // intentionally duplicated here rather than extracted — each tool
+          // case in this file is already self-contained, and this logic is
+          // short enough that sharing it isn't worth coupling the two tools.
+          if (!examId && examQuery) {
+            const candidates = await this.resolveExamCandidates(examQuery);
+            if (candidates.length === 0) return { allowed: true, result: { examResolved: false, candidates: [] } };
+            if (candidates.length > 1) {
+              return {
+                allowed: true,
+                result: { examResolved: false, candidates: candidates.slice(0, 5).map((c) => ({ id: c.id, nameEn: c.nameEn, nameHi: c.nameHi, state: c.state ? (c.state.nameEn || c.state.nameHi) : null })) },
+              };
+            }
+            examId = candidates[0]!.id;
+          }
+          if (!examId) {
+            const profile = await this.prisma.studentProfile.findUnique({ where: { userId: studentId }, select: { targetExamId: true } });
+            examId = profile?.targetExamId ?? undefined;
+            if (!examId) return { allowed: true, result: { examResolved: false, candidates: [], needsExam: true } };
+          }
+
+          const notices = await this.prisma.officialNotice.findMany({
+            where: { examId, status: 'PUBLISHED' },
+            orderBy: { publishedDate: 'desc' },
+            take: 10,
+          });
+          return {
+            allowed: true,
+            result: {
+              examId,
+              notices: notices.map((n) => ({
+                id: n.id,
+                noticeNumber: n.noticeNumber,
+                titleHi: n.titleHi,
+                titleEn: n.titleEn,
+                // Narrative text — any fee/vacancy figures staff wrote in are
+                // here; null structured fields below mean that fact simply
+                // isn't in the notice, never a value to guess at.
+                bodyHi: n.bodyHi,
+                bodyEn: n.bodyEn,
+                applicationDeadline: n.proposedApplicationDeadline?.toISOString() ?? null,
+                examDate: n.proposedExamDate?.toISOString() ?? null,
+                minAge: n.minAge,
+                maxAge: n.maxAge,
+                eligibleQualifications: n.eligibleQualifications,
+                eligibleCategories: n.eligibleCategories,
+                sourceUrl: n.sourceUrl,
+                // "The date RajyaRank last checked it" — when a checker
+                // actually approved and published this notice, not the
+                // notice's own (self-reported) publishedDate.
+                checkedAt: n.publishedAt?.toISOString() ?? null,
+              })),
+            },
+          };
+        }
+        case 'check_eligibility': {
+          if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };
+          const noticeId = typeof input.noticeId === 'string' ? input.noticeId : '';
+          if (!noticeId) return { allowed: false, denyReason: 'noticeId is required.' };
+          // checkNoticeEligibility derives the student id from principal
+          // itself — there is no parameter to point it at anyone else's
+          // profile, by construction (not just by convention).
+          const result = await this.studentService.checkNoticeEligibility(principal, noticeId);
+          return { allowed: true, result };
+        }
+        case 'save_eligibility_profile_field': {
+          if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };
+          const dto: UpdateGoals = {};
+          const qualificationCheck = qualificationSchema.safeParse(input.qualification);
+          if (qualificationCheck.success) dto.qualification = qualificationCheck.data;
+          if (typeof input.category === 'string' && input.category.trim()) dto.category = input.category.trim().slice(0, 30);
+          if (!dto.qualification && !dto.category) return { allowed: false, denyReason: 'Nothing to save — provide a valid qualification and/or category.' };
+          const goals = await this.studentService.updateGoals(principal, dto);
+          return { allowed: true, result: { saved: true, qualification: goals.qualification, category: goals.category } };
+        }
+        case 'get_my_batch': {
+          const studentId = this.studentId(principal);
+          const memberships = await this.prisma.batchMembership.findMany({ where: { studentId, status: 'ACTIVE' }, select: { batchId: true } });
+          if (!memberships.length) return { allowed: true, result: { inBatch: false } };
+
+          const batchIds = memberships.map((m) => m.batchId);
+          const batchRows = await this.prisma.batch.findMany({ where: { id: { in: batchIds }, deletedAt: null }, select: { id: true, nameHi: true, nameEn: true } });
+
+          const now = new Date();
+          const windowStart = new Date(now);
+          windowStart.setDate(windowStart.getDate() - 14);
+
+          const batchResults = await Promise.all(
+            batchRows.map(async (b) => {
+              const [nextSessions, notes, windowSessions] = await Promise.all([
+                this.prisma.batchSession.findMany({
+                  where: { batchId: b.id, cancelled: false, startsAt: { gte: now } },
+                  orderBy: { startsAt: 'asc' },
+                  take: 3,
+                  select: { id: true, startsAt: true, subject: { select: { nameHi: true, nameEn: true } } },
+                }),
+                // Membership-gated by AttendanceService itself — reused as-is
+                // rather than duplicating its query/mapping here.
+                this.attendance.myClassNotes(principal, b.id),
+                this.prisma.batchSession.findMany({
+                  where: { batchId: b.id, cancelled: false, startsAt: { gte: windowStart }, endsAt: { lt: now } },
+                  select: { id: true },
+                }),
+              ]);
+
+              const windowSessionIds = windowSessions.map((s) => s.id);
+              const records = windowSessionIds.length
+                ? await this.prisma.attendanceRecord.findMany({ where: { studentId, sessionId: { in: windowSessionIds } }, select: { sessionId: true, status: true } })
+                : [];
+              const statusBySession = new Map(records.map((r) => [r.sessionId, r.status]));
+              const leaveCount = windowSessionIds.filter((id) => statusBySession.get(id) === 'LEAVE').length;
+              const totalSessions = windowSessionIds.length - leaveCount;
+              const presentCount = windowSessionIds.filter((id) => {
+                const status = statusBySession.get(id);
+                return status === 'PRESENT' || status === 'LATE';
+              }).length;
+              const absences = windowSessionIds.filter((id) => statusBySession.get(id) === 'ABSENT').length;
+
+              return {
+                batchId: b.id,
+                batchNameHi: b.nameHi,
+                batchNameEn: b.nameEn,
+                nextSessions: nextSessions.map((s) => ({
+                  sessionId: s.id,
+                  startsAt: s.startsAt.toISOString(),
+                  subjectNameHi: s.subject?.nameHi ?? null,
+                  subjectNameEn: s.subject?.nameEn ?? null,
+                })),
+                recentClassNotes: notes.slice(0, 3),
+                attendanceLast14Days: {
+                  percentPresent: totalSessions > 0 ? Math.round((presentCount / totalSessions) * 100) : null,
+                  absences,
+                },
+              };
+            }),
+          );
+
+          return { allowed: true, result: { inBatch: true, batches: batchResults } };
         }
         case 'get_readiness': {
           if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };
@@ -296,13 +656,27 @@ export class ToolRegistryService {
           for (const q of questions.slice(0, 10)) {
             await this.personalQuizzes.addQuestion(principal, quiz.id, q);
           }
+          // AT-07 — the student's "yes" to this quiz is also the "yes" that
+          // resolves any re-test the tutor just offered via get_due_retests;
+          // a no-op when nothing of theirs is currently due.
+          await this.mistakeRetests.advanceDue(principal);
           return { allowed: true, result: { quizId: quiz.id, questionsAdded: Math.min(questions.length, 10) } };
+        }
+        case 'get_due_retests': {
+          if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };
+          return { allowed: true, result: { due: await this.mistakeRetests.dueForStudent(principal) } };
         }
         case 'send_to_teacher': {
           if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };
           const dto = input as unknown as CreateDoubt;
           const result = await this.doubts.create(principal, dto);
-          return { allowed: true, result: { doubtId: (result as { id: string }).id } };
+          const { id, orgId } = result as { id: string; orgId: string | null };
+          // AT-04 — grounded in the DOUBT's own resolved orgId (DoubtsService.create's
+          // own lesson/course-ownership routing), not principal.orgId: a student can buy
+          // an institute's course without joining it, and that doubt still routes to the
+          // institute's queue even though the student has no orgId of their own.
+          const respondedBy: 'teacher' | 'rajyarank_expert' = orgId ? 'teacher' : 'rajyarank_expert';
+          return { allowed: true, result: { doubtId: id, respondedBy } };
         }
         case 'open_ticket': {
           if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };

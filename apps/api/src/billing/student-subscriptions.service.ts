@@ -7,6 +7,10 @@ import { AuditService } from '../audit/audit.service';
 import { RazorpayService } from '../payments/razorpay.service';
 import { AppError } from '../common/errors/app-error';
 
+// AT-03 — flat daily tutor-question cap for any live exam Plus or Pro buyer,
+// regardless of a self-learning plan's own cap (the higher of the two wins).
+const PLUS_PRO_DAILY_TUTOR_CAP = 50;
+
 /**
  * Direct-to-consumer self-learning subscriptions (Phase 11) — mirrors
  * BillingService's institution-subscription pattern (provisionSubscription/
@@ -48,23 +52,52 @@ export class StudentSubscriptionsService {
     };
   }
 
-  /** The caller's own currently-usable plan cap for AgentQuotaService's call
-   *  site in AgentService.chat. `undefined` (no row, or an inactive/expired
-   *  one) means "fall back to the Free-tier default", same as today — kept
-   *  distinct from `null`, which is the plan's own "unlimited" value
-   *  (dailyTutorQuestionCap's doc comment) and must NOT fall back to the
-   *  default cap just because it's also falsy-looking. An active trial
-   *  counts as usable (the student is already using the plan during the
-   *  Class plan's 7-day trial, same as TRIALING counts as "not yet real"
-   *  for institutions but the cap here isn't gating money, just a quota, so
-   *  there's no reason to withhold it during a trial). */
-  async getActiveDailyTutorCap(userId: string): Promise<number | null | undefined> {
+  /** AT-03 — flat daily cap a live exam Plus (exam-scoped) or Pro (all-exam)
+   *  entitlement grants, regardless of which exam it's scoped to (the tutor
+   *  cap itself isn't exam-scoped). Same "live" definition as
+   *  EntitlementService.hasAnyActiveSubscription, duplicated as a direct
+   *  query here rather than injecting EntitlementService: PaymentsService
+   *  already depends on this service (billing/student-subscriptions), so the
+   *  reverse import would make PaymentsModule and BillingModule circular. */
+  private async hasActivePlusOrPro(userId: string): Promise<boolean> {
+    const now = new Date();
+    const entitlement = await this.prisma.entitlement.findFirst({
+      where: { userId, status: 'ACTIVE', OR: [{ endsAt: null }, { endsAt: { gt: now } }], product: { kind: 'SUBSCRIPTION' } },
+      select: { id: true },
+    });
+    return Boolean(entitlement);
+  }
+
+  /** The self-learning plan's own cap alone — undefined (no row, or an
+   *  inactive/expired one) means "no plan", kept distinct from `null`, the
+   *  plan's own "unlimited" value (dailyTutorQuestionCap's doc comment). An
+   *  active trial counts as usable (the student is already using the plan
+   *  during the Class plan's 7-day trial, same as TRIALING counts as "not
+   *  yet real" for institutions but the cap here isn't gating money, just a
+   *  quota, so there's no reason to withhold it during a trial). */
+  private async selfLearningPlanCap(userId: string): Promise<number | null | undefined> {
     const sub = await this.prisma.studentSubscription.findUnique({ where: { userId }, include: { plan: true } });
     if (!sub) return undefined;
     const usable = sub.status === 'ACTIVE' || sub.status === 'TRIALING';
     const notExpired = !sub.currentPeriodEnd || sub.currentPeriodEnd > new Date();
     if (!usable || !notExpired) return undefined;
     return sub.plan.dailyTutorQuestionCap;
+  }
+
+  /** The caller's own currently-usable daily tutor cap for AgentQuotaService's
+   *  call site in AgentService.chat — the higher of the self-learning plan's
+   *  own cap and the flat Plus/Pro cap (AT-03), so a Plus/Pro buyer who also
+   *  holds a lower-cap self-learning plan still gets the better of the two,
+   *  not whichever happened to be checked first. `undefined` means NEITHER
+   *  source is active, so the call site should fall back to the Free-tier
+   *  default; `null` (from either source) is "unlimited" and always wins
+   *  outright over any finite number. */
+  async getActiveDailyTutorCap(userId: string): Promise<number | null | undefined> {
+    const planCap = await this.selfLearningPlanCap(userId);
+    if (planCap === null) return null;
+    const hasPlusOrPro = await this.hasActivePlusOrPro(userId);
+    if (!hasPlusOrPro) return planCap;
+    return planCap === undefined ? PLUS_PRO_DAILY_TUTOR_CAP : Math.max(planCap, PLUS_PRO_DAILY_TUTOR_CAP);
   }
 
   /** Student self-serve subscribe/renew. FREE needs no Razorpay object at

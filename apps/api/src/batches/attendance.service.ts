@@ -7,6 +7,7 @@ import type {
   AttendanceStatusValue,
   AttendanceTodayRow,
   BatchSessionView,
+  BatchTutorInsightsView,
   CancelSessionInput,
   ClassNoteView,
   MarkAttendanceInput,
@@ -29,6 +30,13 @@ import { BatchesService, sessionDerivedStatus } from './batches.service';
  *  the worker's 14-day-ahead rolling session generation plus a full term's
  *  worth of history for the grid. */
 const STUDENT_ATTENDANCE_WINDOW_DAYS = 98;
+
+/** AT-06 — trailing window for the teacher's weekly tutor-insights summary. */
+const TUTOR_INSIGHTS_WINDOW_DAYS = 7;
+
+/** AT-06 — a concept counts as weak once mastery drops below this, same
+ *  threshold get_exam_syllabus's own masteryByConcept math uses. */
+const WEAK_CONCEPT_THRESHOLD_PERCENT = 70;
 
 /** Same phase math as LiveClassesService#phaseOf, duplicated rather than
  *  imported — small and local, same reasoning the worker sweeps use for not
@@ -670,6 +678,78 @@ export class AttendanceService {
     const header = ['Student', 'Present', 'Total Sessions', 'Percent Present'];
     const lines = rows.map((r) => [escape(r.studentName), r.presentCount, r.totalSessions, r.percentPresent].join(','));
     return [header.join(','), ...lines].join('\n');
+  }
+
+  /** AT-06 — the teacher's batch screen's weekly "what did the tutor see"
+   *  summary. Deliberately built only from structured, already-logged data
+   *  (AgentToolCall.outputJson's lesson titles, StudentConceptMastery's own
+   *  counters) — never AgentChatMessage.bodyText — so a teacher never reads
+   *  a student's actual tutor conversation, matching the backlog's own
+   *  "not the chat text" default for this summary. */
+  async batchTutorInsights(principal: Principal, batchId: string): Promise<BatchTutorInsightsView> {
+    const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
+    if (!batch) throw AppError.notFound('Batch not found.');
+    this.batches.assertScope(principal, await this.batches.courseScope(batch.courseId), 'attendance.view');
+
+    const members = await this.prisma.batchMembership.findMany({
+      where: { batchId, status: 'ACTIVE' },
+      include: { student: { select: { displayName: true, studentProfile: { select: { fullName: true } } } } },
+    });
+    const studentIds = members.map((m) => m.studentId);
+    if (!studentIds.length) return { batchId, windowDays: TUTOR_INSIGHTS_WINDOW_DAYS, topicsAskedMost: [], weakConceptsByStudent: [] };
+
+    const windowStart = new Date();
+    windowStart.setDate(windowStart.getDate() - TUTOR_INSIGHTS_WINDOW_DAYS);
+
+    // "Topics asked about most" — the lesson titles search_content matched
+    // for these students' own tutor chats this week. Reads only the tool
+    // call's structured outputJson (title/summary/lessonId), never the
+    // student's own message that triggered it.
+    const chats = await this.prisma.agentChat.findMany({ where: { userId: { in: studentIds }, kind: 'STUDENT_TUTOR' }, select: { id: true } });
+    const chatIds = chats.map((c) => c.id);
+    const calls = chatIds.length
+      ? await this.prisma.agentToolCall.findMany({
+          where: { chatId: { in: chatIds }, toolName: 'search_content', allowed: true, createdAt: { gte: windowStart } },
+          select: { outputJson: true },
+        })
+      : [];
+    const titleCounts = new Map<string, number>();
+    for (const call of calls) {
+      const rows = Array.isArray(call.outputJson) ? (call.outputJson as { title?: unknown }[]) : [];
+      for (const r of rows) {
+        if (typeof r.title !== 'string' || !r.title) continue;
+        titleCounts.set(r.title, (titleCounts.get(r.title) ?? 0) + 1);
+      }
+    }
+    const topicsAskedMost = [...titleCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([title, count]) => ({ title, count }));
+
+    // "Concepts below 70% mastery, by student" — same correctCount/
+    // attemptsCount math get_exam_syllabus's masteryByConcept already uses.
+    const masteries = await this.prisma.studentConceptMastery.findMany({
+      where: { studentId: { in: studentIds }, attemptsCount: { gt: 0 } },
+      include: { concept: { select: { nameHi: true, nameEn: true } } },
+    });
+    const weakByStudent = new Map<string, { conceptId: string; nameHi: string; nameEn: string; masteryPercent: number }[]>();
+    for (const m of masteries) {
+      const masteryPercent = Math.round((m.correctCount / m.attemptsCount) * 100);
+      if (masteryPercent >= WEAK_CONCEPT_THRESHOLD_PERCENT) continue;
+      const list = weakByStudent.get(m.studentId) ?? [];
+      list.push({ conceptId: m.conceptId, nameHi: m.concept.nameHi, nameEn: m.concept.nameEn, masteryPercent });
+      weakByStudent.set(m.studentId, list);
+    }
+
+    const weakConceptsByStudent = members
+      .map((m) => ({
+        studentId: m.studentId,
+        studentName: m.student.studentProfile?.fullName ?? m.student.displayName ?? '—',
+        concepts: (weakByStudent.get(m.studentId) ?? []).sort((a, b) => a.masteryPercent - b.masteryPercent),
+      }))
+      .filter((s) => s.concepts.length > 0);
+
+    return { batchId, windowDays: TUTOR_INSIGHTS_WINDOW_DAYS, topicsAskedMost, weakConceptsByStudent };
   }
 
   // ── Student-facing ───────────────────────────────────────────────────

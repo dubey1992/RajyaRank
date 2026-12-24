@@ -1,0 +1,265 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/auth/auth_repository.dart';
+import '../../../core/theme/app_theme.dart';
+import '../data/tutor_models.dart';
+import '../data/tutor_repository.dart';
+
+enum _ChatLang { hi, hinglish, en }
+
+// Mirrors apps/web/app/[locale]/self-learning/session/session-client.tsx's
+// LANG_STEER — the model already replies in whichever language the student
+// writes in, so these three chips exist only to steer it when a student
+// wants a different reply language than their own message is in. Kept as a
+// suffix string (not a separate request field) so the API contract stays
+// exactly what the web app already sends.
+const Map<_ChatLang, String?> _langSteer = {
+  _ChatLang.hi: null,
+  _ChatLang.hinglish: '\n\n(Please reply in Hinglish — Hindi written in Roman letters.)',
+  _ChatLang.en: '\n\n(Please reply in English.)',
+};
+
+class _ChatMessage {
+  _ChatMessage({required this.isUser, required this.text});
+  final bool isUser;
+  final String text;
+}
+
+/// The AI tutor, on the same `/agent/chat` + `/agent/tutor-status` endpoints
+/// the web self-learning session page uses — same daily cap, same
+/// off-during-a-timed-test and self-harm handling, since all of that lives
+/// server-side in agent.service.ts and is identical for every client.
+class TutorScreen extends ConsumerStatefulWidget {
+  const TutorScreen({super.key});
+
+  @override
+  ConsumerState<TutorScreen> createState() => _TutorScreenState();
+}
+
+class _TutorScreenState extends ConsumerState<TutorScreen> {
+  final _controller = TextEditingController();
+  final _scrollController = ScrollController();
+  final List<_ChatMessage> _messages = [];
+  String? _chatId;
+  _ChatLang _lang = _ChatLang.hi;
+  bool _sending = false;
+  String? _error;
+  TutorStatus? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStatus();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadStatus() async {
+    try {
+      final status = await ref.read(tutorRepositoryProvider).getStatus();
+      if (mounted) setState(() => _status = status);
+    } catch (_) {
+      // Non-fatal — the cap banner just stays hidden.
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty || _sending) return;
+    _controller.clear();
+    setState(() {
+      _messages.add(_ChatMessage(isUser: true, text: text));
+      _sending = true;
+      _error = null;
+    });
+    _scrollToEnd();
+    final steer = _langSteer[_lang];
+    try {
+      final result = await ref
+          .read(tutorRepositoryProvider)
+          .sendMessage(chatId: _chatId, message: steer == null ? text : '$text$steer');
+      if (!mounted) return;
+      setState(() {
+        _chatId = result.chatId;
+        _messages.add(_ChatMessage(isUser: false, text: result.reply));
+      });
+      unawaited(_loadStatus());
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = apiErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+      _scrollToEnd();
+    }
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _status;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tutor')),
+      body: Column(
+        children: [
+          if (status != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Text(
+                status.remainingToday == null
+                    ? 'Unlimited questions today'
+                    : '${status.remainingToday} of ${status.dailyCap} questions left today',
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: Row(
+              children: [
+                for (final lang in _ChatLang.values) ...[
+                  _LangChip(
+                    label: switch (lang) {
+                      _ChatLang.hi => 'हिंदी',
+                      _ChatLang.hinglish => 'Hinglish',
+                      _ChatLang.en => 'English',
+                    },
+                    selected: _lang == lang,
+                    onTap: () => setState(() => _lang = lang),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 13),
+                ),
+              ),
+            ),
+          Expanded(
+            child: _messages.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Ask your tutor anything — in Hindi, Hinglish, or English.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.muted),
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _messages.length + (_sending ? 1 : 0),
+                    itemBuilder: (context, i) {
+                      if (i == _messages.length) {
+                        return const Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: Text('Tutor is typing…', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                        );
+                      }
+                      final message = _messages[i];
+                      return Align(
+                        alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: message.isUser ? AppColors.orange500 : AppColors.surfaceSoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            message.text,
+                            style: TextStyle(color: message.isUser ? Colors.white : AppColors.navy900),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    enabled: !_sending,
+                    decoration: const InputDecoration(hintText: 'Type your question…'),
+                    onSubmitted: (_) => _send(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: _sending ? null : _send,
+                  icon: const Icon(Icons.send),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LangChip extends StatelessWidget {
+  const _LangChip({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? AppColors.orange500 : AppColors.line),
+          color: selected ? AppColors.orange500.withValues(alpha: 0.08) : Colors.white,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: selected ? AppColors.orange500 : AppColors.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}

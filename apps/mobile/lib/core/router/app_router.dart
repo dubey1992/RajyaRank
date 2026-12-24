@@ -31,6 +31,7 @@ import '../../features/search/presentation/search_screen.dart';
 import '../../features/support/presentation/support_tickets_screen.dart';
 import '../../features/tests/presentation/test_review_screen.dart';
 import '../../features/tests/presentation/test_runner_screen.dart';
+import '../../features/tutor/presentation/tutor_screen.dart';
 import '../../features/wishlist/presentation/wishlist_screen.dart';
 import '../auth/auth_repository.dart';
 import '../navigation/home_shell.dart';
@@ -155,6 +156,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/doubts',
         builder: (context, state) => const DoubtsScreen(),
+      ),
+      GoRoute(
+        path: '/tutor',
+        builder: (context, state) => const TutorScreen(),
       ),
       GoRoute(
         path: '/current-affairs',

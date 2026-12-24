@@ -18,6 +18,14 @@ export class ConceptsController {
     return this.concepts.list(examId);
   }
 
+  // AT-01 item 8 — per-exam "how much of the syllabus has no lesson yet"
+  // summary, so an authoring gap is visible without opening every exam.
+  @Get('coverage')
+  @RequirePermission('course.manage')
+  coverage() {
+    return this.concepts.coverageByExam();
+  }
+
   @Post()
   @RequirePermission('course.manage')
   create(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(upsertConceptSchema)) body: UpsertConcept) {
