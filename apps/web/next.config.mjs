@@ -27,5 +27,23 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
+  // Two "mock test mistakes" blog posts split search impressions for the
+  // same topic (SEO-02); the second was folded into
+  // why-you-keep-making-same-mistakes-mock-tests and unpublished, so its old
+  // addresses need a permanent redirect rather than a 404.
+  async redirects() {
+    return [
+      {
+        source: '/hi/blog/why-you-keep-repeating-the-same-mock-test-mistakes',
+        destination: '/hi/blog/why-you-keep-making-same-mistakes-mock-tests',
+        permanent: true,
+      },
+      {
+        source: '/en/blog/why-you-keep-repeating-the-same-mock-test-mistakes',
+        destination: '/en/blog/why-you-keep-making-same-mistakes-mock-tests',
+        permanent: true,
+      },
+    ];
+  },
 };
 export default nextConfig;

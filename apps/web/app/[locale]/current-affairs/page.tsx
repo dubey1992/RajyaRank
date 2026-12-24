@@ -26,10 +26,10 @@ interface CurrentAffair {
 export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
-  const title = hi ? 'करेंट अफेयर्स' : 'Current Affairs';
+  const title = hi ? 'रोज़ाना करेंट अफेयर्स: BPSC, JPSC, SSC के लिए (फ्री)' : 'Daily Current Affairs for BPSC, JPSC & SSC (Free)';
   const description = hi
-    ? 'राष्ट्रीय व राज्य करेंट अफेयर्स — All Over India, नि:शुल्क, प्रतिदिन अद्यतन।'
-    : 'National & state current affairs, All Over India — free, updated daily.';
+    ? 'सरकारी परीक्षाओं के लिए फ्री दैनिक करेंट अफेयर्स: राष्ट्रीय, बिहार और झारखंड की खबरें, BPSC, JPSC, SSC और बैंकिंग के लिए चुनी हुई। रोज़ अपडेट।'
+    : 'Free daily current affairs for government exams: national, Bihar and Jharkhand news picked for BPSC, JPSC, SSC and banking. Updated every day.';
   return {
     title,
     description,
@@ -85,8 +85,15 @@ export default async function CurrentAffairsPage({ params }: { params: { locale:
     return (
       <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('करंट अफेयर्स', 'Current Affairs')} hasInstitute={Boolean(me.orgId)}>
         <div className="mb-2">
-          <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('करंट अफेयर्स', 'Current Affairs')}</h1>
-          <p className="mt-1 text-sm text-muted">{L('परीक्षा-केंद्रित दैनिक अपडेट।', 'Exam-focused daily updates.')}</p>
+          <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">
+            {L('रोज़ाना करेंट अफेयर्स: BPSC, JPSC, SSC के लिए (फ्री)', 'Daily Current Affairs for BPSC, JPSC & SSC (Free)')}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {L(
+              'सरकारी परीक्षाओं के लिए फ्री दैनिक करेंट अफेयर्स — राष्ट्रीय, बिहार और झारखंड की खबरें। BPSC, JPSC, SSC और बैंकिंग परीक्षाओं के लिए चुनी हुई, रोज़ अपडेट होने वाली।',
+              'Free daily current affairs for government exams — national, Bihar and Jharkhand news. Picked for BPSC, JPSC, SSC and banking exams, updated every day.',
+            )}
+          </p>
         </div>
         {list}
       </StudentShell>
@@ -98,8 +105,15 @@ export default async function CurrentAffairsPage({ params }: { params: { locale:
     <>
       <PublicHeader locale={locale} me={me} />
       <main id="main" className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-black text-navy-950">{L('करेंट अफेयर्स', 'Current Affairs')}</h1>
-        <p className="mt-2 text-muted">{L('नि:शुल्क — बिना लॉगिन। परीक्षा-केंद्रित दैनिक अपडेट।', 'Free, no login. Exam-focused daily updates.')}</p>
+        <h1 className="text-3xl font-black text-navy-950">
+          {L('रोज़ाना करेंट अफेयर्स: BPSC, JPSC, SSC के लिए (फ्री)', 'Daily Current Affairs for BPSC, JPSC & SSC (Free)')}
+        </h1>
+        <p className="mt-2 text-muted">
+          {L(
+            'सरकारी परीक्षाओं के लिए फ्री दैनिक करेंट अफेयर्स — राष्ट्रीय, बिहार और झारखंड की खबरें। BPSC, JPSC, SSC और बैंकिंग परीक्षाओं के लिए चुनी हुई, रोज़ अपडेट होने वाली।',
+            'Free daily current affairs for government exams — national, Bihar and Jharkhand news. Picked for BPSC, JPSC, SSC and banking exams, updated every day.',
+          )}
+        </p>
         {list}
       </main>
     </>

@@ -29,13 +29,18 @@ export default function robots(): MetadataRoute.Robots {
           // Authenticated-only, personalized student surfaces — no content
           // value to a crawler, and would otherwise index as thin/duplicate
           // pages (every visitor sees the same empty/login-redirect state).
-          // /pyq and /exam-notices deliberately NOT here — those are public
-          // browse pages with real indexable content, unlike these.
           '/*/my-courses',
           '/*/wishlist',
           '/*/revision',
           '/*/study-plan',
           '/*/support',
+          // /pyq and /exam-notices (SEO-03): these actually gate on login
+          // and redirect signed-out visitors (and Googlebot) to /login —
+          // the "public browse page" this comment used to claim they were
+          // is a feature that was never built. Disallowed here, and
+          // removed from sitemap.ts, until a public version exists.
+          '/*/pyq',
+          '/*/exam-notices',
         ],
       },
     ],

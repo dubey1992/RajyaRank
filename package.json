@@ -23,7 +23,8 @@
     "db:generate": "pnpm --filter @rajyarank/api prisma generate",
     "docker:up": "docker compose -f infra/docker/docker-compose.yml up -d",
     "docker:down": "docker compose -f infra/docker/docker-compose.yml down",
-    "i18n:check": "node scripts/i18n-check.mjs"
+    "i18n:check": "node scripts/i18n-check.mjs",
+    "check:sitemap": "node scripts/check-sitemap.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9",

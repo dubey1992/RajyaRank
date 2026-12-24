@@ -12,11 +12,17 @@ const STATIC_PATHS: { path: string; priority: number }[] = [
   { path: '/current-affairs', priority: 0.8 },
   { path: '/pricing', priority: 0.8 },
   { path: '/blog', priority: 0.8 },
-  { path: '/pyq', priority: 0.7 },
-  { path: '/exam-notices', priority: 0.7 },
+  // /pyq and /exam-notices deliberately NOT listed (SEO-03): despite the
+  // older comment in robots.ts calling them public, both pages actually
+  // `redirect()` straight to /login for any signed-out visitor — including
+  // Googlebot — which is exactly the "Page with redirect" issue Search
+  // Console flagged on 7 Dec 2026. Listing a URL that 307s to a different
+  // page is a direct contradictory signal, same reasoning as /search below.
   { path: '/faq', priority: 0.5 },
-  { path: '/login', priority: 0.5 },
-  { path: '/signup', priority: 0.5 },
+  // /login and /signup deliberately NOT listed — auth gateways with no
+  // indexable content of their own, now `robots: {index: false}` (see
+  // login/signup page.tsx); Search Console was recording impressions for
+  // them before this fix. Same reasoning as /search above.
   { path: '/contact', priority: 0.4 },
   { path: '/request-demo', priority: 0.4 },
   { path: '/terms', priority: 0.3 },

@@ -15,6 +15,10 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   return {
     title,
     description,
+    // Auth gateway, not content — same "no SEO value, just noise" reasoning
+    // as /search (see sitemap.ts). It was showing up in Search Console
+    // impressions despite having nothing for a searcher to land on.
+    robots: { index: false },
     alternates: {
       canonical: `/${locale}/signup`,
       languages: { 'hi-IN': '/hi/signup', 'en-IN': '/en/signup', 'x-default': '/en/signup' },
