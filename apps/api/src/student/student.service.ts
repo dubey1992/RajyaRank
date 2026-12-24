@@ -610,7 +610,7 @@ export class StudentService {
     if (!asset || asset.asset.status !== 'READY' || (!asset.asset.storageKey && !asset.asset.embedUrl)) {
       throw AppError.assetNotReady('Lesson media is not available yet.');
     }
-    const url = asset.asset.embedUrl ?? (await this.s3.presignGet(asset.asset.storageKey!, 300));
+    const url = asset.asset.embedUrl ?? (await this.s3.presignAsset(asset.asset, 300));
     return {
       url,
       expiresInSeconds: asset.asset.embedUrl ? 0 : 300,

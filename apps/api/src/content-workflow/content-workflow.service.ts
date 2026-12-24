@@ -775,7 +775,7 @@ export class ContentWorkflowService {
         status: la.asset.status,
         url:
           la.asset.status === 'READY'
-            ? (la.asset.embedUrl ?? (la.asset.storageKey ? await this.s3.presignGet(la.asset.storageKey, 300) : null))
+            ? (la.asset.embedUrl ?? (la.asset.storageKey ? await this.s3.presignAsset(la.asset, 300) : null))
             : null,
       })),
     );

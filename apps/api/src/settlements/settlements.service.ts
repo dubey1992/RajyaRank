@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { RazorpayService } from '../payments/razorpay.service';
 import { S3Service } from '../s3/s3.service';
+import { AssetScanService } from '../assets/asset-scan.service';
 import { NotifierService } from '../notifications/notifier.service';
 import { kycVerifiedEmail, kycRejectedEmail } from '../notifications/email-templates/institution-lifecycle';
 import { encryptField, decryptField } from '../common/crypto.util';
@@ -18,6 +19,9 @@ import { AppError } from '../common/errors/app-error';
 // org's subscription plan, by audience) — these two are flat operating costs.
 const GATEWAY_RATE = 0.02;
 const RESERVE_RATE = 0.02;
+
+/** Same ceiling as kycDocumentUploadIntentSchema, applied to the real file. */
+const KYC_MAX_BYTES = 10 * 1024 * 1024;
 
 function maskPan(pan: string): string {
   return pan.length >= 6 ? `${pan.slice(0, 2)}${'*'.repeat(pan.length - 4)}${pan.slice(-2)}` : '****';
@@ -38,6 +42,7 @@ export class SettlementsService {
     private readonly razorpay: RazorpayService,
     private readonly s3: S3Service,
     private readonly notifier: NotifierService,
+    private readonly scanner: AssetScanService,
   ) {}
 
   /** Best-effort — a notification failure must never block or roll back the
@@ -696,26 +701,57 @@ export class SettlementsService {
     return { documentId, storageKey, uploadUrl, expiresInSeconds: 900 };
   }
 
-  /** Records the document only after the client's PUT actually succeeded.
+  /** Records the document only after the client's PUT actually succeeded and
+   *  a sealed copy of it passed the upload check. The key must be one that
+   *  createKycDocumentUploadIntent issued to this institute for this document;
+   *  otherwise a Head could file any object in the bucket as their own.
    *  Replaces (not accumulates) any prior document of the same type — a
    *  re-upload is meant to supersede the old one, not sit alongside it. */
   async confirmKycDocumentUpload(principal: Principal, dto: ConfirmKycDocumentUpload) {
     if (!principal.orgId) throw AppError.permissionDenied('No institution assigned.');
     const { linkedAccount } = await this.findOrCreateLinkedAccount(principal.orgId);
 
-    await this.prisma.instituteKycDocument.deleteMany({ where: { linkedAccountId: linkedAccount.id, docType: dto.docType } });
-    const document = await this.prisma.instituteKycDocument.create({
-      data: {
-        id: dto.documentId,
-        linkedAccountId: linkedAccount.id,
-        docType: dto.docType,
-        storageKey: dto.storageKey,
-        originalFilename: dto.originalFilename,
-        mimeType: dto.mimeType,
-        sizeBytes: dto.sizeBytes,
-        uploadedBy: principal.userId,
-      },
+    const issuedPrefix = `kyc/${linkedAccount.id}/${dto.documentId}/`;
+    const fileName = dto.storageKey.slice(issuedPrefix.length);
+    if (!dto.storageKey.startsWith(issuedPrefix) || !/^[\w.-]+$/.test(fileName)) {
+      throw AppError.permissionDenied('This file does not belong to your institution.');
+    }
+    // A new key every time: confirming again must not change a stored file.
+    const storageKey = `kyc-files/${linkedAccount.id}/${dto.documentId}/${randomUUID()}/${fileName}`;
+    const scan = await this.scanner.takeIn({
+      from: dto.storageKey,
+      to: storageKey,
+      assetType: dto.mimeType === 'application/pdf' ? 'DOCUMENT' : 'IMAGE',
+      mimeType: dto.mimeType,
+      maxBytes: KYC_MAX_BYTES,
     });
+    if (scan.verdict === 'INFECTED') {
+      await this.audit.record({
+        actorUserId: principal.userId,
+        action: 'settlements.kyc_document_rejected',
+        targetType: 'Organization',
+        targetId: principal.orgId,
+        result: 'FAILED',
+        after: { docType: dto.docType, detail: scan.detail ?? null },
+      });
+      throw AppError.conflict('This file did not pass its check. Upload a JPG, PNG or PDF of up to 10 MB.');
+    }
+
+    const [, document] = await this.prisma.$transaction([
+      this.prisma.instituteKycDocument.deleteMany({ where: { linkedAccountId: linkedAccount.id, docType: dto.docType } }),
+      this.prisma.instituteKycDocument.create({
+        data: {
+          id: dto.documentId,
+          linkedAccountId: linkedAccount.id,
+          docType: dto.docType,
+          storageKey,
+          originalFilename: dto.originalFilename,
+          mimeType: dto.mimeType,
+          sizeBytes: scan.sizeBytes,
+          uploadedBy: principal.userId,
+        },
+      }),
+    ]);
     await this.audit.record({
       actorUserId: principal.userId,
       action: 'settlements.kyc_document_uploaded',

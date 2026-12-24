@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { ASSET_LIMITS, type UploadIntent, type UploadIntentResponse, type CreateEmbedAsset } from '@rajyarank/contracts';
 import type { Principal } from '@rajyarank/auth';
 import { PrismaService } from '../prisma/prisma.service';
@@ -42,6 +43,9 @@ export function toEmbeddableUrl(raw: string): string {
   return videoId ? `https://www.youtube.com/embed/${videoId}` : raw;
 }
 
+/** A check that has run longer than this died with its server; allow another. */
+const CHECK_STALE_MS = 10 * 60_000;
+
 @Injectable()
 export class AssetsService {
   constructor(
@@ -80,16 +84,41 @@ export class AssetsService {
 
   /**
    * Called after the client PUTs the file. Runs the malware/validity scan
-   * synchronously and flips to READY or QUARANTINED. No transcoding worker
-   * exists yet to progress a video past an intermediate PROCESSING state, so
-   * video assets go straight to READY like every other asset type — revisit
-   * once a transcoding pipeline lands and can own that transition.
+   * synchronously on a sealed copy (AssetScanService.takeIn) and flips to
+   * READY or QUARANTINED; PROCESSING means that check is running. Runs once:
+   * calling it again on a READY asset just reports it, and a QUARANTINED one
+   * stays that way — the user uploads again, as a new asset.
    */
   async complete(principal: Principal, assetId: string, checksum?: string) {
     const asset = await this.requireOwned(principal, assetId);
 
+    if (asset.status === 'READY') return { id: asset.id, status: asset.status };
+
+    const claimed = await this.prisma.mediaAsset.updateMany({
+      where: {
+        id: asset.id,
+        OR: [{ status: 'UPLOADING' }, { status: 'PROCESSING', updatedAt: { lt: new Date(Date.now() - CHECK_STALE_MS) } }],
+      },
+      data: { status: 'PROCESSING' },
+    });
+    if (claimed.count === 0) {
+      throw AppError.conflict(
+        asset.status === 'QUARANTINED' ? 'This file did not pass its check. Please upload it again.' : 'This file is still being checked. Please try again shortly.',
+      );
+    }
+
     // Malware / validity scan hook — quarantine on failure (§25).
-    const scan = await this.scanner.scan({ assetType: asset.assetType, mimeType: asset.mimeType, sizeBytes: asset.sizeBytes, storageKey: asset.storageKey! });
+    // A new key per attempt, so no later attempt can touch a file that passed.
+    const uploadKey = asset.storageKey!;
+    const storageKey = `files/${asset.id}/${randomUUID()}/${uploadKey.split('/').pop()}`;
+    let scan;
+    try {
+      scan = await this.scanner.takeIn({ from: uploadKey, to: storageKey, assetType: asset.assetType, mimeType: asset.mimeType });
+    } catch (e) {
+      // Nothing was decided about the file, so the user may simply try again.
+      await this.prisma.mediaAsset.update({ where: { id: asset.id }, data: { status: 'UPLOADING' } });
+      throw e;
+    }
     if (scan.verdict === 'INFECTED') {
       await this.prisma.mediaAsset.update({ where: { id: asset.id }, data: { status: 'QUARANTINED' } });
       await this.audit.record({
@@ -105,7 +134,7 @@ export class AssetsService {
 
     const updated = await this.prisma.mediaAsset.update({
       where: { id: asset.id },
-      data: { status: 'READY', checksum: checksum ?? null },
+      data: { status: 'READY', storageKey, sizeBytes: scan.sizeBytes, checksum: checksum ?? null },
     });
     await this.audit.record({
       actorUserId: principal.userId,

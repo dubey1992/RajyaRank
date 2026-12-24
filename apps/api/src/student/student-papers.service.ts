@@ -136,9 +136,8 @@ export class StudentPapersService {
     const studentId = this.studentId(p);
     const paper = await this.requireOwnedPaper(studentId, paperId);
     const asset = await this.prisma.mediaAsset.findUniqueOrThrow({ where: { id: paper.assetId } });
-    if (!asset.storageKey) throw AppError.conflict('File is not ready yet.');
     const expiresInSeconds = 300;
-    const url = await this.s3.presignGet(asset.storageKey, expiresInSeconds);
+    const url = await this.s3.presignAsset(asset, expiresInSeconds);
     return { url, expiresInSeconds };
   }
 

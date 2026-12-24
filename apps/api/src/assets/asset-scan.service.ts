@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ASSET_LIMITS } from '@rajyarank/contracts';
 import { S3Service } from '../s3/s3.service';
+import { AppError } from '../common/errors/app-error';
 
 export interface ScanVerdict {
   verdict: 'CLEAN' | 'INFECTED';
@@ -56,6 +57,27 @@ export class AssetScanService {
 
   constructor(private readonly s3: S3Service) {}
 
+  /**
+   * Takes in a finished upload: copies it to `to`, then checks the COPY. The
+   * upload link keeps working for 15 minutes, so its own key can still be
+   * overwritten after any check; nobody holds a link that can write to `to`.
+   * Callers must serve only `to`, and only after a CLEAN verdict.
+   */
+  async takeIn(input: { from: string; to: string; assetType: string; mimeType: string; maxBytes?: number }): Promise<ScanVerdict & { sizeBytes: number }> {
+    const max = input.maxBytes ?? ASSET_LIMITS[input.assetType as keyof typeof ASSET_LIMITS]?.maxBytes ?? 0;
+    const tooBig = (sizeBytes: number) => ({ verdict: 'INFECTED' as const, detail: 'Exceeds the allowed size ceiling', sizeBytes });
+
+    const uploaded = await this.s3.sizeOf(input.from);
+    if (uploaded === null) throw AppError.conflict('The file was not uploaded. Please try again.');
+    if (uploaded > max) return tooBig(uploaded);
+
+    await this.s3.copy(input.from, input.to);
+    // Measured again: the upload may have been replaced just before the copy.
+    const sizeBytes = (await this.s3.sizeOf(input.to)) ?? 0;
+    if (sizeBytes > max) return tooBig(sizeBytes);
+    return { ...(await this.scan({ assetType: input.assetType, mimeType: input.mimeType, sizeBytes, storageKey: input.to })), sizeBytes };
+  }
+
   async scan(input: { assetType: string; mimeType: string; sizeBytes: number | null; storageKey: string }): Promise<ScanVerdict> {
     const limit = ASSET_LIMITS[input.assetType as keyof typeof ASSET_LIMITS];
     if (limit) {
@@ -75,9 +97,8 @@ export class AssetScanService {
     if (this.provider === 'basic') return { verdict: 'CLEAN' };
 
     // Extension point for a real engine (ASSET_SCAN_PROVIDER=clamav|external).
-    this.logger.warn(
-      `ASSET_SCAN_PROVIDER="${this.provider}" is not wired to a real scanner; treating as CLEAN. Integrate an AV engine before launch.`,
-    );
-    return { verdict: 'CLEAN' };
+    // Until one is wired in, asking for it must not let files through unscanned.
+    this.logger.error(`ASSET_SCAN_PROVIDER="${this.provider}" is not wired to a real scanner; refusing uploads.`);
+    throw new Error('No working upload scanner is configured');
   }
 }
