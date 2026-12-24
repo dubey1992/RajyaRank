@@ -12,6 +12,7 @@ export const FEATURE_KEYS = [
   'ai_credit_top_ups',
   'tutor_parent_consent',
   'institute_parent_consent',
+  'parent_pays',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -97,6 +98,13 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: 'संस्थान प्रमुख नई सहमति दर्ज नहीं कर सकेंगे। पहले से दर्ज सहमति मान्य रहेगी।',
     descEn: 'Academic Heads can’t record new consent. Consent already recorded still counts.',
     defaultOn: false, orgs: true, percent: false,
+  },
+  // No limits either: whether a child may pay can't depend on the institute.
+  parent_pays: {
+    nameHi: '18 से कम उम्र के लिए अभिभावक भुगतान करें', nameEn: 'Parents pay for under-18s',
+    descHi: '18 साल से कम उम्र के छात्र खुद भुगतान कर सकेंगे। अभिभावक को पहले भेजे गए लिंक चलते रहेंगे।',
+    descEn: 'Students under 18 can pay for themselves. Links already sent to parents keep working.',
+    defaultOn: false, orgs: false, percent: false,
   },
 };
 

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf, isPaused } from '@/lib/student';
+import { WaitingForParent } from '@/components/WaitingForParent';
 import { StudentShell } from '@/components/StudentShell';
 import { ProfileForm } from '@/components/ProfileForm';
 import { ChangePhoneForm } from '@/components/ChangePhoneForm';
@@ -68,6 +69,7 @@ export default async function AccountPage({ params }: { params: { locale: string
         <p className="mt-1 text-sm text-muted">{L('अपना अकाउंट, अध्ययन प्राथमिकताएँ और सूचनाएँ प्रबंधित करें।', 'Manage your account, study preferences and notifications.')}</p>
       </div>
 
+      <WaitingForParent me={me} locale={locale} />
       <div className="grid gap-[18px] lg:grid-cols-[280px_minmax(0,1fr)]">
         {/* Profile card */}
         <aside className="rounded-[18px] border border-line bg-white p-6 text-center shadow-[0_7px_22px_rgba(6,29,49,0.04)]">

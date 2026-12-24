@@ -13,6 +13,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { ParentConsentForm } from '@/components/ParentConsentForm';
+import { stopTracking } from '@/lib/analytics';
 
 type Step = 'goal' | 'setup' | 'consent' | 'placement';
 type Goal = 'school' | 'exam' | 'parent';
@@ -133,6 +134,9 @@ export default function SelfLearningStartForm() {
     setBusy(true);
     try {
       await apiFetch('/self-learning/onboard', { method: 'POST', body: JSON.stringify({ dateOfBirth, targetExamId, locale }) });
+      const adultOn = new Date(dateOfBirth);
+      adultOn.setFullYear(adultOn.getFullYear() + 18);
+      if (adultOn > new Date()) stopTracking();
       await beginPlacement();
     } catch (e) {
       setError((e as ApiError).message);

@@ -32,6 +32,7 @@ import { LiveClassesModule } from './live-classes/live-classes.module';
 import { BatchesModule } from './batches/batches.module';
 import { ContentProductsModule } from './content-products/content-products.module';
 import { PaymentsModule } from './payments/payments.module';
+import { ParentPaymentsModule } from './parent-payments/parent-payments.module';
 import { PaymentMethodsModule } from './payment-methods/payment-methods.module';
 import { BillingModule } from './billing/billing.module';
 import { StudentPlansModule } from './student-plans/student-plans.module';
@@ -104,6 +105,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     BatchesModule,
     ContentProductsModule,
     PaymentsModule,
+    ParentPaymentsModule,
     PaymentMethodsModule,
     BillingModule,
     StudentPlansModule,

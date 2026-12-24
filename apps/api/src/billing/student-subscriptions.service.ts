@@ -6,6 +6,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { RazorpayService } from '../payments/razorpay.service';
 import { AppError } from '../common/errors/app-error';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { parentMustPay } from '../student/parent-consent.util';
 
 // AT-03 — flat daily tutor-question cap for any live exam Plus or Pro buyer,
 // regardless of a self-learning plan's own cap (the higher of the two wins).
@@ -31,6 +33,7 @@ export class StudentSubscriptionsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly razorpay: RazorpayService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   listPlans() {
@@ -107,13 +110,7 @@ export class StudentSubscriptionsService {
    *  the payment (or, for a plan with a trial, the approved auto-pay). */
   async subscribe(actor: Principal, dto: SubscribeStudentPlan) {
     if (actor.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
-    const plan = await this.prisma.studentSubscriptionPlan.findUnique({ where: { id: dto.planId } });
-    if (!plan || !plan.active) throw AppError.notFound('Plan not found or inactive.');
-
-    const existing = await this.prisma.studentSubscription.findUnique({ where: { userId: actor.userId } });
-    if (existing && hasStarted(existing) && (existing.status === 'ACTIVE' || existing.status === 'TRIALING') && existing.planId === plan.id) {
-      throw AppError.conflict('You are already on this plan.');
-    }
+    const { plan, existing } = await this.checkPlan(actor.userId, dto.planId);
 
     if (plan.priceMonthlyMinor === 0) {
       const data = { planId: plan.id, billingCycle: 'MONTHLY' as const, status: 'ACTIVE' as const, razorpaySubscriptionId: null, currentPeriodStart: new Date(), currentPeriodEnd: null, trialEndsAt: null };
@@ -123,10 +120,11 @@ export class StudentSubscriptionsService {
       return { subscriptionId: null, checkoutUrl: null, razorpayKeyId: null };
     }
 
-    // Without keys nobody can pay, so there is nothing to start.
-    if (!this.razorpay.configured) throw AppError.conflict('Payments are not set up here, so this plan can’t be bought.');
+    const refusal = await parentMustPay(this.prisma, this.features, actor.userId);
+    if (refusal) throw refusal;
+    this.assertPaymentsWork();
 
-    const checkout = (await this.openCheckout(actor.userId, dto)) ?? (await this.createCheckout(actor.userId, plan, dto));
+    const checkout = (await this.openCheckout(actor.userId, dto, null)) ?? (await this.createCheckout(actor.userId, plan, dto, null));
     const user = await this.prisma.user.findUnique({ where: { id: actor.userId }, select: { razorpayCustomerId: true } });
     return {
       subscriptionId: checkout.razorpaySubscriptionId,
@@ -136,17 +134,48 @@ export class StudentSubscriptionsService {
     };
   }
 
+  /** What a plan would cost a student, or why they can't have it. */
+  async quote(userId: string, dto: SubscribeStudentPlan) {
+    const { plan } = await this.checkPlan(userId, dto.planId);
+    this.assertPaymentsWork();
+    return { plan, amountMinor: planPrice(plan, dto.billingCycle) };
+  }
+
+  /** The checkout for a parent's payment link (SS-02). It is the child's plan,
+   *  but only the parent's page ever gets this checkout. */
+  async openForParentLink(userId: string, linkId: string, dto: SubscribeStudentPlan) {
+    const { plan } = await this.quote(userId, dto);
+    const checkout = (await this.openCheckout(userId, dto, linkId)) ?? (await this.createCheckout(userId, plan, dto, linkId));
+    return { subscriptionId: checkout.razorpaySubscriptionId, razorpayKeyId: this.razorpay.keyId };
+  }
+
+  private async checkPlan(userId: string, planId: string) {
+    const plan = await this.prisma.studentSubscriptionPlan.findUnique({ where: { id: planId } });
+    if (!plan || !plan.active) throw AppError.notFound('Plan not found or inactive.');
+
+    const existing = await this.prisma.studentSubscription.findUnique({ where: { userId } });
+    if (existing && hasStarted(existing) && (existing.status === 'ACTIVE' || existing.status === 'TRIALING') && existing.planId === plan.id) {
+      throw AppError.conflict('You are already on this plan.');
+    }
+    return { plan, existing };
+  }
+
+  /** Without keys nobody can pay, so there is nothing to start. */
+  private assertPaymentsWork() {
+    if (!this.razorpay.configured) throw AppError.conflict('Payments are not set up here, so this plan can’t be bought.');
+  }
+
   /** Closing the payment window and trying again reuses the same Razorpay
    *  subscription, so a student can't end up paying for two. */
-  private openCheckout(userId: string, dto: SubscribeStudentPlan) {
+  private openCheckout(userId: string, dto: SubscribeStudentPlan, parentLinkId: string | null) {
     return this.prisma.studentPlanCheckout.findFirst({
-      where: { userId, planId: dto.planId, billingCycle: dto.billingCycle, startedAt: null, createdAt: { gt: new Date(Date.now() - CHECKOUT_REUSE_MS) } },
+      where: { userId, planId: dto.planId, billingCycle: dto.billingCycle, parentLinkId, startedAt: null, createdAt: { gt: new Date(Date.now() - CHECKOUT_REUSE_MS) } },
       orderBy: { createdAt: 'desc' },
     });
   }
 
-  private async createCheckout(userId: string, plan: StudentSubscriptionPlan, dto: SubscribeStudentPlan) {
-    const amountMinor = dto.billingCycle === 'MONTHLY' ? plan.priceMonthlyMinor : (plan.priceAnnualMinor ?? plan.priceMonthlyMinor * 12);
+  private async createCheckout(userId: string, plan: StudentSubscriptionPlan, dto: SubscribeStudentPlan, parentLinkId: string | null) {
+    const amountMinor = planPrice(plan, dto.billingCycle);
     const razorpayPlanId = await this.razorpay.createSubscriptionPlan({ nameEn: `${plan.nameEn} (${dto.billingCycle})`, amountMinor, cycle: dto.billingCycle });
     const created = await this.razorpay.createSubscription(razorpayPlanId, dto.billingCycle === 'MONTHLY' ? 12 : 5, plan.trialDays ?? undefined);
     const checkout = await this.prisma.studentPlanCheckout.create({
@@ -156,6 +185,7 @@ export class StudentSubscriptionsService {
         billingCycle: dto.billingCycle,
         razorpaySubscriptionId: created.id,
         checkoutUrl: created.shortUrl,
+        parentLinkId,
         trialEndsAt: plan.trialDays ? new Date(Date.now() + plan.trialDays * 86_400_000) : null,
       },
     });
@@ -165,7 +195,7 @@ export class StudentSubscriptionsService {
 
   /** The browser's confirmation, so the student sees the plan at once instead
    *  of waiting for the webhook. Whichever comes second changes nothing. */
-  async confirmPayment(actor: Principal, dto: ConfirmStudentPlanPayment) {
+  async confirmPayment(actor: Pick<Principal, 'kind' | 'userId'>, dto: ConfirmStudentPlanPayment) {
     if (actor.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
     const checkout = await this.prisma.studentPlanCheckout.findUnique({ where: { razorpaySubscriptionId: dto.subscriptionId } });
     const sub = await this.prisma.studentSubscription.findUnique({ where: { userId: actor.userId } });
@@ -301,6 +331,10 @@ export class StudentSubscriptionsService {
  *  before that rule can be TRIALING with none: those were never paid. */
 function hasStarted(sub: { status: string; currentPeriodEnd: Date | null }): boolean {
   return sub.status !== 'TRIALING' || sub.currentPeriodEnd !== null;
+}
+
+function planPrice(plan: StudentSubscriptionPlan, cycle: BillingCycle): number {
+  return cycle === 'MONTHLY' ? plan.priceMonthlyMinor : (plan.priceAnnualMinor ?? plan.priceMonthlyMinor * 12);
 }
 
 function addCycle(from: Date, cycle: BillingCycle): Date {

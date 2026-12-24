@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { getFacebookBrowserIds, newEventId, trackPixelEvent } from '@/lib/analytics';
+import { getFacebookBrowserIds, newEventId, trackPixelEvent, trackingAllowed } from '@/lib/analytics';
 import { apiFetch } from '@/lib/api';
 
 /** No-login sample question — the "free demo" destination. Purely client-side. */
@@ -15,7 +15,7 @@ export function DemoQuiz({ locale }: { locale: 'hi' | 'en' }) {
   // /tracking/meta-event relay, since this quiz has no backend request of
   // its own at all).
   function pick(key: string) {
-    if (!picked) {
+    if (!picked && trackingAllowed()) {
       const eventId = newEventId();
       trackPixelEvent('Lead', eventId, { content_name: 'Homepage demo quiz' });
       const { fbp, fbc } = getFacebookBrowserIds();

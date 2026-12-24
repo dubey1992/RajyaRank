@@ -6,6 +6,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { RazorpayService } from '../payments/razorpay.service';
 import { AppError } from '../common/errors/app-error';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { parentMustPay } from '../student/parent-consent.util';
 
 /** Nominal authorization used to mint a card token — refunded immediately
  *  after. There is no zero-cost way to tokenize a card; this ₹1 hold-and-
@@ -26,6 +28,7 @@ export class PaymentMethodsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly razorpay: RazorpayService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   async list(userId: string): Promise<SavedPaymentMethodView[]> {
@@ -40,7 +43,7 @@ export class PaymentMethodsService {
    *  comes first — an explicit "Add card", or simply the first real
    *  Checkout, since a customer_id is what lets Checkout offer a "save this
    *  card" option and lets us read the resulting token back afterward. */
-  async ensureCustomer(actor: Principal): Promise<string> {
+  async ensureCustomer(actor: Pick<Principal, 'userId'>): Promise<string> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: actor.userId } });
     if (user.razorpayCustomerId) return user.razorpayCustomerId;
     const customerId = await this.razorpay.createCustomer({
@@ -108,6 +111,8 @@ export class PaymentMethodsService {
    *  user's Razorpay Customer. The card isn't actually saved until confirm()
    *  reads back the token that a successful save:1 Checkout payment produces. */
   async setupIntent(actor: Principal): Promise<SetupPaymentMethodResponse> {
+    const refusal = actor.kind === 'STUDENT' ? await parentMustPay(this.prisma, this.features, actor.userId) : null;
+    if (refusal) throw refusal;
     const activeCount = await this.prisma.savedPaymentMethod.count({ where: { userId: actor.userId, deletedAt: null } });
     if (activeCount >= MAX_SAVED_CARDS) {
       throw AppError.conflict(`You can save up to ${MAX_SAVED_CARDS} cards. Remove one before adding another.`);

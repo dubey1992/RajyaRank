@@ -60,7 +60,8 @@ function setup(initial?: Partial<Sub>) {
     verifySubscriptionPaymentSignature: jest.fn((_s: string, _p: string, signature: string) => signature === 'good'),
   };
   const audit = { record: jest.fn() };
-  const service = new StudentSubscriptionsService(prisma as never, audit as never, razorpay as never);
+  const features = { isOn: async () => false };
+  const service = new StudentSubscriptionsService(prisma as never, audit as never, razorpay as never, features as never);
   jest.spyOn((service as unknown as { logger: { error: () => void } }).logger, 'error').mockImplementation(() => undefined);
   return {
     service, razorpay, audit,

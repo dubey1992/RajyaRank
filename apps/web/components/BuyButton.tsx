@@ -3,26 +3,10 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert, Button, ConfirmDialog } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { loadRazorpay } from '@/lib/razorpay';
+import { AskParentToPay } from './AskParentToPay';
 import { getFacebookBrowserIds, newEventId, trackPixelEvent } from '@/lib/analytics';
 import type { CreateOrderResponse, PreviewCouponResponse } from '@rajyarank/contracts';
-
-// Razorpay's checkout.js attaches a global constructor.
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
-  }
-}
-
-function loadRazorpay(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) return resolve(true);
-    const s = document.createElement('script');
-    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
-  });
-}
 
 export function BuyButton({
   productId,
@@ -53,6 +37,7 @@ export function BuyButton({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [needsPlan, setNeedsPlan] = useState(false);
+  const [needsParent, setNeedsParent] = useState(false);
   const [couponOpen, setCouponOpen] = useState(false);
   const [couponCode, setCouponCode] = useState('');
   const [applying, setApplying] = useState(false);
@@ -196,10 +181,15 @@ export function BuyButton({
         router.push(`/${locale}/login${next ? `?next=${encodeURIComponent(next)}` : ''}`);
       }
       else if (err.code === 'SUBSCRIPTION_REQUIRED') setNeedsPlan(true);
+      else if (err.code === 'PARENT_PAYMENT_REQUIRED') setNeedsParent(true);
       else setMsg(err.message);
     } finally {
       setBusy(false);
     }
+  }
+
+  if (needsParent) {
+    return <AskParentToPay locale={locale} item={{ productId, accessCode, couponCode: couponCode.trim() || undefined }} />;
   }
 
   return (

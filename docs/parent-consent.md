@@ -19,7 +19,7 @@ An Academic Head can record that the institute holds a parent's consent. This ne
 
 It is saved in `institute_parent_consents` with who recorded it and when, and in the audit log. It counts only while the student belongs to that institute. Turning the switch off stops new records; the ones already made still count.
 
-An institute's record has no parent contact, so it can't be used to email a parent or send a payment link.
+An institute's record has no parent contact, so it can't be used to email a parent. A payment link needs a parent's confirmed email: see [parent-payments.md](parent-payments.md).
 
 ## Withdrawing consent, or correcting a date of birth
 
@@ -41,6 +41,7 @@ Customer Lookup → the student → **Age and parent consent**. Super Admin and 
 | --- | --- |
 | Placement test | Always |
 | AI tutor (website and Android app) | When the **Parent consent before the tutor** switch (`tutor_parent_consent`) is on. It starts off |
+| Payment links to a parent | Always. They need a parent's confirmed email, not only the institute's record |
 
 The API answers `409` with the code `PARENT_CONSENT_REQUIRED`. The message isn't saved and no credit or daily question is used. A message about self-harm still gets the help reply.
 

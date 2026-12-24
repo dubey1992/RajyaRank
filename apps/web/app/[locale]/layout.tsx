@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { Poppins, Noto_Sans_Devanagari } from 'next/font/google';
 import NextTopLoader from 'nextjs-toploader';
 import { resolveLocale, getT } from '@/lib/i18n';
@@ -92,10 +92,13 @@ export default async function LocaleLayout({
   // the server-side Conversions API call.
   const studentCookie = cookies().get('rr_at');
   const isMinor = studentCookie ? Boolean((await getMe(cookies().toString()))?.isMinor) : false;
+  // The parent's payment page (SS-02) holds a secret link and is about a child.
+  const isPayPage = /^\/(hi|en)\/pay\/?$/.test(headers().get('x-pathname') ?? '');
+  const noTracking = isMinor || isPayPage;
   // translate="no": the platform is genuinely bilingual, never machine-translated.
   return (
     <html lang={locale} translate="no" className={`${poppins.variable} ${notoSansDevanagari.variable}`}>
-      <body className={locale === 'hi' ? 'font-deva' : 'font-sans'}>
+      <body className={locale === 'hi' ? 'font-deva' : 'font-sans'} data-no-tracking={noTracking ? '' : undefined}>
         {/* Progress bar during page transitions — most pages are SSR'd
             (force-dynamic + server-side data fetches), which otherwise gave no
             feedback between clicking a link and the next page appearing. */}
@@ -104,11 +107,11 @@ export default async function LocaleLayout({
           {t('common.appName')}
         </a>
         {children}
-        <WhatsAppButton locale={locale} />
+        {isPayPage ? null : <WhatsAppButton locale={locale} />}
         <RegisterSW />
-        <GoogleAnalytics />
-        <MetaPixel isMinor={isMinor} />
-        <AttributionCapture />
+        {noTracking ? null : <GoogleAnalytics />}
+        <MetaPixel isMinor={noTracking} />
+        {isPayPage ? null : <AttributionCapture />}
       </body>
     </html>
   );
