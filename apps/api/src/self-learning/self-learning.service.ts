@@ -13,6 +13,7 @@ import type {
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
+import { lacksParentConsent } from '../student/parent-consent.util';
 import { isResponseCorrect } from '../question-bank/answer-shape';
 import { StudyPlanService } from '../student/study-plan.service';
 
@@ -69,12 +70,13 @@ export class SelfLearningService {
    *  minor-facing feature to gate." Nothing here changes onboarding itself:
    *  a minor can still set their goal/class, they just can't start learning
    *  until a parent verifies. */
-  private async requireConsentIfMinor(profile: { id: string; isMinor: boolean }): Promise<void> {
-    if (!profile.isMinor) return;
-    const consent = await this.prisma.parentConsent.findUnique({ where: { studentId: profile.id } });
-    if (!consent?.otpVerifiedAt || consent.revokedAt) {
-      throw AppError.conflict('A parent must confirm by phone OTP before learning starts.');
-    }
+  private async requireConsentIfMinor(studentUserId: string): Promise<void> {
+    if (!(await lacksParentConsent(this.prisma, studentUserId))) return;
+    throw AppError.parentConsentRequired(await this.prefersHindi(studentUserId));
+  }
+
+  private async prefersHindi(userId: string): Promise<boolean> {
+    return (await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }))?.locale === 'hi';
   }
 
   /** Published-question count per topic for every school-track course, keyed
@@ -181,6 +183,18 @@ export class SelfLearningService {
     const ageMs = Date.now() - dob.getTime();
     const isMinor = ageMs / (365.25 * 24 * 60 * 60 * 1000) < 18;
 
+    // A child can't drop the consent rule by typing an adult's birth date. The
+    // same date still works once they really turn 18.
+    const current = await this.prisma.studentProfile.findUnique({ where: { userId }, select: { isMinor: true, dateOfBirth: true } });
+    if (current?.isMinor && !isMinor && current.dateOfBirth?.getTime() !== dob.getTime()) {
+      const hi = dto.locale ? dto.locale === 'hi' : await this.prefersHindi(userId);
+      throw AppError.conflict(
+        hi
+          ? 'यह खाता 18 साल से कम उम्र के छात्र का है, इसलिए यह जन्मतिथि नहीं बदली जा सकती। गलती हुई हो तो सहायता टीम से संपर्क करें।'
+          : 'This account belongs to a student under 18, so it can’t be changed to this date of birth. If it was a mistake, contact support.',
+      );
+    }
+
     const allIndia = await this.prisma.state.findUnique({ where: { code: 'ALL_INDIA' } });
     if (!allIndia) throw AppError.conflict('Reference data not seeded.');
 
@@ -213,7 +227,7 @@ export class SelfLearningService {
   async startPlacement(p: Principal): Promise<PlacementStartResponse> {
     const userId = this.studentId(p);
     const profile = await this.requireSelfLearningProfile(userId);
-    await this.requireConsentIfMinor(profile);
+    await this.requireConsentIfMinor(userId);
 
     const existing = await this.prisma.placementAttempt.findFirst({
       where: { studentId: userId, examId: profile.targetExamId!, status: 'IN_PROGRESS', expiresAt: { gt: new Date() } },

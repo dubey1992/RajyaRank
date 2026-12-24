@@ -12,6 +12,26 @@ export function otpCodeEmail(locale: EmailLocale, code: string, ttlMinutes: numb
   return { subject, html };
 }
 
+/** Goes to an address nobody has proved yet, so it never names the child. */
+export function parentConsentEmail(locale: EmailLocale, code: string, ttlMinutes: number) {
+  const heading = L(locale, 'आपके बच्चे को आपकी सहमति चाहिए', 'Your child needs your consent');
+  const subject = L(locale, 'RajyaRank: अभिभावक की सहमति का कोड', 'RajyaRank: parent consent code');
+  const points = [
+    L(locale, 'RajyaRank आपके बच्चे की उम्र, कक्षा और पढ़ाई की प्रगति सहेजेगा।', 'RajyaRank will store your child’s age, class and study progress.'),
+    L(locale, 'आपका बच्चा AI ट्यूटर से पढ़ाई के सवाल पूछ सकेगा। AI से गलती हो सकती है, इसलिए ज़रूरी बातें जाँच लें।', 'Your child can ask an AI tutor study questions. AI can make mistakes, so check anything important.'),
+    L(locale, 'हम हर हफ़्ते पढ़ाई का सारांश इस ईमेल पर भेज सकते हैं।', 'We may send a weekly study summary to this email.'),
+  ];
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">${L(locale, '18 साल से कम उम्र के एक छात्र ने आपको अपना अभिभावक बताया है। यह कोड देने का मतलब है कि आप सहमत हैं:', 'A student under 18 named you as their parent or guardian. By sharing this code with them, you agree that:')}</p>
+    <ul style="margin:0 0 16px;padding-left:20px;">${points.map((p) => `<li style="margin:0 0 6px;">${p}</li>`).join('')}</ul>
+    <p style="margin:0 0 16px;text-align:center;"><span style="display:inline-block;padding:12px 20px;font-size:26px;font-weight:900;letter-spacing:6px;color:#0B2F4F;background:#F4F6F8;border-radius:8px;">${code}</span></p>
+    <p style="margin:0 0 12px;color:#64748B;">${L(locale, `यह कोड ${ttlMinutes} मिनट में समाप्त हो जाएगा।`, `This code expires in ${ttlMinutes} minutes.`)}</p>
+    <p style="margin:0;color:#64748B;">${L(locale, 'अगर आप इस छात्र को नहीं जानते या सहमत नहीं हैं, तो कोड किसी को न दें। सहमति वापस लेने के लिए rajyarank.com के संपर्क पेज से हमें लिखें।', 'If you don’t know this student or don’t agree, don’t share the code. To withdraw consent later, write to us from the Contact page on rajyarank.com.')}</p>
+  `;
+  const html = renderEmailLayout({ locale, heading, bodyHtml, preheader: heading });
+  return { subject, html };
+}
+
 export function studentAccountStatusChangedEmail(locale: EmailLocale, status: 'SUSPENDED' | 'ACTIVE') {
   const suspended = status === 'SUSPENDED';
   const heading = suspended ? L(locale, 'आपका खाता निलंबित कर दिया गया है', 'Your account has been suspended') : L(locale, 'आपका खाता पुनः सक्रिय कर दिया गया है', 'Your account has been reactivated');

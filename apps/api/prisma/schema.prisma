@@ -3382,20 +3382,20 @@ model MobileAppRelease {
 
 // Verifiable parental consent for a minor's own account (India DPDP Act).
 // One row per minor StudentProfile — the account stays unusable (see
-// AuthorizationService / onboarding gate) until otpVerifiedAt is set, the
-// same OTP mechanism already used for student phone login, applied here to
-// the parent's number instead of the student's.
+// docs/parent-consent.md) until otpVerifiedAt is set, with the same one-time
+// codes used for student login, sent to the parent instead.
 model ParentConsent {
   id            String    @id @default(uuid())
   studentId     String    @unique @map("student_id")
   parentName    String?   @map("parent_name")
   parentPhone   String    @map("parent_phone")
-  // Optional — OTP verification only ever needs the phone. Collected solely
-  // so the weekly summary (Phase 10, App-5) has an email leg; SMS still goes
-  // out regardless of whether this is set.
+  // The consent code goes here since SS-01. Null only on older rows.
   parentEmail   String?   @map("parent_email")
   otpSentAt     DateTime? @map("otp_sent_at")
   otpVerifiedAt DateTime? @map("otp_verified_at")
+  /// Which contact the code proved: 'EMAIL', or null for older SMS rows. The
+  /// other contact is unproven, so never send it anything about the child.
+  verifiedBy    String?   @map("verified_by")
   revokedAt     DateTime? @map("revoked_at")
   createdAt     DateTime  @default(now()) @map("created_at")
 

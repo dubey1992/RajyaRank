@@ -93,6 +93,15 @@ export class AppError extends HttpException {
   static featurePaused(message = 'This feature is paused. Please try again later.') {
     return new AppError('FEATURE_PAUSED', HttpStatus.CONFLICT, message);
   }
+  static parentConsentRequired(hi = false) {
+    return new AppError(
+      'PARENT_CONSENT_REQUIRED',
+      HttpStatus.CONFLICT,
+      hi
+        ? 'पहले अपने अभिभावक से सहमति लें। rajyarank.com पर AI ट्यूटर खोलें और अभिभावक का ईमेल भरें।'
+        : 'A parent needs to agree first. Open the AI Tutor on rajyarank.com and enter your parent’s email.',
+    );
+  }
   static lessonEngagementInsufficient(message = 'Spend a bit more time on this lesson before marking it complete.') {
     return new AppError('LESSON_ENGAGEMENT_INSUFFICIENT', HttpStatus.CONFLICT, message);
   }

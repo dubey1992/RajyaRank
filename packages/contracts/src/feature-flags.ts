@@ -10,6 +10,7 @@ export const FEATURE_KEYS = [
   'parent_summary',
   'ai_question_drafts',
   'ai_credit_top_ups',
+  'tutor_parent_consent',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -82,6 +83,13 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: 'संस्थान नया क्रेडिट पैक नहीं खरीद सकेंगे। शुरू हो चुके भुगतान पूरे होंगे और क्रेडिट जुड़ेंगे।',
     descEn: 'Institutes can’t buy new credit packs. Payments already started still finish and add credits.',
     defaultOn: true, orgs: true, percent: false,
+  },
+  // No institute or percent limit: a child-safety rule applies to every child.
+  tutor_parent_consent: {
+    nameHi: 'ट्यूटर से पहले अभिभावक की सहमति', nameEn: 'Parent consent before the tutor',
+    descHi: '18 साल से कम उम्र के छात्र अभिभावक की सहमति के बिना भी AI ट्यूटर इस्तेमाल कर सकेंगे।',
+    descEn: 'Students under 18 can use the AI tutor without a parent’s consent.',
+    defaultOn: false, orgs: false, percent: false,
   },
 };
 

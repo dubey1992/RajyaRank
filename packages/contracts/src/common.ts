@@ -27,6 +27,7 @@ export const ERROR_CODES = [
   'NOT_FOUND',
   'CONFLICT',
   'FEATURE_PAUSED',
+  'PARENT_CONSENT_REQUIRED',
   'RATE_LIMITED',
   'INTERNAL_ERROR',
 ] as const;

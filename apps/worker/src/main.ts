@@ -1183,7 +1183,9 @@ async function sweepParentWeeklySummary() {
       await mailer.sendMail({ from: env.EMAIL_FROM, to: consent.parentEmail, subject, html });
     }
     try {
-      await sendSmsDirect(consent.parentPhone, smsText);
+      // Consent given by email doesn't prove the phone, and the text names the
+      // child, so it only goes to phones proven by an older SMS code.
+      if (consent.verifiedBy !== 'EMAIL') await sendSmsDirect(consent.parentPhone, smsText);
     } catch (err) {
       console.error(`[worker] parent-summary SMS failed for consent ${consent.id}:`, err);
     }

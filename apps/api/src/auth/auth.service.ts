@@ -19,6 +19,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { passwordChangedEmail } from '../notifications/email-templates/auth';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AppError } from '../common/errors/app-error';
+import { lacksParentConsent } from '../student/parent-consent.util';
 
 /** Priority order used to pick the landing route for multi-role staff. */
 const ROLE_PRIORITY: RoleKey[] = [
@@ -630,6 +631,7 @@ export class AuthService {
       orgTrialExpired,
       orgSuspended,
       isMinor,
+      parentConsentNeeded: isMinor && (await this.features.isOn('tutor_parent_consent')) && (await lacksParentConsent(this.prisma, user.id)),
       pausedFeatures: await this.features.pausedFor({ userId: user.id, orgId: user.orgId, kind: user.kind }),
     };
   }
