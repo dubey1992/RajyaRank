@@ -25,7 +25,7 @@ export interface SubscriptionPlanView {
 /** How long a new institute's free trial lasts. Used when a trial starts and
  *  shown on the public website, so the two can't disagree. The homepage banner
  *  (Marketing → Homepage banner) is typed by hand and needs changing too. */
-export const INSTITUTE_TRIAL_DAYS = 15;
+export const INSTITUTE_TRIAL_DAYS = 30;
 
 /** GET /institute-pricing: what the public website may show. Platform fees are
  *  left out on purpose. */
