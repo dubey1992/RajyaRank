@@ -22,6 +22,20 @@ export interface SubscriptionPlanView {
   sequence: number;
 }
 
+/** How long a new institute's free trial lasts. Used when a trial starts and
+ *  shown on the public website, so the two can't disagree. The homepage banner
+ *  (Marketing → Homepage banner) is typed by hand and needs changing too. */
+export const INSTITUTE_TRIAL_DAYS = 15;
+
+/** GET /institute-pricing: what the public website may show. Platform fees are
+ *  left out on purpose. */
+export interface InstitutePricingView {
+  plans: Pick<SubscriptionPlanView, 'code' | 'nameHi' | 'nameEn' | 'priceMonthlyMinor' | 'maxActiveStudents' | 'maxStaffSeats' | 'aiCreditsMonthly'>[];
+  trial: { days: number; maxStudents: number } | null;
+  /** Cheapest first. */
+  creditPacks: { priceMinor: number; credits: number }[];
+}
+
 export const upsertSubscriptionPlanSchema = z.object({
   code: z.string().min(2).max(40).regex(/^[A-Z0-9_]+$/, 'Uppercase letters, digits, underscores'),
   nameHi: z.string().min(1).max(80),

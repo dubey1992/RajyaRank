@@ -1,7 +1,14 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Principal } from '@rajyarank/auth';
-import { demoRequestReplySchema, submitDemoRequestSchema, type DemoRequestReplyInput, type SubmitDemoRequest } from '@rajyarank/contracts';
+import {
+  demoRequestReplySchema,
+  submitDemoRequestSchema,
+  updateDemoRequestSchema,
+  type DemoRequestReplyInput,
+  type SubmitDemoRequest,
+  type UpdateDemoRequest,
+} from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -17,6 +24,15 @@ export class DemoRequestsController {
   @Post('demo-requests')
   submit(@Body(new ZodValidationPipe(submitDemoRequestSchema)) dto: SubmitDemoRequest) {
     return this.demoRequests.submit(dto);
+  }
+
+  /** Adds to the request the visitor has just sent. The token in the body says
+   *  which one, so neither the id nor the token is ever in a URL. */
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Patch('demo-requests')
+  update(@Body(new ZodValidationPipe(updateDemoRequestSchema)) dto: UpdateDemoRequest) {
+    return this.demoRequests.update(dto);
   }
 
   @Get('staff/demo-requests')

@@ -117,6 +117,12 @@ export class AppError extends HttpException {
         : 'You’re under 18, so a parent needs to pay. Open this on rajyarank.com and send them a payment link.',
     );
   }
+  /** Not 401: the website answers a 401 by trying to renew a sign-in. */
+  static demoToken(status: 'invalid' | 'expired') {
+    return status === 'expired'
+      ? new AppError('DEMO_TOKEN_EXPIRED', HttpStatus.GONE, 'The time to add details has passed. We already have your request.')
+      : new AppError('DEMO_TOKEN_INVALID', HttpStatus.FORBIDDEN, 'This request can’t be changed from here.');
+  }
   static lessonEngagementInsufficient(message = 'Spend a bit more time on this lesson before marking it complete.') {
     return new AppError('LESSON_ENGAGEMENT_INSUFFICIENT', HttpStatus.CONFLICT, message);
   }
