@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { TutorStatusView } from '@rajyarank/contracts';
+import type { SyllabusDraftView, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetchServer } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 import { getMe, initialsOf, isPaused } from '@/lib/student';
@@ -33,6 +33,9 @@ export default async function TutorPage({ params, searchParams }: { params: { lo
   const help: TutorHelp | null = isPaused(me, 'tutor_off_help') ? null : { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts'), mySubjects: !isPaused(me, 'my_subjects') };
   const off = paused ? 'paused' : status?.off;
 
+  const plans = !isPaused(me, 'tutor_syllabus') && !isPaused(me, 'my_subjects');
+  const unsaved = plans && !off ? await apiFetchServer<SyllabusDraftView>('/student/syllabus-drafts/latest', cookie) : null;
+
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} hasInstitute={Boolean(me.orgId)}>
       {off && help ? <TutorOff locale={locale} reason={off} {...help} /> : paused ? <FeaturePaused locale={locale} title={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? <AskBirthDate locale={locale} /> : me.parentConsentNeeded ? <ParentConsentGate locale={locale} /> : (
@@ -43,6 +46,8 @@ export default async function TutorPage({ params, searchParams }: { params: { lo
           locale={locale}
           help={help}
           canCheck={!isPaused(me, 'tutor_check_this')}
+          plans={plans}
+          unsaved={unsaved}
           initialStatus={status}
           initialDraft={searchParams.ask === 'retest' ? L('मेरा बाकी पुनः-परीक्षण शुरू करें।', 'Start the re-test I have due.') : ''}
         />

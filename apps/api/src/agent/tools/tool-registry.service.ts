@@ -14,9 +14,10 @@ import { StudentTestsService } from '../../student-tests/student-tests.service';
 import { StudentService } from '../../student/student.service';
 import { AttendanceService } from '../../batches/attendance.service';
 import { MistakeRetestService } from '../../student-tests/mistake-retest.service';
-import type { FeatureKey } from '@rajyarank/contracts';
+import { MAX_PLAN_DAYS, MAX_PLAN_MINUTES, MIN_PLAN_MINUTES, type FeatureKey, type TutorCard } from '@rajyarank/contracts';
 import { FeatureFlagsService } from '../../feature-flags/feature-flags.service';
 import { AppError } from '../../common/errors/app-error';
+import { SyllabusDraftService } from '../syllabus-draft.service';
 import { visibleLesson } from '../../common/suspended-org.util';
 import { qualificationSchema, type CreateQuestion, type CreateDoubt, type CreateTicket, type PersonalQuizQuestionInput, type UpdateGoals } from '@rajyarank/contracts';
 
@@ -41,6 +42,8 @@ export interface ToolResult {
   allowed: boolean;
   denyReason?: string;
   result?: unknown;
+  /** Shown to the student under the reply (OL-12). */
+  card?: TutorCard;
 }
 
 const optionSchema = {
@@ -63,7 +66,15 @@ const TOOL_FEATURE: Record<string, FeatureKey | undefined> = {
   check_eligibility: 'tutor_eligibility',
   save_eligibility_profile_field: 'tutor_eligibility',
   draft_questions: 'ai_question_drafts',
+  draft_syllabus: 'tutor_syllabus',
+  set_goal: 'tutor_syllabus',
+  build_study_plan: 'tutor_syllabus',
 };
+
+function dayFrom(text: string): Date | null {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(text) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+}
 
 const practiceQuestionSchema = {
   type: 'object',
@@ -113,6 +124,7 @@ export class ToolRegistryService {
     private readonly attendance: AttendanceService,
     private readonly mistakeRetests: MistakeRetestService,
     private readonly features: FeatureFlagsService,
+    private readonly drafts: SyllabusDraftService,
   ) {}
 
   readonly specs: ToolSpec[] = [
@@ -264,6 +276,53 @@ export class ToolRegistryService {
       description:
         "Get the student's own wrong answers now due for a re-test (the Mistake Coach schedules one 3 days and again 10 days after a wrong answer). Call this early in a conversation. If anything is due, offer a short re-test on those concepts in your own words — never create it yet. Only call create_practice_quiz, with up to 5 questions on these concepts, after the student clearly says yes; creating it also marks these re-tests done. An empty result means nothing is due right now.",
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'draft_syllabus',
+      description:
+        "Get the full syllabus of an exam or school class for the student to look through and save. Call it when they ask for a syllabus, or for a plan for an exam or class whose topics they haven't saved yet. It shows the institute's or RajyaRank's own syllabus when there is one, and otherwise writes a draft. The list appears in a card under your reply, sometimes after a minute, and the student ticks what to keep and saves it there: nothing is saved by calling this. Don't write the topics out yourself.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          exam: { type: 'string', description: "The exam or class by its usual short name and nothing else, e.g. 'SBI PO', 'UPSC Civil Services', 'Class 8 Science'. Never a person, school, place or date." },
+          board: { type: 'string', description: "For a school class: the board, e.g. 'CBSE', 'ICSE', 'Bihar Board'. Leave out for an exam." },
+          language: { type: 'string', enum: ['hi', 'en'], description: 'The language the student is writing in. Use en for a Hindi-English mix in Latin letters.' },
+          fresh: { type: 'boolean', description: "true only when the student has seen RajyaRank's or their institute's own syllabus and asked for a different one." },
+        },
+        required: ['exam', 'language'],
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'set_goal',
+      description:
+        "Save the exam the student is working towards, beside their current class, which stays as it is. This changes their real profile: only call it after they have said, in their own words in this conversation, that this is their goal or asked you to set it. If the result names a previousGoal, tell them it was replaced.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          exam: { type: 'string', description: "The exam's usual short name, e.g. 'UPSC Civil Services'." },
+          examDate: { type: 'string', description: 'YYYY-MM-DD, only if the student gave it or an official notice says it. Never a guess.' },
+        },
+        required: ['exam'],
+        additionalProperties: false,
+      },
+      allowedFor: ['STUDENT_TUTOR'],
+    },
+    {
+      name: 'build_study_plan',
+      description:
+        "Offer a study plan up to a date, made from the student's own saved topics, RajyaRank lessons they can open, a weekly test and revision. Call it when they ask for a plan. A card under your reply shows the plan with a button to use it: their current plan is only replaced if they press it. You can call it together with draft_syllabus; the plan fills in once they save the syllabus. If they didn't say how much time they have, use 120 minutes and tell them they can change it in the card. Give either months or until.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          months: { type: 'number', description: 'How long the plan runs, if the student said it as a length of time, e.g. 4.' },
+          until: { type: 'string', description: 'YYYY-MM-DD, the last day, if the student gave a date.' },
+          minutesPerDay: { type: 'integer', description: 'Minutes a day the student said they can study.' },
+        },
+        additionalProperties: false,
+      },
       allowedFor: ['STUDENT_TUTOR'],
     },
 
@@ -677,6 +736,36 @@ export class ToolRegistryService {
           // a no-op when nothing of theirs is currently due.
           await this.mistakeRetests.advanceDue(principal);
           return { allowed: true, result: { quizId: quiz.id, questionsAdded: Math.min(questions.length, 10) } };
+        }
+        case 'draft_syllabus': {
+          const draft = await this.drafts.start(principal, { title: String(input.exam ?? ''), board: typeof input.board === 'string' ? input.board : undefined, hi: input.language === 'hi', fresh: input.fresh === true });
+          const from = { OFFICIAL: 'an official page', AI: 'AI draft', RAJYARANK: 'RajyaRank’s own syllabus', INSTITUTE: 'the student’s institute’s own syllabus' };
+          return {
+            allowed: true,
+            result: { shownInCard: true, exam: draft.title, state: draft.status === 'READY' ? 'ready' : 'being written, about a minute', source: draft.source ? from[draft.source] : null, subjects: [...new Set(draft.topics.map((t) => t.subject))].slice(0, 20), topicCount: draft.topics.length || null },
+            card: { type: 'syllabus', draftId: draft.id },
+          };
+        }
+        case 'set_goal': {
+          const exam = String(input.exam ?? '').replace(/\s+/g, ' ').trim().slice(0, 100);
+          if (exam.length < 2) return { allowed: false, denyReason: 'Which exam? Ask the student.' };
+          const date = typeof input.examDate === 'string' ? dayFrom(input.examDate) : null;
+          if (input.examDate && (!date || date <= new Date())) return { allowed: false, denyReason: 'examDate must be a future date as YYYY-MM-DD, or left out.' };
+          return { allowed: true, result: await this.studentService.setGoal(principal, { exam, date }) };
+        }
+        case 'build_study_plan': {
+          const studentId = this.studentId(principal);
+          const goal = await this.prisma.studentProfile.findUnique({ where: { userId: studentId }, select: { targetDate: true } });
+          const lastDay = new Date(Date.now() + (MAX_PLAN_DAYS - 1) * 86_400_000);
+          const wanted = typeof input.until === 'string' ? dayFrom(input.until) : typeof input.months === 'number' && input.months > 0 ? new Date(Date.now() + input.months * 30.4 * 86_400_000) : goal?.targetDate;
+          if (!wanted || Number.isNaN(wanted.getTime()) || wanted.getTime() < Date.now() + 86_400_000) return { allowed: false, denyReason: 'Ask the student when the plan should end, or how many months it should run.' };
+          const until = (wanted > lastDay ? lastDay : wanted).toISOString().slice(0, 10);
+          const minutesPerDay = Math.min(MAX_PLAN_MINUTES, Math.max(MIN_PLAN_MINUTES, Math.round(Number(input.minutesPerDay) || 120)));
+          return {
+            allowed: true,
+            result: { shownInCard: true, until, minutesPerDay, ...(wanted > lastDay ? { note: 'The goal is more than a year away, so this plans the first year. Say so.' } : {}) },
+            card: { type: 'plan', until, minutesPerDay },
+          };
         }
         case 'get_due_retests': {
           if (principal.kind !== 'STUDENT') return { allowed: false, denyReason: 'Student account required.' };

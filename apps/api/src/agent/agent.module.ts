@@ -9,6 +9,9 @@ import { OfficialSitesController } from './official-sites.controller';
 import { OfficialSitesService } from './official-sites.service';
 import { SyllabusPhotoController } from './syllabus-photo.controller';
 import { SyllabusPhotoService } from './syllabus-photo.service';
+import { SyllabusDraftController } from './syllabus-draft.controller';
+import { SyllabusDraftService } from './syllabus-draft.service';
+import { SyllabusLibraryController } from './syllabus-library.controller';
 import { ToolRegistryService } from './tools/tool-registry.service';
 import { StudentModule } from '../student/student.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
@@ -31,7 +34,7 @@ import { BatchesModule } from '../batches/batches.module';
 // @Global() modules already — no explicit import needed for those.
 @Module({
   imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule],
-  controllers: [AgentController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController],
-  providers: [AgentService, AgentQuotaService, TutorOpsService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService],
+  controllers: [AgentController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController],
+  providers: [AgentService, AgentQuotaService, TutorOpsService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService],
 })
 export class AgentModule {}

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import {
   bulkCustomTopicsSchema,
@@ -6,6 +6,7 @@ import {
   createStudentPaperSchema,
   customTopicInputSchema,
   joinInstitutionSchema,
+  builtPlanSchema,
   onboardingSchema,
   personalQuizInputSchema,
   personalQuizQuestionInputSchema,
@@ -34,6 +35,7 @@ import {
   type UpdateCustomTopic,
   type UpdateGoals,
   type UploadIntent,
+  type BuiltPlan,
 } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -220,6 +222,19 @@ export class StudentController {
   @Post('study-plan/regenerate')
   studyPlanRegenerate(@CurrentPrincipal() p: Principal) {
     return this.studyPlan.regenerate(p);
+  }
+
+  /** A plan up to a date, offered by the tutor (OL-12). The preview is a POST
+   *  only because it takes a body: it saves nothing. */
+  @Post('study-plan/built/preview')
+  @HttpCode(200)
+  previewBuiltPlan(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(builtPlanSchema)) body: BuiltPlan) {
+    return this.studyPlan.previewBuilt(p, body);
+  }
+
+  @Post('study-plan/built')
+  useBuiltPlan(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(builtPlanSchema)) body: BuiltPlan) {
+    return this.studyPlan.useBuilt(p, body);
   }
 
   @Get('study-plan/access-status')

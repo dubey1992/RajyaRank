@@ -11,6 +11,9 @@ export const DEFAULT_DAILY_STUDENT_MESSAGES = 5;
 export const DAILY_CHECKS = 3;
 /** Web searches one student can cause in a day, until plans set it (OL-07). */
 export const DAILY_LOOKUPS = 6;
+/** New syllabuses the strong model writes for one student (OL-12). One already
+ *  kept for others, or RajyaRank's own, costs nothing and isn't counted. */
+export const DAILY_DRAFTS = 3;
 const DAY_SECONDS = 24 * 60 * 60;
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -62,6 +65,14 @@ export class AgentQuotaService {
 
   async giveBackCheck(userId: string, askedAt: Date): Promise<void> {
     await this.redis.giveBack(`agent:check:${userId}:${askedAt.toISOString().slice(0, 10)}`);
+  }
+
+  async consumeDraft(userId: string): Promise<boolean> {
+    return this.redis.allow(`agent:draft:${userId}:${today()}`, DAILY_DRAFTS, DAY_SECONDS);
+  }
+
+  async giveBackDraft(userId: string, askedAt: Date): Promise<void> {
+    await this.redis.giveBack(`agent:draft:${userId}:${askedAt.toISOString().slice(0, 10)}`);
   }
 
   async lookupsLeft(userId: string): Promise<number> {

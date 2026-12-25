@@ -7,6 +7,7 @@ A student's own syllabus: subjects, then chapters, then topics. The study plan a
 | Type | One topic on each line, with an optional subject and chapter |
 | Say | The browser or phone turns speech into text in the same box. Nothing is saved until the student presses Add |
 | Photo (website) | RajyaRank AI Tutor reads a syllabus, contents page or homework and suggests topics. The student ticks, edits and saves |
+| RajyaRank AI Tutor (website) | The student asks for a syllabus, looks through the card and saves it. See [tutor-syllabus-and-plan.md](tutor-syllabus-and-plan.md) |
 
 A topic with the same name as a RajyaRank topic in the student's class or exam is linked to it, so its lesson opens from the plan. Topics a student already has are skipped.
 

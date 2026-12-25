@@ -7,9 +7,8 @@ const JOBS = {
   syllabus_photo: 'everyday',
   health_check: 'everyday',
   check_this: 'strong',
-  // Not built yet. The tasks that add them ask here, so the choice stays in one place.
   syllabus_draft: 'strong',
-  study_plan: 'strong',
+  // Not built yet. The task that adds it asks here, so the choice stays in one place.
   answer_check: 'strong',
 } as const;
 export type TutorJob = keyof typeof JOBS;
