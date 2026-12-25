@@ -20,13 +20,13 @@ export class ContactController {
   }
 
   @Get('staff/contact-messages')
-  @RequirePermission('support.manage')
-  list() {
-    return this.contact.list();
+  @RequirePermission('support.manage', { roles: ['SUPER_ADMIN', 'SUPPORT_AGENT'] })
+  list(@CurrentPrincipal() p: Principal) {
+    return this.contact.list(p);
   }
 
   @Patch('staff/contact-messages/:id/resolve')
-  @RequirePermission('support.manage')
+  @RequirePermission('support.manage', { roles: ['SUPER_ADMIN', 'SUPPORT_AGENT'] })
   resolve(@CurrentPrincipal() p: Principal, @Param('id') id: string) {
     return this.contact.resolve(p, id);
   }
