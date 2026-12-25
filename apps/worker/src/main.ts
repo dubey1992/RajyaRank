@@ -678,7 +678,15 @@ async function sweepStudyPlans() {
     const missedCount = recent.filter((i) => i.status === 'MISSED').length;
     if (missedCount / recent.length <= 0.5) continue;
 
-    await regenerateSimplePlan(plan.studentId);
+    // The simple rebuild below leaves out the student's own topics. With "My
+    // subjects" on, only retire the plan: the API builds a full one when the
+    // student next opens it, as it does after a purchase.
+    const mySubjects = await prisma.featureFlag.findUnique({ where: { key: 'my_subjects' }, select: { enabled: true } });
+    if (mySubjects?.enabled && (await prisma.customTopic.count({ where: { studentId: plan.studentId, deletedAt: null } }))) {
+      await prisma.studyPlan.update({ where: { id: plan.id }, data: { status: 'ABANDONED' } });
+    } else {
+      await regenerateSimplePlan(plan.studentId);
+    }
     regenerated++;
 
     const student = await prisma.user.findUnique({ where: { id: plan.studentId }, select: { email: true, locale: true } });

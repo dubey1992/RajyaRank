@@ -23,7 +23,7 @@ export default async function SelfLearningSessionPage({ params }: { params: { lo
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/self-learning/session`)}`);
 
-  const help: TutorHelp | null = isPaused(me, 'tutor_off_help') ? null : { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts') };
+  const help: TutorHelp | null = isPaused(me, 'tutor_off_help') ? null : { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts'), mySubjects: !isPaused(me, 'my_subjects') };
   const off = !help || isPaused(me, 'self_learning') ? null : isPaused(me, 'student_tutor') ? 'paused' : (await apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie))?.off;
 
   return (
@@ -38,13 +38,13 @@ export default async function SelfLearningSessionPage({ params }: { params: { lo
       {off && help ? (
         <TutorOff locale={locale} reason={off} {...help} />
       ) : isPaused(me, 'self_learning') || isPaused(me, 'student_tutor') ? (
-        <FeaturePaused locale={locale} title={isPaused(me, 'self_learning') ? L('सेल्फ़-लर्निंग', 'Self-learning') : L('AI ट्यूटर', 'The AI tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
+        <FeaturePaused locale={locale} title={isPaused(me, 'self_learning') ? L('सेल्फ़-लर्निंग', 'Self-learning') : L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
       ) : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? (
         <AskBirthDate locale={locale} />
       ) : me.parentConsentNeeded ? (
         <ParentConsentGate locale={locale} />
       ) : (
-        <SelfLearningSessionClient help={help} />
+        <SelfLearningSessionClient help={help} mySubjects={!isPaused(me, 'my_subjects')} />
       )}
     </StudentShell>
   );

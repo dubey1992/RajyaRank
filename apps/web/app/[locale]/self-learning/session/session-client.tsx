@@ -12,11 +12,14 @@ import { TutorNextSteps, type TutorHelp } from '@/components/TutorOff';
 type Step = 'loading' | 'chat' | 'complete' | 'done-for-today' | 'empty';
 type ChatMessage = { role: 'user' | 'assistant'; text: string };
 
-export default function SelfLearningSessionClient({ help }: { help: TutorHelp | null }) {
+export default function SelfLearningSessionClient({ help, mySubjects }: { help: TutorHelp | null; mySubjects: boolean }) {
   const params = useParams<{ locale: string }>();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
+
+  /** Path topics and, with My subjects on, the student's own topics. */
+  const isSessionItem = (it: PlanItemView) => it.kind === 'WEAK_TOPIC_DRILL' || (mySubjects && it.kind === 'CUSTOM');
 
   const [step, setStep] = useState<Step>('loading');
   const [dayItems, setDayItems] = useState<PlanItemView[]>([]);
@@ -44,9 +47,9 @@ export default function SelfLearningSessionClient({ help }: { help: TutorHelp | 
       .then((day) => {
         const items = day?.items ?? [];
         setDayItems(items);
-        const pending = items.filter((it) => it.kind === 'WEAK_TOPIC_DRILL' && it.status === 'PENDING');
-        setDoneCount(items.filter((it) => it.kind === 'WEAK_TOPIC_DRILL' && it.status === 'DONE').length);
-        if (items.filter((it) => it.kind === 'WEAK_TOPIC_DRILL').length === 0) {
+        const pending = items.filter((it) => isSessionItem(it) && it.status === 'PENDING');
+        setDoneCount(items.filter((it) => isSessionItem(it) && it.status === 'DONE').length);
+        if (items.filter(isSessionItem).length === 0) {
           setStep('empty');
         } else {
           const first = pending[0];
@@ -113,7 +116,7 @@ export default function SelfLearningSessionClient({ help }: { help: TutorHelp | 
       const refreshed = await apiFetch<StudyPlanDay>('/student/study-plan/today');
       const items = refreshed?.items ?? [];
       setDayItems(items);
-      const drillItems = items.filter((it) => it.kind === 'WEAK_TOPIC_DRILL');
+      const drillItems = items.filter(isSessionItem);
       setDoneCount(drillItems.filter((it) => it.status === 'DONE').length);
       const pending = drillItems.filter((it) => it.status === 'PENDING');
       setNextItem(pending[0] ?? null);
@@ -125,7 +128,7 @@ export default function SelfLearningSessionClient({ help }: { help: TutorHelp | 
     }
   }
 
-  const totalDrills = dayItems.filter((it) => it.kind === 'WEAK_TOPIC_DRILL').length;
+  const totalDrills = dayItems.filter(isSessionItem).length;
 
   if (step === 'loading') {
     return (
@@ -144,6 +147,11 @@ export default function SelfLearningSessionClient({ help }: { help: TutorHelp | 
         <Link href={`/${locale}/self-learning/start`}>
           <Button type="button" className="w-full">{L('शुरू करें', 'Get started')}</Button>
         </Link>
+        {mySubjects ? (
+          <Link href={`/${locale}/my-subjects`} className="mt-3 block">
+            <Button type="button" variant="outline" className="w-full">{L('अपने टॉपिक जोड़ें', 'Add your own topics')}</Button>
+          </Link>
+        ) : null}
       </div>
     );
   }

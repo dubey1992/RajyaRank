@@ -1,0 +1,42 @@
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import type { MySubjectsView, TutorStatusView } from '@rajyarank/contracts';
+import { apiFetchServer } from '@/lib/api';
+import { resolveLocale } from '@/lib/i18n';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
+import { StudentShell } from '@/components/StudentShell';
+import { MySubjects, type PhotoGate } from '@/components/MySubjects';
+
+export const dynamic = 'force-dynamic';
+
+export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+  return { title: resolveLocale(params.locale) === 'hi' ? 'मेरे विषय' : 'My subjects', robots: { index: false } };
+}
+
+/** The student's own syllabus (OL-03): typed, spoken, or read from a photo. */
+export default async function MySubjectsPage({ params, searchParams }: { params: { locale: string }; searchParams: { add?: string } }) {
+  const locale = resolveLocale(params.locale);
+  const L = (h: string, e: string) => (locale === 'hi' ? h : e);
+  const cookie = cookies().toString();
+
+  const me = await getMe(cookie);
+  if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/my-subjects`)}`);
+  if (isPaused(me, 'my_subjects')) redirect(`/${locale}/study-plan`);
+  const [saved, tutor] = await Promise.all([apiFetchServer<MySubjectsView>('/student/my-subjects', cookie), apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie)]);
+
+  // Only the photo uses the AI, so only the photo waits for any of these.
+  const gate: PhotoGate =
+    isPaused(me, 'student_tutor') || tutor?.off ? 'off' : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? 'age' : me.parentConsentNeeded ? 'consent' : null;
+  const add = searchParams.add === 'photo' || searchParams.add === 'type' ? searchParams.add : null;
+
+  return (
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे विषय', 'My subjects')} hasInstitute={Boolean(me.orgId)}>
+      {saved ? (
+        <MySubjects locale={locale} initial={saved} gate={gate} voice={!isPaused(me, 'voice_typing')} first={add} />
+      ) : (
+        <p className="text-sm text-muted">{L('आपके विषय नहीं खुल सके। पेज फिर से खोलें।', 'Your subjects couldn’t be loaded. Reload the page.')}</p>
+      )}
+    </StudentShell>
+  );
+}

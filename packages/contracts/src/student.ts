@@ -98,6 +98,7 @@ export interface StudyGoals {
 export const customTopicInputSchema = z.object({
   name: z.string().trim().min(1).max(200),
   moduleName: z.string().trim().max(100).optional(),
+  subject: z.string().trim().max(100).optional(),
   noteText: z.string().trim().max(5000).optional(),
   resourceUrl: z.string().trim().url().max(2000).optional(),
   resourceLabel: z.string().trim().max(200).optional(),
@@ -119,7 +120,9 @@ export type UpdateCustomTopic = z.infer<typeof updateCustomTopicSchema>;
 export interface CustomTopicView {
   id: string;
   name: string;
+  /** Shown as the chapter on My subjects. */
   moduleName: string | null;
+  subject: string | null;
   noteText: string | null;
   resourceUrl: string | null;
   resourceLabel: string | null;

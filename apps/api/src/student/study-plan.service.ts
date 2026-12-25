@@ -15,6 +15,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
 import { visibleLesson } from '../common/suspended-org.util';
 import { EntitlementService } from '../payments/entitlement.service';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { topicMatcher } from './topic-match';
 
 const DEFAULT_HORIZON_DAYS = 14;
 /** Flat per-topic session length for a self-learner's path — the prototype's
@@ -56,6 +58,7 @@ export class StudyPlanService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly entitlements: EntitlementService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -73,26 +76,33 @@ export class StudyPlanService {
     return allAccess;
   }
 
+  /** With `my_subjects` on, a student's own topics are free and unlimited. */
+  private async ownTopicsUnlocked(p: Principal): Promise<boolean> {
+    return (await this.features.isOn('my_subjects', p)) || this.hasActiveSubscription(p.userId);
+  }
+
   /** Gates the interactive actions (mark done/skipped, reschedule) on a
    *  CUSTOM item once the student has used their full free topic allowance —
    *  the schedule itself stays visible either way (see generate()), only
    *  acting on it is paywalled, so the free tier proves the value before
    *  asking to pay rather than hiding it. */
-  private async assertCustomActionAllowed(studentId: string): Promise<void> {
-    const [count, subscribed] = await Promise.all([
-      this.prisma.customTopic.count({ where: { studentId, deletedAt: null } }),
-      this.hasActiveSubscription(studentId),
+  private async assertCustomActionAllowed(p: Principal): Promise<void> {
+    const [count, unlocked] = await Promise.all([
+      this.prisma.customTopic.count({ where: { studentId: p.userId, deletedAt: null } }),
+      this.ownTopicsUnlocked(p),
     ]);
-    if (count >= FREE_CUSTOM_TOPIC_LIMIT && !subscribed) {
+    if (count >= FREE_CUSTOM_TOPIC_LIMIT && !unlocked) {
       throw AppError.subscriptionRequired('Subscribe to track progress on your own study plan.');
     }
   }
 
+  /** Android apps already installed show their limit and lock unless
+   *  hasActiveSubscription is true, so it also means "no limit here". */
   async accessStatus(p: Principal): Promise<StudyPlanAccessStatus> {
     const studentId = this.studentId(p);
     const [customTopicCount, hasActiveSubscription] = await Promise.all([
       this.prisma.customTopic.count({ where: { studentId, deletedAt: null } }),
-      this.hasActiveSubscription(studentId),
+      this.ownTopicsUnlocked(p),
     ]);
     return { hasActiveSubscription, freeTopicLimit: FREE_CUSTOM_TOPIC_LIMIT, customTopicCount };
   }
@@ -116,7 +126,7 @@ export class StudyPlanService {
     const studentId = this.studentId(p);
     const item = await this.prisma.planItem.findUnique({ where: { id: itemId }, include: { plan: true } });
     if (!item || item.plan.studentId !== studentId) throw AppError.notFound('Plan item not found.');
-    if (item.kind === 'CUSTOM') await this.assertCustomActionAllowed(studentId);
+    if (item.kind === 'CUSTOM') await this.assertCustomActionAllowed(p);
     await this.prisma.planItem.update({
       where: { id: itemId },
       data: { status, completedAt: status === 'DONE' ? new Date() : null },
@@ -143,7 +153,7 @@ export class StudyPlanService {
     const item = await this.prisma.planItem.findUnique({ where: { id: itemId }, include: { plan: true } });
     if (!item || item.plan.studentId !== studentId) throw AppError.notFound('Plan item not found.');
     if (item.status !== 'PENDING') throw AppError.conflict('Only a pending item can be rescheduled.');
-    if (item.kind === 'CUSTOM') await this.assertCustomActionAllowed(studentId);
+    if (item.kind === 'CUSTOM') await this.assertCustomActionAllowed(p);
 
     const scheduledFor = startOfDay(new Date(toDate));
     const created = await this.prisma.$transaction(async (tx) => {
@@ -248,11 +258,12 @@ export class StudyPlanService {
     return topics.map((t) => this.toCustomTopicView(t, scheduled.has(t.id)));
   }
 
-  private toCustomTopicView(t: { id: string; name: string; moduleName: string | null; noteText: string | null; resourceUrl: string | null; resourceLabel: string | null; estimatedMinutes: number; sequence: number; createdAt: Date }, scheduled: boolean): CustomTopicView {
+  private toCustomTopicView(t: { id: string; name: string; moduleName: string | null; subject: string | null; noteText: string | null; resourceUrl: string | null; resourceLabel: string | null; estimatedMinutes: number; sequence: number; createdAt: Date }, scheduled: boolean): CustomTopicView {
     return {
       id: t.id,
       name: t.name,
       moduleName: t.moduleName,
+      subject: t.subject,
       noteText: t.noteText,
       resourceUrl: t.resourceUrl,
       resourceLabel: t.resourceLabel,
@@ -263,20 +274,31 @@ export class StudyPlanService {
     };
   }
 
+  /** Class, board and matching RajyaRank topic for a topic being saved.
+   *  Nothing while `my_subjects` is off. */
+  private async rajyaRankLink(p: Principal) {
+    if (!(await this.features.isOn('my_subjects', p))) return () => ({});
+    const { classLevel, board, find } = await topicMatcher(this.prisma, p);
+    return (name: string, subject?: string | null) => ({ classLevel, board, topicId: find(name, subject)?.topicId ?? null });
+  }
+
   /** Create + immediately regenerate, so a newly-added topic shows up in
    *  Today's Study without a separate "Regenerate" click — same immediacy
    *  precedent as updateGoals(). */
   async createCustomTopic(p: Principal, dto: CustomTopicInput): Promise<CustomTopicView> {
     const studentId = this.studentId(p);
     const count = await this.prisma.customTopic.count({ where: { studentId, deletedAt: null } });
-    if (count >= FREE_CUSTOM_TOPIC_LIMIT && !(await this.hasActiveSubscription(studentId))) {
+    if (count >= FREE_CUSTOM_TOPIC_LIMIT && !(await this.ownTopicsUnlocked(p))) {
       throw AppError.subscriptionRequired(`Free plan allows up to ${FREE_CUSTOM_TOPIC_LIMIT} topics. Subscribe to add more.`);
     }
+    const link = await this.rajyaRankLink(p);
     const topic = await this.prisma.customTopic.create({
       data: {
         studentId,
         name: dto.name,
         moduleName: dto.moduleName ?? null,
+        subject: dto.subject || null,
+        ...link(dto.name, dto.subject),
         noteText: dto.noteText ?? null,
         resourceUrl: dto.resourceUrl ?? null,
         resourceLabel: dto.resourceLabel ?? null,
@@ -298,13 +320,15 @@ export class StudyPlanService {
   async bulkCreateCustomTopics(p: Principal, dto: BulkCustomTopics): Promise<CustomTopicView[]> {
     const studentId = this.studentId(p);
     const count = await this.prisma.customTopic.count({ where: { studentId, deletedAt: null } });
-    if (count + dto.names.length > FREE_CUSTOM_TOPIC_LIMIT && !(await this.hasActiveSubscription(studentId))) {
+    if (count + dto.names.length > FREE_CUSTOM_TOPIC_LIMIT && !(await this.ownTopicsUnlocked(p))) {
       throw AppError.subscriptionRequired(`Free plan allows up to ${FREE_CUSTOM_TOPIC_LIMIT} topics total. Subscribe to add more.`);
     }
+    const link = await this.rajyaRankLink(p);
     const rows = dto.names.map((name, i) => ({
       studentId,
       name,
       moduleName: dto.moduleName ?? null,
+      ...link(name),
       sequence: count + i,
     }));
     await this.prisma.customTopic.createMany({ data: rows });
@@ -316,9 +340,14 @@ export class StudyPlanService {
     const studentId = this.studentId(p);
     const existing = await this.prisma.customTopic.findFirst({ where: { id, studentId, deletedAt: null } });
     if (!existing) throw AppError.notFound('Topic not found.');
+    // A renamed topic can belong to a different RajyaRank topic, or none.
+    const renamed = (dto.name !== undefined && dto.name !== existing.name) || (dto.subject !== undefined && (dto.subject || null) !== existing.subject);
+    const topicId = renamed ? { topicId: null, ...(await this.rajyaRankLink(p))(dto.name ?? existing.name, dto.subject ?? existing.subject) } : {};
     const topic = await this.prisma.customTopic.update({
       where: { id },
       data: {
+        ...topicId,
+        ...(dto.subject !== undefined ? { subject: dto.subject || null } : {}),
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.moduleName !== undefined ? { moduleName: dto.moduleName } : {}),
         ...(dto.noteText !== undefined ? { noteText: dto.noteText } : {}),
@@ -572,6 +601,8 @@ export class StudyPlanService {
     const targetExamId = profile?.targetExamId ?? null;
     const targetDate = profile?.targetDate ?? null;
 
+    const ownTopicsOn = await this.features.isOn('my_subjects', { userId: studentId, orgId: profile?.user.orgId, kind: 'STUDENT' });
+
     let horizonDays = opts?.horizonDays ?? DEFAULT_HORIZON_DAYS;
     if (targetDate) {
       const daysUntilTarget = Math.max(1, Math.ceil((targetDate.getTime() - Date.now()) / 86_400_000));
@@ -588,7 +619,9 @@ export class StudyPlanService {
     // the two tracks only share this StudyPlan/PlanItem shell. See
     // self-learning.service.ts for how the queue itself gets built.
     if (profile?.learningGoal === 'SELF_LEARNING') {
-      return this.generateSelfLearningPlanItems(plan.id, studentId);
+      await this.generateSelfLearningPlanItems(plan.id, studentId);
+      if (ownTopicsOn) await this.scheduleOwnTopicsAfterPath(plan.id, studentId, dailyMinutesGoal, horizonDays);
+      return { id: plan.id };
     }
 
     const { allAccess, examIds: entitledExamIds } = await this.entitlements.accessibleExamIds(studentId);
@@ -625,12 +658,7 @@ export class StudyPlanService {
     // A topic already marked DONE on any past plan stays done (never
     // re-inserted) — same non-destructive-history treatment as completedIds
     // above for lessons.
-    const [customTopics, doneCustom] = await Promise.all([
-      this.prisma.customTopic.findMany({ where: { studentId, deletedAt: null }, orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }] }),
-      this.prisma.planItem.findMany({ where: { customTopicId: { not: null }, status: 'DONE', plan: { studentId } }, select: { customTopicId: true } }),
-    ]);
-    const doneCustomIds = new Set(doneCustom.map((d) => d.customTopicId!));
-    const remainingCustom = customTopics.filter((t) => !doneCustomIds.has(t.id));
+    const remainingCustom = await this.remainingOwnTopics(studentId);
 
     const today = startOfDay(new Date());
     const rows: {
@@ -653,6 +681,21 @@ export class StudyPlanService {
     // when BOTH a weak topic and a mistake-concept are available — this is
     // still the single existing gate, never two drills in the same slot.
     let drillSlotIndex = 0;
+    // Only with `my_subjects` on: one lesson, then one own topic. Otherwise a
+    // full course fills every day and the student's own syllabus never shows.
+    const nextOwn = remainingCustom[Symbol.iterator]();
+    const packOwn = (topic: (typeof remainingCustom)[number]): boolean => {
+      if (minutesUsedToday > 0 && minutesUsedToday + topic.estimatedMinutes > dailyMinutesGoal) {
+        dayIndex += 1;
+        minutesUsedToday = 0;
+        sequence = 0;
+        lessonsSinceDrill = 0;
+        if (dayIndex >= horizonDays) return false;
+      }
+      rows.push({ planId: plan.id, scheduledFor: addDays(today, dayIndex), sequence: sequence++, lessonId: null, topicId: null, conceptId: null, customTopicId: topic.id, triggerMistakeType: null, kind: 'CUSTOM', estimatedMinutes: topic.estimatedMinutes });
+      minutesUsedToday += topic.estimatedMinutes;
+      return true;
+    };
     for (const lesson of remaining) {
       const estimatedMinutes = lesson.currentVersion?.estimatedMinutes ?? DEFAULT_LESSON_MINUTES;
       if (minutesUsedToday > 0 && minutesUsedToday + estimatedMinutes > dailyMinutesGoal) {
@@ -685,25 +728,53 @@ export class StudyPlanService {
       rows.push({ planId: plan.id, scheduledFor: addDays(today, dayIndex), sequence: sequence++, lessonId: lesson.id, topicId: null, conceptId: null, customTopicId: null, triggerMistakeType: null, kind: 'LESSON', estimatedMinutes });
       minutesUsedToday += estimatedMinutes;
       lessonsSinceDrill += 1;
+      if (ownTopicsOn) {
+        const own = nextOwn.next();
+        if (!own.done && !packOwn(own.value)) break;
+      }
     }
     // Continue packing student-authored topics into the same day/budget
     // state right after catalog lessons — whatever doesn't fit within
     // horizonDays is simply left out (reported back to the student via
     // CustomTopicView.scheduled = false on the topics list, not an error).
-    for (const topic of remainingCustom) {
-      if (dayIndex >= horizonDays) break;
-      const estimatedMinutes = topic.estimatedMinutes;
-      if (minutesUsedToday > 0 && minutesUsedToday + estimatedMinutes > dailyMinutesGoal) {
-        dayIndex += 1;
-        minutesUsedToday = 0;
-        sequence = 0;
-        if (dayIndex >= horizonDays) break;
-      }
-      rows.push({ planId: plan.id, scheduledFor: addDays(today, dayIndex), sequence: sequence++, lessonId: null, topicId: null, conceptId: null, customTopicId: topic.id, triggerMistakeType: null, kind: 'CUSTOM', estimatedMinutes });
-      minutesUsedToday += estimatedMinutes;
+    for (const topic of nextOwn) {
+      if (dayIndex >= horizonDays || !packOwn(topic)) break;
     }
     if (rows.length) await this.prisma.planItem.createMany({ data: rows });
     return plan;
+  }
+
+  /** Own topics never marked done, on this plan or an earlier one. */
+  private async remainingOwnTopics(studentId: string) {
+    const [topics, done] = await Promise.all([
+      this.prisma.customTopic.findMany({ where: { studentId, deletedAt: null }, orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }] }),
+      this.prisma.planItem.findMany({ where: { customTopicId: { not: null }, status: 'DONE', plan: { studentId } }, select: { customTopicId: true } }),
+    ]);
+    const doneIds = new Set(done.map((d) => d.customTopicId));
+    return topics.filter((t) => !doneIds.has(t.id));
+  }
+
+  /** A self-learner's own topics, spread over the days left after the path. One
+   *  that is already on the path isn't repeated. */
+  private async scheduleOwnTopicsAfterPath(planId: string, studentId: string, dailyMinutesGoal: number, horizonDays: number): Promise<void> {
+    const [own, path] = await Promise.all([this.remainingOwnTopics(studentId), this.prisma.learningPathTopic.findMany({ where: { studentId }, select: { topicId: true, status: true } })]);
+    const onPath = new Set(path.map((t) => t.topicId));
+    const pathLeft = path.filter((t) => t.status !== 'COMPLETED').length;
+    let day = 0;
+    let used = pathLeft * SELF_LEARNING_SESSION_MINUTES;
+    let sequence = pathLeft;
+    const rows: { planId: string; scheduledFor: Date; sequence: number; customTopicId: string; kind: 'CUSTOM'; estimatedMinutes: number }[] = [];
+    for (const { id, estimatedMinutes } of own.filter((t) => !t.topicId || !onPath.has(t.topicId))) {
+      if (used > 0 && used + estimatedMinutes > dailyMinutesGoal) {
+        day += 1;
+        used = 0;
+        sequence = 0;
+        if (day >= horizonDays) break;
+      }
+      rows.push({ planId, scheduledFor: addDays(startOfDay(new Date()), day), sequence: sequence++, customTopicId: id, kind: 'CUSTOM', estimatedMinutes });
+      used += estimatedMinutes;
+    }
+    if (rows.length) await this.prisma.planItem.createMany({ data: rows });
   }
 
   /** All of a self-learner's not-yet-completed path topics, scheduled as

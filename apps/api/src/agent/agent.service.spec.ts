@@ -420,3 +420,37 @@ describe('AgentService — when the AI is not there (OL-06)', () => {
     expect((await buildService(overrides).service.getTutorStatus(studentPrincipal(orgId))).off).toBe(off);
   });
 });
+
+describe('AgentService.runStudentTurn — a question outside the chat (OL-03 photos)', () => {
+  it('spends one daily question and saves no chat', async () => {
+    const { service, quota, prisma } = buildService({});
+    await expect(service.runStudentTurn(studentPrincipal(null), async () => 'done')).resolves.toBe('done');
+    expect(quota.consume).toHaveBeenCalledTimes(1);
+    expect(quota.giveBack).not.toHaveBeenCalled();
+    expect(prisma.agentChat.create).not.toHaveBeenCalled();
+    expect(prisma.agentChatMessage.create).not.toHaveBeenCalled();
+  });
+
+  it('uses the institute’s credit first, and gives it back when the work fails', async () => {
+    const { service, quota, aiCredits } = buildService({});
+    const work = jest.fn().mockRejectedValue(AppError.conflict('Too much on the page.'));
+    await expect(service.runStudentTurn(studentPrincipal('org-1'), work)).rejects.toThrow('Too much on the page.');
+    expect(aiCredits.debitOneForStudentTurn).toHaveBeenCalledWith('org-1', 'student-1', null);
+    expect(aiCredits.refundFailedTurn).toHaveBeenCalledWith('tx-1');
+    expect(quota.giveBackOrgStudentDaily).toHaveBeenCalledTimes(1);
+    expect(quota.consume).not.toHaveBeenCalled();
+  });
+
+  it('a child without a parent’s consent is stopped before anything is sent or charged', async () => {
+    const { service, quota } = buildService({ consentSwitch: true, profile: { isMinor: true, parentConsent: null } });
+    const work = jest.fn();
+    await expect(service.runStudentTurn(studentPrincipal(null), work)).rejects.toMatchObject({ code: 'PARENT_CONSENT_REQUIRED' });
+    expect(work).not.toHaveBeenCalled();
+    expect(quota.consume).not.toHaveBeenCalled();
+  });
+
+  it('says today’s questions are used up in the student’s own language', async () => {
+    const { service } = buildService({ personalQuotaAllowed: false, locale: 'hi' });
+    await expect(service.runStudentTurn(studentPrincipal(null), jest.fn())).rejects.toThrow('कल फिर कोशिश करें');
+  });
+});

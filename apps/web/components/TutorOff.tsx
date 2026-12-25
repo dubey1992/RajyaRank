@@ -1,17 +1,18 @@
 import Link from 'next/link';
 import type { TutorOffReason } from '@rajyarank/contracts';
 
-export interface TutorHelp { hasInstitute: boolean; expertsPaused: boolean }
+export interface TutorHelp { hasInstitute: boolean; expertsPaused: boolean; mySubjects: boolean }
 type Locale = 'hi' | 'en';
 
 /** What a student can still do without the AI. Every link works with the
  *  tutor switched off. */
-export function TutorNextSteps({ locale, hasInstitute, expertsPaused }: TutorHelp & { locale: Locale }) {
+export function TutorNextSteps({ locale, hasInstitute, expertsPaused, mySubjects }: TutorHelp & { locale: Locale }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const steps = [
     { href: '/my-quizzes', title: L('मेरे प्रैक्टिस टेस्ट', 'My practice tests'), text: L('टेस्ट बनाएँ या पुराना फिर से दें।', 'Make a test or retake an old one.') },
     { href: '/my-courses', title: L('मेरे कोर्स', 'My courses'), text: L('पाठ देखें और टेस्ट दें।', 'Watch lessons and take tests.') },
     { href: '/study-plan', title: L('स्टडी प्लान', 'Study plan'), text: L('आज का काम पूरा करें।', 'Finish today’s tasks.') },
+    ...(mySubjects ? [{ href: '/my-subjects', title: L('मेरे विषय', 'My subjects'), text: L('अपने सिलेबस के टॉपिक जोड़ें।', 'Add topics from your syllabus.') }] : []),
     ...(hasInstitute
       ? [{ href: '/doubts', title: L('अपने शिक्षक से पूछें', 'Ask your teacher'), text: L('आमतौर पर 24 घंटे में जवाब।', 'Usually replies within 24 hours.') }]
       : expertsPaused

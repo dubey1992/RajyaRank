@@ -21,7 +21,8 @@ function rawFetch(path: string, init?: RequestInit): Promise<Response> {
     ...init,
     credentials: 'include',
     headers: {
-      'content-type': 'application/json',
+      // For a file the browser sets this itself, with the part boundary.
+      ...(init?.body instanceof FormData ? {} : { 'content-type': 'application/json' }),
       ...(csrf ? { 'x-csrf-token': csrf } : {}),
       ...(init?.headers ?? {}),
     },

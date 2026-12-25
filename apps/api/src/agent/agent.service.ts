@@ -27,6 +27,9 @@ const STUDENT_MESSAGES = {
   resting: { hi: 'ट्यूटर सुबह 6 बजे तक आराम कर रहा है।', en: 'The tutor is resting until 6 AM.' },
 };
 
+/** How a turn was paid for, so it can be undone if there is no answer. */
+interface TurnCharge { creditTxId: string | null; giveBack: (() => Promise<void>) | null }
+
 type InstituteFallbackReason = 'paused' | 'exhausted' | 'daily_limit';
 
 /** The first lesson a topic search turned up, for the credit log's topic
@@ -46,12 +49,12 @@ function lessonFoundBy(toolName: string, input: Record<string, unknown>, result:
 function instituteFallbackBlockedMessage(reason: InstituteFallbackReason, hi: boolean): string {
   const institute = hi
     ? {
-        paused: 'आपके संस्थान के लिए एआई ट्यूटर अभी रोका हुआ है',
+        paused: 'आपके संस्थान के लिए RajyaRank AI ट्यूटर अभी रोका हुआ है',
         exhausted: 'आपके संस्थान के एआई क्रेडिट खत्म हो गए हैं',
         daily_limit: 'आपने आज अपने संस्थान की सीमा तक प्रश्न पूछ लिए हैं',
       }[reason]
     : {
-        paused: 'The AI tutor is currently paused for your institute',
+        paused: 'RajyaRank AI Tutor is currently paused for your institute',
         exhausted: "Your institute's AI credits are used up for now",
         daily_limit: "You've reached your institute's daily tutor limit for today",
       }[reason];
@@ -225,75 +228,8 @@ export class AgentService {
     // through both the STUDENT_TUTOR and STAFF_ASSISTANT branches below so
     // the tool-call loop can annotate (staff) or has already tagged at debit
     // time (student, AT-02) the same transaction either way.
-    let creditTxId: string | null = null;
-    const askedAt = new Date();
-    let giveBackQuestion: (() => Promise<void>) | null = null;
-
-    if (kind === 'STUDENT_TUTOR') {
-      // Test-time kill switch — the same "live timed attempt" state the
-      // test engine itself tracks (student-tests.service.ts's own check),
-      // read here rather than duplicated as a parallel flag.
-      const activeAttempt = await this.prisma.attempt.findFirst({
-        where: { studentId: principal.userId, status: 'IN_PROGRESS', expiresAt: { gt: new Date() } },
-        select: { id: true },
-      });
-      if (activeAttempt) throw AppError.conflict('The coach is off while a timed test is running.');
-
-      // AT-02 — an institute student's turn is paid from their institute's
-      // AI credits first, with the Academic Head's own per-student daily cap
-      // checked ahead of the ledger balance (cheaper Redis check before a DB
-      // write, and it must never let a paused/exhausted ledger block the
-      // check itself). `institutePaid` only ever becomes true on an actual
-      // successful debit — every other case falls straight through to the
-      // student's own plan cap below, so a student never sees a personal cap
-      // "used up" while their institute still has an allowance left.
-      let institutePaid = false;
-      let instituteFallbackReason: InstituteFallbackReason | null = null;
-      const { orgId, userId } = principal;
-      if (orgId) {
-        const settings = await this.aiCredits.getStudentTutorSettings(orgId);
-        if (settings.assistantPaused) {
-          instituteFallbackReason = 'paused';
-        } else {
-          const underDailyLimit = await this.quota.consumeOrgStudentDaily(orgId, userId, settings.studentDailyLimit);
-          if (!underDailyLimit) {
-            instituteFallbackReason = 'daily_limit';
-          } else {
-            const debited = await this.aiCredits.debitOneForStudentTurn(orgId, userId, chatRow.id);
-            if (debited.ok) {
-              institutePaid = true;
-              creditTxId = debited.transactionId;
-              giveBackQuestion = () => this.quota.giveBackOrgStudentDaily(orgId, userId, askedAt);
-            } else {
-              instituteFallbackReason = debited.reason;
-            }
-          }
-        }
-      }
-
-      if (!institutePaid) {
-        // Only Free students stop at the spending guard: a paid plan or an
-        // institute credit has already paid for the answer.
-        if ((await this.ops.isResting()) && !(await this.studentSubscriptions.hasPaidTutorPlan(userId))) {
-          throw AppError.tutor('TUTOR_RESTING', STUDENT_MESSAGES.resting[(await this.wantsHindi(principal, input.message)) ? 'hi' : 'en']);
-        }
-        // Plan-aware cap (Phase 11) — undefined (no active plan) falls back to
-        // quota.consume's own DEFAULT_DAILY_STUDENT_MESSAGES (today's Free-tier
-        // cap); null (an active plan whose own cap is "unlimited") skips the
-        // quota check entirely rather than being misread as "no plan".
-        const planCap = await this.studentSubscriptions.getActiveDailyTutorCap(principal.userId);
-        if (planCap !== null) {
-          const allowed = planCap === undefined ? await this.quota.consume(principal.userId) : await this.quota.consume(principal.userId, planCap);
-          if (!allowed) {
-            const hi = /[\u0900-\u097F]/.test(input.message);
-            throw AppError.conflict(
-              instituteFallbackReason ? instituteFallbackBlockedMessage(instituteFallbackReason, hi) : "You've used today's tutor questions. The coach is resting until tomorrow.",
-            );
-          }
-          giveBackQuestion = () => this.quota.giveBack(userId, askedAt);
-        }
-      }
-    }
+    let charge: TurnCharge = { creditTxId: null, giveBack: null };
+    if (kind === 'STUDENT_TUTOR') charge = await this.chargeStudent(principal, input.message, chatRow.id);
 
     // "Pause the AI coach" and an exhausted ledger both stop a staff turn
     // before the model is ever called, same pre-paid shape as the student
@@ -311,17 +247,111 @@ export class AgentService {
             : "Your institute's AI credits are used up for now. Top up from AI Credits in the admin portal.",
         );
       }
-      creditTxId = debited.transactionId;
+      charge.creditTxId = debited.transactionId;
     }
 
-    try {
-      return await this.answer(this.client, principal, kind, chatRow.id, creditTxId, pausedFeatures);
-    } catch (err) {
-      // No answer, so no charge (CL-01) and no question used (OL-06).
-      if (creditTxId) await this.aiCredits.refundFailedTurn(creditTxId);
-      await giveBackQuestion?.().catch((e: Error) => this.logger.error(`Could not give a daily question back: ${e.message}`));
-      throw await this.explainFailure(err, principal, input.message);
+    const { client } = this;
+    return this.settle(principal, input.message, charge, () => this.answer(client, principal, kind, chatRow.id, charge.creditTxId, pausedFeatures));
+  }
+
+  /** Takes payment for one student question: the institute's credit first, then
+   *  the student's own daily questions. Throws when neither is left. A photo
+   *  has no words to tell the language from, so it passes `photoHi`. */
+  private async chargeStudent(principal: Principal, message: string, chatId: string | null, photoHi = false): Promise<TurnCharge> {
+    const charge: TurnCharge = { creditTxId: null, giveBack: null };
+    const askedAt = new Date();
+    // Test-time kill switch — the same "live timed attempt" state the
+    // test engine itself tracks (student-tests.service.ts's own check),
+    // read here rather than duplicated as a parallel flag.
+    const activeAttempt = await this.prisma.attempt.findFirst({
+      where: { studentId: principal.userId, status: 'IN_PROGRESS', expiresAt: { gt: new Date() } },
+      select: { id: true },
+    });
+    if (activeAttempt) throw AppError.conflict(photoHi ? 'समय वाले टेस्ट के दौरान ट्यूटर बंद रहता है।' : 'The coach is off while a timed test is running.');
+
+    // AT-02 — an institute student's turn is paid from their institute's
+    // AI credits first, with the Academic Head's own per-student daily cap
+    // checked ahead of the ledger balance (cheaper Redis check before a DB
+    // write, and it must never let a paused/exhausted ledger block the
+    // check itself). `institutePaid` only ever becomes true on an actual
+    // successful debit — every other case falls straight through to the
+    // student's own plan cap below, so a student never sees a personal cap
+    // "used up" while their institute still has an allowance left.
+    let institutePaid = false;
+    let instituteFallbackReason: InstituteFallbackReason | null = null;
+    const { orgId, userId } = principal;
+    if (orgId) {
+      const settings = await this.aiCredits.getStudentTutorSettings(orgId);
+      if (settings.assistantPaused) {
+        instituteFallbackReason = 'paused';
+      } else {
+        const underDailyLimit = await this.quota.consumeOrgStudentDaily(orgId, userId, settings.studentDailyLimit);
+        if (!underDailyLimit) {
+          instituteFallbackReason = 'daily_limit';
+        } else {
+          const debited = await this.aiCredits.debitOneForStudentTurn(orgId, userId, chatId);
+          if (debited.ok) {
+            institutePaid = true;
+            charge.creditTxId = debited.transactionId;
+            charge.giveBack = () => this.quota.giveBackOrgStudentDaily(orgId, userId, askedAt);
+          } else {
+            instituteFallbackReason = debited.reason;
+          }
+        }
+      }
     }
+
+    if (!institutePaid) {
+      // Only Free students stop at the spending guard: a paid plan or an
+      // institute credit has already paid for the answer.
+      if ((await this.ops.isResting()) && !(await this.studentSubscriptions.hasPaidTutorPlan(userId))) {
+        throw AppError.tutor('TUTOR_RESTING', STUDENT_MESSAGES.resting[(await this.wantsHindi(principal, message)) ? 'hi' : 'en']);
+      }
+      // Plan-aware cap (Phase 11) — undefined (no active plan) falls back to
+      // quota.consume's own DEFAULT_DAILY_STUDENT_MESSAGES (today's Free-tier
+      // cap); null (an active plan whose own cap is "unlimited") skips the
+      // quota check entirely rather than being misread as "no plan".
+      const planCap = await this.studentSubscriptions.getActiveDailyTutorCap(principal.userId);
+      if (planCap !== null) {
+        const allowed = planCap === undefined ? await this.quota.consume(principal.userId) : await this.quota.consume(principal.userId, planCap);
+        if (!allowed) {
+          const hi = photoHi || /[\u0900-\u097F]/.test(message);
+          throw AppError.conflict(
+            instituteFallbackReason
+              ? instituteFallbackBlockedMessage(instituteFallbackReason, hi)
+              : photoHi
+                ? 'आज के ट्यूटर के सवाल पूरे हो गए। कल फिर कोशिश करें।'
+                : "You've used today's tutor questions. The coach is resting until tomorrow.",
+          );
+        }
+        charge.giveBack = () => this.quota.giveBack(userId, askedAt);
+      }
+    }
+    return charge;
+  }
+
+  /** Runs the paid part. If it fails, gives back the credit (CL-01) and the
+   *  daily question (OL-06), and explains why. */
+  private async settle<T>(principal: Principal, message: string, charge: TurnCharge, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (err) {
+      if (charge.creditTxId) await this.aiCredits.refundFailedTurn(charge.creditTxId);
+      await charge.giveBack?.().catch((e: Error) => this.logger.error(`Could not give a daily question back: ${e.message}`));
+      throw await this.explainFailure(err, principal, message);
+    }
+  }
+
+  /** One paid question outside the chat, such as reading a photo. It has the
+   *  same rules, price and refunds as a chat message. */
+  async runStudentTurn<T>(principal: Principal, work: (client: Anthropic) => Promise<T>): Promise<T> {
+    await this.assertParentConsent(principal, '');
+    await this.features.assertOn('student_tutor', principal);
+    const { client } = this;
+    const hi = await this.wantsHindi(principal, '');
+    if (!client) throw AppError.tutor('TUTOR_OFF', STUDENT_MESSAGES.notSetUp[hi ? 'hi' : 'en']);
+    const charge = await this.chargeStudent(principal, '', null, hi);
+    return this.settle(principal, '', charge, () => work(client));
   }
 
   /** The paid part of a turn: ask the model, run its tools, save the reply. */

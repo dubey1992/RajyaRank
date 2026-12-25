@@ -39,6 +39,7 @@ export * from './agent';
 export * from './parent-consent';
 export * from './self-learning';
 export * from './student-start';
+export * from './my-subjects';
 export * from './self-learning-plans';
 export * from './ai-credits';
 export * from './feature-flags';

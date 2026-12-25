@@ -15,7 +15,7 @@ import { TutorChat } from '@/components/TutorChat';
 export const dynamic = 'force-dynamic';
 
 export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
-  return { title: resolveLocale(params.locale) === 'hi' ? 'AI ट्यूटर' : 'AI Tutor', robots: { index: false } };
+  return { title: resolveLocale(params.locale) === 'hi' ? 'RajyaRank AI ट्यूटर' : 'RajyaRank AI Tutor', robots: { index: false } };
 }
 
 /** Free-form AI tutor chat for every student, with no plan or placement test
@@ -30,14 +30,14 @@ export default async function TutorPage({ params, searchParams }: { params: { lo
   const paused = isPaused(me, 'student_tutor');
   const status = await apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie);
 
-  const help: TutorHelp | null = isPaused(me, 'tutor_off_help') ? null : { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts') };
+  const help: TutorHelp | null = isPaused(me, 'tutor_off_help') ? null : { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts'), mySubjects: !isPaused(me, 'my_subjects') };
   const off = paused ? 'paused' : status?.off;
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('AI ट्यूटर', 'AI Tutor')} hasInstitute={Boolean(me.orgId)}>
-      {off && help ? <TutorOff locale={locale} reason={off} {...help} /> : paused ? <FeaturePaused locale={locale} title={L('AI ट्यूटर', 'The AI tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? <AskBirthDate locale={locale} /> : me.parentConsentNeeded ? <ParentConsentGate locale={locale} /> : (
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} hasInstitute={Boolean(me.orgId)}>
+      {off && help ? <TutorOff locale={locale} reason={off} {...help} /> : paused ? <FeaturePaused locale={locale} title={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? <AskBirthDate locale={locale} /> : me.parentConsentNeeded ? <ParentConsentGate locale={locale} /> : (
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('AI ट्यूटर', 'AI Tutor')}</h1>
+        <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')}</h1>
         <p className="mb-4 mt-1 text-sm text-muted">{L('अपनी पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', 'Ask any question about your studies and get an answer right away.')}</p>
         <TutorChat
           locale={locale}

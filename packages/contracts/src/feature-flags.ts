@@ -21,6 +21,8 @@ export const FEATURE_KEYS = [
   'phone_codes',
   'suspended_student_access',
   'simple_start',
+  'my_subjects',
+  'voice_typing',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -41,7 +43,7 @@ export interface FeatureDefinition {
 
 export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
   student_tutor: {
-    nameHi: 'छात्र AI ट्यूटर', nameEn: 'Student AI tutor',
+    nameHi: 'RajyaRank AI ट्यूटर', nameEn: 'RajyaRank AI Tutor',
     descHi: 'छात्र ट्यूटर से सवाल नहीं पूछ सकेंगे। संकट वाले संदेशों पर मदद का जवाब फिर भी मिलेगा।',
     descEn: 'Students can’t ask the tutor questions. Messages about self-harm still get the help reply.',
     defaultOn: true, orgs: true, percent: true,
@@ -97,8 +99,8 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
   // No institute or percent limit: a child-safety rule applies to every child.
   tutor_parent_consent: {
     nameHi: 'ट्यूटर से पहले अभिभावक की सहमति', nameEn: 'Parent consent before the tutor',
-    descHi: '18 साल से कम उम्र के छात्र अभिभावक की सहमति के बिना भी AI ट्यूटर इस्तेमाल कर सकेंगे।',
-    descEn: 'Students under 18 can use the AI tutor without a parent’s consent.',
+    descHi: '18 साल से कम उम्र के छात्र अभिभावक की सहमति के बिना भी RajyaRank AI ट्यूटर इस्तेमाल कर सकेंगे।',
+    descEn: 'Students under 18 can use RajyaRank AI Tutor without a parent’s consent.',
     defaultOn: false, orgs: false, percent: false,
   },
   institute_parent_consent: {
@@ -162,6 +164,20 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'आसान शुरुआत और सभी कक्षाएँ', nameEn: 'Simple start, every class open',
     descHi: 'नए छात्रों को पुराना शुरुआती पेज दिखेगा, जहाँ केवल तैयार कक्षाएँ चुनी जा सकती हैं। जिन छात्रों ने जन्मतिथि नहीं दी, उनसे ट्यूटर से पहले नहीं पूछी जाएगी।',
     descEn: 'New students see the old start page, where only ready classes can be picked. Students who gave no date of birth aren’t asked for it before the tutor.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  my_subjects: {
+    nameHi: 'मेरे विषय', nameEn: 'My subjects',
+    descHi: '"मेरे विषय" पेज और सिलेबस की फ़ोटो पढ़ना बंद रहेगा। मुफ़्त में केवल 3 टॉपिक जोड़े जा सकेंगे। पहले से जोड़े गए टॉपिक सुरक्षित रहेंगे।',
+    descEn: 'Hides the My subjects page and stops reading syllabus photos. Only 3 topics can be added free. Topics already added are kept.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  // Apart from my_subjects because of where the sound goes: the browser or
+  // phone may send it to its own maker, which the owner has to accept first.
+  voice_typing: {
+    nameHi: 'बोलकर लिखें', nameEn: 'Voice typing',
+    descHi: '"मेरे विषय" में बोलने का बटन नहीं दिखेगा। चालू होने पर ब्राउज़र या फ़ोन आवाज़ को लिखने के लिए अपनी कंपनी (जैसे Google या Apple) को भेज सकता है। RajyaRank आवाज़ नहीं रखता।',
+    descEn: 'Hides the Say button on My subjects. When on, the browser or phone may send the sound to its maker, such as Google or Apple, to turn it into text. RajyaRank doesn’t keep it.',
     defaultOn: false, orgs: true, percent: true,
   },
 };

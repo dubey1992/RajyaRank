@@ -11,6 +11,7 @@ export const GROUPS = [
     titleHi: 'अपनी तैयारी की योजना बनाएँ',
     titleEn: 'Plan your prep',
     items: [
+      { href: '/my-subjects', icon: '📚', nameHi: 'मेरे विषय', nameEn: 'My subjects', descHi: 'जो पढ़ना है उसे लिखकर, बोलकर या सिलेबस की फ़ोटो से जोड़ें।', descEn: 'Add what you need to learn by typing, by voice, or from a photo of your syllabus.' },
       { href: '/study-plan', icon: '🗺', nameHi: 'स्टडी प्लान', nameEn: 'Study Plan', descHi: 'कोई भी परीक्षा चुनें — कैटलॉग से या अपना नाम लिखकर — और अपने विषय जोड़कर एक दैनिक योजना बनवाएँ।', descEn: "Pick any exam — from the catalog or type your own — and get a day-by-day plan built from your own topics." },
       { href: '/live-classes', icon: '📹', nameHi: 'लाइव क्लासेस', nameEn: 'Live Classes', descHi: 'अपने संस्थान की शेड्यूल्ड लाइव क्लास में शामिल हों।', descEn: 'Join your institute\'s scheduled live sessions.' },
     ],
@@ -45,7 +46,7 @@ export const GROUPS = [
     titleHi: 'मदद लें',
     titleEn: 'Get help',
     items: [
-      { href: '/tutor', icon: '🤖', nameHi: 'AI ट्यूटर', nameEn: 'AI Tutor', descHi: 'हिंदी, हिंग्लिश या अंग्रेज़ी में सवाल पूछें और तुरंत जवाब पाएँ।', descEn: 'Ask in Hindi, Hinglish or English and get an answer right away.' },
+      { href: '/tutor', icon: '🤖', nameHi: 'RajyaRank AI ट्यूटर', nameEn: 'RajyaRank AI Tutor', descHi: 'हिंदी, हिंग्लिश या अंग्रेज़ी में सवाल पूछें और तुरंत जवाब पाएँ।', descEn: 'Ask in Hindi, Hinglish or English and get an answer right away.' },
       { href: '/doubts', icon: '❓', nameHi: 'मेरे सवाल', nameEn: 'My Doubts', descHi: 'कोई सवाल पूछें और जवाब पाएँ।', descEn: 'Ask a question and get it answered.' },
       { href: '/support', icon: '🎧', nameHi: 'सहायता और सपोर्ट', nameEn: 'Help & Support', descHi: 'सामान्य सवाल और संपर्क विकल्प।', descEn: 'FAQs and contact options.' },
     ],
@@ -57,7 +58,7 @@ export const GROUPS = [
  *  with no matching guide entry fails the build. */
 export type ExploreHref = (typeof GROUPS)[number]['items'][number]['href'];
 
-const FEATURE_BY_HREF: Partial<Record<string, FeatureKey>> = { '/tutor': 'student_tutor' };
+const FEATURE_BY_HREF: Partial<Record<string, FeatureKey>> = { '/tutor': 'student_tutor', '/my-subjects': 'my_subjects' };
 
 /** GROUPS without the cards whose feature is paused for this student. */
 export function visibleGroups(paused: readonly string[] = []): Group[] {
