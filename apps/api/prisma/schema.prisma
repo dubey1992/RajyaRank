@@ -3283,6 +3283,31 @@ model FeatureFlag {
   @@map("feature_flags")
 }
 
+// What the AI cost on one day (OL-06). A day runs 6 AM to 6 AM Indian time.
+model AiSpendDay {
+  day        String    @id // YYYY-MM-DD
+  spentUsd   Float     @default(0) @map("spent_usd")
+  calls      Int       @default(0)
+  alert80At  DateTime? @map("alert_80_at")
+  alert100At DateTime? @map("alert_100_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@map("ai_spend_days")
+}
+
+// One row: the spending limit and the latest tutor health check (OL-06).
+model TutorOps {
+  id              String    @id @default("default")
+  dailyLimitUsd   Int       @default(20) @map("daily_limit_usd")
+  healthClaimedAt DateTime? @map("health_claimed_at") // so only one API copy sends each check
+  healthCheckedAt DateTime? @map("health_checked_at")
+  healthOk        Boolean?  @map("health_ok")
+  healthError     String?   @map("health_error")
+  failAlertedAt   DateTime? @map("fail_alerted_at") // set while a failure has been emailed and not yet recovered
+
+  @@map("tutor_ops")
+}
+
 model AuditLog {
   id            String      @id @default(uuid())
   correlationId String?     @map("correlation_id")

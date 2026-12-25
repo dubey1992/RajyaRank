@@ -27,6 +27,12 @@ export class RedisService implements OnModuleDestroy {
     return count <= limit;
   }
 
+  /** Undoes one allow(). A key that has since expired is left alone, because
+   *  DECR would create it again at -1 with no expiry. */
+  async giveBack(key: string): Promise<void> {
+    if (await this.client.exists(key)) await this.client.decr(key);
+  }
+
   /** AT-03 — reads a fixed-window counter's current value without
    *  incrementing it, for a status display (e.g. "3 of 50 used today"). 0
    *  for a key that was never touched this window — same as a fresh allow(). */

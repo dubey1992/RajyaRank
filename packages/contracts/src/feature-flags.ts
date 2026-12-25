@@ -14,6 +14,9 @@ export const FEATURE_KEYS = [
   'institute_parent_consent',
   'parent_pays',
   'ai_activity_log',
+  'tutor_off_help',
+  'tutor_spend_guard',
+  'tutor_health_check',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -113,7 +116,32 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descEn: 'Academic Heads don’t see the Activity log tab on the AI Credits page. Use is still recorded.',
     defaultOn: false, orgs: true, percent: false,
   },
+  tutor_off_help: {
+    nameHi: 'ट्यूटर बंद होने पर मदद', nameEn: 'Help when the tutor is off',
+    descHi: 'ट्यूटर न चले तो छात्रों को केवल छोटा संदेश दिखेगा, कारण और आगे क्या करें यह नहीं।',
+    descEn: 'When the tutor can’t answer, students see only a short message, not the reason and what else they can do.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  // One budget for the whole platform, so no institute or percent limit.
+  tutor_spend_guard: {
+    nameHi: 'AI पर रोज़ की खर्च सीमा', nameEn: 'Daily AI spending guard',
+    descHi: 'AI पर रोज़ के खर्च की कोई सीमा नहीं रहेगी और खर्च के ईमेल नहीं जाएँगे। खर्च फिर भी गिना जाएगा।',
+    descEn: 'There is no daily limit on AI spending, and no spending emails. Spending is still counted.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  tutor_health_check: {
+    nameHi: 'ट्यूटर की नियमित जाँच', nameEn: 'Tutor health check',
+    descHi: 'हर 15 मिनट की जाँच रुकेगी, और ट्यूटर बंद होने पर ईमेल नहीं आएगा।',
+    descEn: 'Stops the test question sent every 15 minutes, so no email is sent when the tutor stops working.',
+    defaultOn: false, orgs: false, percent: false,
+  },
 };
+
+/** What a website should treat as off: paused, or not in the running API yet.
+ *  Both lists can be missing, from an API older than they are. */
+export function offFeatures(me: { pausedFeatures?: string[]; knownFeatures?: string[] } | null): FeatureKey[] {
+  return FEATURE_KEYS.filter((k) => me?.pausedFeatures?.includes(k) || (me?.knownFeatures && !me.knownFeatures.includes(k)));
+}
 
 export interface FeatureSetting {
   enabled: boolean;

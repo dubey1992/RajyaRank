@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import * as argon2 from 'argon2';
 import { Prisma } from '@prisma/client';
 import { ROLE_HOME_ROUTE, type RoleKey } from '@rajyarank/auth';
-import type { MeResponse, StaffLoginResult } from '@rajyarank/contracts';
+import { FEATURE_KEYS, type MeResponse, type StaffLoginResult } from '@rajyarank/contracts';
 import { ENV } from '../config/config.module';
 import type { ApiEnv } from '@rajyarank/config/env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -628,6 +628,7 @@ export class AuthService {
       orgSuspended,
       isMinor,
       parentConsentNeeded: isMinor && (await this.features.isOn('tutor_parent_consent')) && (await lacksParentConsent(this.prisma, user.id)),
+      knownFeatures: [...FEATURE_KEYS],
       pausedFeatures: await this.features.pausedFor({ userId: user.id, orgId: user.orgId, kind: user.kind }),
     };
   }

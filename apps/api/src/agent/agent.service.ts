@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
 import type { Principal } from '@rajyarank/auth';
 import { ENV } from '../config/config.module';
 import type { ApiEnv } from '@rajyarank/config/env';
@@ -7,16 +7,25 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
 import { lacksParentConsent } from '../student/parent-consent.util';
-import type { FeatureKey, TutorStatusView } from '@rajyarank/contracts';
+import type { FeatureKey, TutorOffReason, TutorStatusView } from '@rajyarank/contracts';
 import { ToolRegistryService } from './tools/tool-registry.service';
 import { AgentQuotaService, DEFAULT_DAILY_STUDENT_MESSAGES } from './agent-quota.service';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AiCreditsService } from '../billing/ai-credits.service';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { TutorOpsService } from './tutor-ops.service';
+import { claudeFailure, createClaudeClient, describeClaudeError, TURN_DEADLINE_MS } from './claude-client';
 import { redactForModel } from './redaction';
 import { isCrisisMessage, CRISIS_RESPONSE_EN, CRISIS_RESPONSE_HI } from './self-harm.util';
 
 const MAX_TOOL_ROUNDS = 4;
+
+const STUDENT_MESSAGES = {
+  busy: { hi: 'ट्यूटर अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें।', en: 'The tutor is busy. Try again in a minute.' },
+  unavailable: { hi: 'ट्यूटर अभी उपलब्ध नहीं है। थोड़ी देर बाद कोशिश करें।', en: 'The tutor isn’t available right now. Try again later.' },
+  notSetUp: { hi: 'ट्यूटर अभी चालू नहीं हुआ है।', en: 'The tutor isn’t switched on yet.' },
+  resting: { hi: 'ट्यूटर सुबह 6 बजे तक आराम कर रहा है।', en: 'The tutor is resting until 6 AM.' },
+};
 
 type InstituteFallbackReason = 'paused' | 'exhausted' | 'daily_limit';
 
@@ -100,10 +109,11 @@ export class AgentService {
     private readonly studentSubscriptions: StudentSubscriptionsService,
     private readonly aiCredits: AiCreditsService,
     private readonly features: FeatureFlagsService,
+    private readonly ops: TutorOpsService,
   ) {
     // Degrades gracefully when unconfigured — same contract as
     // MetaConversionsApiService/FcmService: no key yet, no crash at boot.
-    this.client = env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }) : null;
+    this.client = createClaudeClient(env);
   }
 
   isEnabled(): boolean {
@@ -122,16 +132,42 @@ export class AgentService {
     const dailyCap = planCap === undefined ? DEFAULT_DAILY_STUDENT_MESSAGES : planCap;
     const usedToday = await this.quota.usedToday(principal.userId);
     const remainingToday = dailyCap === null ? null : Math.max(0, dailyCap - usedToday);
-    return { dailyCap, usedToday, remainingToday };
+    const off = (await this.features.isOn('tutor_off_help', principal)) ? await this.offReason(principal) : null;
+    return { dailyCap, usedToday, remainingToday, off };
+  }
+
+  private async offReason(principal: Principal): Promise<TutorOffReason | null> {
+    if (!(await this.features.isOn('student_tutor', principal))) return 'paused';
+    if (!this.client) return 'not_set_up';
+    if (!(await this.ops.isResting()) || (await this.studentSubscriptions.hasPaidTutorPlan(principal.userId))) return null;
+    return (await this.instituteCanPay(principal)) ? null : 'resting';
+  }
+
+  private async instituteCanPay(principal: Principal): Promise<boolean> {
+    if (!principal.orgId) return false;
+    const { balance, assistantPaused, studentDailyTutorLimit } = await this.aiCredits.getBalance(principal.orgId);
+    return !assistantPaused && balance > 0 && (await this.quota.orgUsedToday(principal.orgId, principal.userId)) < studentDailyTutorLimit;
+  }
+
+  private async wantsHindi(principal: Principal, message: string): Promise<boolean> {
+    if (/[\u0900-\u097F]/.test(message)) return true;
+    return (await this.prisma.user.findUnique({ where: { id: principal.userId }, select: { locale: true } }))?.locale === 'hi';
+  }
+
+  /** Turns a failed call to Claude into words a person can act on. */
+  private async explainFailure(err: unknown, principal: Principal, message: string): Promise<unknown> {
+    const failure = claudeFailure(err);
+    if (!failure) return err;
+    this.logger[failure === 'busy' ? 'warn' : 'error'](`Claude did not answer: ${describeClaudeError(err)}`);
+    const code = failure === 'busy' ? 'TUTOR_BUSY' : 'TUTOR_OFF';
+    if (principal.kind === 'STUDENT') return AppError.tutor(code, STUDENT_MESSAGES[failure][(await this.wantsHindi(principal, message)) ? 'hi' : 'en']);
+    return AppError.tutor(code, failure === 'busy' ? 'The AI assistant is busy. Try again in a minute.' : 'The AI assistant isn’t available right now. Try again later.');
   }
 
   private async assertParentConsent(principal: Principal, message: string): Promise<void> {
     if (!(await this.features.isOn('tutor_parent_consent', principal))) return;
     if (!(await lacksParentConsent(this.prisma, principal.userId))) return;
-    const hi =
-      /[\u0900-\u097F]/.test(message) ||
-      (await this.prisma.user.findUnique({ where: { id: principal.userId }, select: { locale: true } }))?.locale === 'hi';
-    throw AppError.parentConsentRequired(hi);
+    throw AppError.parentConsentRequired(await this.wantsHindi(principal, message));
   }
 
   async chat(principal: Principal, input: { chatId?: string; message: string }) {
@@ -178,13 +214,20 @@ export class AgentService {
     else await this.features.assertOn('staff_assistant', principal);
     const pausedFeatures = await this.features.pausedFor(principal);
 
-    if (!this.client) throw AppError.conflict('The AI assistant is not available yet.');
+    if (!this.client) {
+      // The Android app translates the old English text by itself, so it stays
+      // while the switch is off.
+      if (kind !== 'STUDENT_TUTOR' || pausedFeatures.includes('tutor_off_help')) throw AppError.conflict('The AI assistant is not available yet.');
+      throw AppError.tutor('TUTOR_OFF', STUDENT_MESSAGES.notSetUp[(await this.wantsHindi(principal, input.message)) ? 'hi' : 'en']);
+    }
 
     // Institute AI-credits gate (Phase 11, extended by AT-02) — threaded
     // through both the STUDENT_TUTOR and STAFF_ASSISTANT branches below so
     // the tool-call loop can annotate (staff) or has already tagged at debit
     // time (student, AT-02) the same transaction either way.
     let creditTxId: string | null = null;
+    const askedAt = new Date();
+    let giveBackQuestion: (() => Promise<void>) | null = null;
 
     if (kind === 'STUDENT_TUTOR') {
       // Test-time kill switch — the same "live timed attempt" state the
@@ -206,19 +249,21 @@ export class AgentService {
       // "used up" while their institute still has an allowance left.
       let institutePaid = false;
       let instituteFallbackReason: InstituteFallbackReason | null = null;
-      if (principal.orgId) {
-        const settings = await this.aiCredits.getStudentTutorSettings(principal.orgId);
+      const { orgId, userId } = principal;
+      if (orgId) {
+        const settings = await this.aiCredits.getStudentTutorSettings(orgId);
         if (settings.assistantPaused) {
           instituteFallbackReason = 'paused';
         } else {
-          const underDailyLimit = await this.quota.consumeOrgStudentDaily(principal.orgId, principal.userId, settings.studentDailyLimit);
+          const underDailyLimit = await this.quota.consumeOrgStudentDaily(orgId, userId, settings.studentDailyLimit);
           if (!underDailyLimit) {
             instituteFallbackReason = 'daily_limit';
           } else {
-            const debited = await this.aiCredits.debitOneForStudentTurn(principal.orgId, principal.userId, chatRow.id);
+            const debited = await this.aiCredits.debitOneForStudentTurn(orgId, userId, chatRow.id);
             if (debited.ok) {
               institutePaid = true;
               creditTxId = debited.transactionId;
+              giveBackQuestion = () => this.quota.giveBackOrgStudentDaily(orgId, userId, askedAt);
             } else {
               instituteFallbackReason = debited.reason;
             }
@@ -227,6 +272,11 @@ export class AgentService {
       }
 
       if (!institutePaid) {
+        // Only Free students stop at the spending guard: a paid plan or an
+        // institute credit has already paid for the answer.
+        if ((await this.ops.isResting()) && !(await this.studentSubscriptions.hasPaidTutorPlan(userId))) {
+          throw AppError.tutor('TUTOR_RESTING', STUDENT_MESSAGES.resting[(await this.wantsHindi(principal, input.message)) ? 'hi' : 'en']);
+        }
         // Plan-aware cap (Phase 11) — undefined (no active plan) falls back to
         // quota.consume's own DEFAULT_DAILY_STUDENT_MESSAGES (today's Free-tier
         // cap); null (an active plan whose own cap is "unlimited") skips the
@@ -240,6 +290,7 @@ export class AgentService {
               instituteFallbackReason ? instituteFallbackBlockedMessage(instituteFallbackReason, hi) : "You've used today's tutor questions. The coach is resting until tomorrow.",
             );
           }
+          giveBackQuestion = () => this.quota.giveBack(userId, askedAt);
         }
       }
     }
@@ -266,9 +317,10 @@ export class AgentService {
     try {
       return await this.answer(this.client, principal, kind, chatRow.id, creditTxId, pausedFeatures);
     } catch (err) {
-      // No answer, so no charge (CL-01).
+      // No answer, so no charge (CL-01) and no question used (OL-06).
       if (creditTxId) await this.aiCredits.refundFailedTurn(creditTxId);
-      throw err;
+      await giveBackQuestion?.().catch((e: Error) => this.logger.error(`Could not give a daily question back: ${e.message}`));
+      throw await this.explainFailure(err, principal, input.message);
     }
   }
 
@@ -309,6 +361,7 @@ export class AgentService {
     let firstToolBatchId: string | null = null;
     let topicLessonId: string | null = null;
 
+    const signal = AbortSignal.timeout(TURN_DEADLINE_MS);
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const response = await client.messages.create({
         model: this.env.ANTHROPIC_AGENT_MODEL,
@@ -316,7 +369,8 @@ export class AgentService {
         system,
         messages,
         tools: anthropicTools.length ? anthropicTools : undefined,
-      });
+      }, { signal });
+      await this.ops.recordUsage(response.usage);
 
       const toolUseBlocks = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
       const textBlocks = response.content.filter((b): b is Anthropic.TextBlock => b.type === 'text');

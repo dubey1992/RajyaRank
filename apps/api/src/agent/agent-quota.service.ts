@@ -30,6 +30,20 @@ export class AgentQuotaService {
     return this.redis.allow(`agent:org-quota:${orgId}:${studentId}:${day}`, limit, DAY_SECONDS);
   }
 
+  /** Gives a question back when the tutor never answered it (OL-06). `askedAt`
+   *  finds the right day when a turn runs past midnight. */
+  async giveBack(userId: string, askedAt: Date): Promise<void> {
+    await this.redis.giveBack(`agent:quota:${userId}:${askedAt.toISOString().slice(0, 10)}`);
+  }
+
+  async giveBackOrgStudentDaily(orgId: string, studentId: string, askedAt: Date): Promise<void> {
+    await this.redis.giveBack(`agent:org-quota:${orgId}:${studentId}:${askedAt.toISOString().slice(0, 10)}`);
+  }
+
+  async orgUsedToday(orgId: string, studentId: string): Promise<number> {
+    return this.redis.peek(`agent:org-quota:${orgId}:${studentId}:${new Date().toISOString().slice(0, 10)}`);
+  }
+
   /** AT-03 — today's personal-cap usage so far, for the tutor-status
    *  endpoint. Same key as consume() above; never increments it. */
   async usedToday(userId: string): Promise<number> {

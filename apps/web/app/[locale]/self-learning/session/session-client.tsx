@@ -6,12 +6,13 @@ import { Alert, Button, Card } from '@rajyarank/ui';
 import type { PlanItemView, StudyPlanDay, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
-import { TUTOR_LANGS, steerMessage, type TutorLang } from '@/lib/tutor';
+import { TUTOR_LANGS, steerMessage, tutorErrorText, type TutorLang } from '@/lib/tutor';
+import { TutorNextSteps, type TutorHelp } from '@/components/TutorOff';
 
 type Step = 'loading' | 'chat' | 'complete' | 'done-for-today' | 'empty';
 type ChatMessage = { role: 'user' | 'assistant'; text: string };
 
-export default function SelfLearningSessionClient() {
+export default function SelfLearningSessionClient({ help }: { help: TutorHelp | null }) {
   const params = useParams<{ locale: string }>();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
@@ -29,6 +30,7 @@ export default function SelfLearningSessionClient() {
   const [draft, setDraft] = useState('');
   const [chatLang, setChatLang] = useState<TutorLang>(hi ? 'hi' : 'en');
   const [sending, setSending] = useState(false);
+  const [tutorFailed, setTutorFailed] = useState(false);
   const [marking, setMarking] = useState(false);
   const [tutorStatus, setTutorStatus] = useState<TutorStatusView | null>(null);
   const transcriptEnd = useRef<HTMLDivElement>(null);
@@ -75,6 +77,7 @@ export default function SelfLearningSessionClient() {
 
   async function sendToAgent(message: string, existingChatId: string | undefined, silent: boolean) {
     setSending(true);
+    setTutorFailed(false);
     setError(null);
     try {
       const res = await apiFetch<{ chatId: string; reply: string }>('/agent/chat', {
@@ -85,7 +88,10 @@ export default function SelfLearningSessionClient() {
       setMessages((m) => (silent ? [...m, { role: 'assistant', text: res.reply }] : [...m, { role: 'user', text: message }, { role: 'assistant', text: res.reply }]));
       void apiFetch<TutorStatusView>('/agent/tutor-status').then(setTutorStatus).catch(() => undefined);
     } catch (e) {
-      setError((e as ApiError).message);
+      // Back in the box, so nothing has to be typed again.
+      setDraft(message);
+      setTutorFailed(true);
+      setError(tutorErrorText(e, locale));
     } finally {
       setSending(false);
     }
@@ -257,6 +263,7 @@ export default function SelfLearningSessionClient() {
       <Button type="button" loading={marking} className="w-full" onClick={() => void markDone()}>
         {L('मुझे यह समझ आ गया — पूरा करें', 'I understand this now — mark done')}
       </Button>
+      {help && tutorFailed ? <TutorNextSteps locale={locale} {...help} /> : null}
     </div>
   );
 }
