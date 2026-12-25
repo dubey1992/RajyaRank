@@ -185,6 +185,14 @@ test('the language switch keeps the page, and search engines get both languages 
   expect(faq.mainEntity.map((q: { name: string }) => q.name)).toEqual(await page.locator('#faq summary span').allTextContents());
 });
 
+test('a shared link has a picture', async ({ page }) => {
+  await page.goto('/hi');
+  const image = await page.locator('meta[property="og:image"]').first().getAttribute('content');
+  const res = await page.request.get(new URL(image!).pathname, { maxRedirects: 0 });
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-type']).toBe('image/png');
+});
+
 test('a page works for the second visitor too, not only the first', async ({ page }) => {
   const blocked: string[] = [];
   page.on('console', (m) => m.type() === 'error' && /Content Security Policy/.test(m.text()) && blocked.push(m.text()));
