@@ -6,7 +6,8 @@ import { apiFetch, type ApiError } from '@/lib/api';
 import { ParentConsentForm } from './ParentConsentForm';
 
 const matches = (r: ParentPaymentRequestView, item: Item) =>
-  'planId' in item ? r.planId === item.planId && r.billingCycle === item.billingCycle : r.productId === item.productId;
+  'months' in item ? r.planId === item.planId && r.months === item.months && r.examId === (item.examId ?? null) && r.subject === (item.subject ?? null)
+  : 'planId' in item ? r.planId === item.planId && r.billingCycle === item.billingCycle : r.productId === item.productId;
 
 /** Shown to a student under 18 in place of the payment window (SS-02). */
 export function AskParentToPay({ item, locale }: { item: Item; locale: string }) {

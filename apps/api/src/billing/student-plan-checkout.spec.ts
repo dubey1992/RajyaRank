@@ -25,6 +25,7 @@ function setup(initial?: Partial<Sub>) {
     studentSubscriptionPlan: { findUnique: async ({ where }: { where: { id: string } }) => PLANS[where.id] ?? null },
     user: { findUnique: async () => ({ razorpayCustomerId: null }) },
     entitlement: { findFirst: async () => null },
+    studentPlanPurchase: { findFirst: async () => null },
     studentSubscription: {
       findUnique: async ({ where }: { where: Partial<Sub> }) => {
         const hit = sub && (where.userId ? sub.userId === where.userId : sub.razorpaySubscriptionId === where.razorpaySubscriptionId);

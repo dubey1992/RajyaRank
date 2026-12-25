@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { billingCycleSchema, type BillingCycleValue } from './billing';
+import { planChoiceSchema, planMonthsSchema, type PlanExamAccess, type PlanMonths } from './self-learning-plans';
 
 // ── A parent pays for a child under 18 (SS-02) ─────────────────────────
 
@@ -13,11 +14,15 @@ export const askParentToPaySchema = z.union([
     })
     .strict(),
   z.object({ planId: z.string().min(1).max(80), billingCycle: billingCycleSchema }).strict(),
+  planChoiceSchema,
 ]);
 export type AskParentToPay = z.infer<typeof askParentToPaySchema>;
 
 const token = z.string().min(20).max(100);
 export const parentPaymentTokenSchema = z.object({ token });
+/** The parent may pick another length than the child asked for. */
+export const parentCheckoutSchema = z.object({ token, months: planMonthsSchema.optional() });
+export type ParentCheckout = z.infer<typeof parentCheckoutSchema>;
 export const confirmParentPaymentSchema = z.object({
   token,
   /** The Razorpay order or subscription that /checkout returned. */
@@ -32,6 +37,9 @@ export interface ParentPaymentRequestView {
   productId: string | null;
   planId: string | null;
   billingCycle: BillingCycleValue | null;
+  months: number | null;
+  examId: string | null;
+  subject: string | null;
   titleHi: string;
   titleEn: string;
   amountMinor: number;
@@ -57,6 +65,18 @@ export type ParentPaymentView =
       /** Set for a one-time purchase that ends. */
       validityDays: number | null;
       expiresAt: string;
+      /** A plan paid once: the length asked for, every length it is sold in,
+       *  and what it opens. */
+      plan: {
+        code: string;
+        priceMonthlyMinor: number;
+        months: PlanMonths;
+        options: { months: PlanMonths; amountMinor: number }[];
+        examAccess: PlanExamAccess;
+        /** RajyaRank has exam courses or tests to open. */
+        hasExams: boolean;
+        dailyTutorQuestionCap: number | null;
+      } | null;
     };
 
 export interface ParentPaymentCheckout {

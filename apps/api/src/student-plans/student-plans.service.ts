@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import type { StudentPlanView, UpsertStudentPlan } from '@rajyarank/contracts';
+import type { StudentPlanView, UpdateStudentPlanSettings, UpsertStudentPlan } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
@@ -49,6 +49,31 @@ export class StudentPlansService {
   async list(): Promise<StudentPlanView[]> {
     const rows = await this.prisma.product.findMany({ where: { kind: 'SUBSCRIPTION' }, orderBy: { createdAt: 'asc' } });
     return Promise.all(rows.map((r) => this.toView(r)));
+  }
+
+  settings() {
+    return this.prisma.studentSubscriptionPlan.findMany({ orderBy: { sequence: 'asc' } });
+  }
+
+  /** Changes what is sold from now on. Students keep what they already paid
+   *  for: it is saved on their own subscription. */
+  async updateSettings(actor: Principal, id: string, dto: UpdateStudentPlanSettings) {
+    const before = await this.prisma.studentSubscriptionPlan.findUnique({ where: { id } });
+    if (!before) throw AppError.notFound('Plan not found.');
+    const free = before.code === 'FREE';
+    if (free && (dto.active === false || dto.priceMonthlyMinor || dto.priceQuarterlyMinor || dto.priceAnnualMinor || (dto.examAccess && dto.examAccess !== 'NONE'))) {
+      throw AppError.conflict('The Free plan stays on sale, costs nothing and opens no exam courses.');
+    }
+    if (free && dto.freeDays === null) throw AppError.conflict('Set how many days the Free plan lasts.');
+    if (!free && dto.priceMonthlyMinor !== undefined && dto.priceMonthlyMinor < 100) throw AppError.conflict('A paid plan needs a monthly price of at least ₹1.');
+    if (!free && dto.freeDays) throw AppError.conflict('Only the Free plan has free days.');
+    const after = await this.prisma.studentSubscriptionPlan.update({ where: { id }, data: dto });
+    const changed = (Object.keys(dto) as (keyof UpdateStudentPlanSettings)[]).filter((k) => before[k] !== after[k]);
+    if (changed.length) {
+      const pick = (row: typeof before) => ({ planCode: row.code, ...Object.fromEntries(changed.map((k) => [k, row[k]])) });
+      await this.audit.record({ actorUserId: actor.userId, actorRole: actor.roleKeys.join(','), action: 'student_plan.settings_updated', targetType: 'StudentSubscriptionPlan', targetId: id, result: 'SUCCESS', before: pick(before), after: pick(after) });
+    }
+    return after;
   }
 
   async create(actor: Principal, dto: UpsertStudentPlan): Promise<StudentPlanView> {

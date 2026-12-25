@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Order, Prisma, Product } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
-import type { CreateOrder, CreateOrderResponse, PreviewCoupon, PreviewCouponResponse, VerifyPayment } from '@rajyarank/contracts';
+import type { BuyStudentPlan, BuyStudentPlanResult, CreateOrder, CreateOrderResponse, PlanChoice, PreviewCoupon, PreviewCouponResponse, VerifyPayment } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { RazorpayService } from './razorpay.service';
@@ -11,6 +11,8 @@ import { NotificationService } from '../notifications/notification.service';
 import { paymentReceiptEmail, refundApprovedEmail, refundProcessedEmail, refundRejectedEmail, refundRequestReceivedEmail } from '../notifications/email-templates/payments';
 import { BillingService } from '../billing/billing.service';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
+import { StudentPlanPurchasesService, type PlanQuote } from '../billing/student-plan-purchases.service';
+import { planTitle } from '../billing/student-plan.util';
 import { AiCreditsService } from '../billing/ai-credits.service';
 import { SettlementsService } from '../settlements/settlements.service';
 import { renderOrderReceiptPdf } from '../common/pdf/pdf.util';
@@ -58,6 +60,7 @@ export class PaymentsService {
     private readonly paymentMethods: PaymentMethodsService,
     private readonly metaCapi: MetaConversionsApiService,
     private readonly features: FeatureFlagsService,
+    private readonly planPurchases: StudentPlanPurchasesService,
   ) {}
 
   /** Public, unauthenticated listing — PUBLIC-audience only. Institute prices
@@ -69,7 +72,9 @@ export class PaymentsService {
    *  is where it's actually bought), not something to show a student
    *  browsing the public course catalogue or pricing page. */
   async listProducts() {
-    const products = await this.prisma.product.findMany({ where: { active: true, audience: 'PUBLIC', kind: { not: 'AI_CREDIT_PACK' } }, orderBy: { priceMinor: 'asc' } });
+    // Pro and Plus are inside the student plans once those are on.
+    const oneList = await this.features.isOn('one_student_plan');
+    const products = await this.prisma.product.findMany({ where: { active: true, audience: 'PUBLIC', kind: { notIn: ['AI_CREDIT_PACK', 'STUDENT_PLAN', ...(oneList ? (['SUBSCRIPTION'] as const) : [])] } }, orderBy: { priceMinor: 'asc' } });
     return products.map((p) => ({
       id: p.id,
       kind: p.kind,
@@ -95,6 +100,60 @@ export class PaymentsService {
    *  however often the parent opens it. */
   createOrderForParentLink(child: Buyer, linkId: string, dto: CreateOrder): Promise<CreateOrderResponse> {
     return this.placeOrder(child, { ...dto, idempotencyKey: parentLinkKey(linkId) }, { byParent: true });
+  }
+
+  /** A student plan, paid once for 1, 3 or 12 months. Only a student who ticks
+   *  autopay gets a Razorpay subscription instead. */
+  async buyPlan(principal: Principal, dto: BuyStudentPlan, fbMeta?: ClientFbMeta): Promise<BuyStudentPlanResult> {
+    if (principal.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
+    const quote = await this.planPurchases.quote(principal.userId, dto, dto.autopay);
+    const refusal = await parentMustPay(this.prisma, this.features, principal.userId);
+    if (refusal) throw refusal;
+    const razorpayCustomerId = await this.paymentMethods.ensureCustomer(principal);
+    if (dto.autopay) {
+      const checkout = await this.studentSubscriptions.openAutopay(principal.userId, quote);
+      return { kind: 'SUBSCRIPTION', providerId: checkout.razorpaySubscriptionId, amountMinor: quote.amountMinor, currency: 'INR', razorpayKeyId: this.razorpay.keyId, razorpayCustomerId };
+    }
+    const order = await this.placePlanOrder(principal.userId, quote, null);
+    if (!(await noAdTracking(this.prisma, this.features, principal.userId))) {
+      void this.metaCapi.send({
+        eventName: 'InitiateCheckout', eventId: fbMeta?.eventId,
+        user: { fbp: fbMeta?.fbp, fbc: fbMeta?.fbc, clientIp: fbMeta?.clientIp, userAgent: fbMeta?.userAgent },
+        value: order.amountMinor / 100, currency: order.currency, contentIds: [`student-plan-${quote.plan.code}`], contentName: order.productTitle,
+      });
+    }
+    return { kind: 'ORDER', orderId: order.orderId, providerId: order.providerOrderId!, amountMinor: order.amountMinor, currency: order.currency, razorpayKeyId: order.razorpayKeyId, razorpayCustomerId };
+  }
+
+  /** The same order, opened from a parent's payment link (SS-02). */
+  async buyPlanForParentLink(childId: string, linkId: string, choice: PlanChoice): Promise<CreateOrderResponse> {
+    return this.placePlanOrder(childId, await this.planPurchases.quote(childId, choice), linkId);
+  }
+
+  private async placePlanOrder(userId: string, quote: PlanQuote, parentLinkId: string | null): Promise<CreateOrderResponse> {
+    const { plan, months, amountMinor, exam, subject } = quote;
+    const choice = { userId, planId: plan.id, months, examAccess: plan.examAccess, examId: exam?.id ?? null, subject, parentLinkId };
+    // Closing the payment window and trying again pays for the same order.
+    const open = await this.prisma.studentPlanPurchase.findFirst({
+      where: { ...choice, createdAt: { gt: new Date(Date.now() - 60 * 60_000) }, order: { status: 'PENDING', amountMinor } },
+      orderBy: { createdAt: 'desc' },
+      include: { order: { include: { product: true } } },
+    });
+    if (open) {
+      const { order } = open;
+      return { orderId: order.id, providerOrderId: order.providerOrderId, amountMinor: order.amountMinor, currency: order.currency, razorpayKeyId: this.razorpay.keyId, productTitle: order.product.titleEn };
+    }
+    // An order needs a product: receipts, refunds and order lists read its
+    // title. It is never active, so it is never listed or sold by itself.
+    const title = planTitle(plan);
+    const data = {
+      kind: 'STUDENT_PLAN' as const, accessType: 'SUBSCRIPTION' as const, priceMinor: amountMinor, active: false,
+      titleHi: `${title.titleHi} (${months} महीने)`, titleEn: `${title.titleEn} (${months} ${months === 1 ? 'month' : 'months'})`,
+    };
+    const id = `student-plan-${plan.code.toLowerCase()}-${months}`;
+    const product = await this.prisma.product.upsert({ where: { id }, update: data, create: { id, ...data } });
+    const order = await this.prisma.order.create({ data: { userId, productId: id, amountMinor, currency: product.currency, status: 'CREATED', planPurchase: { create: choice } } });
+    return this.openAtRazorpay(order, product);
   }
 
   /** What a purchase would cost now, or the reason it can't be made. Creates
@@ -239,6 +298,10 @@ export class PaymentsService {
   private async checkPurchase(principal: Buyer, dto: CreateOrder): Promise<Product> {
     const product = await this.prisma.product.findFirst({ where: { id: dto.productId, active: true } });
     if (!product) throw AppError.notFound('Product not available.');
+    if (product.kind === 'SUBSCRIPTION' && (await this.features.isOn('one_student_plan'))) {
+      const buyer = await this.prisma.user.findUnique({ where: { id: principal.userId }, select: { locale: true } });
+      throw AppError.conflict(buyer?.locale === 'hi' ? 'Pro और Plus अब अलग से नहीं मिलते। प्लान पेज पर नए प्लान देखें।' : 'Pro and Plus are no longer sold. See the new plans on the plans page.');
+    }
     // Resolved once, lazily — most checkouts are PUBLIC-audience platform
     // content with no owning institute at all, so this stays null for them
     // rather than always joining Organization whether or not it's needed.
@@ -357,7 +420,12 @@ export class PaymentsService {
       include: { product: true, payments: true },
     });
     if (!order || !order.providerOrderId) throw AppError.notFound('Order not found.');
-    if (order.status === 'PAID') return { status: 'PAID', alreadyProcessed: true };
+    if (order.status === 'PAID') {
+      // Paid but the plan didn't start, for example if the server stopped in
+      // between. Does nothing when it has.
+      if (order.product.kind === 'STUDENT_PLAN') await this.planPurchases.paid(order.id);
+      return { status: 'PAID', alreadyProcessed: true };
+    }
 
     const ok = this.razorpay.verifyPaymentSignature(order.providerOrderId, dto.razorpayPaymentId, dto.razorpaySignature);
     if (!ok) {
@@ -400,6 +468,7 @@ export class PaymentsService {
       if (providerOrderId) {
         const order = await this.prisma.order.findUnique({ where: { providerOrderId } });
         if (order && order.status !== 'PAID') await this.markPaid(order.id, paymentId);
+        else if (order) await this.planPurchases.paid(order.id); // finishes a plan that didn't start
       }
     } else if (event.event.startsWith('subscription.')) {
       // Institution → platform recurring billing (distinct from student order
@@ -427,7 +496,7 @@ export class PaymentsService {
       include: { product: true },
       orderBy: { createdAt: 'desc' },
     });
-    return orders.map((o) => ({ id: o.id, status: o.status, amountMinor: o.amountMinor, product: o.product.titleEn, createdAt: o.createdAt.toISOString() }));
+    return orders.map((o) => ({ id: o.id, status: o.status, amountMinor: o.amountMinor, product: o.product.titleEn, productHi: o.product.titleHi, createdAt: o.createdAt.toISOString() }));
   }
 
   /** Admin (payment.manage): recent orders across the platform, optionally
@@ -558,6 +627,7 @@ export class PaymentsService {
       // Revoke access on full refund (entitlement is keyed by user+product via the order).
       ...(full ? [this.prisma.entitlement.updateMany({ where: { orderId: payment.orderId }, data: { status: 'REFUNDED' } })] : []),
     ]);
+    if (full) await this.planPurchases.refunded(payment.orderId);
     await this.settlements.reverseTransferForOrder(payment.orderId);
     return { full, orderId: payment.orderId };
   }
@@ -784,7 +854,10 @@ export class PaymentsService {
     // org's AI-credits ledger instead of granting an Entitlement — an
     // Entitlement row has no meaning for a top-up pack (no course/lesson/
     // test to attach it to). See AiCreditsService.creditFromTopUp.
-    if (order.product.kind === 'AI_CREDIT_PACK') {
+    let plan: Awaited<ReturnType<StudentPlanPurchasesService['paid']>> = null;
+    if (order.product.kind === 'STUDENT_PLAN') {
+      plan = await this.planPurchases.paid(orderId);
+    } else if (order.product.kind === 'AI_CREDIT_PACK') {
       const buyerOrg = await this.prisma.user.findUnique({ where: { id: order.userId }, select: { orgId: true } });
       if (buyerOrg?.orgId && order.product.aiCreditAmount) {
         await this.aiCredits.creditFromTopUp(buyerOrg.orgId, order.product.aiCreditAmount);
@@ -799,8 +872,8 @@ export class PaymentsService {
       category: 'PAYMENT',
       titleHi: 'भुगतान सफल',
       titleEn: 'Payment successful',
-      bodyHi: `${order.product.titleHi} अब आपके खाते में सक्रिय है।`,
-      bodyEn: `${order.product.titleEn} is now active in your account.`,
+      bodyHi: plan?.startsAt && plan.endsAt ? `${order.product.titleHi}: ${dayOf(plan.startsAt)} से ${dayOf(plan.endsAt)} तक।` : `${order.product.titleHi} अब आपके खाते में सक्रिय है।`,
+      bodyEn: plan?.startsAt && plan.endsAt ? `${order.product.titleEn}: ${dayOf(plan.startsAt)} to ${dayOf(plan.endsAt)}.` : `${order.product.titleEn} is now active in your account.`,
       data: { orderId },
       email: (locale) => paymentReceiptEmail(locale, order.product.titleHi, order.product.titleEn, order.amountMinor, order.currency),
     });
@@ -913,6 +986,8 @@ export class PaymentsService {
     return { amountMinor: Math.max(0, priceMinor - discount), coupon };
   }
 }
+
+const dayOf = (d: Date) => new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(d);
 
 /** Ties a parent's payment link to its one order. */
 export const parentLinkKey = (linkId: string) => `parent-link:${linkId}`;

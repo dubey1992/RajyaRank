@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { EntitlementService } from './entitlement.service';
 import { PaymentsService } from './payments.service';
 import { PaymentsController } from './payments.controller';
+import { PlanPurchasesController } from './plan-purchases.controller';
 import { WebhookController } from './webhook.controller';
 import { AdminPaymentsController } from './admin-payments.controller';
 import { AcademicPaymentsController } from './academic-payments.controller';
@@ -14,7 +15,7 @@ import { MetaConversionsApiModule } from '../integrations/meta-conversions-api.m
 
 @Module({
   imports: [RazorpayModule, BillingModule, SettlementsModule, PaymentMethodsModule, MetaConversionsApiModule],
-  controllers: [PaymentsController, WebhookController, AdminPaymentsController, AcademicPaymentsController, AiCreditTopUpController],
+  controllers: [PaymentsController, PlanPurchasesController, WebhookController, AdminPaymentsController, AcademicPaymentsController, AiCreditTopUpController],
   providers: [EntitlementService, PaymentsService],
   exports: [EntitlementService, PaymentsService],
 })

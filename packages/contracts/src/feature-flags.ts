@@ -30,6 +30,7 @@ export const FEATURE_KEYS = [
   'tutor_voice',
   'tutor_read_aloud',
   'topic_sessions',
+  'one_student_plan',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -49,6 +50,12 @@ export interface FeatureDefinition {
 }
 
 export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
+  one_student_plan: {
+    nameHi: 'एक ही छात्र प्लान', nameEn: 'One student plan',
+    descHi: 'Pro और Plus परीक्षा प्लान फिर से बिकेंगे, और सेल्फ़-लर्निंग प्लान पहले की तरह ऑटोपे से चलेंगे। जो भुगतान हो चुका है, वह चलता रहेगा।',
+    descEn: 'Pro and Plus exam plans are sold again, and self-learning plans go back to autopay only. Anything already paid for keeps working.',
+    defaultOn: false, orgs: false, percent: false,
+  },
   student_tutor: {
     nameHi: 'RajyaRank AI ट्यूटर', nameEn: 'RajyaRank AI Tutor',
     descHi: 'छात्र ट्यूटर से सवाल नहीं पूछ सकेंगे। संकट वाले संदेशों पर मदद का जवाब फिर भी मिलेगा।',

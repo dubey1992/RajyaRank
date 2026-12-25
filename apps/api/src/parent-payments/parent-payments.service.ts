@@ -2,8 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import type { ApiEnv } from '@rajyarank/config/env';
-import type { AskParentToPay, ConfirmParentPayment, ParentPaymentCheckout, ParentPaymentRequestView, ParentPaymentView } from '@rajyarank/contracts';
+import { PLAN_MONTHS, planPriceMinor, type AskParentToPay, type ConfirmParentPayment, type ParentPaymentCheckout, type ParentPaymentRequestView, type ParentPaymentView, type PlanChoice, type PlanMonths, type PlanSubject } from '@rajyarank/contracts';
 import { AuditService } from '../audit/audit.service';
+import { StudentPlanPurchasesService } from '../billing/student-plan-purchases.service';
+import { choiceName, planTitle } from '../billing/student-plan.util';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AppError } from '../common/errors/app-error';
 import { randomToken, sha256 } from '../common/crypto.util';
@@ -23,6 +25,7 @@ const LINK_INCLUDE = {
   product: true,
   plan: true,
   checkouts: { where: { startedAt: { not: null } }, select: { id: true } },
+  purchases: { select: { order: { select: { id: true, status: true, providerOrderId: true } } } },
   user: {
     select: {
       displayName: true, orgId: true, status: true, deletedAt: true,
@@ -54,6 +57,7 @@ export class ParentPaymentsService {
     private readonly prisma: PrismaService,
     private readonly payments: PaymentsService,
     private readonly plans: StudentSubscriptionsService,
+    private readonly planPurchases: StudentPlanPurchasesService,
     private readonly notifier: NotifierService,
     private readonly audit: AuditService,
     private readonly features: FeatureFlagsService,
@@ -72,6 +76,7 @@ export class ParentPaymentsService {
     const email = provenEmail(user.studentProfile?.parentConsent);
     if (!email) throw AppError.parentConsentRequired(locale === 'hi');
 
+    if ('billingCycle' in dto) await this.plans.assertOldWayOpen(actor.userId);
     const item = await this.price(actor, dto);
     if (item.amountMinor <= 0) throw AppError.conflict('This is free, so nobody needs to pay.');
     const now = new Date();
@@ -100,8 +105,8 @@ export class ParentPaymentsService {
       url: `${this.env.WEB_PUBLIC_URL}/${locale}/pay#${token}`,
     });
     await this.notifier.sendEmail({ to: email, subject, html, locale });
-    await this.audit.record({ actorUserId: actor.userId, action: 'parent_payment.link_sent', targetType: 'ParentPaymentLink', targetId: link.id, result: 'SUCCESS', after: { ...same, amountMinor: item.amountMinor } });
-    return requestView(link, email);
+    await this.audit.record({ actorUserId: actor.userId, action: 'parent_payment.link_sent', targetType: 'ParentPaymentLink', targetId: link.id, result: 'SUCCESS', after: { ...same, ...('months' in dto ? { months: dto.months } : {}), amountMinor: item.amountMinor } });
+    return requestView(link, email, item);
   }
 
   /** Links the parent hasn't paid yet: "Waiting for your parent". */
@@ -115,7 +120,8 @@ export class ParentPaymentsService {
     if (!links.length) return [];
     const orders = await this.prisma.order.findMany({ where: { idempotencyKey: { in: links.map((l) => parentLinkKey(l.id)) } }, select: { idempotencyKey: true, status: true } });
     const byKey = new Map(orders.map((o) => [o.idempotencyKey, o]));
-    return links.filter((l) => isOpen(l, byKey.get(parentLinkKey(l.id)))).map((l) => requestView(l, provenEmail(l.user.studentProfile?.parentConsent)!));
+    const open = links.filter((l) => isOpen(l, byKey.get(parentLinkKey(l.id))));
+    return Promise.all(open.map(async (l) => requestView(l, provenEmail(l.user.studentProfile?.parentConsent)!, await this.titleOf(l))));
   }
 
   // ── The parent, who has no account: the token is the only key ──────────
@@ -127,7 +133,8 @@ export class ParentPaymentsService {
     let item: Priced;
     try {
       // An order already made holds its coupon, so don't count it again.
-      item = await this.price({ userId: link.userId, orgId: link.user.orgId ?? undefined }, order ? { ...purchaseOf(link), couponCode: undefined } : purchaseOf(link));
+      const wanted = purchaseOf(link);
+      item = await this.price({ userId: link.userId, orgId: link.user.orgId ?? undefined }, order && 'productId' in wanted ? { ...wanted, couponCode: undefined } : wanted);
     } catch (e) {
       // Already owned, no longer sold, or the coupon ran out.
       if (e instanceof AppError) return { open: false };
@@ -146,16 +153,32 @@ export class ParentPaymentsService {
       trialDays: link.plan?.trialDays ?? null,
       validityDays: link.product?.validityDays ?? null,
       expiresAt: link.expiresAt.toISOString(),
+      plan: link.plan && link.months
+        ? {
+            code: link.plan.code,
+            priceMonthlyMinor: link.plan.priceMonthlyMinor,
+            hasExams: (await this.planPurchases.choices()).length > 0,
+            months: link.months as PlanMonths,
+            options: PLAN_MONTHS.flatMap((months) => { const price = planPriceMinor(link.plan!, months); return price ? [{ months, amountMinor: price }] : []; }),
+            examAccess: link.plan.examAccess,
+            dailyTutorQuestionCap: link.plan.dailyTutorQuestionCap,
+          }
+        : null,
     };
   }
 
-  /** Opens the payment. Pressing Pay again gives the same order. */
-  async checkout(token: string): Promise<ParentPaymentCheckout> {
+  /** Opens the payment. Pressing Pay again gives the same order. A parent may
+   *  choose another length than their child did. */
+  async checkout(token: string, months?: PlanMonths): Promise<ParentPaymentCheckout> {
     const view = await this.view(token);
     const found = view.open ? await this.find(token) : null;
     if (!view.open || !found) throw AppError.notFound('This link has expired.');
     const { link } = found;
     const purchase = purchaseOf(link);
+    if ('months' in purchase) {
+      const order = await this.payments.buyPlanForParentLink(link.userId, link.id, { ...purchase, months: months ?? purchase.months });
+      return { kind: 'ORDER', providerId: order.providerOrderId!, amountMinor: order.amountMinor, currency: order.currency, razorpayKeyId: order.razorpayKeyId };
+    }
     if ('planId' in purchase) {
       const made = await this.plans.openForParentLink(link.userId, link.id, purchase);
       return { kind: 'SUBSCRIPTION', providerId: made.subscriptionId, amountMinor: view.amountMinor, currency: view.currency, razorpayKeyId: made.razorpayKeyId };
@@ -171,10 +194,12 @@ export class ParentPaymentsService {
   async confirm(dto: ConfirmParentPayment): Promise<{ paid: true }> {
     const found = await this.find(dto.token);
     if (!found) throw AppError.notFound('This link has expired.');
-    const { link, order } = found;
+    const { link } = found;
+    // One link can have an order for each length the parent looked at.
+    const order = [found.order, ...link.purchases.map((p) => p.order)].find((o) => o?.providerOrderId === dto.providerId);
     let before: { alreadyProcessed?: boolean };
     const paid = { razorpayPaymentId: dto.razorpayPaymentId, razorpaySignature: dto.razorpaySignature };
-    if (order && order.providerOrderId === dto.providerId) {
+    if (order) {
       before = await this.payments.verify({ userId: link.userId }, { orderId: order.id, ...paid });
     } else {
       const checkout = await this.prisma.studentPlanCheckout.findFirst({ where: { razorpaySubscriptionId: dto.providerId, parentLinkId: link.id } });
@@ -195,10 +220,21 @@ export class ParentPaymentsService {
     return { link, order: await this.prisma.order.findUnique({ where: { idempotencyKey: parentLinkKey(link.id) } }) };
   }
 
+  private async titleOf(link: Link): Promise<Titles> {
+    if (!link.plan) return link.product!;
+    if (!link.months) return planTitle(link.plan);
+    const exam = link.examId ? await this.prisma.exam.findUnique({ where: { id: link.examId }, select: { nameHi: true, nameEn: true } }) : null;
+    return planLabel(link.plan, { subject: link.subject, exam }, link.months);
+  }
+
   /** Today's price, or the reason this child can't have the item. */
   private async price(child: Pick<Principal, 'userId' | 'orgId'>, dto: AskParentToPay): Promise<Priced> {
     if ('planId' in dto) {
       await this.features.assertOn('self_learning', { userId: child.userId, orgId: child.orgId, kind: 'STUDENT' });
+      if ('months' in dto) {
+        const quote = await this.planPurchases.quote(child.userId, dto);
+        return { ...planLabel(quote.plan, { subject: quote.subject, exam: quote.exam }, dto.months), amountMinor: quote.amountMinor, currency: 'INR' };
+      }
       const { plan, amountMinor } = await this.plans.quote(child.userId, dto);
       return { ...planTitle(plan), amountMinor, currency: 'INR' };
     }
@@ -207,28 +243,42 @@ export class ParentPaymentsService {
   }
 }
 
-/** "Class" alone tells a parent nothing. */
-const planTitle = (plan: { nameHi: string; nameEn: string }) => ({ titleHi: `${plan.nameHi} प्लान`, titleEn: `${plan.nameEn} plan` });
+interface Titles { titleHi: string; titleEn: string }
+interface Priced extends Titles { amountMinor: number; currency: string }
 
-interface Priced { titleHi: string; titleEn: string; amountMinor: number; currency: string }
+/** "Subject plan (Maths), 3 months". */
+function planLabel(plan: { nameHi: string; nameEn: string }, choice: Parameters<typeof choiceName>[0], months: number): Titles {
+  const { titleHi, titleEn } = planTitle(plan);
+  const { hi, en } = choiceName(choice);
+  return { titleHi: `${titleHi}${hi ? ` (${hi})` : ''}, ${months} महीने`, titleEn: `${titleEn}${en ? ` (${en})` : ''}, ${months} ${months === 1 ? 'month' : 'months'}` };
+}
 
 function isOpen(link: Link, order: { status: string } | null | undefined): boolean {
-  const paid = link.checkouts.length > 0 || (!!order && order.status !== 'CREATED' && order.status !== 'PENDING');
+  const paid = link.checkouts.length > 0 || [order, ...link.purchases.map((p) => p.order)].some((o) => o && o.status !== 'CREATED' && o.status !== 'PENDING');
   const childGone = link.user.status !== 'ACTIVE' || !!link.user.deletedAt;
   return !paid && !link.cancelledAt && link.expiresAt > new Date() && !childGone && !!provenEmail(link.user.studentProfile?.parentConsent);
 }
 
 function purchaseOf(link: Link): AskParentToPay {
+  if (link.planId && link.months) return planChoiceOf(link);
   if (link.planId) return { planId: link.planId, billingCycle: link.billingCycle! };
   return { productId: link.productId!, couponCode: link.couponCode ?? undefined, accessCode: link.accessCode ?? undefined };
 }
 
-function requestView(link: Link, sentTo: string): ParentPaymentRequestView {
+function planChoiceOf(link: Link): PlanChoice {
+  return { planId: link.planId!, months: link.months as PlanMonths, examId: link.examId ?? undefined, subject: (link.subject as PlanSubject | null) ?? undefined };
+}
+
+function requestView(link: Link, sentTo: string, title: Titles): ParentPaymentRequestView {
   return {
     productId: link.productId,
     planId: link.planId,
     billingCycle: link.billingCycle,
-    ...(link.plan ? planTitle(link.plan) : { titleHi: link.product!.titleHi, titleEn: link.product!.titleEn }),
+    months: link.months,
+    examId: link.examId,
+    subject: link.subject,
+    titleHi: title.titleHi,
+    titleEn: title.titleEn,
     amountMinor: link.amountMinor,
     currency: link.currency,
     sentTo,

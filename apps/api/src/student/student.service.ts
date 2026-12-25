@@ -19,6 +19,7 @@ import type {
 import { examNamed } from '../catalogue/exam-match';
 import { PrismaService } from '../prisma/prisma.service';
 import { S3Service } from '../s3/s3.service';
+import { isOpen, readPlan } from '../billing/student-plan.util';
 import { EntitlementService } from '../payments/entitlement.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthorizationService } from '../authz/authorization.service';
@@ -323,6 +324,11 @@ export class StudentService {
         }, null)
       : null;
 
+    const plan = await readPlan(this.prisma, userId);
+    const planEndsAt = plan?.months && isOpen(plan) ? plan.currentPeriodEnd : null;
+    const lifetime = activeEntitlements.length > 0 && !activeEntitlementEndsAt;
+    const activeAccessEndsAt = !lifetime && planEndsAt && (!activeEntitlementEndsAt || planEndsAt > activeEntitlementEndsAt) ? planEndsAt : activeEntitlementEndsAt;
+
     const affairs = await this.prisma.currentAffair.findMany({
       where: { status: 'PUBLISHED' },
       orderBy: { dateFor: 'desc' },
@@ -372,8 +378,8 @@ export class StudentService {
       continueWatching: continueOut,
       currentAffairs: affairs.map((a) => ({ id: a.id, titleHi: a.titleHi, titleEn: a.titleEn, dateFor: a.dateFor.toISOString() })),
       onboarded: Boolean(profile?.onboardedAt),
-      hasActivePlan: activeEntitlements.length > 0,
-      activeEntitlementEndsAt: activeEntitlementEndsAt ? activeEntitlementEndsAt.toISOString() : null,
+      hasActivePlan: activeEntitlements.length > 0 || Boolean(planEndsAt),
+      activeEntitlementEndsAt: activeAccessEndsAt?.toISOString() ?? null,
     };
   }
 

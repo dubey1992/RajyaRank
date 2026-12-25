@@ -5,7 +5,9 @@ import { PublicHeader } from '@/components/PublicHeader';
 import { SyllabusChat } from '@/components/site/mockups';
 import { BTN_ON_INK, BTN_SAFFRON, Badge, ClosingCta, H1, H2, SiteFooter, WRAP, type Status } from '@/components/site/ui';
 import { resolveLocale } from '@/lib/i18n';
-import { getSiteFacts, rupees } from '@/lib/site';
+import { PLAN_MONTHS, planPriceMinor } from '@rajyarank/contracts';
+import { monthsLabel, planIncludes } from '@/lib/plans';
+import { getPlanExams, getSiteFacts, rupees } from '@/lib/site';
 import { SITE_CLASS } from '@/lib/site-fonts';
 import { getMe } from '@/lib/student';
 
@@ -90,6 +92,7 @@ export default async function AiTutorPage({ params }: { params: { locale: string
     CLASS: L('पूरी कक्षा या एक परीक्षा', 'A whole class or one exam'),
     FAMILY: L('एक से ज़्यादा बच्चे', 'More than one child'),
   };
+  const hasExams = facts.onePlanList && (await getPlanExams()).length > 0;
   const plans = ['FREE', 'EARLY_YEARS', 'SUBJECT', 'CLASS', 'FAMILY'].flatMap((code) => facts.plans.filter((p) => p.code === code));
 
   const jsonLd = [
@@ -183,8 +186,8 @@ export default async function AiTutorPage({ params }: { params: { locale: string
                   <tr className="hidden text-left text-[13px] text-site-body md:table-row">
                     <th scope="col" className="px-5 py-4">{L('प्लान', 'Plan')}</th>
                     <th scope="col" className="px-5 py-4">{L('कीमत', 'Price')}</th>
-                    <th scope="col" className="px-5 py-4">{L('रोज़ के ट्यूटर प्रश्न (नियोजित, बदल सकते हैं)', 'Tutor questions a day (planned, may change)')}</th>
-                    <th scope="col" className="px-5 py-4">{L('किसके लिए', 'Good for')}</th>
+                    <th scope="col" className="px-5 py-4">{facts.onePlanList ? L('क्या शामिल है', 'What’s included') : L('रोज़ के ट्यूटर प्रश्न (नियोजित, बदल सकते हैं)', 'Tutor questions a day (planned, may change)')}</th>
+                    {facts.onePlanList ? null : <th scope="col" className="px-5 py-4">{L('किसके लिए', 'Good for')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -192,20 +195,24 @@ export default async function AiTutorPage({ params }: { params: { locale: string
                     <tr key={p.id} className="block border-t border-site-rule p-5 first:border-t-0 md:table-row md:p-0 md:first:border-t">
                       <th scope="row" className="block text-left text-lg font-bold md:table-cell md:px-5 md:py-4 md:text-[15px]">{p.code === 'CLASS' ? L('कक्षा या परीक्षा', 'Class or Exam') : hi ? p.nameHi : p.nameEn}</th>
                       <td className="block md:table-cell md:px-5 md:py-4">
-                        {p.priceMonthlyMinor ? L(`${rupees(p.priceMonthlyMinor)} प्रति माह`, `${rupees(p.priceMonthlyMinor)} a month`) : '₹0'}
-                        {p.trialDays ? L(`, ${p.trialDays} दिन मुफ़्त`, `, ${p.trialDays}-day free trial`) : ''}
+                        {facts.onePlanList && p.priceMonthlyMinor
+                          ? PLAN_MONTHS.flatMap((m) => { const price = planPriceMinor(p, m); return price ? [<span key={m} className="block">{rupees(price)} <span className="text-site-body">{L(`${monthsLabel(m, true, true)} के लिए`, `for ${monthsLabel(m, false)}`)}</span></span>] : []; })
+                          : p.priceMonthlyMinor ? L(`${rupees(p.priceMonthlyMinor)} प्रति माह`, `${rupees(p.priceMonthlyMinor)} a month`) : '₹0'}
+                        {p.trialDays && !facts.onePlanList ? L(`, ${p.trialDays} दिन मुफ़्त`, `, ${p.trialDays}-day free trial`) : ''}
                       </td>
-                      <td className="block md:table-cell md:px-5 md:py-4">
+                      {facts.onePlanList ? <td className="block pt-2 md:table-cell md:px-5 md:py-4"><ul className="list-disc space-y-1 pl-5">{planIncludes(p, hasExams, hi).map((x) => <li key={x}>{x}</li>)}</ul></td> : <><td className="block md:table-cell md:px-5 md:py-4">
                         <span className="font-bold">{p.dailyTutorQuestionCap ?? L('कोई सीमा नहीं', 'No limit')}{p.maxChildren ? L(' हर बच्चे को', ' per child') : ''}</span>
                         <span className="text-site-body md:hidden"> {L('ट्यूटर प्रश्न रोज़ (नियोजित, बदल सकते हैं)', 'tutor questions a day (planned, may change)')}</span>
                       </td>
-                      <td className="block text-site-body md:table-cell md:px-5 md:py-4">{goodFor[p.code]}{p.maxChildren ? L(`, ${p.maxChildren} बच्चों तक`, `, up to ${p.maxChildren}`) : ''}</td>
+                      <td className="block text-site-body md:table-cell md:px-5 md:py-4">{goodFor[p.code]}{p.maxChildren ? L(`, ${p.maxChildren} बच्चों तक`, `, up to ${p.maxChildren}`) : ''}</td></>}
                     </tr>
                   ))}
                 </tbody>
               </table>
               <p className="text-sm leading-[1.6] text-site-body">
-                {L('रोज़ की ये संख्याएँ नियोजित हैं और बदल सकती हैं। संस्थान के छात्र पहले अपने संस्थान के AI क्रेडिट इस्तेमाल करते हैं।', 'The daily numbers are planned and may change. Institute students use their institute’s AI credits first.')}{' '}
+                {facts.onePlanList ? '' : L('रोज़ की ये संख्याएँ नियोजित हैं और बदल सकती हैं। ', 'The daily numbers are planned and may change. ')}
+                {L('संस्थान के छात्र पहले अपने संस्थान के AI क्रेडिट इस्तेमाल करते हैं।', 'Institute students use their institute’s AI credits first.')}{' '}
+                {facts.onePlanList ? <>{L('कीमत में टैक्स शामिल है। जब तक आप ऑटोपे चालू न करें, प्लान अपने आप नहीं बढ़ता।', 'Prices include taxes. A plan doesn’t renew unless you turn on autopay.')} <Link href={`/${locale}/pricing`} className="font-bold underline">{L('प्लान लें', 'Choose a plan')}</Link>{L('। ', '. ')}</> : null}
                 {facts.parentPays ? L('18 से कम उम्र के छात्र के किसी भी प्लान का भुगतान अभिभावक करते हैं।', 'A parent pays for any plan of a student under 18.') : null}
               </p>
             </div>

@@ -4,6 +4,7 @@ import type { Principal } from '@rajyarank/auth';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { openExamPlans, opensExam, planExams, type PlanExams } from '../billing/student-plan.util';
 
 /**
  * Entitlements are the SINGLE source of course access — never a global isPaid
@@ -150,7 +151,7 @@ export class EntitlementService {
   async hasCourseAccess(userId: string, courseId: string): Promise<boolean> {
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
-      select: { examId: true, organization: { select: { status: true, members: { where: { id: userId }, select: { id: true } } } } },
+      select: { examId: true, orgId: true, organization: { select: { status: true, members: { where: { id: userId }, select: { id: true } } } } },
     });
     if (!course) return false;
     // A suspended institute's own students can sign in for their own learning
@@ -159,7 +160,7 @@ export class EntitlementService {
 
     const direct = await this.prisma.entitlement.findFirst({ where: { userId, courseId, ...this.activeWhere() } });
     if (direct) return true;
-    return this.hasSubscriptionAccess(userId, course.examId);
+    return this.hasExamAccess(userId, course.examId, course.orgId);
   }
 
   /** Does the user hold a direct, live entitlement to this one lesson —
@@ -188,9 +189,16 @@ export class EntitlementService {
    *  direct per-test purchase in this schema). Callers whose test IS tied to
    *  a course (`Test.courseId` set) should also check hasCourseAccess for
    *  that course — a direct course purchase should unlock that course's own
-   *  tests too, not just a subscription. */
-  async hasExamAccess(userId: string, examId: string): Promise<boolean> {
-    return this.hasSubscriptionAccess(userId, examId);
+   *  tests too, not just a subscription. A student plan also counts, but only
+   *  for RajyaRank's own courses and tests (`ownerOrgId` null). */
+  async hasExamAccess(userId: string, examId: string, ownerOrgId: string | null): Promise<boolean> {
+    if (await this.hasSubscriptionAccess(userId, examId)) return true;
+    return ownerOrgId === null && opensExam(await this.planExams(userId), examId);
+  }
+
+  /** The RajyaRank exams an active student plan opens ("one student plan"). */
+  planExams(userId: string): Promise<PlanExams> {
+    return planExams(this.prisma, userId);
   }
 
   private async hasSubscriptionAccess(userId: string, examId: string): Promise<boolean> {
@@ -205,7 +213,7 @@ export class EntitlementService {
   }
 
   /** Does the user hold ANY currently-active Subscription Plan (Pro or Plus,
-   *  regardless of which exam) — used by PaymentsService to gate free
+   *  regardless of which exam, or a student plan that includes exams) — used by PaymentsService to gate free
    *  (accessType FREE, ₹0) course claims. Those exist as a subscriber perk,
    *  not open enrollment, so a student with no plan at all shouldn't be able
    *  to claim one via the ≤0 instant-checkout path. */
@@ -213,7 +221,9 @@ export class EntitlementService {
     const subscription = await this.prisma.entitlement.findFirst({
       where: { userId, ...this.activeWhere(), product: { kind: 'SUBSCRIPTION' } },
     });
-    return Boolean(subscription);
+    if (subscription) return true;
+    const plan = await this.planExams(userId);
+    return plan.all || plan.examIds.length > 0;
   }
 
   private activeWhere() {
@@ -227,12 +237,16 @@ export class EntitlementService {
    *  should be ignored since everything is in scope. Bulk counterpart to
    *  hasCourseAccess/hasExamAccess, used by StudyPlanService so a student's
    *  plan is built from what they actually bought, not only their separate
-   *  "Set Goal" target exam. */
-  async accessibleExamIds(userId: string): Promise<{ allAccess: boolean; examIds: string[] }> {
-    const entitlements = await this.prisma.entitlement.findMany({
-      where: { userId, ...this.activeWhere() },
-      select: { courseId: true, product: { select: { kind: true, examId: true } } },
-    });
+   *  "Set Goal" target exam. `plan` is separate because a student plan opens
+   *  RajyaRank's own courses only, never an institute's. */
+  async accessibleExamIds(userId: string): Promise<{ allAccess: boolean; examIds: string[]; plan: PlanExams }> {
+    const [entitlements, plan] = await Promise.all([
+      this.prisma.entitlement.findMany({
+        where: { userId, ...this.activeWhere() },
+        select: { courseId: true, product: { select: { kind: true, examId: true } } },
+      }),
+      this.planExams(userId),
+    ]);
     let allAccess = false;
     const examIds = new Set<string>();
     const courseIds: string[] = [];
@@ -248,7 +262,7 @@ export class EntitlementService {
       const courses = await this.prisma.course.findMany({ where: { id: { in: courseIds } }, select: { examId: true } });
       for (const c of courses) examIds.add(c.examId);
     }
-    return { allAccess, examIds: [...examIds] };
+    return { allAccess, examIds: [...examIds], plan };
   }
 
   /** Every distinct user with live access to a course — a direct entitlement
@@ -268,7 +282,16 @@ export class EntitlementService {
       select: { userId: true },
       distinct: ['userId'],
     });
-    return entitled.map((e) => e.userId);
+    const userIds = new Set(entitled.map((e) => e.userId));
+    const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { orgId: true } });
+    if (course && !course.orgId) {
+      const plans = await this.prisma.studentSubscription.findMany({
+        where: { ...openExamPlans(), OR: [{ examAccess: 'ALL_EXAMS' }, ...(examId ? [{ examId }] : [])] },
+        select: { userId: true },
+      });
+      for (const p of plans) userIds.add(p.userId);
+    }
+    return [...userIds];
   }
 
   async listMine(userId: string) {
