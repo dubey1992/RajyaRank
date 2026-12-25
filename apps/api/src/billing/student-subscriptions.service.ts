@@ -81,12 +81,23 @@ export class StudentSubscriptionsService {
    *  yet real" for institutions but the cap here isn't gating money, just a
    *  quota, so there's no reason to withhold it during a trial). */
   private async selfLearningPlanCap(userId: string): Promise<number | null | undefined> {
+    return (await this.usableSelfLearningPlan(userId))?.dailyTutorQuestionCap;
+  }
+
+  /** Whether a paid plan (or its trial) covers the tutor. The Free
+   *  self-learning plan has a cap of its own but costs nothing (OL-06). */
+  async hasPaidTutorPlan(userId: string): Promise<boolean> {
+    const plan = await this.usableSelfLearningPlan(userId);
+    return (plan?.priceMonthlyMinor ?? 0) > 0 || this.hasActivePlusOrPro(userId);
+  }
+
+  private async usableSelfLearningPlan(userId: string) {
     const sub = await this.prisma.studentSubscription.findUnique({ where: { userId }, include: { plan: true } });
     if (!sub || !hasStarted(sub)) return undefined;
     const usable = sub.status === 'ACTIVE' || sub.status === 'TRIALING';
     const notExpired = !sub.currentPeriodEnd || sub.currentPeriodEnd > new Date();
     if (!usable || !notExpired) return undefined;
-    return sub.plan.dailyTutorQuestionCap;
+    return sub.plan;
   }
 
   /** The caller's own currently-usable daily tutor cap for AgentQuotaService's

@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AgentController } from './agent.controller';
 import { AgentService } from './agent.service';
 import { AgentQuotaService } from './agent-quota.service';
+import { TutorOpsController } from './tutor-ops.controller';
+import { TutorOpsService } from './tutor-ops.service';
 import { ToolRegistryService } from './tools/tool-registry.service';
 import { StudentModule } from '../student/student.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
@@ -24,7 +26,7 @@ import { BatchesModule } from '../batches/batches.module';
 // @Global() modules already — no explicit import needed for those.
 @Module({
   imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule],
-  controllers: [AgentController],
-  providers: [AgentService, AgentQuotaService, ToolRegistryService],
+  controllers: [AgentController, TutorOpsController],
+  providers: [AgentService, AgentQuotaService, TutorOpsService, ToolRegistryService],
 })
 export class AgentModule {}

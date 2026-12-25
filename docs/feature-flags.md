@@ -34,7 +34,7 @@ These keep working during a pause, on purpose:
 
 The new switch appears on the Super Admin screen by itself.
 
-`pausedFeatures` in `/auth/me` lists what is **off**. The website goes live before the API, so until the API is deployed a new feature would look on. Deploy the API first when adding a feature that starts off.
+`pausedFeatures` in `/auth/me` lists what is **off**, and `knownFeatures` lists every switch the running API has. The websites go live before the API, so they hide a feature the API doesn't know yet. Read both through `isPaused` or `offFeatures`, never `pausedFeatures` alone. An API from before `knownFeatures` can't say, so a new feature still looks on until that API is replaced.
 
 ## Remove a switch
 

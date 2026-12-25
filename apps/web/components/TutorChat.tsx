@@ -5,12 +5,13 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Alert, Button } from '@rajyarank/ui';
 import type { TutorStatusView } from '@rajyarank/contracts';
-import { apiFetch, type ApiError } from '@/lib/api';
-import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, steerMessage, type TutorLang } from '@/lib/tutor';
+import { apiFetch } from '@/lib/api';
+import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, steerMessage, tutorErrorText, type TutorLang } from '@/lib/tutor';
+import { TutorNextSteps, type TutorHelp } from './TutorOff';
 
 interface ChatMessage { role: 'user' | 'assistant'; text: string }
 
-export function TutorChat({ locale, initialStatus, initialDraft }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string }) {
+export function TutorChat({ locale, initialStatus, initialDraft, help }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -52,7 +53,7 @@ export function TutorChat({ locale, initialStatus, initialDraft }: { locale: 'hi
       // Put the question back in the box so nothing has to be typed again.
       setMessages((m) => m.slice(0, -1));
       setDraft(text);
-      setError((e as ApiError).message);
+      setError(tutorErrorText(e, locale));
     } finally {
       setSending(false);
       input.current?.focus();
@@ -149,6 +150,8 @@ export function TutorChat({ locale, initialStatus, initialDraft }: { locale: 'hi
         </span>
         <span>{L('AI से गलती हो सकती है। ज़रूरी तथ्य जाँच लें।', 'AI can make mistakes. Check important facts.')}</span>
       </div>
+      {/* Below the box, so trying again never needs a scroll. */}
+      {error && help ? <TutorNextSteps locale={locale} {...help} /> : null}
     </section>
   );
 }

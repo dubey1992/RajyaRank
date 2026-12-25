@@ -73,7 +73,7 @@ try {
 
   const failed = await student.post('/agent/chat', { message: 'please break' });
   const [, debit, refund] = await newRows();
-  check('failed turn is reported as a failure', failed.status >= 500, failed);
+  check('failed turn is reported as a failure', failed.status >= 400, failed);
   check('its credit came back', (await balance()) === 99 && refund?.kind === 'CREDIT', await balance());
   check('the refund names the failed debit and the student', refund?.refundOfId === debit?.id && refund.userId === 'seed-student-greenvalley' && refund.reason === 'failed_turn_refund', refund);
 

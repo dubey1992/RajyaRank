@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { cookies } from 'next/headers';
+import { offFeatures } from '@rajyarank/contracts';
 import { getMe } from '@/lib/student';
 import { StudentShellClient } from './StudentShellClient';
 
@@ -16,7 +17,7 @@ export async function StudentShell(props: Omit<ComponentProps<typeof StudentShel
     </p>
   ) : null;
   return (
-    <StudentShellClient {...props} paused={me?.pausedFeatures ?? []}>
+    <StudentShellClient {...props} paused={offFeatures(me)}>
       {notice}
       {props.children}
     </StudentShellClient>

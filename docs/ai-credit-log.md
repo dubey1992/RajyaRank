@@ -24,7 +24,7 @@ If the AI fails before the person gets an answer, the credit comes back as a `CR
 
 If the refund itself can't be saved, the API logs `was not refunded after a failed turn` with the credit's id.
 
-A failed question still counts towards the student's daily limit.
+A failed question doesn't count towards the student's daily limit either. See [tutor-when-ai-is-off.md](tutor-when-ai-is-off.md).
 
 ## Where to see it
 

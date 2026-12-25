@@ -1,10 +1,11 @@
 import { cookies } from 'next/headers';
-import type { FeatureFlagView, OrganizationView } from '@rajyarank/contracts';
+import type { FeatureFlagView, OrganizationView, TutorHealthView } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
+import { TutorHealthPanel } from '@/components/TutorHealthPanel';
 import { FeatureSwitchesManager } from '@/components/FeatureSwitchesManager';
 
 export const dynamic = 'force-dynamic';
@@ -25,13 +26,15 @@ export default async function FeatureSwitchesPage({ params }: { params: { locale
   }
 
   const cookie = cookies().toString();
-  const [flags, orgs] = await Promise.all([
+  const [flags, orgs, health] = await Promise.all([
     apiFetchServer<FeatureFlagView[]>('/admin/feature-flags', cookie),
     apiFetchServer<OrganizationView[]>('/admin/organizations', cookie),
+    apiFetchServer<TutorHealthView>('/admin/tutor-health', cookie),
   ]);
 
   return (
     <Shell me={me} locale={locale} title={title}>
+      {health ? <TutorHealthPanel initial={health} locale={locale} /> : null}
       <p className="mb-4 max-w-2xl text-sm text-muted">
         {L(
           'किसी सुविधा में गड़बड़ी हो तो उसे यहाँ से बंद करें, या पहले कुछ ही संस्थानों या छात्रों को दें। बदलाव 30 सेकंड के अंदर लागू होता है और हाल की गतिविधियों में दर्ज होता है।',

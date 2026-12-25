@@ -36,4 +36,25 @@ export interface TutorStatusView {
   dailyCap: number | null;
   usedToday: number;
   remainingToday: number | null;
+  /** Why this student can't ask right now, or null (OL-06). Sent only while the
+   *  `tutor_off_help` switch is on. */
+  off?: TutorOffReason | null;
 }
+
+/** not_set_up: no API key. paused: the switch is off. resting: the daily
+ *  spending guard was reached, until 6 AM Indian time. */
+export type TutorOffReason = 'not_set_up' | 'paused' | 'resting';
+
+/** The Super Admin's "Tutor health" panel (OL-06). */
+export interface TutorHealthView {
+  tutorOn: boolean;
+  keyPresent: boolean;
+  guardOn: boolean;
+  healthCheckOn: boolean;
+  spentTodayUsd: number;
+  dailyLimitUsd: number;
+  lastCheck: { at: string; ok: boolean; error: string | null } | null;
+}
+
+export const updateTutorLimitSchema = z.object({ dailyLimitUsd: z.number().int().min(1).max(1000) });
+export type UpdateTutorLimit = z.infer<typeof updateTutorLimitSchema>;

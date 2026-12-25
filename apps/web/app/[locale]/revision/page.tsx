@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import type { MeResponse, WeakTopic } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
+import { isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 
 export const dynamic = 'force-dynamic';
@@ -66,7 +67,7 @@ export default async function RevisionPage({ params }: { params: { locale: strin
                   {r.stage === 'DAY_3' ? L('3-दिन पुनः-परीक्षण', '3-day re-test') : L('10-दिन पुनः-परीक्षण', '10-day re-test')}
                 </div>
                 <div className="text-[12.5px] font-bold text-navy-900">{r.conceptNames.map((c) => (hi ? c.nameHi : c.nameEn)).join(', ') || L('सामान्य समीक्षा', 'General review')}</div>
-                {me.pausedFeatures?.includes('student_tutor') ? null : <Link href={`/${locale}/tutor?ask=retest`} className="mt-2 inline-block text-[11px] font-extrabold text-orange-600 hover:underline">
+                {isPaused(me, 'student_tutor') ? null : <Link href={`/${locale}/tutor?ask=retest`} className="mt-2 inline-block text-[11px] font-extrabold text-orange-600 hover:underline">
                   {L('ट्यूटर से पुनः-परीक्षण माँगें →', 'Ask your tutor for a re-test →')}
                 </Link>}
               </article>
