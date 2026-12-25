@@ -8,6 +8,7 @@ import { ageMode, studyLabel, type AgeMode, type OpenTopicSession, type TopicSes
 import { z } from 'zod';
 import { AppError } from '../common/errors/app-error';
 import { ENV } from '../config/config.module';
+import { assertPlanOpen } from '../billing/student-plan-access';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { EntitlementService } from '../payments/entitlement.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -109,6 +110,7 @@ export class TopicSessionService {
   /** Opens the topic without asking the tutor, so it works while the AI is off. */
   async open(p: Principal, dto: OpenTopicSession): Promise<TopicSessionView> {
     const studentId = await this.studentId(p);
+    await assertPlanOpen(this.prisma, this.features, studentId, dto.locale === 'hi');
     const { customTopicId, topicId } = dto;
     if (customTopicId) {
       await this.features.assertOn('my_subjects', p);
@@ -218,7 +220,7 @@ export class TopicSessionService {
   private async recordAttempt(p: Principal, quizId: string, questions: Question[]): Promise<void> {
     // The student may have deleted the test since. Their answers still count here.
     if (!(await this.prisma.personalQuiz.count({ where: { id: quizId, studentId: p.userId, deletedAt: null } }))) return;
-    const { attemptId } = await this.quizzes.startAttempt(p, quizId);
+    const { attemptId } = await this.quizzes.startAttempt(p, quizId, true);
     await this.quizzes.submitAttempt(p, attemptId, { answers: Object.fromEntries(questions.flatMap((q) => (q.given ? [[q.id, [q.given]]] : []))) });
   }
 

@@ -13,6 +13,8 @@ import type {
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
+import { assertPlanOpen } from '../billing/student-plan-access';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { assertBirthDateAllowed, isUnder18, lacksParentConsent } from '../student/parent-consent.util';
 import { isResponseCorrect } from '../question-bank/answer-shape';
 import { StudyPlanService } from '../student/study-plan.service';
@@ -49,6 +51,7 @@ export class SelfLearningService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly studyPlan: StudyPlanService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -217,6 +220,7 @@ export class SelfLearningService {
     const userId = this.studentId(p);
     const profile = await this.requireSelfLearningProfile(userId);
     await this.requireConsentIfMinor(userId);
+    await assertPlanOpen(this.prisma, this.features, userId);
 
     const existing = await this.prisma.placementAttempt.findFirst({
       where: { studentId: userId, examId: profile.targetExamId!, status: 'IN_PROGRESS', expiresAt: { gt: new Date() } },

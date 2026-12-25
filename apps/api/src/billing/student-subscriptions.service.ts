@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import type { SubscribeStudentPlan, ConfirmStudentPlanPayment, MyStudentSubscriptionView } from '@rajyarank/contracts';
+import { planPriceMinor, type AutopayCheckout, type ConfirmStudentPlanPayment, type MyStudentSubscriptionView, type SubscribeStudentPlan } from '@rajyarank/contracts';
 import type { BillingCycle, StudentPlanCheckout, StudentSubscription, StudentSubscriptionPlan } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -9,13 +9,15 @@ import { AppError } from '../common/errors/app-error';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { parentMustPay } from '../student/parent-consent.util';
 import type { PlanQuote } from './student-plan-purchases.service';
-import { PLAN_GRACE_MS, cycleOf, hasTimeLeft, isOpen, readPlan, refreshStudyPlan } from './student-plan.util';
+import { PLAN_GRACE_MS, cycleOf, hasTimeLeft, isOpen, lockStudent, readPlan, refreshStudyPlan, type PlanRow } from './student-plan.util';
 
 // AT-03 — flat daily tutor-question cap for any live exam Plus or Pro buyer,
 // regardless of a self-learning plan's own cap (the higher of the two wins).
 const PLUS_PRO_DAILY_TUTOR_CAP = 50;
 
 const CHECKOUT_REUSE_MS = 60 * 60 * 1000;
+/** Razorpay needs the first charge to be in the future when it is approved. */
+const AUTOPAY_NOTICE_MS = 60 * 60 * 1000;
 
 /**
  * Direct-to-consumer self-learning subscriptions (Phase 11) — mirrors
@@ -71,6 +73,7 @@ export class StudentSubscriptionsService {
       examNameEn: sub.exam?.nameEn ?? null,
       subject: sub.subject,
       graceEndsAt: inGrace ? new Date(sub.currentPeriodEnd!.getTime() + PLAN_GRACE_MS).toISOString() : null,
+      autopayOffer: next ? null : await this.autopayOffer(sub),
       next: next ? { planNameHi: next.plan.nameHi, planNameEn: next.plan.nameEn, months: next.months, startsAt: sub.currentPeriodEnd!.toISOString() } : null,
     };
   }
@@ -186,6 +189,64 @@ export class StudentSubscriptionsService {
     return checkout;
   }
 
+  /** Autopay for a plan already paid for: today's price, first taken when the
+   *  paid time ends. A 3-month plan carries on month by month. Null when it
+   *  can't be turned on now. */
+  private async autopayOffer(sub: PlanRow): Promise<{ amountMinor: number; months: 1 | 12; firstChargeAt: string } | null> {
+    if (!sub.months || sub.razorpaySubscriptionId || !hasTimeLeft(sub) || !sub.currentPeriodEnd) return null;
+    if (sub.currentPeriodEnd.getTime() < Date.now() + AUTOPAY_NOTICE_MS) return null;
+    if (!this.razorpay.configured || !sub.plan.active || !(await this.features.isOn('one_student_plan'))) return null;
+    const months = sub.months === 12 ? 12 : 1;
+    const amountMinor = planPriceMinor(sub.plan, months);
+    if (!amountMinor || (await parentMustPay(this.prisma, this.features, sub.userId))) return null;
+    return { amountMinor, months, firstChargeAt: sub.currentPeriodEnd.toISOString() };
+  }
+
+  /** Opens Razorpay's approval window. Nothing changes until it is approved. */
+  async turnAutopayOn(actor: Principal): Promise<AutopayCheckout> {
+    if (actor.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
+    const { userId } = actor;
+    const refusal = await parentMustPay(this.prisma, this.features, userId);
+    if (refusal) throw refusal;
+    const sub = await readPlan(this.prisma, userId);
+    const waiting = await this.prisma.studentPlanPurchase.count({ where: { userId, queuedAt: { not: null }, appliedAt: null, refundedAt: null } });
+    const offer = sub && !waiting ? await this.autopayOffer(sub) : null;
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true, razorpayCustomerId: true } });
+    if (!sub || !offer) throw AppError.conflict(user?.locale === 'hi' ? 'इस प्लान पर अभी ऑटोपे चालू नहीं हो सकता। पेज को फिर से लोड करें।' : 'Autopay can’t be turned on for this plan right now. Reload the page.');
+
+    const firstChargeAt = sub.currentPeriodEnd!;
+    const choice = { userId, planId: sub.planId, billingCycle: cycleOf(offer.months), firstChargeAt, parentLinkId: null, startedAt: null };
+    let checkout = await this.prisma.studentPlanCheckout.findFirst({ where: { ...choice, createdAt: { gt: new Date(Date.now() - CHECKOUT_REUSE_MS) } }, orderBy: { createdAt: 'desc' } });
+    if (!checkout) {
+      const razorpayPlanId = await this.razorpay.createSubscriptionPlan({ nameEn: `${sub.plan.nameEn} (${choice.billingCycle})`, amountMinor: offer.amountMinor, cycle: choice.billingCycle });
+      const created = await this.razorpay.createSubscription(razorpayPlanId, offer.months === 1 ? 12 : 5, firstChargeAt);
+      checkout = await this.prisma.studentPlanCheckout.create({
+        data: { ...choice, months: offer.months, examAccess: sub.examAccess, examId: sub.examId, subject: sub.subject, razorpaySubscriptionId: created.id, checkoutUrl: created.shortUrl },
+      });
+    }
+    return { providerId: checkout.razorpaySubscriptionId, razorpayKeyId: this.razorpay.keyId, razorpayCustomerId: user?.razorpayCustomerId ?? null, amountMinor: offer.amountMinor, firstChargeAt: offer.firstChargeAt };
+  }
+
+  /** Joins an approved autopay to the plan it was opened for. If the plan has
+   *  changed since, it is cancelled instead, before it can charge. */
+  private async attachAutopay(checkout: StudentPlanCheckout): Promise<boolean> {
+    const { userId, razorpaySubscriptionId } = checkout;
+    const attached = await this.prisma.$transaction(async (tx) => {
+      await lockStudent(tx, userId);
+      const claimed = await tx.studentPlanCheckout.updateMany({ where: { id: checkout.id, startedAt: null }, data: { startedAt: new Date() } });
+      const sub = await tx.studentSubscription.findUnique({ where: { userId } });
+      if (!claimed.count) return sub?.razorpaySubscriptionId === razorpaySubscriptionId ? 'before' : null;
+      const waiting = await tx.studentPlanPurchase.count({ where: { userId, queuedAt: { not: null }, appliedAt: null, refundedAt: null } });
+      const same = sub?.months && !sub.razorpaySubscriptionId && !waiting && sub.status !== 'CANCELED' && sub.planId === checkout.planId && sub.currentPeriodEnd?.getTime() === checkout.firstChargeAt!.getTime();
+      if (!same) return 'no';
+      await tx.studentSubscription.update({ where: { userId }, data: { razorpaySubscriptionId, billingCycle: checkout.billingCycle } });
+      return 'now';
+    });
+    if (attached === 'no') await this.cancelAtRazorpay(userId, razorpaySubscriptionId);
+    if (attached === 'now') await this.audit.record({ actorUserId: userId, action: 'self_learning.autopay_on', targetType: 'User', targetId: userId, result: 'SUCCESS', after: { billingCycle: checkout.billingCycle, firstChargeAt: checkout.firstChargeAt } });
+    return attached === 'now' || attached === 'before';
+  }
+
   /** What a plan would cost a student, or why they can't have it. */
   async quote(userId: string, dto: SubscribeStudentPlan) {
     const { plan } = await this.checkPlan(userId, dto.planId);
@@ -267,6 +328,10 @@ export class StudentSubscriptionsService {
       await this.recordCharge(older!, null);
       return { status: 'ACTIVE' };
     }
+    if (checkout.firstChargeAt) {
+      if (!(await this.attachAutopay(checkout))) throw AppError.conflict('Your plan has changed since, so autopay was not turned on. Nothing will be charged. Reload the page.');
+      return { status: 'ACTIVE' };
+    }
     const started = await this.start(checkout, { charged: !checkout.trialEndsAt, periodEnd: null });
     return { status: checkout.trialEndsAt ? 'TRIALING' : 'ACTIVE', ...(started ? {} : { alreadyProcessed: true }) };
   }
@@ -309,7 +374,11 @@ export class StudentSubscriptionsService {
       // "authenticated" means auto-pay is approved. That starts a trial, but a
       // plan without one waits for the money.
       const charged = eventType === 'subscription.charged';
-      if (charged || (eventType === 'subscription.authenticated' && checkout.trialEndsAt)) {
+      if (checkout.firstChargeAt) {
+        if (!charged && eventType !== 'subscription.authenticated') return;
+        // A first charge is counted below, like any later one.
+        if (!(await this.attachAutopay(checkout)) && !charged) return;
+      } else if (charged || (eventType === 'subscription.authenticated' && checkout.trialEndsAt)) {
         if (await this.start(checkout, { charged, periodEnd })) return;
       } else return;
     }
@@ -377,8 +446,9 @@ export class StudentSubscriptionsService {
     if (current && (!periodEnd || periodEnd <= current)) return;
     await this.prisma.studentSubscription.update({
       where: { id: sub.id },
-      data: { status: 'ACTIVE', currentPeriodStart: now, currentPeriodEnd: periodEnd ?? addCycle(now, sub.billingCycle) },
+      data: { status: 'ACTIVE', currentPeriodStart: now, currentPeriodEnd: periodEnd ?? addCycle(now, sub.billingCycle), ...(sub.months ? { months: sub.billingCycle === 'ANNUAL' ? 12 : 1 } : {}) },
     });
+    if (sub.currentPeriodEnd) await this.audit.record({ actorUserId: null, action: 'self_learning.plan_renewed', targetType: 'User', targetId: sub.userId, result: 'SUCCESS', after: { was: sub.currentPeriodEnd, endsAt: periodEnd ?? addCycle(now, sub.billingCycle) } });
   }
 
   private async stopCharging(userId: string, previous: StudentSubscription | null) {

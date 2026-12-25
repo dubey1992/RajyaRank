@@ -9,6 +9,7 @@ import type {
   SelfLearningGoalsView,
 } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { PlanPaused } from '@/components/PlanPaused';
 import { resolveLocale } from '@/lib/i18n';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
@@ -44,6 +45,7 @@ export default function SelfLearningStartForm({ test }: { test?: { targetExamId:
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [planEnded, setPlanEnded] = useState(false);
 
   // Placement battery.
   const [placementAttemptId, setPlacementAttemptId] = useState('');
@@ -129,6 +131,8 @@ export default function SelfLearningStartForm({ test }: { test?: { targetExamId:
       // CONFLICT with this wording is how an API from before SS-01 says it.
       if (err.code === 'PARENT_CONSENT_REQUIRED' || (err.code === 'CONFLICT' && /parent/i.test(err.message))) {
         setStep('consent');
+      } else if (err.code === 'PLAN_ENDED') {
+        setPlanEnded(true);
       } else {
         setError(err.message);
       }
@@ -172,6 +176,7 @@ export default function SelfLearningStartForm({ test }: { test?: { targetExamId:
     }
   }
 
+  if (planEnded) return <PlanPaused locale={locale === 'hi' ? 'hi' : 'en'} />;
   if (test && (step === 'goal' || step === 'setup')) {
     return (
       <div className="mx-auto max-w-md py-2">

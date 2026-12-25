@@ -25,7 +25,7 @@ function buildService(topicCounts: number[]) {
     topic: { findMany: jest.fn().mockResolvedValue(topics) },
     question: { groupBy: jest.fn().mockResolvedValue(counts) },
   };
-  const service = new SelfLearningService(prisma as never, {} as never);
+  const service = new SelfLearningService(prisma as never, {} as never, { isOn: jest.fn().mockResolvedValue(false) } as never);
   return { service, prisma };
 }
 

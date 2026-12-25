@@ -18,6 +18,7 @@ import { refreshCookieFrom } from './access-token';
 import { clearAuthCookies, clearTrustedDeviceCookie, setAuthCookies, setTrustedDeviceCookie } from './cookies';
 import { NotificationService } from '../notifications/notification.service';
 import { passwordChangedEmail } from '../notifications/email-templates/auth';
+import { studentPlanAccess } from '../billing/student-plan-access';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AppError } from '../common/errors/app-error';
 import { lacksParentConsent } from '../student/parent-consent.util';
@@ -659,6 +660,7 @@ export class AuthService {
       ageUnknown: !!student && !isMinor && !student.dateOfBirth && !pausedFeatures.includes('simple_start'),
       knownFeatures: [...FEATURE_KEYS],
       pausedFeatures,
+      planAccess: await studentPlanAccess(this.prisma, this.features, user.id),
     };
   }
 

@@ -75,15 +75,18 @@ export async function lockStudent(tx: Prisma.TransactionClient, userId: string):
   await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
 }
 
-/** Makes a paid purchase the student's plan from `from`. */
+/** Makes a paid purchase the student's plan from `from`. Free days still left
+ *  aren't lost: the plan opens now and the paid time is counted after them. */
 export async function startPurchase(tx: Prisma.TransactionClient, p: StudentPlanPurchase, from: Date) {
-  const endsAt = addMonths(from, p.months);
+  const free = await tx.studentFreeDays.findUnique({ where: { userId: p.userId } });
+  const startsAt = free && !free.heldAt && free.endsAt > from ? free.endsAt : from;
+  const endsAt = addMonths(startsAt, p.months);
   const data = {
     planId: p.planId, months: p.months, billingCycle: cycleOf(p.months), examAccess: p.examAccess, examId: p.examId, subject: p.subject,
     status: 'ACTIVE' as const, razorpaySubscriptionId: null, trialEndsAt: null, currentPeriodStart: from, currentPeriodEnd: endsAt,
   };
   await tx.studentSubscription.upsert({ where: { userId: p.userId }, update: data, create: { userId: p.userId, ...data } });
-  return tx.studentPlanPurchase.update({ where: { id: p.id }, data: { appliedAt: new Date(), startsAt: from, endsAt } });
+  return tx.studentPlanPurchase.update({ where: { id: p.id }, data: { appliedAt: new Date(), startsAt, endsAt } });
 }
 
 /** A new plan can open more lessons, so the study plan is made again the next

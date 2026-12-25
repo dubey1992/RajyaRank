@@ -3,8 +3,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogoMark, SidebarItem, SidebarSection, formatDate } from '@rajyarank/ui';
-import type { FeatureKey } from '@rajyarank/contracts';
+import type { FeatureKey, PlanAccessView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
+import { planDate } from '@/lib/plans';
 
 type IconName = 'home' | 'book' | 'clipboard' | 'bookmark' | 'heart' | 'newspaper' | 'help' | 'bell' | 'user' | 'headphones' | 'search' | 'menu' | 'video' | 'users' | 'chat';
 
@@ -46,6 +47,7 @@ export function StudentShellClient({
   activeEntitlementEndsAt,
   hasInstitute,
   paused,
+  planAccess,
   children,
 }: {
   locale: 'hi' | 'en';
@@ -68,10 +70,16 @@ export function StudentShellClient({
   hasInstitute?: boolean;
   /** Features switched off for this student; their menu items are hidden. */
   paused: string[];
+  /** How the one student plan stands. Missing while its switch is off. */
+  planAccess?: PlanAccessView | null;
   children: ReactNode;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
+  // Free days, a plan or neither. Without it, whatever the student has bought.
+  const plan = planAccess ? !planAccess.paused : hasActivePlan;
+  const freeDays = planAccess?.state === 'FREE';
+  const planEnd = planAccess?.endsAt ? planDate(planAccess.endsAt, hi) : activeEntitlementEndsAt ? formatDate(activeEntitlementEndsAt) : null;
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -210,22 +218,21 @@ export function StudentShellClient({
 
         {hasActivePlan !== undefined ? (
           <div className="mt-auto pt-5">
-            <div className={`rounded-2xl border p-4 ${hasActivePlan ? 'border-teal-500/20 bg-gradient-to-br from-teal-600/25 to-white/[0.07]' : 'border-orange-500/25 bg-gradient-to-br from-orange-500/20 to-white/[0.07]'}`}>
-              <strong className="text-[13px]">{hasActivePlan ? L('मेरा प्लान', 'My plan') : L('कोई सक्रिय प्लान नहीं', 'No active plan')}</strong>
+            <div className={`rounded-2xl border p-4 ${plan ? 'border-teal-500/20 bg-gradient-to-br from-teal-600/25 to-white/[0.07]' : 'border-orange-500/25 bg-gradient-to-br from-orange-500/20 to-white/[0.07]'}`}>
+              <strong className="text-[13px]">{freeDays ? L('मुफ़्त दिन', 'Free days') : plan ? L('मेरा प्लान', 'My plan') : L('कोई सक्रिय प्लान नहीं', 'No active plan')}</strong>
               <p className="my-1.5 text-[10.5px] text-[#bcd3df]">
-                {hasActivePlan
-                  ? activeEntitlementEndsAt
-                    ? L(
-                        `एक्सेस ${formatDate(activeEntitlementEndsAt)} तक वैध।`,
-                        `Access valid until ${formatDate(activeEntitlementEndsAt)}.`,
-                      )
-                    : L('आजीवन एक्सेस।', 'Lifetime access.')
-                  : L('पूरे कोर्स व टेस्ट सीरीज़ खोलने के लिए एक प्लान खरीदें।', 'Buy a plan to unlock full courses and test series.')}
+                {!plan
+                  ? planAccess
+                    ? L('पाठ, टेस्ट और ट्यूटर के लिए प्लान चुनें।', 'Choose a plan for lessons, tests and the tutor.')
+                    : L('पूरे कोर्स व टेस्ट सीरीज़ खोलने के लिए एक प्लान खरीदें।', 'Buy a plan to unlock full courses and test series.')
+                  : planEnd
+                    ? L(`एक्सेस ${planEnd} तक वैध।`, `Access valid until ${planEnd}.`)
+                    : freeDays ? L('कोई अंतिम तिथि नहीं।', 'No end date.') : L('आजीवन एक्सेस।', 'Lifetime access.')}
               </p>
-              {hasActivePlan ? (
+              {plan && !freeDays ? (
                 <Link href={p('/account')} className="block w-full rounded-lg bg-white py-2 text-center text-[11px] font-black text-navy-900">{L('मेरा प्लान देखें', 'View my plan')}</Link>
               ) : (
-                <Link href={p('/pricing')} className="block w-full rounded-lg bg-orange-500 py-2 text-center text-[11px] font-black text-white">{L('प्लान खरीदें', 'Buy a plan')}</Link>
+                <Link href={p(paused.includes('one_student_plan') ? '/pricing' : '/self-learning/plans')} className="block w-full rounded-lg bg-orange-500 py-2 text-center text-[11px] font-black text-white">{L('प्लान खरीदें', 'Buy a plan')}</Link>
               )}
             </div>
           </div>

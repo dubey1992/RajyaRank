@@ -29,6 +29,7 @@ export const TUTOR_MESSAGE_MAX = 1900;
 const TUTOR_ERRORS: Record<string, { hi: string; en: string }> = {
   TUTOR_BUSY: { hi: 'ट्यूटर अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें।', en: 'The tutor is busy. Try again in a minute.' },
   TUTOR_OFF: { hi: 'ट्यूटर अभी उपलब्ध नहीं है।', en: 'The tutor isn’t available right now.' },
+  PLAN_ENDED: { hi: 'आपके मुफ़्त दिन या प्लान खत्म हो गया है। आगे पूछने के लिए मेन्यू में प्लान चुनें।', en: 'Your free days or plan have ended. Choose a plan from the menu to carry on.' },
   TUTOR_RESTING: { hi: 'ट्यूटर सुबह 6 बजे तक आराम कर रहा है।', en: 'The tutor is resting until 6 AM.' },
 };
 

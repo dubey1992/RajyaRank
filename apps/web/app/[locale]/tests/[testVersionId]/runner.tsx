@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Alert } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { PlanPaused } from '@/components/PlanPaused';
 import type { AttemptQuestion, AttemptResult, StartAttemptResponse } from '@rajyarank/contracts';
 
 interface FlatQ extends AttemptQuestion {
@@ -20,7 +21,7 @@ const BTN_DANGER = 'inline-flex min-h-[42px] items-center justify-center gap-2 r
  *  they meant to and lose unanswered questions with time still on the clock. */
 const SUBMIT_GRACE_SECONDS = 5 * 60;
 
-export function TestRunner({ testVersionId, locale }: { testVersionId: string; locale: string }) {
+export function TestRunner({ testVersionId, locale, wasPaid = false }: { testVersionId: string; locale: string; wasPaid?: boolean }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [phase, setPhase] = useState<'loading' | 'running' | 'done' | 'error'>('loading');
@@ -148,6 +149,7 @@ export function TestRunner({ testVersionId, locale }: { testVersionId: string; l
   );
 
   if (phase === 'loading') return <p className="py-16 text-center text-muted">{L('टेस्ट तैयार हो रहा है…', 'Preparing your test…')}</p>;
+  if (phase === 'error' && errorCode === 'PLAN_ENDED') return <PlanPaused locale={locale === 'hi' ? 'hi' : 'en'} wasPaid={wasPaid} />;
   if (phase === 'error') {
     return (
       <div className="mx-auto max-w-md py-10">

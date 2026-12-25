@@ -6,6 +6,7 @@ import { AppError } from '../common/errors/app-error';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { hasTimeLeft, lockStudent, readPlan, refreshStudyPlan, startPurchase, addMonths, cycleOf } from './student-plan.util';
+import { studentPlanAccess } from './student-plan-access';
 import { StudentSubscriptionsService } from './student-subscriptions.service';
 
 export interface PlanQuote {
@@ -67,6 +68,9 @@ export class StudentPlanPurchasesService {
       }
     }
 
+    // Also starts the free days of someone who hasn't used them yet, so that a
+    // plan bought now is counted after them.
+    const access = await studentPlanAccess(this.prisma, this.features, userId);
     const [current, waiting] = await Promise.all([
       readPlan(this.prisma, userId),
       this.prisma.studentPlanPurchase.findFirst({ where: { userId, queuedAt: { not: null }, appliedAt: null, refundedAt: null }, select: { id: true } }),
@@ -77,7 +81,10 @@ export class StudentPlanPurchasesService {
       throw AppError.conflict(say('यह प्लान ऑटोपे से अपने आप बढ़ता है। खुद भुगतान करने के लिए पहले ऑटोपे बंद करें।', 'This plan renews by itself. Turn autopay off first to pay yourself.'));
     }
     if (autopay && choice.months === 3) throw AppError.conflict(say('ऑटोपे 1 या 12 महीने के प्लान पर मिलता है।', 'Autopay works with 1 or 12 months.'));
-    if (autopay && live) throw AppError.conflict(say('ऑटोपे मौजूदा प्लान खत्म होने के बाद चालू हो सकता है।', 'You can turn autopay on once your current plan ends.'));
+    if (autopay && live) throw AppError.conflict(say('मौजूदा प्लान रहते नए प्लान पर ऑटोपे नहीं मिलता। ऑटोपे मेरा प्लान में चालू करें।', 'Autopay isn’t offered on a new plan while you have one. Turn it on in My plan.'));
+    // Razorpay would charge today and renew a month from today, so the free
+    // days would be lost.
+    if (autopay && access?.freeUntil) throw AppError.conflict(say('मुफ़्त दिन बाकी रहते ऑटोपे नहीं मिलता। एक बार भुगतान करें, फिर मेरा प्लान में ऑटोपे चालू करें।', 'Autopay isn’t offered while you have free days left. Pay once, then turn autopay on in My plan.'));
     return { plan, months: choice.months, amountMinor, exam, subject: plan.examAccess === 'ONE_EXAM' ? (choice.subject ?? null) : null };
   }
 
@@ -133,8 +140,9 @@ export class StudentPlanPurchasesService {
       const partOfPlan = p.appliedAt && p.startsAt && p.endsAt && sub?.currentPeriodStart && sub.currentPeriodEnd && sub.planId === p.planId
         && sub.currentPeriodStart <= p.startsAt && sub.currentPeriodEnd >= p.endsAt;
       if (!partOfPlan) return true;
+      const free = await tx.studentFreeDays.findUnique({ where: { userId } });
       const end = new Date(sub.currentPeriodEnd!.getTime() - (p.endsAt!.getTime() - p.startsAt!.getTime()));
-      await tx.studentSubscription.update({ where: { userId }, data: end > now ? { currentPeriodEnd: end } : { status: 'CANCELED', currentPeriodEnd: now } });
+      await tx.studentSubscription.update({ where: { userId }, data: end > now && !(free && end <= free.endsAt) ? { currentPeriodEnd: end } : { status: 'CANCELED', currentPeriodEnd: now } });
       return true;
     });
     if (done) await this.audit.record({ actorUserId: null, action: 'self_learning.plan_refunded', targetType: 'StudentPlanPurchase', targetId: bought.id, result: 'SUCCESS', after: { orderId } });

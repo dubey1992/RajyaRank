@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@rajyarank/ui';
 import type { BulkImportResult, PersonalQuizAttemptResult, PersonalQuizDetail as PersonalQuizDetailType, PersonalQuizQuestionEditView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { SeePlans } from './PlanPaused';
 
 const inputCls = 'mb-3 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500';
 
@@ -46,6 +47,7 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [takeBusy, setTakeBusy] = useState(false);
+  const [planEnded, setPlanEnded] = useState(false);
   const [takeError, setTakeError] = useState<string | null>(null);
   const [result, setResult] = useState<PersonalQuizAttemptResult | null>(null);
 
@@ -128,6 +130,7 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
       setAnswers({});
       setMode('take');
     } catch (e) {
+      setPlanEnded((e as ApiError).code === 'PLAN_ENDED');
       setTakeError((e as ApiError).message);
     } finally {
       setTakeBusy(false);
@@ -248,6 +251,7 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
             </Button>
           </div>
         </div>
+        {takeError ? <div role="alert" className="mb-3 grid justify-items-start gap-2"><p className="text-xs font-bold text-danger">{takeError}</p>{planEnded ? <SeePlans locale={locale} /> : null}</div> : null}
 
         {importing ? (
           <div className="mb-4 rounded-xl border border-dashed border-line p-3">

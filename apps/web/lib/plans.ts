@@ -1,16 +1,25 @@
-import { planSubjectName, type MyStudentSubscriptionView, type StudentSubscriptionPlanView } from '@rajyarank/contracts';
+import { planSubjectName, type MyStudentSubscriptionView, type PlanAccessView, type StudentSubscriptionPlanView } from '@rajyarank/contracts';
 
 export const rupees = (minor: number) => `₹${(minor / 100).toLocaleString('en-IN')}`;
 
 /** Hindi before a word like "के लिए" always takes "महीने". */
 export const monthsLabel = (months: number, hi: boolean, beforeWord = false) => (hi ? `${months} ${months === 1 && !beforeWord ? 'महीना' : 'महीने'}` : `${months} ${months === 1 ? 'month' : 'months'}`);
 
+/** "28 December 2026", always the date in India, as in the reminders. */
+export const planDate = (iso: string, hi: boolean) => new Date(iso).toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+
+/** From the first reminder on: 3 days for free days, 7 for a paid plan. */
+export function planEndsSoon({ state, endsAt, renews }: PlanAccessView): boolean {
+  if (!endsAt || renews || (state !== 'FREE' && state !== 'ACTIVE')) return false;
+  return new Date(endsAt).getTime() - Date.now() < (state === 'FREE' ? 4 : 8) * 86_400_000;
+}
+
 /** What a plan card lists. Exam courses are left out while there are none. */
-export function planIncludes(p: Pick<StudentSubscriptionPlanView, 'code' | 'priceMonthlyMinor' | 'examAccess' | 'dailyTutorQuestionCap'>, hasExams: boolean, hi: boolean): string[] {
+export function planIncludes(p: Pick<StudentSubscriptionPlanView, 'code' | 'priceMonthlyMinor' | 'examAccess' | 'dailyTutorQuestionCap'> & { freeDays?: number | null }, hasExams: boolean, hi: boolean): string[] {
   const L = (h: string, e: string) => (hi ? h : e);
   const cap = p.dailyTutorQuestionCap;
   return [
-    ...(p.priceMonthlyMinor === 0 ? [L('सेल्फ़-लर्निंग, स्टडी प्लान और मेरे विषय', 'Self-learning, study plan and My subjects'), L('मुफ़्त प्रीव्यू और डेमो टेस्ट', 'Free previews and demo tests')] : []),
+    ...(p.priceMonthlyMinor === 0 ? [...(p.freeDays ? [L(`${p.freeDays} दिन मुफ़्त। उसके बाद पाठ, टेस्ट और ट्यूटर के लिए प्लान चाहिए`, `Free for ${p.freeDays} days. After that, lessons, tests and the tutor need a plan`)] : []), L('सेल्फ़-लर्निंग, स्टडी प्लान और मेरे विषय', 'Self-learning, study plan and My subjects'), L('मुफ़्त प्रीव्यू और डेमो टेस्ट', 'Free previews and demo tests')] : []),
     ...(p.code === 'EARLY_YEARS' ? [L('नर्सरी से UKG, अभिभावक के साथ', 'Nursery to UKG, with a parent')] : []),
     ...(p.examAccess === 'ONE_EXAM' ? [hasExams ? L('स्कूल का एक विषय, या एक परीक्षा के सभी RajyaRank कोर्स और मॉक टेस्ट', 'One school subject, or one exam’s RajyaRank courses and mock tests') : L('स्कूल का एक विषय', 'One school subject')] : []),
     ...(p.examAccess === 'ALL_EXAMS' ? [L('पूरी कक्षा, सभी विषय', 'A whole class, every subject'), ...(hasExams ? [L('सभी परीक्षाओं के RajyaRank कोर्स और मॉक टेस्ट', 'All exams’ RajyaRank courses and mock tests')] : [])] : []),

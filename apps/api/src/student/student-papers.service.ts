@@ -11,6 +11,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
 import { AssetsService } from '../assets/assets.service';
 import { S3Service } from '../s3/s3.service';
+import { assertPlanOpen } from '../billing/student-plan-access';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 
 /** Parses a lenient free-text answer key ("1:A, 2:C, 3:B" or one per line,
  *  "1) A" / "1. A" / "1 - A" all accepted) into { [questionNumber]: key }.
@@ -39,6 +41,7 @@ export class StudentPapersService {
     private readonly prisma: PrismaService,
     private readonly assets: AssetsService,
     private readonly s3: S3Service,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -143,6 +146,7 @@ export class StudentPapersService {
 
   async startAttempt(p: Principal, paperId: string) {
     const studentId = this.studentId(p);
+    await assertPlanOpen(this.prisma, this.features, studentId);
     const paper = await this.requireOwnedPaper(studentId, paperId);
     const questionCount = this.effectiveQuestionCount(paper);
     if (!questionCount) throw AppError.conflict('Set a question count or answer key before taking a timed practice.');
