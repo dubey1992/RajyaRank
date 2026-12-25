@@ -416,8 +416,8 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     summary: { hi: 'किसी सुविधा को नई रिलीज़ के बिना बंद, चालू या सीमित करें।', en: 'Turn a feature off, on, or limit who gets it, without a new release.' },
     whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },
     whatYouCanDo: {
-      hi: ['गड़बड़ सुविधा को तुरंत बंद करें।', 'सुविधा केवल चुने हुए संस्थानों या कुछ प्रतिशत छात्रों को दें।', 'देखें कि किसने और कब बदला।', 'देखें कि AI ट्यूटर चल रहा है या नहीं, आज का खर्च कितना है, और रोज़ की सीमा तय करें।'],
-      en: ['Turn off a feature that is misbehaving.', 'Give a feature only to chosen institutes or a percent of students.', 'See who changed a switch and when.', 'See whether the AI tutor is working and what it cost today, and set its daily limit.'],
+      hi: ['गड़बड़ सुविधा को तुरंत बंद करें।', 'सुविधा केवल चुने हुए संस्थानों या कुछ प्रतिशत छात्रों को दें।', 'देखें कि किसने और कब बदला।', 'देखें कि RajyaRank AI ट्यूटर चल रहा है या नहीं, आज का खर्च कितना है, और रोज़ की सीमा तय करें।'],
+      en: ['Turn off a feature that is misbehaving.', 'Give a feature only to chosen institutes or a percent of students.', 'See who changed a switch and when.', 'See whether RajyaRank AI Tutor is working and what it cost today, and set its daily limit.'],
     },
     firstSteps: { hi: ['हर स्विच के नीचे पढ़ें कि बंद करने पर क्या रुकेगा, फिर "बंद करें" दबाएँ।'], en: ['Read what stops under each switch, then click "Turn off".'] },
     goodToKnow: { hi: 'बदलाव 30 सेकंड के अंदर लागू होता है। शुरू हो चुके भुगतान रुकते नहीं।', en: 'Changes apply within 30 seconds. Payments already started are not stopped.' },

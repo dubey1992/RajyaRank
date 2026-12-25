@@ -102,8 +102,8 @@ export class AppError extends HttpException {
       'PARENT_CONSENT_REQUIRED',
       HttpStatus.CONFLICT,
       hi
-        ? 'पहले अपने अभिभावक से सहमति लें। rajyarank.com पर AI ट्यूटर खोलें और अभिभावक का ईमेल भरें।'
-        : 'A parent needs to agree first. Open the AI Tutor on rajyarank.com and enter your parent’s email.',
+        ? 'पहले अपने अभिभावक से सहमति लें। rajyarank.com पर RajyaRank AI ट्यूटर खोलें और अभिभावक का ईमेल भरें।'
+        : 'A parent needs to agree first. Open RajyaRank AI Tutor on rajyarank.com and enter your parent’s email.',
     );
   }
   /** The message is for apps with no "Ask my parent" button; the website shows

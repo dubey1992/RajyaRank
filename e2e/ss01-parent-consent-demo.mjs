@@ -138,7 +138,7 @@ try {
   await show.screenshot({ path: `${SHOTS}/7-parent-email.png`, fullPage: true });
   await page.getByLabel('Code from the email').fill(sent.code);
   await page.getByRole('button', { name: 'Confirm' }).click();
-  await page.getByRole('heading', { name: 'AI Tutor' }).waitFor({ timeout: 20_000 });
+  await page.getByRole('heading', { name: 'RajyaRank AI Tutor' }).waitFor({ timeout: 20_000 });
   await page.screenshot({ path: `${SHOTS}/4-tutor-open.png` });
   check('tutor opens after the right code', (await needed(child)) === false);
   check('tutor no longer blocked by consent', (await ask(child, 'What is a fraction?')).code !== 'PARENT_CONSENT_REQUIRED');

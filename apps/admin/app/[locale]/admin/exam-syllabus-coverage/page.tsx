@@ -31,8 +31,8 @@ export default async function ExamSyllabusCoveragePage({ params }: { params: { l
     <Shell me={me} locale={locale} title={title}>
       <p className="mb-4 max-w-2xl text-sm text-muted">
         {L(
-          'हर परीक्षा में कितने कॉन्सेप्ट हैं और उनमें से कितनों से अभी तक कोई पाठ नहीं जुड़ा — यही तय करता है कि AI ट्यूटर और सार्वजनिक सिलेबस पेज किसी टॉपिक के लिए पाठ दिखा पाएँगे या नहीं।',
-          "How many concepts each exam has, and how many still have no lesson linked — this is exactly what decides whether the AI tutor and the public syllabus page can show a lesson for a topic.",
+          'हर परीक्षा में कितने कॉन्सेप्ट हैं और उनमें से कितनों से अभी तक कोई पाठ नहीं जुड़ा — यही तय करता है कि RajyaRank AI ट्यूटर और सार्वजनिक सिलेबस पेज किसी टॉपिक के लिए पाठ दिखा पाएँगे या नहीं।',
+          "How many concepts each exam has, and how many still have no lesson linked — this is exactly what decides whether RajyaRank AI Tutor and the public syllabus page can show a lesson for a topic.",
         )}
       </p>
 

@@ -44,8 +44,8 @@ export function BatchConsentPanel({ batchId, locale }: { batchId: string; locale
 
   return (
     <section className="mb-4 rounded-md border border-line bg-white p-4" data-testid="batch-consent">
-      <h2 className="text-sm font-extrabold text-ink">{L('AI ट्यूटर के लिए अभिभावक की सहमति', 'Parent consent for the AI tutor')}</h2>
-      <p className="mb-3 mt-1 max-w-2xl text-xs text-muted">{L('18 साल से कम उम्र के छात्रों को AI ट्यूटर के लिए अभिभावक की सहमति चाहिए। अगर आपके संस्थान के पास सहमति है, तो यहाँ दर्ज करें।', 'Students under 18 need a parent’s consent to use the AI tutor. If your institute already has it, record it here.')}</p>
+      <h2 className="text-sm font-extrabold text-ink">{L('RajyaRank AI ट्यूटर के लिए अभिभावक की सहमति', 'Parent consent for RajyaRank AI Tutor')}</h2>
+      <p className="mb-3 mt-1 max-w-2xl text-xs text-muted">{L('18 साल से कम उम्र के छात्रों को RajyaRank AI ट्यूटर के लिए अभिभावक की सहमति चाहिए। अगर आपके संस्थान के पास सहमति है, तो यहाँ दर्ज करें।', 'Students under 18 need a parent’s consent to use RajyaRank AI Tutor. If your institute already has it, record it here.')}</p>
       {error ? <div className="mb-3"><Alert tone="error">{error}</Alert></div> : null}
       {saved !== null ? <div className="mb-3"><Alert tone="success">{L(`${saved} छात्रों की सहमति दर्ज हुई।`, `Consent recorded for ${saved} student(s).`)}</Alert></div> : null}
       {preview.recorded ? (
@@ -55,7 +55,7 @@ export function BatchConsentPanel({ batchId, locale }: { batchId: string; locale
       <ConfirmDialog
         open={confirming}
         title={L('क्या आपके पास अभिभावकों की सहमति है?', 'Do you have the parents’ consent?')}
-        message={L(`आप पुष्टि कर रहे हैं कि इन ${preview.recorded} छात्रों के अभिभावकों ने आपके संस्थान को AI ट्यूटर के लिए सहमति दी है। यह आपके नाम से दर्ज होगा।`, `You confirm that a parent of each of these ${preview.recorded} student(s) agreed, to your institute, that their child may use the AI tutor. This is saved with your name.`)}
+        message={L(`आप पुष्टि कर रहे हैं कि इन ${preview.recorded} छात्रों के अभिभावकों ने आपके संस्थान को RajyaRank AI ट्यूटर के लिए सहमति दी है। यह आपके नाम से दर्ज होगा।`, `You confirm that a parent of each of these ${preview.recorded} student(s) agreed, to your institute, that their child may use RajyaRank AI Tutor. This is saved with your name.`)}
         confirmLabel={L('हाँ, दर्ज करें', 'Yes, record it')}
         cancelLabel={L('रद्द करें', 'Cancel')}
         busy={busy}

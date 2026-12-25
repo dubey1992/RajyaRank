@@ -18,7 +18,7 @@ export function parentConsentEmail(locale: EmailLocale, code: string, ttlMinutes
   const subject = L(locale, 'RajyaRank: अभिभावक की सहमति का कोड', 'RajyaRank: parent consent code');
   const points = [
     L(locale, 'RajyaRank आपके बच्चे की उम्र, कक्षा और पढ़ाई की प्रगति सहेजेगा।', 'RajyaRank will store your child’s age, class and study progress.'),
-    L(locale, 'आपका बच्चा AI ट्यूटर से पढ़ाई के सवाल पूछ सकेगा। AI से गलती हो सकती है, इसलिए ज़रूरी बातें जाँच लें।', 'Your child can ask an AI tutor study questions. AI can make mistakes, so check anything important.'),
+    L(locale, 'आपका बच्चा RajyaRank AI ट्यूटर से पढ़ाई के सवाल पूछ सकेगा। AI से गलती हो सकती है, इसलिए ज़रूरी बातें जाँच लें।', 'Your child can ask RajyaRank AI Tutor study questions. AI can make mistakes, so check anything important.'),
     L(locale, 'हम हर हफ़्ते पढ़ाई का सारांश इस ईमेल पर भेज सकते हैं।', 'We may send a weekly study summary to this email.'),
     ...(opts.signIn ? [L(locale, 'आपके बच्चे का खाता इसी ईमेल से खुलेगा। हर बार साइन इन का कोड यहीं आएगा।', 'Your child’s account will use this email. Each sign-in code comes here.')] : []),
   ];

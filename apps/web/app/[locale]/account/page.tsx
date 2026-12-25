@@ -182,9 +182,9 @@ export default async function AccountPage({ params }: { params: { locale: string
           </section>
 
           <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-            <h2 className="mb-1 text-base font-black tracking-tight text-navy-950">{L('एआई ट्यूटर', 'AI tutor')}</h2>
+            <h2 className="mb-1 text-base font-black tracking-tight text-navy-950">{L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')}</h2>
             {isPaused(me, 'student_tutor') ? (
-              <p className="text-sm text-muted">{L('AI ट्यूटर अभी रुका हुआ है।', 'The AI tutor is paused right now.')}</p>
+              <p className="text-sm text-muted">{L('RajyaRank AI ट्यूटर अभी रुका हुआ है।', 'RajyaRank AI Tutor is paused right now.')}</p>
             ) : tutorStatus ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted">

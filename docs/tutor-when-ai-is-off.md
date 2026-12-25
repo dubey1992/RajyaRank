@@ -1,4 +1,4 @@
-# When the AI tutor can't answer
+# When RajyaRank AI Tutor can't answer
 
 No student should be stuck because of the API key, an outage, a switch or the spending limit.
 

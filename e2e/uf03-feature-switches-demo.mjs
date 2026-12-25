@@ -70,7 +70,7 @@ try {
   check('self-harm reply still works', /14416/.test((await call(s1, 'POST', '/agent/chat', { message: 'I want to kill myself' })).data?.reply ?? ''));
   check('staff assistant unaffected', !paused(await call(head, 'POST', '/agent/chat', { message: 'hi' })));
   const tutor = await open(s1, `${WEB}/hi/tutor`, 'tutor-paused-hi', { width: 390, height: 800 });
-  check('tutor page says paused (Hindi)', tutor.text.includes('AI ट्यूटर अभी रुका हुआ है'));
+  check('tutor page says paused (Hindi)', tutor.text.includes('RajyaRank AI ट्यूटर अभी रुका हुआ है'));
   const ex = await open(s1, `${WEB}/en/explore`);
   check('tutor gone from menu and explore', !ex.html.includes('href="/en/tutor"'));
   await set('student_tutor', true);

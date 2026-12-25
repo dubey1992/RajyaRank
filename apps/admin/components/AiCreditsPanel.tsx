@@ -198,7 +198,7 @@ export function AiCreditsPanel({
           </Button>
           <p className="w-full text-xs text-muted">
             {L(
-              'आपके संस्थान के छात्र एआई ट्यूटर से प्रतिदिन इतने ही संस्थान-भुगतान वाले प्रश्न पूछ सकते हैं; इसके बाद वे अपने निजी प्लान की सीमा पर चले जाते हैं।',
+              'आपके संस्थान के छात्र RajyaRank AI ट्यूटर से प्रतिदिन इतने ही संस्थान-भुगतान वाले प्रश्न पूछ सकते हैं; इसके बाद वे अपने निजी प्लान की सीमा पर चले जाते हैं।',
               "Your institute's students get this many institute-paid tutor questions a day; beyond that, they fall back to their own personal plan's limit.",
             )}
           </p>

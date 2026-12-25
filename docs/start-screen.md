@@ -6,7 +6,7 @@ A new student's first page: "What do you want to do?" It replaces the old self-l
 |---|---|---|
 | Study my school subjects | Class (Nursery to 12, or college), board, date of birth | "What's next?" |
 | Prepare for an exam | An exam from the list or one they type, date of birth | "What's next?" |
-| Just ask a doubt | Date of birth, unless we have it | The AI tutor |
+| Just ask a doubt | Date of birth, unless we have it | RajyaRank AI Tutor |
 
 Every step can be skipped. Skipping saves no answers and opens the dashboard. Everything can be changed later from Profile.
 
@@ -17,7 +17,7 @@ Every step can be skipped. Skipping saves no answers and opens the dashboard. Ev
 
 ## Date of birth
 
-Every path asks for it, so the under-18 rules reach exam students too: a parent agrees before the AI tutor answers, a parent pays, and there is no ad tracking. See [parent-consent.md](parent-consent.md).
+Every path asks for it, so the under-18 rules reach exam students too: a parent agrees before RajyaRank AI Tutor answers, a parent pays, and there is no ad tracking. See [parent-consent.md](parent-consent.md).
 
 Someone who skipped, or joined earlier, has no date of birth. When `tutor_parent_consent` is also on, the website asks them once before the tutor opens. Until we know, they get no ad tracking.
 

@@ -48,8 +48,8 @@ export default async function AiCreditsPage({ params }: { params: { locale: stri
     <Shell me={me} locale={locale} title={L('एआई क्रेडिट', 'AI Credits')}>
       <p className="mb-4 text-sm text-muted">
         {L(
-          'आपकी टीम के स्टाफ़-साइड एआई सहायक (सुझाव और सवाल ड्राफ़्ट) और आपके छात्रों के एआई ट्यूटर उपयोग, दोनों की खपत यहाँ से ट्रैक करें और नियंत्रित करें।',
-          "Track and control what your team's staff-side AI assistant (nudge and question drafts) and your students' AI tutor usage are both using.",
+          'आपकी टीम के स्टाफ़-साइड एआई सहायक (सुझाव और सवाल ड्राफ़्ट) और आपके छात्रों के RajyaRank AI ट्यूटर उपयोग, दोनों की खपत यहाँ से ट्रैक करें और नियंत्रित करें।',
+          "Track and control what your team's staff-side AI assistant (nudge and question drafts) and your students' RajyaRank AI Tutor usage are both using.",
         )}
       </p>
       {isPaused(me, 'ai_activity_log') ? (

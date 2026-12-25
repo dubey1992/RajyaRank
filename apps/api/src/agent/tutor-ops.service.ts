@@ -102,12 +102,12 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
     await this.emailSuperAdmins(
       full
         ? {
-            subjectHi: 'AI ट्यूटर आज की खर्च सीमा तक पहुँच गया', subjectEn: 'The AI tutor has reached today’s spending limit',
+            subjectHi: 'RajyaRank AI ट्यूटर आज की खर्च सीमा तक पहुँच गया', subjectEn: 'RajyaRank AI Tutor has reached today’s spending limit',
             bodyHi: `आज AI पर $${spent.toFixed(2)} खर्च हुए। सीमा $${limit} है। मुफ़्त छात्रों के लिए ट्यूटर सुबह 6 बजे तक रुका है। पेड छात्र और संस्थान के क्रेडिट वाले छात्र पूछते रह सकते हैं।`,
             bodyEn: `AI has cost $${spent.toFixed(2)} today. The limit is $${limit}. The tutor is resting for Free students until 6 AM. Paid students, and students using their institute’s credits, can keep asking.`,
           }
         : {
-            subjectHi: 'AI ट्यूटर ने आज की खर्च सीमा का 80% इस्तेमाल किया', subjectEn: 'The AI tutor has used 80% of today’s spending limit',
+            subjectHi: 'RajyaRank AI ट्यूटर ने आज की खर्च सीमा का 80% इस्तेमाल किया', subjectEn: 'RajyaRank AI Tutor has used 80% of today’s spending limit',
             bodyHi: `आज AI पर $${spent.toFixed(2)} खर्च हुए। सीमा $${limit} है। सीमा पूरी होने पर मुफ़्त छात्रों के लिए ट्यूटर सुबह 6 बजे तक रुकेगा।`,
             bodyEn: `AI has cost $${spent.toFixed(2)} today. The limit is $${limit}. When it’s reached, the tutor rests for Free students until 6 AM.`,
           },
@@ -147,11 +147,11 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
     await this.emailSuperAdmins(
       error
         ? {
-            subjectHi: 'AI ट्यूटर जवाब नहीं दे रहा', subjectEn: 'The AI tutor isn’t answering',
+            subjectHi: 'RajyaRank AI ट्यूटर जवाब नहीं दे रहा', subjectEn: 'RajyaRank AI Tutor isn’t answering',
             bodyHi: `जाँच का सवाल विफल रहा (${error})। API key, Anthropic खाते का बैलेंस और status.claude.com देखें। ठीक होने पर हम फिर ईमेल करेंगे।`,
             bodyEn: `The test question failed (${error}). Check the API key, the Anthropic account balance and status.claude.com. We’ll email again when it works.`,
           }
-        : { subjectHi: 'AI ट्यूटर फिर से काम कर रहा है', subjectEn: 'The AI tutor is working again', bodyHi: 'जाँच के सवाल का जवाब मिल गया।', bodyEn: 'The test question was answered.' },
+        : { subjectHi: 'RajyaRank AI ट्यूटर फिर से काम कर रहा है', subjectEn: 'RajyaRank AI Tutor is working again', bodyHi: 'जाँच के सवाल का जवाब मिल गया।', bodyEn: 'The test question was answered.' },
     );
   }
 
