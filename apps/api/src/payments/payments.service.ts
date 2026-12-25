@@ -673,7 +673,8 @@ export class PaymentsService {
     });
     // Nobody at RajyaRank pressed a button for this one, so tell them there is money to send.
     if (requestedBy) {
-      await this.tellSuperAdmins({
+      await this.notifications.tellSuperAdmins({
+        category: 'PAYMENT',
         titleHi: 'भेजने के लिए एक धनवापसी है',
         titleEn: 'A refund is waiting to be sent',
         bodyHi: 'एक संस्थान ने धनवापसी स्वीकृत की है। Razorpay में पैसा भेजें और धनवापसी प्रबंधन में रिफ़ंड आईडी सहेजें।',
@@ -695,14 +696,6 @@ export class PaymentsService {
       data: { refundId: refund.id, paymentId: refund.paymentId },
       email: (locale) => refundApprovedEmail(locale, refund.amountMinor, currency, full),
     });
-  }
-
-  private async tellSuperAdmins(message: Omit<Parameters<NotificationService['emit']>[0], 'userId' | 'category'>) {
-    const superAdmins = await this.prisma.user.findMany({
-      where: { kind: 'STAFF', deletedAt: null, roles: { some: { role: { key: 'SUPER_ADMIN' } } } },
-      select: { id: true },
-    });
-    await Promise.all(superAdmins.map((sa) => this.notifications.emit({ ...message, userId: sa.id, category: 'PAYMENT' })));
   }
 
   /** Academic Head requests a refund for one of their institute's orders.
@@ -748,7 +741,8 @@ export class PaymentsService {
     });
     const buyer = await this.prisma.user.findUnique({ where: { id: payment.order.userId }, select: { displayName: true, email: true, phone: true } });
     const buyerLabel = buyer?.displayName ?? buyer?.email ?? buyer?.phone ?? '—';
-    await this.tellSuperAdmins({
+    await this.notifications.tellSuperAdmins({
+      category: 'PAYMENT',
       titleHi: 'धनवापसी अनुरोध लंबित',
       titleEn: 'Refund request pending approval',
       bodyHi: `${buyerLabel} की ओर से एक धनवापसी अनुरोध आपकी स्वीकृति का इंतज़ार कर रहा है।`,

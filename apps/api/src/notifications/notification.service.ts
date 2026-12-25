@@ -42,6 +42,11 @@ export class NotificationService {
     private readonly fcm: FcmService,
   ) {}
 
+  async tellSuperAdmins(message: Omit<EmitInput, 'userId'>): Promise<void> {
+    const superAdmins = await this.prisma.user.findMany({ where: { kind: 'STAFF', deletedAt: null, roles: { some: { role: { key: 'SUPER_ADMIN' } } } }, select: { id: true } });
+    await Promise.all(superAdmins.map((sa) => this.emit({ ...message, userId: sa.id })));
+  }
+
   async emit(input: EmitInput): Promise<EmitResult> {
     const essential = ESSENTIAL.includes(input.category);
     const pref = await this.prisma.notificationPreference.findUnique({ where: { userId: input.userId } });

@@ -35,7 +35,6 @@ const ROLE_PRIORITY: RoleKey[] = [
   'STUDENT',
 ];
 
-const FOREIGN_SMS_PER_DAY = 200;
 
 @Injectable()
 export class AuthService {
@@ -60,10 +59,6 @@ export class AuthService {
         const message = 'Please enter a valid 10-digit mobile number';
         throw new AppError('VALIDATION_FAILED', HttpStatus.UNPROCESSABLE_ENTITY, 'Validation failed.', [{ path: 'phone', message }]);
       }
-      // SMS abroad costs much more, and fraudsters are paid per message. Past
-      // the daily limit the screen offers an email code instead.
-      const day = new Date().toISOString().slice(0, 10);
-      if (!(await this.redis.allow(`otp:abroad:${day}`, FOREIGN_SMS_PER_DAY, 86_400))) throw AppError.otpTooManyAttempts();
     }
     await this.otp.request(phone, 'SMS', 'STUDENT_LOGIN', ip);
     return { expiresInSeconds: this.env.OTP_TTL };

@@ -6,6 +6,13 @@ import { RedisService } from '../redis/redis.service';
 export const EMAIL_QUEUE = 'rr:queue:email';
 export const SMS_QUEUE = 'rr:queue:sms';
 
+/** Counts every text message of the day. The worker writes the same key
+ *  (apps/worker/src/sms.ts). */
+export const smsDayKey = () => `rr:sms:day:${new Date().toISOString().slice(0, 10)}`;
+export const SMS_DAY_SECONDS = 2 * 86_400;
+/** Super Admins are told here, and from here on only sign-in codes go out. */
+export const SMS_WARN_AT = 0.8;
+
 export interface EmailAttachment {
   filename: string;
   /** Base64-encoded content — Buffers don't survive JSON.stringify onto the
@@ -68,7 +75,12 @@ export class NotifierService {
     }
   }
 
+  /** For anything but codes, which SmsLimitsService counts. */
   async sendSms(phone: string, text: string): Promise<void> {
+    if (!(await this.redis.allow(smsDayKey(), this.env.SMS_DAILY_BUDGET * SMS_WARN_AT, SMS_DAY_SECONDS))) {
+      this.logger.warn(`SMS to ${maskPhone(phone)} not sent: today's limit is nearly used up`);
+      return;
+    }
     if (this.env.SMS_PROVIDER === 'log') this.logger.log(`[dev SMS] ${maskPhone(phone)} → ${text}`);
     await this.redis.client.lpush(SMS_QUEUE, JSON.stringify({ phone, text }));
   }

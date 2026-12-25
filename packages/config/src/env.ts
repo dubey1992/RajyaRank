@@ -46,6 +46,13 @@ export const apiEnvSchema = z.object({
   SMS_API_KEY: z.string().optional().default(''),
   OTP_TTL: z.coerce.number().int().positive().default(300),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  // Text messages a day (SEC-05): in all, outside India, and to one number.
+  SMS_DAILY_BUDGET: z.coerce.number().int().positive().default(2000),
+  SMS_ABROAD_DAILY_BUDGET: z.coerce.number().int().positive().default(200),
+  SMS_PER_NUMBER_DAILY: z.coerce.number().int().positive().default(10),
+  SMS_PER_NUMBER_ABROAD_DAILY: z.coerce.number().int().positive().default(5),
+  // Number ranges never texted, as the SMS provider lists them: "+4470,+97150123".
+  SMS_BLOCKED_PREFIXES: z.string().default(''),
 
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().int().positive().default(1025),
