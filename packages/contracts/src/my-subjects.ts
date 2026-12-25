@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-/** Where a topic came from. RAJYARANK is for lists the app itself builds. */
-export const TOPIC_SOURCES = ['TYPED', 'VOICE', 'PHOTO', 'RAJYARANK'] as const;
+/** Where a topic came from. RAJYARANK is for lists the app itself builds, and
+ *  AI_DRAFT for a syllabus the tutor drafted (OL-12). */
+export const TOPIC_SOURCES = ['TYPED', 'VOICE', 'PHOTO', 'RAJYARANK', 'AI_DRAFT'] as const;
 export const topicSourceSchema = z.enum(TOPIC_SOURCES);
 export type TopicSource = z.infer<typeof topicSourceSchema>;
 
@@ -12,10 +13,18 @@ export const MAX_SYLLABUS_PHOTO_BYTES = 5 * 1024 * 1024;
 
 const label = z.string().trim().max(100).nullish();
 
+export const topicToSaveSchema = z.object({
+  subject: label,
+  chapter: label,
+  name: z.string().trim().min(1).max(200),
+  /** How long to study it. 30 when missing. */
+  minutes: z.number().int().min(5).max(240).optional(),
+});
+
 export const addMyTopicsSchema = z.object({
   source: topicSourceSchema.default('TYPED'),
   topics: z
-    .array(z.object({ subject: label, chapter: label, name: z.string().trim().min(1).max(200) }))
+    .array(topicToSaveSchema)
     .min(1)
     .max(MAX_TOPICS_PER_SAVE),
 });

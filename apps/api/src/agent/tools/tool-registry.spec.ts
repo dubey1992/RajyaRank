@@ -35,6 +35,9 @@ const STUDENT_TOOLS = [
   'save_eligibility_profile_field',
   'get_my_batch',
   'get_due_retests',
+  'draft_syllabus',
+  'set_goal',
+  'build_study_plan',
 ] as const;
 
 const AUTHZ_GATED_STAFF_TOOLS = ['get_radar_alerts', 'draft_nudge', 'draft_questions'] as const;
@@ -94,6 +97,7 @@ function buildRegistry(paused: readonly FeatureKey[] = []) {
   const attendance = { myClassNotes: jest.fn().mockResolvedValue([]) };
   const mistakeRetests = { dueForStudent: jest.fn().mockResolvedValue([]), advanceDue: jest.fn() };
 
+  const drafts = { start: jest.fn().mockResolvedValue({ id: 'draft-1', title: 'SBI PO', status: 'BUILDING', source: null, topics: [] }) };
   const registry = new ToolRegistryService(
     authz as never,
     prisma as never,
@@ -110,9 +114,10 @@ function buildRegistry(paused: readonly FeatureKey[] = []) {
     attendance as never,
     mistakeRetests as never,
     { isOn: jest.fn(async (key: FeatureKey) => !paused.includes(key)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue([]) } as never,
+    drafts as never,
   );
 
-  return { registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService, attendance, personalQuizzes, mistakeRetests };
+  return { drafts, registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService, attendance, personalQuizzes, mistakeRetests };
 }
 
 describe('ToolRegistryService — every tool is gated (Phase 9 standing test)', () => {

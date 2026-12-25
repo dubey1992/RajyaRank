@@ -781,6 +781,7 @@ model User {
   membershipEvents        OrgMembershipEvent[]
   studyPlans              StudyPlan[]
   customTopics            CustomTopic[]
+  syllabusDrafts          SyllabusDraft[]
   personalQuizzes         PersonalQuiz[]
   personalQuizAttempts    PersonalQuizAttempt[]
   studentPapers           StudentPaper[]
@@ -1028,7 +1029,7 @@ enum PlanItemKind {
   LESSON
   WEAK_TOPIC_DRILL
   MISTAKE_DRILL // concept-targeted remediation slot, driven by recent AttemptAnswer.mistakeType volume
-  TEST // reserved for a future test-scheduling tie-in, unused today
+  TEST // one a week in a plan built by the tutor (OL-12)
   CUSTOM // student-authored topic (CustomTopic), scheduled alongside catalog lessons — see CustomTopic's own doc comment
 }
 
@@ -1066,6 +1067,9 @@ model StudyPlan {
   dailyMinutesGoal  Int             @map("daily_minutes_goal") // snapshot at (re)generation time
   targetDate        DateTime?       @map("target_date")
   lastRegeneratedAt DateTime        @default(now()) @map("last_regenerated_at")
+  /// The last day of a plan the student agreed to in the tutor (OL-12). Later
+  /// rebuilds keep to it. Null for the ordinary two-week plan.
+  builtUntil        DateTime?       @map("built_until")
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
 
@@ -1085,6 +1089,8 @@ model PlanItem {
   topicId            String?        @map("topic_id") // set for WEAK_TOPIC_DRILL slots
   conceptId          String?        @map("concept_id") // set for MISTAKE_DRILL slots
   customTopicId      String?        @map("custom_topic_id") // set for CUSTOM slots — see CustomTopic
+  testId             String?        @map("test_id") // set for TEST slots
+  revision           Boolean        @default(false) // a CUSTOM topic coming round again
   triggerMistakeType MistakeType?   @map("trigger_mistake_type") // which mistake type drove a MISTAKE_DRILL slot, for display
   kind               PlanItemKind
   estimatedMinutes   Int            @default(20) @map("estimated_minutes")
@@ -1127,7 +1133,7 @@ model CustomTopic {
   /// The student's class and board when the topic was added.
   classLevel       String?   @map("class_level")
   board            String?
-  /// TYPED, VOICE, PHOTO or RAJYARANK.
+  /// TYPED, VOICE, PHOTO, RAJYARANK or AI_DRAFT.
   source           String    @default("TYPED")
   /// The RajyaRank topic with the same name, if there is one.
   topicId          String?   @map("topic_id")
@@ -3337,6 +3343,49 @@ model TutorOps {
 }
 
 // A site the tutor may read exam facts from (OL-13), kept by Super Admins.
+/// A syllabus shown to one student for them to keep, edit or ignore (OL-12).
+model SyllabusDraft {
+  id         String    @id @default(uuid())
+  studentId  String    @map("student_id")
+  title      String
+  locale     String
+  /// BUILDING, READY, FAILED or SAVED.
+  status     String
+  failReason String?   @map("fail_reason")
+  /// OFFICIAL, AI, RAJYARANK or INSTITUTE.
+  source     String?
+  sourceName String?   @map("source_name")
+  sourceUrl  String?   @map("source_url")
+  readAt     DateTime? @map("read_at")
+  checkedAt  DateTime? @map("checked_at")
+  /// [{ subject, chapter, name, minutes }]
+  topics     Json      @default("[]")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, createdAt])
+  @@map("syllabus_drafts")
+}
+
+/// A syllabus read on an official site, reused for other students (OL-12).
+/// Holds nothing about any student.
+model SyllabusLibrary {
+  id          String    @id @default(uuid())
+  /// The exam or class and board as sorted words, and the language.
+  key         String    @unique
+  title       String
+  locale      String
+  sourceTitle String    @map("source_title")
+  sourceUrl   String    @map("source_url")
+  topics      Json
+  builtAt     DateTime  @default(now()) @map("built_at")
+  checkedAt   DateTime? @map("checked_at")
+  checkedById String?   @map("checked_by_id")
+
+  @@map("syllabus_library")
+}
+
 model OfficialSite {
   id        String   @id @default(uuid())
   domain    String   @unique // "upsc.gov.in"; covers its subdomains too

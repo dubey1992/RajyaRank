@@ -8,7 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
 import { lacksParentConsent } from '../student/parent-consent.util';
-import type { FeatureKey, TutorOffReason, TutorStatusView } from '@rajyarank/contracts';
+import type { FeatureKey, TutorCard, TutorOffReason, TutorStatusView } from '@rajyarank/contracts';
 import { ToolRegistryService } from './tools/tool-registry.service';
 import { AgentQuotaService, DAILY_CHECKS, DEFAULT_DAILY_STUDENT_MESSAGES } from './agent-quota.service';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
@@ -84,9 +84,15 @@ Use web_search for nothing else, such as lessons or homework. Never put a name, 
 /** Added when the student marked the question "Check this". */
 const CHECK_PROMPT = `The student marked this question "Check this": being right matters more than being quick. Before you reply, work the whole problem out yourself, then check it a second way (put the answer back in, estimate, or check the units). If they gave their own answer or steps, say whether they are right and point to the first step that goes wrong. If you can't be sure, say so.`;
 
+/** What to do about a syllabus. The second is used when the student's app can
+ *  show cards and `tutor_syllabus` is on (OL-12). */
+const SYLLABUS_KNOWN_ONLY = `For any syllabus or topic question, call get_exam_syllabus first — never list topics from memory — and when you use a lesson hint from it, name the lesson it came from.`;
+const SYLLABUS_ANY = `For a question about one topic of a syllabus, call get_exam_syllabus first, and when you use a lesson hint from it, name the lesson it came from. When the student asks for a whole syllabus, call draft_syllabus: it works for any exam or class, so never say a syllabus isn't available. When they ask for a study plan up to a date or for some months, call build_study_plan, together with draft_syllabus if they haven't saved that exam's topics. Both show a card: say in a sentence or two what is in it and what to press, and never write the topics or the plan out yourself. Exam dates, fees, vacancies and eligibility still come only from where these instructions say.
+When a student names an exam they want to take one day, offer to save it with set_goal. If it is years away, such as UPSC for a Class 8 student, be warm and honest: keep their class as it is, plan their class subjects now, say which of them build towards the goal, and say when they could first take the exam only if a notice or an official page gives the rule.`;
+
 const STUDENT_SYSTEM_PROMPT = `You are the RajyaRank study tutor, talking directly to a student. You teach with hints, you never just give the final answer outright — work the student toward it.
 change_study_plan, create_practice_quiz, and save_eligibility_profile_field change the student's real account: only call them after the student has explicitly asked for that, in their own words, in this conversation.
-For any syllabus or topic question, call get_exam_syllabus first — never list topics from memory — and when you use a lesson hint from it, name the lesson it came from.
+${SYLLABUS_KNOWN_ONLY}
 ${NOTICES_ONLY} For "am I eligible", call check_eligibility; if a criterion comes back UNKNOWN, ask the student for that one fact and offer to save it, but only call save_eligibility_profile_field once they've clearly said yes.
 Call get_my_batch early in a conversation; if it says the student is in a batch, start from the topic their most recent class covered when it's relevant to their question.
 Call get_due_retests early too; if anything is due, offer a short re-test on those concepts in your own words, and only call create_practice_quiz once the student clearly agrees.
@@ -190,7 +196,7 @@ export class AgentService {
     throw AppError.parentConsentRequired(await this.wantsHindi(principal, message));
   }
 
-  async chat(principal: Principal, input: { chatId?: string; message: string; check?: boolean }) {
+  async chat(principal: Principal, input: { chatId?: string; message: string; check?: boolean; cards?: boolean }) {
     const kind = principal.kind === 'STUDENT' ? ('STUDENT_TUTOR' as const) : ('STAFF_ASSISTANT' as const);
 
     // Before anything is saved: without consent we don't store a child's
@@ -232,7 +238,9 @@ export class AgentService {
     // before any credit or daily question is spent.
     if (kind === 'STUDENT_TUTOR') await this.features.assertOn('student_tutor', principal, /[\u0900-\u097F]/.test(input.message) || undefined);
     else await this.features.assertOn('staff_assistant', principal);
-    const pausedFeatures = await this.features.pausedFor(principal);
+    const pausedFeatures = [...(await this.features.pausedFor(principal))];
+    // A syllabus is shown in a card and saved to My subjects, so it needs both.
+    if (!pausedFeatures.includes('tutor_syllabus') && (!input.cards || pausedFeatures.includes('my_subjects'))) pausedFeatures.push('tutor_syllabus');
 
     if (!this.client) {
       // The Android app translates the old English text by itself, so it stays
@@ -426,11 +434,15 @@ export class AgentService {
     let lookedUp = false;
 
     const specs = this.tools.specsFor(kind, pausedFeatures);
+    const plans = kind === 'STUDENT_TUTOR' && !pausedFeatures.includes('tutor_syllabus');
+    const studentPrompt = plans ? STUDENT_SYSTEM_PROMPT.replace(SYLLABUS_KNOWN_ONLY, SYLLABUS_ANY) : STUDENT_SYSTEM_PROMPT;
     const systemFor = (searching: boolean) =>
       [
-        kind === 'STUDENT_TUTOR' ? (searching ? STUDENT_SYSTEM_PROMPT.replace(NOTICES_ONLY, NOTICES_THEN_SITES) : STUDENT_SYSTEM_PROMPT) : STAFF_SYSTEM_PROMPT,
+        kind === 'STUDENT_TUTOR' ? (searching ? studentPrompt.replace(NOTICES_ONLY, NOTICES_THEN_SITES) : studentPrompt) : STAFF_SYSTEM_PROMPT,
         ...pausedFeatures.flatMap((k) => PAUSED_PROMPT[kind][k] ?? []),
         ...(check ? [CHECK_PROMPT] : []),
+        // A plan "for 4 months" or "by 10 May" needs to know where it starts.
+        ...(plans ? [`Today is ${new Date().toISOString().slice(0, 10)}.`] : []),
       ].join('\n');
     const anthropicTools: Anthropic.Tool[] = specs.map((s) => ({ name: s.name, description: s.description, input_schema: s.inputSchema as Anthropic.Tool.InputSchema }));
 
@@ -439,6 +451,7 @@ export class AgentService {
       content: m.bodyText,
     }));
 
+    const cards: TutorCard[] = [];
     const toolCallLog: { toolName: string; allowed: boolean; denyReason: string | null }[] = [];
     let finalText = '';
     let firstToolAction: string | null = null;
@@ -449,12 +462,12 @@ export class AgentService {
     const everyday = modelFor(this.env, 'chat');
     let model = check ? modelFor(this.env, 'check_this') : everyday;
     // Both models think before they answer, and thinking counts as output.
-    const long = check || lookups;
+    const long = check || lookups || plans;
     const ask = () => {
       const tools = search ? [...anthropicTools, search] : anthropicTools;
       const body = {
         model,
-        max_tokens: check ? 8000 : lookups ? 4096 : 1024,
+        max_tokens: check ? 8000 : long ? 4096 : 1024,
         system: systemFor(!!search),
         messages,
         tools: tools.length ? tools : undefined,
@@ -520,6 +533,8 @@ export class AgentService {
           data: { allowed: outcome.allowed, denyReason: outcome.denyReason ?? null, outputJson: (redacted as object) ?? undefined },
         });
         toolCallLog.push({ toolName: use.name, allowed: outcome.allowed, denyReason: outcome.denyReason ?? null });
+        // One of each kind: a second call replaces the first.
+        if (outcome.card) cards.splice(0, cards.length, ...cards.filter((c) => c.type !== outcome.card!.type), outcome.card);
         if (lookups && outcome.allowed) {
           const read = await this.noticesRead(use.name, (use.input ?? {}) as Record<string, unknown>, outcome.result);
           if (read) lookedUp = true;
@@ -579,7 +594,7 @@ export class AgentService {
       const topicId = topicLessonId ? await this.topicOf(topicLessonId) : null;
       await this.aiCredits.annotateTransaction(creditTxId, kind === 'STAFF_ASSISTANT' ? { action: firstToolAction, batchId: firstToolBatchId } : { topicId });
     }
-    return { chatId, reply, messageId: saved.id, toolCalls: toolCallLog };
+    return { chatId, reply, messageId: saved.id, toolCalls: toolCallLog, ...(cards.length ? { cards } : {}) };
   }
 
   /** The notices a tool call read, or null if it wasn't about notices. */

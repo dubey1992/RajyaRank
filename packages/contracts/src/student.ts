@@ -66,6 +66,10 @@ export interface PlanItemView {
   triggerMistakeType: MistakeType | null;
   /** Set for CUSTOM slots — the student-authored topic behind this item. */
   customTopicId: string | null;
+  /** Set for TEST slots: the test to open. */
+  testVersionId?: string | null;
+  /** True when the topic comes round again to be revised. */
+  revision?: boolean;
   noteText: string | null;
   resourceUrl: string | null;
   resourceLabel: string | null;

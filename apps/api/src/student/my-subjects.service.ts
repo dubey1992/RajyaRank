@@ -74,6 +74,7 @@ export class MySubjectsService {
           board: matcher.board,
           source: dto.source,
           topicId: matcher.find(t.name, t.subject)?.topicId ?? null,
+          ...(t.minutes ? { estimatedMinutes: t.minutes } : {}),
           sequence: next + i,
         })),
       });

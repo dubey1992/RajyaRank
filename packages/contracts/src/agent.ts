@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { TutorCard } from './tutor-plan';
 
 // ── AI agent chat (Phase 9) ──────────────────────────────────────────────
 // Infra-only for now: one endpoint, a student-tutor tool and a
@@ -10,6 +11,9 @@ export const agentChatRequestSchema = z.object({
   /** The student marked the question "Check this" (OL-13). Ignored while the
    *  `tutor_check_this` switch is off. */
   check: z.boolean().optional(),
+  /** Sent by a client that can show cards (OL-12). Without it the tutor isn't
+   *  offered the tools that need one, so older apps work as before. */
+  cards: z.boolean().optional(),
 });
 export type AgentChatRequest = z.infer<typeof agentChatRequestSchema>;
 
@@ -30,6 +34,8 @@ export interface AgentChatResponse {
   reply: string;
   messageId: string;
   toolCalls: AgentToolCallView[];
+  /** Only when there is a card to show. */
+  cards?: TutorCard[];
 }
 
 // AT-03 — shown on the session page and the account page so a student knows

@@ -5,7 +5,8 @@ import { apiFetchServer } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
-import type { ExamSyllabusCoverage } from '@rajyarank/contracts';
+import { SyllabusLibraryPanel } from '@/components/SyllabusLibraryPanel';
+import type { ExamSyllabusCoverage, SyllabusLibraryView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,8 @@ export default async function ExamSyllabusCoveragePage({ params }: { params: { l
 
   const cookie = cookies().toString();
   const rows = (await apiFetchServer<ExamSyllabusCoverage[]>('/admin/concepts/coverage', cookie)) ?? [];
+  // Null for an institute's staff: these are shared by students everywhere.
+  const kept = await apiFetchServer<SyllabusLibraryView[]>('/admin/syllabus-library', cookie);
 
   return (
     <Shell me={me} locale={locale} title={title}>
@@ -66,6 +69,7 @@ export default async function ExamSyllabusCoveragePage({ params }: { params: { l
           </tbody>
         </table>
       )}
+      {kept ? <SyllabusLibraryPanel initial={kept} locale={locale} /> : null}
     </Shell>
   );
 }

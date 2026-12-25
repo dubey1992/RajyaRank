@@ -16,6 +16,7 @@ import type {
   StudyGoals,
   UpdateGoals,
 } from '@rajyarank/contracts';
+import { examNamed } from '../catalogue/exam-match';
 import { PrismaService } from '../prisma/prisma.service';
 import { S3Service } from '../s3/s3.service';
 import { EntitlementService } from '../payments/entitlement.service';
@@ -150,6 +151,35 @@ export class StudentService {
     // sweep — same regeneration the manual "Regenerate plan" button triggers.
     await this.studyPlan.generate(userId);
     return this.getGoals(p);
+  }
+
+  /** An exam to work towards, set from the tutor (OL-12). It sits beside the
+   *  student's class: a Class 8 student can keep Class 8 and aim for UPSC. The
+   *  study plan isn't touched, because the student hasn't agreed to a new one. */
+  async setGoal(p: Principal, goal: { exam: string; date: Date | null }) {
+    const userId = this.studentId(p);
+    const now = await this.prisma.studentProfile.findUnique({
+      where: { userId },
+      select: { classLevel: true, customExamName: true, targetExamId: true, targetDate: true, targetExam: { select: { nameEn: true, courses: { where: { classLevel: { not: null } }, take: 1, select: { id: true } } } } },
+    });
+    if (!now) throw AppError.notFound('Student profile not found.');
+    const exam = await examNamed(this.prisma, goal.exam, p.orgId && p.orgId !== p.suspendedOrgId ? p.orgId : null);
+    // RajyaRank's own class is held as an exam too, and the learning path hangs
+    // on it, so the goal goes beside it as a name. The same for a school child
+    // with no exam yet: an exam's lessons aren't theirs to study today.
+    const inClass = !!now.targetExam?.courses.length || (!now.targetExamId && !!now.classLevel && now.classLevel !== 'COLLEGE');
+    const before = now.customExamName ?? (inClass ? null : (now.targetExam?.nameEn ?? null));
+    const same = exam && !inClass ? exam.id === now.targetExamId : now.customExamName === (exam?.nameEn ?? goal.exam);
+    const date = goal.date ?? (same ? now.targetDate : null);
+    await this.prisma.studentProfile.update({
+      where: { userId },
+      data: {
+        ...(exam && !inClass ? { targetExamId: exam.id, customExamName: null } : { customExamName: exam?.nameEn ?? goal.exam, ...(inClass ? {} : { targetExamId: null }) }),
+        ...(inClass ? {} : { learningGoal: 'EXAM_PREP' as const }),
+        targetDate: date,
+      },
+    });
+    return { goal: exam?.nameEn ?? goal.exam, examDate: date?.toISOString().slice(0, 10) ?? null, classLevelKept: now.classLevel, previousGoal: same ? null : before };
   }
 
   /** Self-service institution join — distinct from the one-off checkout

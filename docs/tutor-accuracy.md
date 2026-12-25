@@ -14,7 +14,7 @@ Still to come (OL-13 parts 3 to 7): checking answers before they are shown, usin
 | Setting | Default | Jobs |
 | --- | --- | --- |
 | `ANTHROPIC_AGENT_MODEL` | `claude-haiku-5-5` | Everyday chat, staff assistant, reading a syllabus photo, health check |
-| `ANTHROPIC_STRONG_MODEL` | `claude-sonnet-5-6` | Check this. Later: syllabus drafts, study plans, checking a written answer |
+| `ANTHROPIC_STRONG_MODEL` | `claude-sonnet-5-6` | Check this, [syllabus drafts](tutor-syllabus-and-plan.md). Later: checking a written answer |
 
 The list is in `apps/api/src/agent/models.ts`. New code asks `modelFor(env, job)` and never names a model. When you change either setting, add its price to `claude-client.ts`.
 

@@ -467,6 +467,42 @@ describe('AgentService.runStudentTurn — a question outside the chat (OL-03 pho
   });
 });
 
+describe('AgentService — syllabuses and plans in the chat (OL-12)', () => {
+  const says = (...content: object[]) => ({ content, stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } });
+  const sent = (n = 0) => mockMessagesCreate.mock.calls[n]![0];
+  const OLD = ['tutor_check_this', 'official_lookups'];
+  beforeEach(() => mockMessagesCreate.mockReset().mockResolvedValue(says({ type: 'text', text: 'ok' })));
+  afterAll(() => mockMessagesCreate.mockReset().mockResolvedValue({ content: [{ type: 'text', text: 'ok' }] }));
+
+  it.each([
+    ['the switch is off', { off: [...OLD, 'tutor_syllabus'] }, true],
+    ['an older app can’t show cards', { off: OLD }, undefined],
+    ['My subjects is off', { off: [...OLD, 'my_subjects'] }, true],
+  ])('nothing changes when %s', async (_, o, cards) => {
+    const { service, tools } = buildService(o);
+    const res = await service.chat(studentPrincipal(null), { message: 'Show me the SBI PO syllabus', cards });
+    expect(res).not.toHaveProperty('cards');
+    expect(tools.specsFor.mock.calls[0]![1]).toContain('tutor_syllabus');
+    expect(Object.keys(sent()).sort()).toEqual(['max_tokens', 'messages', 'model', 'system', 'tools']);
+    expect(sent().max_tokens).toBe(1024);
+    expect(sent().system).toContain('never list topics from memory');
+    expect(sent().system).not.toMatch(/draft_syllabus|Today is/);
+  });
+
+  it('switched on: the tutor may draft any syllabus, and the cards come back with the reply', async () => {
+    const { service, tools } = buildService({ off: OLD });
+    const cards = [{ type: 'syllabus', draftId: 'd1' }, { type: 'plan', until: '2027-04-25', minutesPerDay: 90 }, { type: 'plan', until: '2027-04-25', minutesPerDay: 120 }];
+    for (const card of cards) tools.execute.mockResolvedValueOnce({ allowed: true, result: {}, card });
+    mockMessagesCreate.mockResolvedValueOnce({ ...says(...cards.map((_, i) => ({ type: 'tool_use', id: `t${i}`, name: 'x', input: {} }))), stop_reason: 'tool_use' });
+    const res = await service.chat(studentPrincipal(null), { message: 'Syllabus for SBI PO and a 4-month plan', cards: true });
+    expect(res.cards).toEqual([cards[0], cards[2]]);
+    expect(sent().system).toContain('never say a syllabus isn\'t available');
+    expect(sent().system).toMatch(/Today is \d{4}-\d{2}-\d{2}\./);
+    expect(sent().system).not.toContain('never list topics from memory');
+    expect(sent().system).toContain('get your fact from there only');
+  });
+});
+
 describe('AgentService — Check this and official look-ups (OL-13)', () => {
   const p = studentPrincipal(null);
   const FACT_QUESTION = 'What is the application fee for the BPSC exam?';

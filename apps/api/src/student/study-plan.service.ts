@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import type {
+  BuiltPlan,
+  BuiltPlanPreview,
+  BuiltPlanWeek,
   BulkCustomTopics,
   CustomTopicInput,
   CustomTopicView,
@@ -16,7 +19,8 @@ import { AppError } from '../common/errors/app-error';
 import { visibleLesson } from '../common/suspended-org.util';
 import { EntitlementService } from '../payments/entitlement.service';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
-import { topicMatcher } from './topic-match';
+import { layOutPlan, type PlanSlot, type PlanTest, type PlanUnit } from './built-plan';
+import { openTopics, topicMatcher } from './topic-match';
 
 const DEFAULT_HORIZON_DAYS = 14;
 /** Flat per-topic session length for a self-learner's path — the prototype's
@@ -25,6 +29,10 @@ const DEFAULT_HORIZON_DAYS = 14;
  *  learningGoal branch). */
 const SELF_LEARNING_SESSION_MINUTES = 15;
 const DEFAULT_LESSON_MINUTES = 20;
+/** A plan up to a date is laid out in full but saved four weeks at a time, and
+ *  carried on after three. That keeps it in step with what was really done. */
+const BUILT_SAVED_DAYS = 28;
+const BUILT_REFRESH_DAYS = 21;
 const MISTAKE_DRILL_MIN_EVIDENCE = 3;
 /** Free-tier cap on student-authored topics — the independent-study-plan
  *  feature itself stays reachable with zero entitlement (see generate()'s own
@@ -166,6 +174,8 @@ export class StudyPlanService {
           topicId: item.topicId,
           conceptId: item.conceptId,
           customTopicId: item.customTopicId,
+          testId: item.testId,
+          revision: item.revision,
           triggerMistakeType: item.triggerMistakeType,
           kind: item.kind,
           estimatedMinutes: item.estimatedMinutes,
@@ -574,7 +584,8 @@ export class StudyPlanService {
 
   private async activeOrGenerate(studentId: string) {
     const existing = await this.prisma.studyPlan.findFirst({ where: { studentId, status: 'ACTIVE' }, orderBy: { createdAt: 'desc' } });
-    if (existing) return existing;
+    const runningOut = existing?.builtUntil && existing.builtUntil > new Date() && existing.createdAt < addDays(startOfDay(new Date()), -BUILT_REFRESH_DAYS);
+    if (existing && !runningOut) return existing;
     return this.generate(studentId);
   }
 
@@ -591,7 +602,10 @@ export class StudyPlanService {
    *  subscription) for an exam without ever setting/matching that as their
    *  goal, and their plan must still include what they paid for — otherwise
    *  regenerate() "succeeds" but silently returns an empty plan. */
-  async generate(studentId: string, opts?: { horizonDays?: number }): Promise<{ id: string }> {
+  async generate(studentId: string, opts?: { horizonDays?: number; builtUntil?: Date }): Promise<{ id: string }> {
+    const builtUntil = opts?.builtUntil ?? (await this.agreedUntil(studentId));
+    if (builtUntil) return this.generateBuilt(studentId, builtUntil);
+
     const profile = await this.prisma.studentProfile.findUnique({
       where: { userId: studentId },
       include: { user: { select: { orgId: true, org: { select: { status: true } } } } },
@@ -744,6 +758,169 @@ export class StudyPlanService {
     return plan;
   }
 
+  /** The last day of the plan the student agreed to in the tutor (OL-12), while
+   *  it still runs. Their newest plan decides, whatever its status. */
+  private async agreedUntil(studentId: string): Promise<Date | null> {
+    const last = await this.prisma.studyPlan.findFirst({ where: { studentId }, orderBy: { createdAt: 'desc' }, select: { builtUntil: true, student: { select: { orgId: true } } } });
+    if (!last?.builtUntil || last.builtUntil <= new Date()) return null;
+    return (await this.features.isOn('tutor_syllabus', { userId: studentId, orgId: last.student.orgId, kind: 'STUDENT' })) ? last.builtUntil : null;
+  }
+
+  private async generateBuilt(studentId: string, until: Date): Promise<{ id: string }> {
+    const profile = await this.prisma.studentProfile.findUnique({ where: { userId: studentId }, select: { dailyStudyMinutes: true, targetExamId: true, targetDate: true } });
+    const minutesPerDay = profile?.dailyStudyMinutes ?? 120;
+    const { slots } = await this.layOut(studentId, until, minutesPerDay);
+    const today = startOfDay(new Date());
+    return this.prisma.$transaction(async (tx) => {
+      await tx.studyPlan.updateMany({ where: { studentId, status: 'ACTIVE' }, data: { status: 'ABANDONED' } });
+      const plan = await tx.studyPlan.create({
+        data: { studentId, targetExamId: profile?.targetExamId ?? null, targetDate: profile?.targetDate ?? null, dailyMinutesGoal: minutesPerDay, builtUntil: until, status: 'ACTIVE' },
+      });
+      await tx.planItem.createMany({
+        data: slots
+          .filter((s) => s.day < BUILT_SAVED_DAYS)
+          .map((s) => ({
+            planId: plan.id,
+            scheduledFor: addDays(today, s.day),
+            sequence: s.sequence,
+            kind: s.kind,
+            estimatedMinutes: s.minutes,
+            customTopicId: s.customTopicId ?? null,
+            lessonId: s.lessonId ?? null,
+            topicId: s.topicId ?? null,
+            testId: s.testId ?? null,
+            revision: s.revision,
+          })),
+      });
+      return plan;
+    });
+  }
+
+  /** The student's own topics, RajyaRank lessons they can open, and one test a
+   *  week, laid out from today to `until`. */
+  private async layOut(studentId: string, until: Date, minutesPerDay: number): Promise<{ slots: PlanSlot[]; placed: number; learn: PlanUnit[]; days: number }> {
+    const days = Math.max(1, Math.round((startOfDay(until).getTime() - startOfDay(new Date()).getTime()) / 86_400_000) + 1);
+    const profile = await this.prisma.studentProfile.findUnique({
+      where: { userId: studentId },
+      select: { targetExamId: true, learningGoal: true, user: { select: { orgId: true, org: { select: { status: true } } } } },
+    });
+    const orgId = profile?.user.orgId ?? undefined;
+    const viewer = { orgId, suspendedOrgId: profile?.user.org?.status === 'SUSPENDED' ? orgId : undefined };
+    const selfLearner = profile?.learningGoal === 'SELF_LEARNING';
+    const { allAccess, examIds: entitled } = await this.entitlements.accessibleExamIds(studentId);
+    const examIds = [...new Set([...entitled, ...(profile?.targetExamId && !selfLearner ? [profile.targetExamId] : [])])];
+    const paid = allAccess ? {} : { examId: { in: entitled } };
+
+    const [own, doneItems, path, lessons, completed, tests] = await Promise.all([
+      this.prisma.customTopic.findMany({ where: { studentId, deletedAt: null }, orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }] }),
+      this.prisma.planItem.findMany({ where: { customTopicId: { not: null }, status: 'DONE', plan: { studentId } }, orderBy: { completedAt: 'asc' }, select: { customTopicId: true } }),
+      selfLearner ? this.prisma.learningPathTopic.findMany({ where: { studentId }, orderBy: { sequence: 'asc' }, select: { topicId: true, status: true } }) : [],
+      // Only lessons that open: a plan must never lead to a locked page.
+      this.prisma.lesson.findMany({
+        where: {
+          deletedAt: null,
+          currentVersion: { status: 'PUBLISHED' },
+          AND: [
+            visibleLesson(viewer),
+            { topic: { chapter: { subject: { course: { examId: { in: examIds } } } } } },
+            { OR: [{ topic: { chapter: { subject: { course: paid } } } }, { freePreview: true, topic: openTopics(viewer) }] },
+          ],
+        },
+        orderBy: { sequence: 'asc' },
+        select: { id: true, topicId: true, currentVersion: { select: { estimatedMinutes: true } }, topic: { select: { chapter: { select: { subject: { select: { nameEn: true } } } } } } },
+        take: 300,
+      }),
+      this.prisma.lessonProgress.findMany({ where: { studentId, status: 'COMPLETED' }, select: { lessonId: true } }),
+      this.openTests(studentId, examIds, allAccess ? null : entitled, viewer.suspendedOrgId ? undefined : orgId),
+    ]);
+    const finished = new Set(completed.map((c) => c.lessonId));
+    const left = lessons.filter((l) => !finished.has(l.id));
+    const onPath = new Set(path.map((t) => t.topicId));
+    const usedLessons = new Set<string>();
+    const ownUnit = (t: (typeof own)[number]): PlanUnit => {
+      // The student's topic and RajyaRank's lesson on it are one item.
+      const lesson = t.topicId ? left.find((l) => l.topicId === t.topicId) : undefined;
+      if (lesson) usedLessons.add(lesson.id);
+      return { kind: 'CUSTOM', subject: t.subject ?? '', minutes: t.estimatedMinutes, customTopicId: t.id, lessonId: lesson?.id };
+    };
+    const lastDone = new Map(doneItems.map((d, i) => [d.customTopicId!, i]));
+    const mine = own.filter((t) => !t.topicId || !onPath.has(t.topicId));
+    const toLearn = mine.filter((t) => !lastDone.has(t.id)).map(ownUnit);
+    const learn: PlanUnit[] = [
+      ...path.filter((t) => t.status !== 'COMPLETED').map((t) => ({ kind: 'WEAK_TOPIC_DRILL' as const, subject: 'self-learning path', minutes: SELF_LEARNING_SESSION_MINUTES, topicId: t.topicId })),
+      ...toLearn,
+      ...left.filter((l) => !usedLessons.has(l.id)).map((l) => ({ kind: 'LESSON' as const, subject: l.topic.chapter.subject.nameEn, minutes: l.currentVersion?.estimatedMinutes ?? DEFAULT_LESSON_MINUTES, lessonId: l.id })),
+    ];
+    // Longest since studied comes first.
+    const studied = mine.filter((t) => lastDone.has(t.id)).sort((a, b) => lastDone.get(a.id)! - lastDone.get(b.id)!);
+    return { ...layOutPlan({ learn, revise: [...studied.map(ownUnit), ...toLearn], tests, days, minutesPerDay }), learn, days };
+  }
+
+  /** Published tests for these exams that the student can start and hasn't tried. */
+  private async openTests(studentId: string, examIds: string[], entitled: string[] | null, orgId: string | undefined): Promise<PlanTest[]> {
+    if (!examIds.length) return [];
+    const now = new Date();
+    const tests = await this.prisma.test.findMany({
+      where: {
+        deletedAt: null,
+        examId: { in: examIds },
+        AND: [{ OR: [{ orgId: null }, ...(orgId ? [{ orgId }] : [])] }, entitled ? { OR: [{ freeDemo: true }, { examId: { in: entitled } }] } : {}],
+        currentVersion: { status: 'PUBLISHED', AND: [{ OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] }, { OR: [{ availableTo: null }, { availableTo: { gt: now } }] }] },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, currentVersion: { select: { durationMinutes: true } } },
+      take: 60,
+    });
+    const tried = await this.prisma.attempt.findMany({ where: { studentId, testVersion: { testId: { in: tests.map((t) => t.id) } } }, select: { testVersion: { select: { testId: true } } } });
+    const triedIds = new Set(tried.map((a) => a.testVersion.testId));
+    return tests.filter((t) => !triedIds.has(t.id)).map((t) => ({ testId: t.id, minutes: t.currentVersion!.durationMinutes }));
+  }
+
+  /** What the plan would be. Changes nothing. */
+  async previewBuilt(p: Principal, dto: BuiltPlan): Promise<BuiltPlanPreview> {
+    const studentId = this.studentId(p);
+    await this.features.assertOn('tutor_syllabus', p);
+    const { slots, placed, learn, days } = await this.layOut(studentId, new Date(dto.until), dto.minutesPerDay);
+    const today = startOfDay(new Date());
+    const date = (day: number) => addDays(today, day).toISOString().slice(0, 10);
+    const weeks: BuiltPlanWeek[] = [];
+    for (let from = 0; from < days; from += 7) {
+      const week = slots.filter((s) => s.day >= from && s.day < from + 7);
+      if (!week.length) continue;
+      weeks.push({
+        from: date(from),
+        subjects: [...new Set(week.filter((s) => s.kind === 'CUSTOM' || s.kind === 'LESSON').map((s) => s.subject).filter(Boolean))],
+        topics: week.filter((s) => !s.revision && s.kind !== 'TEST').length,
+        revisions: week.filter((s) => s.revision).length,
+        tests: week.filter((s) => s.kind === 'TEST').length,
+      });
+    }
+    const total = learn.reduce((sum, u) => sum + u.minutes, 0);
+    const lastLearnt = slots.filter((s) => !s.revision && s.kind !== 'TEST').at(-1);
+    return {
+      ...dto,
+      toLearn: learn.length,
+      leftOut: learn.length - placed,
+      neededMinutesPerDay: Math.ceil(total / days / 5) * 5,
+      learntBy: lastLearnt && placed === learn.length ? date(lastLearnt.day) : null,
+      weeks,
+    };
+  }
+
+  /** The student agreed: this plan replaces the one they had. */
+  async useBuilt(p: Principal, dto: BuiltPlan): Promise<StudyPlanDay> {
+    const studentId = this.studentId(p);
+    await this.features.assertOn('tutor_syllabus', p);
+    const { learn } = await this.layOut(studentId, new Date(dto.until), dto.minutesPerDay);
+    if (!learn.length) {
+      const user = await this.prisma.user.findUnique({ where: { id: studentId }, select: { locale: true } });
+      throw AppError.conflict(user?.locale === 'hi' ? 'प्लान बनाने से पहले "मेरे विषय" में टॉपिक जोड़ें।' : 'Add topics to My subjects before making a plan.');
+    }
+    await this.prisma.studentProfile.update({ where: { userId: studentId }, data: { dailyStudyMinutes: dto.minutesPerDay } });
+    await this.generate(studentId, { builtUntil: new Date(dto.until) });
+    return this.today(p);
+  }
+
   /** Own topics never marked done, on this plan or an earlier one. */
   private async remainingOwnTopics(studentId: string) {
     const [topics, done] = await Promise.all([
@@ -821,7 +998,8 @@ export class StudyPlanService {
     const topicIds = items.map((i) => i.topicId).filter((id): id is string => !!id);
     const conceptIds = items.map((i) => i.conceptId).filter((id): id is string => !!id);
     const customTopicIds = items.map((i) => i.customTopicId).filter((id): id is string => !!id);
-    const [lessonTitles, topicNames, conceptNames, customTopics] = await Promise.all([
+    const testIds = items.map((i) => i.testId).filter((id): id is string => !!id);
+    const [lessonTitles, topicNames, conceptNames, customTopics, tests] = await Promise.all([
       lessonIds.length
         ? this.prisma.lesson.findMany({ where: { id: { in: lessonIds } }, select: { id: true, freePreview: true, currentVersion: { select: { titleHi: true, titleEn: true } } } })
         : Promise.resolve([]),
@@ -830,11 +1008,13 @@ export class StudyPlanService {
       // findMany (not a deletedAt filter) — a historical DONE item must keep
       // resolving its title even after the student soft-deletes the topic.
       customTopicIds.length ? this.prisma.customTopic.findMany({ where: { id: { in: customTopicIds } } }) : Promise.resolve([]),
+      testIds.length ? this.prisma.test.findMany({ where: { id: { in: testIds } }, select: { id: true, titleHi: true, titleEn: true, currentVersionId: true } }) : Promise.resolve([]),
     ]);
     const lessonById = new Map(lessonTitles.map((l) => [l.id, l]));
     const topicById = new Map(topicNames.map((t) => [t.id, t]));
     const conceptById = new Map(conceptNames.map((c) => [c.id, c]));
     const customTopicById = new Map(customTopics.map((t) => [t.id, t]));
+    const testById = new Map(tests.map((t) => [t.id, t]));
 
     return {
       date: date.toISOString().slice(0, 10),
@@ -844,16 +1024,19 @@ export class StudyPlanService {
         const concept = i.conceptId ? conceptById.get(i.conceptId) : undefined;
         // No hi/en split on a student's own text — same string serves both.
         const custom = i.customTopicId ? customTopicById.get(i.customTopicId) : undefined;
+        const test = i.testId ? testById.get(i.testId) : undefined;
         return {
           id: i.id,
           kind: i.kind,
           status: i.status,
-          titleHi: lesson?.currentVersion?.titleHi ?? topic?.nameHi ?? concept?.nameHi ?? custom?.name ?? '',
-          titleEn: lesson?.currentVersion?.titleEn ?? topic?.nameEn ?? concept?.nameEn ?? custom?.name ?? '',
+          titleHi: lesson?.currentVersion?.titleHi ?? topic?.nameHi ?? concept?.nameHi ?? custom?.name ?? test?.titleHi ?? '',
+          titleEn: lesson?.currentVersion?.titleEn ?? topic?.nameEn ?? concept?.nameEn ?? custom?.name ?? test?.titleEn ?? '',
           lessonId: i.lessonId,
           topicId: i.topicId,
           conceptId: i.conceptId,
           customTopicId: i.customTopicId,
+          testVersionId: test?.currentVersionId ?? null,
+          revision: i.revision,
           noteText: custom?.noteText ?? null,
           resourceUrl: custom?.resourceUrl ?? null,
           resourceLabel: custom?.resourceLabel ?? null,

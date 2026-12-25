@@ -166,7 +166,7 @@ export function StudyPlanWeekView({
           {day.items.map((item) => (
             <div key={item.id} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-[15px] border border-line bg-white p-4">
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   {item.kind === 'WEAK_TOPIC_DRILL' ? (
                     <span className="rounded-full bg-[#f1e9ff] px-2 py-0.5 text-[9px] font-black text-[#7c3aed]">{L('फोकस क्षेत्र', 'Focus area')}</span>
                   ) : null}
@@ -178,6 +178,8 @@ export function StudyPlanWeekView({
                   {item.kind === 'CUSTOM' ? (
                     <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[9px] font-black text-teal-600">{L('मेरा विषय', 'My topic')}</span>
                   ) : null}
+                  {item.revision ? <span className="rounded-full bg-[#EEF1F7] px-2 py-0.5 text-[9px] font-black text-[#28407A]">{L('दोहराएँ', 'Revise')}</span> : null}
+                  {item.testVersionId ? <span className="rounded-full bg-[#EEF1F7] px-2 py-0.5 text-[9px] font-black text-[#28407A]">{L('टेस्ट', 'Test')}</span> : null}
                   <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${STATUS_TONE[item.status] ?? STATUS_TONE.PENDING}`}>{item.status}</span>
                 </div>
                 <div className="mt-1 truncate text-[13px] font-extrabold text-ink">{hi ? item.titleHi : item.titleEn}</div>
@@ -214,6 +216,9 @@ export function StudyPlanWeekView({
                   <Link href={`/${locale}/learn/${item.lessonId}`} className="text-[10.5px] font-black text-orange-600">
                     {item.freePreview ? L('खोलें', 'Open') : L('अनलॉक', 'Unlock')} →
                   </Link>
+                ) : null}
+                {item.testVersionId ? (
+                  <Link href={`/${locale}/tests/${item.testVersionId}`} className="text-[10.5px] font-black text-orange-600">{L('टेस्ट दें', 'Take test')} →</Link>
                 ) : null}
                 {item.resourceUrl ? (
                   <a href={item.resourceUrl} target="_blank" rel="noreferrer" className="text-[10.5px] font-black text-orange-600">

@@ -25,6 +25,7 @@ export const FEATURE_KEYS = [
   'voice_typing',
   'tutor_check_this',
   'official_lookups',
+  'tutor_syllabus',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -192,6 +193,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'ट्यूटर: आधिकारिक साइट से जानकारी', nameEn: 'Tutor: official look-ups',
     descHi: 'ट्यूटर परीक्षा की तारीख, फ़ीस, पद और पात्रता केवल RajyaRank के नोटिस से बताएगा। चालू होने पर वह नीचे दी गई आधिकारिक साइटें भी पढ़ता है और स्रोत का लिंक देता है। हर खोज का खर्च लगभग $0.01 है।',
     descEn: 'The tutor takes exam dates, fees, vacancies and eligibility only from RajyaRank’s notices. When on, it also reads the official sites listed on this page and links its source. Each search costs about $0.01.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_syllabus: {
+    nameHi: 'ट्यूटर: सिलेबस और स्टडी प्लान', nameEn: 'Tutor: syllabus and study plan',
+    descHi: 'ट्यूटर किसी परीक्षा या कक्षा का सिलेबस नहीं बनाएगा, न ही लक्ष्य या तय तारीख तक का प्लान। चालू होने पर छात्र पहले देखता है, फिर खुद सेव करता है। "मेरे विषय" चालू होना चाहिए। हर नए सिलेबस पर लगभग $0.12 खर्च, हर छात्र के लिए दिन में 3।',
+    descEn: 'The tutor stops drafting syllabuses, setting goals and making plans up to a date. When on, the student sees each one first and saves it themselves. Needs “My subjects”. A new syllabus costs about $0.12, up to 3 a day for each student.',
     defaultOn: false, orgs: true, percent: true,
   },
 };

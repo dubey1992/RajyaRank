@@ -23,6 +23,6 @@ import { StudentTestsModule } from '../student-tests/student-tests.module';
   // create_practice_quiz tools (apps/api/src/agent). StudentService itself is
   // reused by AT-05's get_exam_notices/check_eligibility/
   // save_eligibility_profile_field tools (checkNoticeEligibility/updateGoals).
-  exports: [ReadinessService, StudyPlanService, PersonalQuizzesService, StudentService],
+  exports: [MySubjectsService, ReadinessService, StudyPlanService, PersonalQuizzesService, StudentService],
 })
 export class StudentModule {}

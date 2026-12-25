@@ -2,15 +2,17 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Alert, Button } from '@rajyarank/ui';
-import type { TutorStatusView } from '@rajyarank/contracts';
+import type { SyllabusDraftView, TutorCard, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, steerMessage, tutorErrorText, type TutorLang } from '@/lib/tutor';
+import { PlanCard } from './PlanCard';
+import { SyllabusCard } from './SyllabusCard';
 import { TutorReply } from './TutorReply';
 import { TutorNextSteps, type TutorHelp } from './TutorOff';
 
-interface ChatMessage { role: 'user' | 'assistant'; text: string }
+interface ChatMessage { role: 'user' | 'assistant'; text: string; cards?: TutorCard[] }
 
-export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** Whether "Check this" is offered. */ canCheck: boolean }) {
+export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck, plans, unsaved }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -20,19 +22,27 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck 
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState(initialStatus);
+  const [offer, setOffer] = useState(unsaved);
+  /** Goes up when a syllabus is saved, so a plan in the chat counts its topics. */
+  const [saves, setSaves] = useState(0);
   const transcript = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
   // Scroll only the transcript, never the page around it.
   useEffect(() => {
     const el = transcript.current;
-    el?.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    if (!el) return;
+    // Cards are tall: start reading at the top of that reply, not its end.
+    const last = messages.at(-1)?.cards ? (el.lastElementChild as HTMLElement | null) : null;
+    el.scrollTo({ top: last ? last.offsetTop - el.offsetTop - 8 : el.scrollHeight, behavior: 'smooth' });
   }, [messages, sending]);
 
   const suggestions = [
     L('मुझे सबसे पहले क्या दोहराना चाहिए?', 'What should I revise first?'),
     L('मौलिक अधिकार आसान भाषा में समझाएँ।', 'Explain Fundamental Rights in simple words.'),
-    L('प्रतिशत के सवाल जल्दी हल करने का तरीका बताएँ।', 'Show me a quick way to solve percentage questions.'),
+    plans
+      ? L('मेरा पूरा सिलेबस दिखाएँ और स्टडी प्लान बनाएँ।', 'Show me my full syllabus and make a study plan.')
+      : L('प्रतिशत के सवाल जल्दी हल करने का तरीका बताएँ।', 'Show me a quick way to solve percentage questions.'),
   ];
 
   async function send(raw: string) {
@@ -43,12 +53,12 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck 
     setSending(true);
     setMessages((m) => [...m, { role: 'user', text }]);
     try {
-      const res = await apiFetch<{ chatId: string; reply: string }>('/agent/chat', {
+      const res = await apiFetch<{ chatId: string; reply: string; cards?: TutorCard[] }>('/agent/chat', {
         method: 'POST',
-        body: JSON.stringify({ chatId, message: steerMessage(text, lang), ...(check ? { check } : {}) }),
+        body: JSON.stringify({ chatId, message: steerMessage(text, lang), ...(check ? { check } : {}), ...(plans ? { cards: true } : {}) }),
       });
       setChatId(res.chatId);
-      setMessages((m) => [...m, { role: 'assistant', text: res.reply }]);
+      setMessages((m) => [...m, { role: 'assistant', text: res.reply, cards: res.cards }]);
       setCheck(false);
     } catch (e) {
       // Put the question back in the box so nothing has to be typed again.
@@ -60,6 +70,11 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck 
       input.current?.focus();
     }
     void apiFetch<TutorStatusView>('/agent/tutor-status').then(setStatus).catch(() => undefined);
+  }
+
+  function saved(draftId: string) {
+    setSaves((n) => n + 1);
+    setOffer((o) => (o?.id === draftId ? null : o));
   }
 
   function newChat() {
@@ -100,14 +115,28 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck 
                 {s}
               </button>
             ))}
+            {offer ? (
+              <button type="button" onClick={() => setMessages([{ role: 'assistant', text: L('यह सिलेबस अभी सेव नहीं हुआ है।', 'You haven’t saved this syllabus yet.'), cards: [{ type: 'syllabus', draftId: offer.id }] }])} disabled={sending} className="rounded-xl border-2 border-orange-500 bg-orange-50 px-4 py-2 text-sm font-bold text-navy-900">
+                {L(`${offer.title} का सिलेबस देखें और सेव करें`, `Look at your ${offer.title} syllabus and save it`)}
+              </button>
+            ) : null}
           </div>
         ) : (
           messages.map((m, i) => (
-            <div key={i} className={`mb-2 flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            <div key={i} className="mb-2">
+            <div className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {m.role === 'user' ? (
                 <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-navy-900 px-3 py-2 text-sm text-white">{m.text}</div>
               ) : (
                 <TutorReply text={m.text} />
+              )}
+            </div>
+              {m.cards?.map((c) =>
+                c.type === 'syllabus' ? (
+                  <SyllabusCard key={c.draftId} locale={locale} draftId={c.draftId} onSaved={() => saved(c.draftId)} onAsk={(text) => void send(text)} />
+                ) : (
+                  <PlanCard key={`${c.until}-${c.minutesPerDay}`} locale={locale} until={c.until} minutesPerDay={c.minutesPerDay} saves={saves} />
+                ),
               )}
             </div>
           ))
