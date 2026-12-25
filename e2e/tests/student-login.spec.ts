@@ -9,8 +9,7 @@ import { test, expect } from '@playwright/test';
 test.describe('student', () => {
   test('landing page is bilingual and links to login', async ({ page }) => {
     await page.goto('/hi');
-    await expect(page.getByRole('link', { name: 'छात्र लॉगिन' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'स्टाफ़ लॉगिन' })).toBeVisible();
+    await expect(page.locator('header').getByRole('link', { name: 'लॉगिन', exact: true })).toBeVisible();
     await page.goto('/en');
     await expect(page).toHaveURL(/\/en/);
   });

@@ -159,7 +159,7 @@ test('the header stays the same while the page scrolls, and Pricing, Blog and FA
   for (const path of ['', '/courses']) {
     await page.goto(`/en${path}`);
     const header = page.locator('header').first();
-    for (const name of ['RajyaRank AI Tutor', 'Courses', 'Exams', 'Current Affairs', 'Student Login', 'Staff Login']) await expect(header.getByRole('link', { name, exact: true })).toBeVisible();
+    for (const name of ['RajyaRank AI Tutor', 'Courses', 'Exams', 'Current Affairs', 'Log in']) await expect(header.getByRole('link', { name, exact: true })).toBeVisible();
     for (const name of ['Pricing', 'Blog', 'FAQ']) {
       await expect(header.getByRole('link', { name })).toHaveCount(0);
       await expect(page.locator('footer').getByRole('link', { name, exact: true })).toHaveCount(1);
@@ -169,26 +169,54 @@ test('the header stays the same while the page scrolls, and Pricing, Blog and FA
     await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
     expect(await header.innerText()).toBe(text);
   }
-  // On a small phone: two rows at most, still at the top, no sideways scrolling.
-  await page.setViewportSize({ width: 340, height: 700 });
-  for (const locale of ['en', 'hi']) {
+  // On a phone: the links and one row of controls, no overlap, no sideways scrolling.
+  for (const width of [340, 360, 390, 500]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const locale of ['en', 'hi']) {
+      await page.goto(`/${locale}`);
+      await page.evaluate(() => window.scrollTo(0, 900));
+      const header = page.locator('header').first();
+      await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
+      expect((await header.boundingBox())!.height).toBeLessThan(120);
+      const login = header.getByRole('link', { name: locale === 'hi' ? 'लॉगिन' : 'Log in', exact: true });
+      const row = await Promise.all([header.getByRole('link', { name: 'RajyaRank', exact: true }), header.getByRole('group', { name: 'Language' }), login].map(async (x) => (await x.boundingBox())!));
+      expect(row[0]!.x + row[0]!.width).toBeLessThanOrEqual(row[1]!.x);
+      expect(row[1]!.x + row[1]!.width).toBeLessThanOrEqual(row[2]!.x);
+      expect(row[2]!.x + row[2]!.width).toBeLessThanOrEqual(width);
+      const middles = row.map((r) => r.y + r.height / 2);
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
+      // One line of text in the button.
+      expect(await login.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects().length; })).toBe(1);
+      await expect(header.locator('a[href$="/request-demo"]')).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    }
+  }
+});
+
+test('the header has one Log in button, and Book a demo only from 768px and not on the demo pages', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  for (const [locale, demo, login] of [['en', 'Book a demo', 'Log in'], ['hi', 'डेमो बुक करें', 'लॉगिन']]) {
     await page.goto(`/${locale}`);
-    await page.evaluate(() => window.scrollTo(0, 900));
     const header = page.locator('header').first();
-    await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
-    expect((await header.boundingBox())!.height).toBeLessThan(120);
-    await expect(header.getByRole('link', { name: locale === 'hi' ? /डेमो|लॉगिन/ : /demo|Login/ })).toHaveCount(3);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
-  }
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/en');
-  await page.locator('header').getByRole('link', { name: 'Staff Login' }).click();
-  await expect(page).toHaveURL(/login\?tab=staff/);
-  for (const [locale, name] of [['en', 'Book a demo'], ['hi', 'डेमो बुक करें']]) {
-    await page.goto(`/${locale}`);
-    await page.locator('header').getByRole('link', { name }).click();
+    expect((await header.getByRole('link', { name: demo }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await header.getByRole('link', { name: demo }).click();
     await expect(page).toHaveURL(new RegExp(`/${locale}/request-demo$`));
+    for (const path of ['request-demo', 'request-demo/ai-pricing']) {
+      await page.goto(`/${locale}/${path}`);
+      await expect(header.getByRole('link', { name: login, exact: true })).toBeVisible();
+      await expect(header.getByRole('link', { name: demo })).toHaveCount(0);
+    }
+    await header.getByRole('link', { name: login, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/login$`));
   }
+  // Log in opens on the student tab, and staff can switch from there.
+  await page.goto('/en/login');
+  await expect(page.getByRole('button', { name: 'Student Login' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Staff Login' }).click();
+  await expect(page.getByRole('button', { name: 'Staff Login' })).toHaveAttribute('aria-pressed', 'true');
+  // Old bookmarks still open the staff tab.
+  await page.goto('/en/login?tab=staff');
+  await expect(page.getByRole('button', { name: 'Staff Login' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the language switch keeps the page, and search engines get both languages and the visible questions', async ({ page }) => {
