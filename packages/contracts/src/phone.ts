@@ -25,11 +25,14 @@ export const PHONE_COUNTRIES = [
 export type PhoneCountry = (typeof PHONE_COUNTRIES)[number];
 export const phoneCountry = (dial: string): PhoneCountry | undefined => PHONE_COUNTRIES.find((c) => c.dial === dial);
 
+/** "00" before a country code means the same as "+". */
+const isFullNumber = (raw: string) => /^\s*(\+|00)/.test(raw);
+
 /** The part after the country code, digits only: no repeated country code and
  *  no leading 0 from home. */
 export function localPhoneDigits(country: PhoneCountry, raw: string): string {
-  let digits = raw.replace(/\D/g, '');
-  if (digits.startsWith(country.dial) && (raw.trim().startsWith('+') || digits.length > country.digits[1])) digits = digits.slice(country.dial.length);
+  let digits = raw.replace(/\D/g, '').replace(/^0+/, '');
+  if (digits.startsWith(country.dial) && (isFullNumber(raw) || digits.length > country.digits[1])) digits = digits.slice(country.dial.length);
   return digits.replace(/^0+/, '');
 }
 
@@ -37,8 +40,8 @@ export function localPhoneDigits(country: PhoneCountry, raw: string): string {
  *  no more than the country uses. A full number with another country's code
  *  moves the field to that country. */
 export function typedPhone(dial: string, raw: string): { dial: string; phone: string } {
-  const all = raw.replace(/\D/g, '');
-  const country = (raw.trim().startsWith('+') && PHONE_COUNTRIES.find((c) => all.startsWith(c.dial) && all.length > c.dial.length)) || phoneCountry(dial);
+  const all = raw.replace(/\D/g, '').replace(/^0+/, '');
+  const country = (isFullNumber(raw) && PHONE_COUNTRIES.find((c) => all.startsWith(c.dial) && all.length > c.dial.length)) || phoneCountry(dial);
   if (!country) return { dial, phone: all.slice(0, 15) };
   return { dial: country.dial, phone: localPhoneDigits(country, raw).slice(0, country.digits[1]) };
 }
