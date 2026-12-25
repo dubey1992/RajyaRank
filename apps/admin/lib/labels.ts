@@ -96,7 +96,11 @@ const AUDIT_LABELS: Record<string, Bi> = {
   'staff.revoke_sessions': { hi: 'सत्र रद्द', en: 'Sessions revoked' },
   'order.created': { hi: 'ऑर्डर बनाया', en: 'Order created' },
   'payment.paid': { hi: 'भुगतान सफल', en: 'Payment received' },
-  'payment.refunded': { hi: 'रिफ़ंड', en: 'Payment refunded' },
+  'payment.refunded': { hi: 'रिफ़ंड स्वीकृत', en: 'Refund approved' },
+  'payment.refund_requested': { hi: 'रिफ़ंड का अनुरोध', en: 'Refund requested' },
+  'payment.refund_approved': { hi: 'रिफ़ंड अनुरोध स्वीकृत', en: 'Refund request approved' },
+  'payment.refund_rejected': { hi: 'रिफ़ंड अनुरोध अस्वीकृत', en: 'Refund request rejected' },
+  'payment.refund_sent': { hi: 'रिफ़ंड भेजा गया', en: 'Refund sent' },
   'entitlement.granted': { hi: 'एक्सेस दिया', en: 'Access granted' },
   'entitlement.revoked': { hi: 'एक्सेस हटाया', en: 'Access revoked' },
 };

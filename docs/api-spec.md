@@ -138,7 +138,9 @@ Attempts (student, authenticated):
 | `GET /student/orders` · `GET /student/entitlements` | student | history / active access |
 | `POST /admin/entitlements/grant` | `payment.manage` + AAL2 | admin/scholarship grant |
 | `POST /admin/entitlements/:id/revoke` | `payment.manage` + AAL2 | |
-| `POST /admin/refunds` | `payment.manage` + AAL2 | full refund revokes entitlement |
+| `POST /admin/refunds` | `payment.manage` + AAL2 | approves a refund; all refunds together never pass what was paid; a full refund revokes the entitlement. **Sends no money** |
+| `GET /admin/refunds/to-send` | `payment.manage` | approved refunds with no Razorpay refund id yet |
+| `POST /admin/refunds/:id/paid` | `payment.manage` + AAL2 | saves the `rfnd_…` id after the money was sent by hand in Razorpay, and tells the buyer |
 
 Access is granted ONLY via entitlements (never a global isPaid). The student content gate
 (`/student/lessons/:id/playback-token`) checks a live, non-expired entitlement for the lesson's

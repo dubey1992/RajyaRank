@@ -6,6 +6,7 @@ import { can } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { PendingRefundApprovalsManager } from '@/components/PendingRefundApprovalsManager';
+import { RefundsToSend } from '@/components/RefundsToSend';
 import type { PendingRefundView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -29,11 +30,19 @@ export default async function RefundsPage(props: { params: Promise<{ locale: str
     );
   }
 
-  const pending = (await apiFetchServer<PendingRefundView[]>('/admin/refunds/pending', (await cookies()).toString())) ?? [];
+  const cookie = (await cookies()).toString();
+  const [pending, toSend] = await Promise.all([
+    apiFetchServer<PendingRefundView[]>('/admin/refunds/pending', cookie),
+    apiFetchServer<PendingRefundView[]>('/admin/refunds/to-send', cookie),
+  ]);
 
   return (
     <Shell me={me} locale={locale} title={title}>
-      <PendingRefundApprovalsManager initial={pending} locale={locale} />
+      <div className="space-y-5">
+        <PendingRefundApprovalsManager initial={pending ?? []} locale={locale} />
+        {/* Missing while the API is older than this page: say nothing rather than "none". */}
+        {toSend ? <RefundsToSend refunds={toSend} locale={locale} /> : null}
+      </div>
     </Shell>
   );
 }

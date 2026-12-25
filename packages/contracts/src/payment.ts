@@ -102,7 +102,28 @@ export const refundSchema = z.object({
 export const rejectRefundSchema = z.object({ reason: z.string().max(500).optional() });
 export type RejectRefund = z.infer<typeof rejectRefundSchema>;
 
-/** Super Admin's queue of Academic Head refund requests awaiting approval. */
+/** The id Razorpay gives a refund, saved after the money was sent by hand. */
+export const markRefundPaidSchema = z.object({
+  providerRefundId: z.string().trim().regex(/^rfnd_[A-Za-z0-9]{6,40}$/, 'Enter the Razorpay refund id. It starts with rfnd_.'),
+});
+export type MarkRefundPaid = z.infer<typeof markRefundPaidSchema>;
+
+/** Order statuses in plain words. A refunded order says "approved", because the
+ *  money is sent by hand later. */
+export function orderStatusLabel(status: string, locale: 'hi' | 'en'): string {
+  const label: Record<string, [string, string]> = {
+    CREATED: ['भुगतान नहीं हुआ', 'Not paid'],
+    PENDING: ['भुगतान बाकी', 'Payment pending'],
+    PAID: ['भुगतान हुआ', 'Paid'],
+    FAILED: ['भुगतान असफल', 'Payment failed'],
+    CANCELLED: ['रद्द', 'Cancelled'],
+    REFUNDED_FULL: ['धनवापसी स्वीकृत', 'Refund approved'],
+    REFUNDED_PARTIAL: ['आंशिक धनवापसी स्वीकृत', 'Part refund approved'],
+  };
+  return label[status]?.[locale === 'hi' ? 0 : 1] ?? status;
+}
+
+/** A refund request awaiting approval, or an approved refund still to be sent. */
 export interface PendingRefundView {
   id: string;
   paymentId: string;
@@ -113,6 +134,8 @@ export interface PendingRefundView {
   // Null for orders on platform-wide (non-institute) courses/products.
   orgId: string | null;
   orgName: string | null;
+  /** Razorpay's payment id, to find the payment there. */
+  providerPaymentId?: string | null;
   createdAt: string;
 }
 

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { Principal } from '@rajyarank/auth';
-import { grantEntitlementSchema, refundSchema, rejectRefundSchema, type RejectRefund } from '@rajyarank/contracts';
+import { grantEntitlementSchema, markRefundPaidSchema, refundSchema, rejectRefundSchema, type MarkRefundPaid, type RejectRefund } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -60,6 +60,22 @@ export class AdminPaymentsController {
   @RequirePermission('payment.manage')
   pendingRefunds() {
     return this.payments.listPendingRefundApprovals();
+  }
+
+  @Get('refunds/to-send')
+  @RequirePermission('payment.manage')
+  refundsToSend() {
+    return this.payments.listRefundsToSend();
+  }
+
+  @Post('refunds/:id/paid')
+  @RequirePermission('payment.manage', { assurance: 'AAL2' })
+  markRefundPaid(
+    @CurrentPrincipal() p: Principal,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(markRefundPaidSchema)) body: MarkRefundPaid,
+  ) {
+    return this.payments.markRefundPaid(p, id, body.providerRefundId);
   }
 
   @Post('refunds/:id/approve')

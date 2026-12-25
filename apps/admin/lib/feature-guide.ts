@@ -554,9 +554,9 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     firstSteps: { hi: ['हाल के रिव्यू देखें।'], en: ['Browse recent reviews.'] },
   },
   '/admin/refunds': {
-    summary: { hi: 'धनवापसी के अनुरोधों की समीक्षा करें और संसाधित करें।', en: 'Review and process refund requests.' },
+    summary: { hi: 'धनवापसी के अनुरोध स्वीकृत करें और भेजे गए पैसे दर्ज करें।', en: 'Approve refund requests and record the money sent.' },
     whoUses: { hi: 'payment.manage वाला स्टाफ़।', en: 'Staff holding payment.manage.' },
-    whatYouCanDo: { hi: ['Academic Head द्वारा भेजा गया धनवापसी अनुरोध स्वीकृत करें।'], en: ['Approve a refund request raised by an Academic Head.'] },
+    whatYouCanDo: { hi: ['Academic Head द्वारा भेजा गया धनवापसी अनुरोध स्वीकृत करें।', 'स्वीकृत धनवापसी का पैसा Razorpay में भेजकर रिफ़ंड आईडी यहाँ सहेजें।'], en: ['Approve a refund request raised by an Academic Head.', 'Send an approved refund in Razorpay, then save its refund id here.'] },
     firstSteps: { hi: ['लंबित अनुरोधों की सूची देखें।'], en: ['Review the list of pending requests.'] },
     goodToKnow: { hi: 'ऑटो-स्वीकृति सीमा से ऊपर या पहले से निपटाए गए ऑर्डर के लिए Super Admin की मंज़ूरी चाहिए।', en: 'Above the auto-approval limit, or on an already-settled order, Super Admin approval is required.' },
     related: ['/admin/payments'],

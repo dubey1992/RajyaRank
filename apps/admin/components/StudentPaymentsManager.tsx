@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Alert, Toast } from '@rajyarank/ui';
 import { apiFetch, apiDownload, type ApiError } from '@/lib/api';
-import type { AcademicOrderView } from '@rajyarank/contracts';
+import { orderStatusLabel, type AcademicOrderView } from '@rajyarank/contracts';
 
 function rupees(minor: number) {
   return `₹${(minor / 100).toLocaleString('en-IN')}`;
@@ -48,7 +48,7 @@ export function StudentPaymentsManager({ orders, locale }: { orders: AcademicOrd
       setToast(
         result.status === 'PENDING_APPROVAL'
           ? L('अनुरोध Super Admin की मंज़ूरी हेतु भेजा गया।', 'Request sent for Super Admin approval.')
-          : L('धनवापसी संसाधित की गई।', 'Refund processed.'),
+          : L('धनवापसी स्वीकृत हुई। RajyaRank छात्र को पैसा भेजेगा।', 'Refund approved. RajyaRank will send the money to the student.'),
       );
       setRefundFor(null);
       setRefundReason('');
@@ -108,7 +108,7 @@ export function StudentPaymentsManager({ orders, locale }: { orders: AcademicOrd
                     </td>
                     <td className="px-3 py-2">{hi ? o.productHi : o.productEn}</td>
                     <td className="px-3 py-2">{rupees(o.amountMinor)}</td>
-                    <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${STATUS_TONE[o.status] ?? 'bg-line text-muted'}`}>{o.status}</span></td>
+                    <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${STATUS_TONE[o.status] ?? 'bg-line text-muted'}`}>{orderStatusLabel(o.status, locale)}</span></td>
                     <td className="px-3 py-2 text-right">
                       {o.status === 'PAID' ? (
                         <div className="flex justify-end gap-1.5">

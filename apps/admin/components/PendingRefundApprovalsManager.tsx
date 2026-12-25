@@ -1,4 +1,5 @@
 'use client';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Alert, Toast } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
@@ -13,6 +14,7 @@ function rupees(minor: number) {
 export function PendingRefundApprovalsManager({ initial, locale }: { initial: PendingRefundView[]; locale: 'hi' | 'en' }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
+  const router = useRouter();
   const [rows, setRows] = useState(initial);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +31,8 @@ export function PendingRefundApprovalsManager({ initial, locale }: { initial: Pe
     try {
       await apiFetch(`/admin/refunds/${id}/approve`, { method: 'POST' });
       setRows((r) => r.filter((x) => x.id !== id));
-      setToast(L('धनवापसी स्वीकृत व संसाधित की गई।', 'Refund approved and processed.'));
+      setToast(L('धनवापसी स्वीकृत। अब नीचे की सूची से पैसा भेजें।', 'Refund approved. Now send the money: it is in the list below.'));
+      router.refresh();
     } catch (e) {
       setError((e as ApiError).message);
     } finally {

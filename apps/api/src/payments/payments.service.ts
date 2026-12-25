@@ -1,14 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Order, Prisma, Product } from '@prisma/client';
+import type { Order, Prisma, Product, Refund } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
-import type { BuyStudentPlan, BuyStudentPlanResult, CreateOrder, CreateOrderResponse, PlanChoice, PreviewCoupon, PreviewCouponResponse, VerifyPayment } from '@rajyarank/contracts';
+import type { BuyStudentPlan, BuyStudentPlanResult, CreateOrder, CreateOrderResponse, PendingRefundView, PlanChoice, PreviewCoupon, PreviewCouponResponse, VerifyPayment } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { RazorpayService } from './razorpay.service';
 import { PaymentMethodsService } from '../payment-methods/payment-methods.service';
 import { EntitlementService } from './entitlement.service';
 import { NotificationService } from '../notifications/notification.service';
-import { paymentReceiptEmail, refundApprovedEmail, refundProcessedEmail, refundRejectedEmail, refundRequestReceivedEmail } from '../notifications/email-templates/payments';
+import { paymentReceiptEmail, refundApprovedEmail, refundRejectedEmail, refundRequestReceivedEmail, refundSentEmail } from '../notifications/email-templates/payments';
 import { BillingService } from '../billing/billing.service';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { StudentPlanPurchasesService, type PlanQuote } from '../billing/student-plan-purchases.service';
@@ -609,52 +609,59 @@ export class PaymentsService {
     });
   }
 
-  /** Shared execution — marks the payment/order refunded, revokes the
-   *  entitlement on a full refund, and reverses any settled transfer. Used by
-   *  both a direct Super Admin refund and approving a pending request; never
-   *  creates/updates the Refund row itself, since the two callers need that
-   *  row handled differently (create vs. update-in-place). */
-  private async applyRefundEffects(paymentId: string, amountMinor: number): Promise<{ full: boolean; orderId: string }> {
-    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
-    if (!payment) throw AppError.notFound('Payment not found.');
-    if (payment.status !== 'PAID' && payment.status !== 'REFUNDED_PARTIAL') {
-      throw AppError.conflict('Only paid payments can be refunded.');
-    }
-    const full = amountMinor >= payment.amountMinor;
-    await this.prisma.$transaction([
-      this.prisma.payment.update({ where: { id: paymentId }, data: { status: full ? 'REFUNDED_FULL' : 'REFUNDED_PARTIAL' } }),
-      this.prisma.order.update({ where: { id: payment.orderId }, data: { status: full ? 'REFUNDED_FULL' : 'REFUNDED_PARTIAL' } }),
-      // Revoke access on full refund (entitlement is keyed by user+product via the order).
-      ...(full ? [this.prisma.entitlement.updateMany({ where: { orderId: payment.orderId }, data: { status: 'REFUNDED' } })] : []),
-    ]);
-    if (full) await this.planPurchases.refunded(payment.orderId);
-    await this.settlements.reverseTransferForOrder(payment.orderId);
-    return { full, orderId: payment.orderId };
+  /** What can still be refunded on a payment. Locks the payment row until the
+   *  transaction ends, so two refunds at the same moment can't both see the
+   *  same money left. `open` also counts requests still waiting for approval. */
+  private async refundable(tx: Prisma.TransactionClient, paymentId: string) {
+    const [row] = await tx.$queryRaw<{ status: string; amount_minor: number }[]>`SELECT status, amount_minor FROM payments WHERE id = ${paymentId} FOR UPDATE`;
+    if (!row) throw AppError.notFound('Payment not found.');
+    if (row.status !== 'PAID' && row.status !== 'REFUNDED_PARTIAL') throw AppError.conflict('Only paid payments can be refunded.');
+    const sums = await tx.refund.groupBy({ by: ['status'], where: { paymentId, status: { in: ['PROCESSED', 'PENDING_APPROVAL'] } }, _sum: { amountMinor: true } });
+    const sum = (status: string) => sums.find((x) => x.status === status)?._sum.amountMinor ?? 0;
+    const left = row.amount_minor - sum('PROCESSED');
+    return { left, open: left - sum('PENDING_APPROVAL') };
   }
 
-  /** Direct Super Admin refund — executes immediately, no approval step.
-   *  Also used as the final execution step for an auto-approved Academic
-   *  Head request (see requestRefund below) — always creates a fresh Refund
-   *  row, since neither path has a pre-existing pending one. */
+  private checkRefundAmount(amountMinor: number, left: number) {
+    if (left <= 0) throw AppError.conflict('This payment has nothing left to refund.');
+    if (amountMinor > left) throw AppError.conflict(`Only ₹${(left / 100).toFixed(2)} of this payment can still be refunded.`);
+  }
+
+  /** Records an approved refund: marks the payment and order refunded and ends
+   *  the access on a full refund. `save` writes the Refund row in the same
+   *  transaction. No money moves here: a Super Admin sends it by hand in
+   *  Razorpay and saves the refund id with `markRefundPaid`. */
+  private async approveAmount(paymentId: string, wanted: number | undefined, save: (tx: Prisma.TransactionClient, amountMinor: number) => Promise<Refund>) {
+    const { orderId, full, refund } = await this.prisma.$transaction(async (tx) => {
+      const { left } = await this.refundable(tx, paymentId);
+      const amount = wanted ?? left;
+      this.checkRefundAmount(amount, left);
+      const full = amount === left;
+      const status = full ? ('REFUNDED_FULL' as const) : ('REFUNDED_PARTIAL' as const);
+      const refund = await save(tx, amount);
+      const { orderId } = await tx.payment.update({ where: { id: paymentId }, data: { status } });
+      await tx.order.update({ where: { id: orderId }, data: { status } });
+      if (full) await tx.entitlement.updateMany({ where: { orderId }, data: { status: 'REFUNDED' } });
+      return { orderId, full, refund };
+    });
+    if (full) await this.planPurchases.refunded(orderId);
+    await this.settlements.reverseTransferForOrder(orderId);
+    return { full, refund };
+  }
+
+  /** Direct Super Admin refund — approved immediately, no approval step.
+   *  Also used for an auto-approved Academic Head request (see requestRefund
+   *  below) — always creates a fresh Refund row, since neither path has a
+   *  pre-existing pending one. */
   async refund(admin: Principal, dto: { paymentId: string; amountMinor?: number; reason?: string }, requestedBy?: string) {
     const payment = await this.prisma.payment.findUnique({ where: { id: dto.paymentId }, include: { order: true } });
     if (!payment) throw AppError.notFound('Payment not found.');
-    const amount = dto.amountMinor ?? payment.amountMinor;
-    const { full } = await this.applyRefundEffects(dto.paymentId, amount);
-
-    const refund = await this.prisma.refund.create({
-      data: { paymentId: payment.id, amountMinor: amount, reason: dto.reason ?? null, status: 'PROCESSED', createdBy: admin.userId, requestedBy: requestedBy ?? null, approvedBy: admin.userId },
-    });
-    await this.notifications.emit({
-      userId: payment.order.userId,
-      category: 'PAYMENT',
-      titleHi: 'धनवापसी संसाधित हुई',
-      titleEn: 'Refund processed',
-      bodyHi: 'आपकी धनवापसी संसाधित कर दी गई है।',
-      bodyEn: 'Your refund has been processed.',
-      data: { paymentId: payment.id },
-      email: (locale) => refundProcessedEmail(locale, amount, payment.currency, full),
-    });
+    const { full, refund } = await this.approveAmount(dto.paymentId, dto.amountMinor, (tx, amountMinor) =>
+      tx.refund.create({
+        data: { paymentId: payment.id, amountMinor, reason: dto.reason ?? null, status: 'PROCESSED', createdBy: admin.userId, requestedBy: requestedBy ?? null, approvedBy: admin.userId },
+      }),
+    );
+    await this.tellRefundApproved(payment.order.userId, refund, payment.currency, full);
     await this.audit.record({
       actorUserId: admin.userId,
       actorRole: admin.roleKeys.join(','),
@@ -662,9 +669,40 @@ export class PaymentsService {
       targetType: 'Payment',
       targetId: payment.id,
       result: 'SUCCESS',
-      after: { amountMinor: amount, full },
+      after: { amountMinor: refund.amountMinor, full },
     });
+    // Nobody at RajyaRank pressed a button for this one, so tell them there is money to send.
+    if (requestedBy) {
+      await this.tellSuperAdmins({
+        titleHi: 'भेजने के लिए एक धनवापसी है',
+        titleEn: 'A refund is waiting to be sent',
+        bodyHi: 'एक संस्थान ने धनवापसी स्वीकृत की है। Razorpay में पैसा भेजें और धनवापसी प्रबंधन में रिफ़ंड आईडी सहेजें।',
+        bodyEn: 'An institute approved a refund. Send the money in Razorpay, then save the refund id in Refund Management.',
+        data: { refundId: refund.id },
+      });
+    }
     return { id: refund.id, status: refund.status, full };
+  }
+
+  private async tellRefundApproved(userId: string, refund: Refund, currency: string, full: boolean) {
+    await this.notifications.emit({
+      userId,
+      category: 'PAYMENT',
+      titleHi: 'धनवापसी स्वीकृत',
+      titleEn: 'Refund approved',
+      bodyHi: 'आपकी धनवापसी स्वीकृत हो गई है। RajyaRank पैसा उसी माध्यम पर भेजेगा जिससे आपने भुगतान किया था।',
+      bodyEn: 'Your refund is approved. RajyaRank will send the money to the way you paid.',
+      data: { refundId: refund.id, paymentId: refund.paymentId },
+      email: (locale) => refundApprovedEmail(locale, refund.amountMinor, currency, full),
+    });
+  }
+
+  private async tellSuperAdmins(message: Omit<Parameters<NotificationService['emit']>[0], 'userId' | 'category'>) {
+    const superAdmins = await this.prisma.user.findMany({
+      where: { kind: 'STAFF', deletedAt: null, roles: { some: { role: { key: 'SUPER_ADMIN' } } } },
+      select: { id: true },
+    });
+    await Promise.all(superAdmins.map((sa) => this.notifications.emit({ ...message, userId: sa.id, category: 'PAYMENT' })));
   }
 
   /** Academic Head requests a refund for one of their institute's orders.
@@ -690,37 +728,34 @@ export class PaymentsService {
       throw AppError.conflict('Only paid payments can be refunded.');
     }
 
-    const amount = dto.amountMinor ?? payment.amountMinor;
+    // Requests still waiting count too, so the same money can't be asked for twice.
+    const { left, open } = await this.prisma.$transaction((tx) => this.refundable(tx, payment.id));
+    if (open < left && open <= 0) throw AppError.conflict('A refund request for this payment is already waiting for approval.');
+    const amount = dto.amountMinor ?? open;
+    this.checkRefundAmount(amount, open);
     const alreadySettled = await this.settlements.hasProcessedTransfer(payment.orderId);
     const needsApproval = alreadySettled || amount > REFUND_AUTO_APPROVAL_CEILING_MINOR;
 
     if (!needsApproval) {
-      return this.refund(principal, dto, principal.userId);
+      return this.refund(principal, { ...dto, amountMinor: amount }, principal.userId);
     }
 
-    const refund = await this.prisma.refund.create({
-      data: { paymentId: payment.id, amountMinor: amount, reason: dto.reason ?? null, status: 'PENDING_APPROVAL', requestedBy: principal.userId },
+    const refund = await this.prisma.$transaction(async (tx) => {
+      this.checkRefundAmount(amount, (await this.refundable(tx, payment.id)).open);
+      return tx.refund.create({
+        data: { paymentId: payment.id, amountMinor: amount, reason: dto.reason ?? null, status: 'PENDING_APPROVAL', requestedBy: principal.userId },
+      });
     });
     const buyer = await this.prisma.user.findUnique({ where: { id: payment.order.userId }, select: { displayName: true, email: true, phone: true } });
     const buyerLabel = buyer?.displayName ?? buyer?.email ?? buyer?.phone ?? '—';
-    const superAdmins = await this.prisma.user.findMany({
-      where: { kind: 'STAFF', deletedAt: null, roles: { some: { role: { key: 'SUPER_ADMIN' } } } },
-      select: { id: true },
+    await this.tellSuperAdmins({
+      titleHi: 'धनवापसी अनुरोध लंबित',
+      titleEn: 'Refund request pending approval',
+      bodyHi: `${buyerLabel} की ओर से एक धनवापसी अनुरोध आपकी स्वीकृति का इंतज़ार कर रहा है।`,
+      bodyEn: `A refund request from ${buyerLabel} is awaiting your approval.`,
+      data: { refundId: refund.id },
+      email: (locale) => refundRequestReceivedEmail(locale, amount, payment.currency, buyerLabel, payment.order.product.titleEn),
     });
-    await Promise.all(
-      superAdmins.map((sa) =>
-        this.notifications.emit({
-          userId: sa.id,
-          category: 'PAYMENT',
-          titleHi: 'धनवापसी अनुरोध लंबित',
-          titleEn: 'Refund request pending approval',
-          bodyHi: `${buyerLabel} की ओर से एक धनवापसी अनुरोध आपकी स्वीकृति का इंतज़ार कर रहा है।`,
-          bodyEn: `A refund request from ${buyerLabel} is awaiting your approval.`,
-          data: { refundId: refund.id },
-          email: (locale) => refundRequestReceivedEmail(locale, amount, payment.currency, buyerLabel, payment.order.product.titleEn),
-        }),
-      ),
-    );
     await this.audit.record({
       actorUserId: principal.userId,
       actorRole: principal.roleKeys.join(','),
@@ -730,7 +765,7 @@ export class PaymentsService {
       result: 'SUCCESS',
       after: { amountMinor: amount, reason: alreadySettled ? 'already_settled' : 'above_ceiling' },
     });
-    return { id: refund.id, status: refund.status, full: amount >= payment.amountMinor };
+    return { id: refund.id, status: refund.status, full: amount === left };
   }
 
   async approveRefund(admin: Principal, refundId: string) {
@@ -738,18 +773,13 @@ export class PaymentsService {
     if (!pending) throw AppError.notFound('Refund request not found.');
     if (pending.status !== 'PENDING_APPROVAL') throw AppError.conflict('This request is not awaiting approval.');
 
-    const { full } = await this.applyRefundEffects(pending.paymentId, pending.amountMinor);
-    const updated = await this.prisma.refund.update({ where: { id: refundId }, data: { status: 'PROCESSED', approvedBy: admin.userId } });
-    await this.notifications.emit({
-      userId: pending.payment.order.userId,
-      category: 'PAYMENT',
-      titleHi: 'धनवापसी स्वीकृत',
-      titleEn: 'Refund approved',
-      bodyHi: 'आपकी धनवापसी स्वीकृत कर दी गई है।',
-      bodyEn: 'Your refund has been approved.',
-      data: { refundId },
-      email: (locale) => refundApprovedEmail(locale, pending.amountMinor, pending.payment.currency),
+    const { full, refund: updated } = await this.approveAmount(pending.paymentId, pending.amountMinor, async (tx) => {
+      // Someone else may have answered it since it was read above.
+      const { count } = await tx.refund.updateMany({ where: { id: refundId, status: 'PENDING_APPROVAL' }, data: { status: 'PROCESSED', approvedBy: admin.userId } });
+      if (!count) throw AppError.conflict('This request is not awaiting approval.');
+      return tx.refund.findUniqueOrThrow({ where: { id: refundId } });
     });
+    await this.tellRefundApproved(pending.payment.order.userId, updated, pending.payment.currency, full);
     await this.audit.record({
       actorUserId: admin.userId,
       actorRole: admin.roleKeys.join(','),
@@ -766,7 +796,8 @@ export class PaymentsService {
     const pending = await this.prisma.refund.findUnique({ where: { id: refundId }, include: { payment: { include: { order: true } } } });
     if (!pending) throw AppError.notFound('Refund request not found.');
     if (pending.status !== 'PENDING_APPROVAL') throw AppError.conflict('This request is not awaiting approval.');
-    const updated = await this.prisma.refund.update({ where: { id: refundId }, data: { status: 'REJECTED', approvedBy: admin.userId, reason: reason ?? pending.reason } });
+    const { count } = await this.prisma.refund.updateMany({ where: { id: refundId, status: 'PENDING_APPROVAL' }, data: { status: 'REJECTED', approvedBy: admin.userId, reason: reason ?? pending.reason } });
+    if (!count) throw AppError.conflict('This request is not awaiting approval.');
     await this.notifications.emit({
       userId: pending.payment.order.userId,
       category: 'PAYMENT',
@@ -778,12 +809,51 @@ export class PaymentsService {
       email: (locale) => refundRejectedEmail(locale, reason ?? pending.reason ?? undefined),
     });
     await this.audit.record({ actorUserId: admin.userId, action: 'payment.refund_rejected', targetType: 'Refund', targetId: refundId, result: 'SUCCESS' });
-    return updated;
+    return { id: refundId, status: 'REJECTED' as const };
   }
 
-  async listPendingRefundApprovals() {
+  /** Saves the Razorpay refund id once a Super Admin has sent the money by
+   *  hand, and tells the buyer it is on its way. Never calls Razorpay. */
+  async markRefundPaid(admin: Principal, refundId: string, providerRefundId: string) {
+    const refund = await this.prisma.refund.findUnique({ where: { id: refundId }, include: { payment: { include: { order: true } } } });
+    if (!refund) throw AppError.notFound('Refund not found.');
+    if (await this.prisma.refund.count({ where: { providerRefundId, id: { not: refundId } } })) throw AppError.conflict('This Razorpay refund id is already saved on another refund.');
+    const { count } = await this.prisma.refund.updateMany({ where: { id: refundId, status: 'PROCESSED', providerRefundId: null }, data: { providerRefundId } });
+    if (!count) throw AppError.conflict('This refund is not waiting for a refund id.');
+    await this.notifications.emit({
+      userId: refund.payment.order.userId,
+      category: 'PAYMENT',
+      titleHi: 'धनवापसी भेज दी गई',
+      titleEn: 'Refund sent',
+      bodyHi: `पैसा भेज दिया गया है। Razorpay रिफ़ंड आईडी: ${providerRefundId}`,
+      bodyEn: `The money has been sent. Razorpay refund id: ${providerRefundId}`,
+      data: { refundId, paymentId: refund.paymentId },
+      email: (locale) => refundSentEmail(locale, refund.amountMinor, refund.payment.currency, providerRefundId),
+    });
+    await this.audit.record({
+      actorUserId: admin.userId,
+      actorRole: admin.roleKeys.join(','),
+      action: 'payment.refund_sent',
+      targetType: 'Refund',
+      targetId: refundId,
+      result: 'SUCCESS',
+      after: { amountMinor: refund.amountMinor, providerRefundId },
+    });
+    return { id: refundId, status: refund.status };
+  }
+
+  listPendingRefundApprovals(): Promise<PendingRefundView[]> {
+    return this.refundViews({ status: 'PENDING_APPROVAL' }, 'desc');
+  }
+
+  /** Approved, but the money has not been sent yet. The oldest comes first. */
+  listRefundsToSend(): Promise<PendingRefundView[]> {
+    return this.refundViews({ status: 'PROCESSED', providerRefundId: null }, 'asc');
+  }
+
+  private async refundViews(where: Prisma.RefundWhereInput, createdAt: 'asc' | 'desc'): Promise<PendingRefundView[]> {
     const rows = await this.prisma.refund.findMany({
-      where: { status: 'PENDING_APPROVAL' },
+      where,
       include: {
         payment: {
           include: {
@@ -796,7 +866,7 @@ export class PaymentsService {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt },
     });
     // Batched separately rather than an `include` on product (product.orgId
     // has no FK relation — it's a denormalized plain column, same convention
@@ -813,6 +883,7 @@ export class PaymentsService {
       buyer: r.payment.order.user.displayName ?? r.payment.order.user.email ?? r.payment.order.user.phone ?? '—',
       orgId: r.payment.order.product.orgId,
       orgName: r.payment.order.product.orgId ? (orgNameById.get(r.payment.order.product.orgId) ?? null) : null,
+      providerPaymentId: r.payment.providerPaymentId,
       createdAt: r.createdAt.toISOString(),
     }));
   }

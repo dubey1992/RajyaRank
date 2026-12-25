@@ -7,7 +7,7 @@ import { apiFetchServer } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
-import type { OrganizationDetailView, InstitutionEarningsView } from '@rajyarank/contracts';
+import { orderStatusLabel, type OrganizationDetailView, type InstitutionEarningsView } from '@rajyarank/contracts';
 import { formatDate } from '@rajyarank/ui';
 
 export const dynamic = 'force-dynamic';
@@ -195,7 +195,7 @@ export default async function OrganizationDetailPage(props: {
                     <td className="px-3 py-2 font-bold text-ink">{hi ? o.productHi : o.productEn}</td>
                     <td className="px-3 py-2 text-muted">{o.buyer}</td>
                     <td className="px-3 py-2 font-extrabold text-navy-900">{rupees(o.amountMinor)}</td>
-                    <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${ORDER_STATUS_TONE[o.status] ?? 'bg-line text-ink'}`}>{o.status}</span></td>
+                    <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${ORDER_STATUS_TONE[o.status] ?? 'bg-line text-ink'}`}>{orderStatusLabel(o.status, locale)}</span></td>
                     <td className="px-3 py-2 text-muted">{formatDate(o.createdAt)}</td>
                   </tr>
                 ))}
