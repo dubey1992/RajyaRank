@@ -13,12 +13,8 @@ import { staffInvitedEmail, staffInviteResentEmail, staffInviteAcceptedEmail, st
 import { randomToken, sha256 } from '../common/crypto.util';
 import { AppError } from '../common/errors/app-error';
 import { resolveByIdOrName } from '../common/resolve-by-id-or-name.util';
+import { INSTITUTE_TRIAL_DAYS } from '@rajyarank/contracts';
 import { isSubscriptionUsable } from '../common/subscription-status.util';
-
-/** How long a newly-onboarded institution's free trial lasts — matches the
- *  "15-day free trial" promise on the public marketing banner (Marketing →
- *  Homepage banner). Keep both in sync if this ever changes. */
-const TRIAL_DAYS = 15;
 
 interface AssignmentPayload {
   scope: 'ORG' | 'STATE' | 'EXAM' | 'COURSE' | 'SUBJECT' | 'BATCH';
@@ -309,7 +305,7 @@ export class InvitationsService {
         // already-trialed) — never clobber it.
         const trialPlan = await tx.subscriptionPlan.findUniqueOrThrow({ where: { code: 'FREE_TRIAL' } });
         const now = new Date();
-        const trialEnd = new Date(now.getTime() + TRIAL_DAYS * 86_400_000);
+        const trialEnd = new Date(now.getTime() + INSTITUTE_TRIAL_DAYS * 86_400_000);
         await tx.organizationSubscription.upsert({
           where: { orgId: inv.orgId },
           create: { orgId: inv.orgId, planId: trialPlan.id, billingCycle: 'MONTHLY', status: 'TRIAL', currentPeriodStart: now, currentPeriodEnd: trialEnd },

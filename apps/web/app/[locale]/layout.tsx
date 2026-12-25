@@ -31,6 +31,8 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
   weight: 'variable',
   variable: '--font-noto-deva',
   display: 'swap',
+  // 118 KB: fetched when a page shows Hindi, not ahead of every page's CSS.
+  preload: false,
 });
 
 export function generateMetadata({ params }: { params: { locale: string } }): Metadata {

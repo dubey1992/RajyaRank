@@ -43,6 +43,12 @@ export interface PlatformStatsView {
   /** Active organizations with at least one live course — same population
    *  already shown on the public partner-institutes directory. */
   institutes: number;
+  /** Public exams, and published content in courses and institutes the public
+   *  can see. Missing from an API older than this. */
+  exams?: number;
+  lessons?: number;
+  questions?: number;
+  tests?: number;
 }
 
 export const verifyInstituteCodeSchema = z.object({

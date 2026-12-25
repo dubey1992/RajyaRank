@@ -7,6 +7,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import { MarkdownBody } from '@/components/MarkdownBody';
 import type { BlogPostSummary, BlogPostView } from '@rajyarank/contracts';
 import { formatDate } from '@rajyarank/ui';
@@ -150,6 +151,7 @@ export default async function BlogPostPage({ params }: { params: { locale: strin
           </div>
         ) : null}
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

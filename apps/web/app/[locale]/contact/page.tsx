@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { resolveLocale } from '@/lib/i18n';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import { ContactForm } from '@/components/ContactForm';
 
-export const dynamic = 'force-static';
+// Not static: see the same line in request-demo/page.tsx.
+export const dynamic = 'force-dynamic';
 
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
@@ -47,6 +49,7 @@ export default function ContactPage({ params }: { params: { locale: string } }) 
           <ContactForm locale={locale} />
         </div>
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

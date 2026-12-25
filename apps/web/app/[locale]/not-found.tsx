@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { headers } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 
 // Next.js App Router convention: this renders for any unmatched route under
 // [locale] (including calls to next/navigation's notFound()) — locale-aware
@@ -53,6 +54,7 @@ export default function NotFound() {
           </Link>
         </div>
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

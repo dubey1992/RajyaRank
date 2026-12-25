@@ -6,6 +6,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
 import type { StateRef, ExamRef } from '@/components/ExamExplorer';
 
@@ -132,6 +133,7 @@ export default async function ExamDetailPage({ params }: { params: { locale: str
     <>
       <PublicHeader locale={locale} me={me} />
       <main id="main" className="mx-auto max-w-5xl px-4 py-10">{content}</main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

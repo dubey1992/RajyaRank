@@ -41,6 +41,12 @@ export interface TutorStatusView {
   off?: TutorOffReason | null;
 }
 
+/** GET /tutor-availability, for signed-out visitors: only whether the student
+ *  tutor answers everyone today, never why not. */
+export interface TutorAvailabilityView {
+  live: boolean;
+}
+
 /** not_set_up: no API key. paused: the switch is off. resting: the daily
  *  spending guard was reached, until 6 AM Indian time. */
 export type TutorOffReason = 'not_set_up' | 'paused' | 'resting';

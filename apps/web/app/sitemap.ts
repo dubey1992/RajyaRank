@@ -7,6 +7,7 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 /** Static, always-indexable routes. */
 const STATIC_PATHS: { path: string; priority: number }[] = [
   { path: '', priority: 1 },
+  { path: '/ai-tutor', priority: 0.9 },
   { path: '/exams', priority: 0.9 },
   { path: '/courses', priority: 0.9 },
   { path: '/current-affairs', priority: 0.8 },
@@ -24,7 +25,7 @@ const STATIC_PATHS: { path: string; priority: number }[] = [
   // login/signup page.tsx); Search Console was recording impressions for
   // them before this fix. Same reasoning as /search above.
   { path: '/contact', priority: 0.4 },
-  { path: '/request-demo', priority: 0.4 },
+  { path: '/request-demo', priority: 0.8 },
   { path: '/terms', priority: 0.3 },
   { path: '/privacy', priority: 0.3 },
   { path: '/refund', priority: 0.3 },
