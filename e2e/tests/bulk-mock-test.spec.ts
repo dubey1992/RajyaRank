@@ -194,9 +194,9 @@ test('bulk-created mock test → dual approval → publish → institute-scoped 
   // Step 3: bulk upload — write a small CSV and attach it via the file input
   const csv = [
     'type,subjectId,textEn,textHi,optionA,optionB,optionC,optionD,correct,difficulty,marks,negativeMarks',
-    `SINGLE_CHOICE,ignored,In which part of the Constitution are Fundamental Rights?,मौलिक अधिकार संविधान के किस भाग में हैं?,Part I,Part II,Part III,Part IV,C,MEDIUM,1,0.25`,
-    `SINGLE_CHOICE,ignored,Who was the first President of India?,भारत के पहले राष्ट्रपति कौन थे?,Nehru,Rajendra Prasad,Patel,Gandhi,B,EASY,1,0.25`,
-    `TRUE_FALSE,ignored,India is a federal state.,भारत एक संघीय राज्य है।,,,,,TRUE,EASY,1,0`,
+    `SINGLE_CHOICE,ignored,In which part of the Constitution are Fundamental Rights? (${runId}),मौलिक अधिकार संविधान के किस भाग में हैं? (${runId}),Part I,Part II,Part III,Part IV,C,MEDIUM,1,0.25`,
+    `SINGLE_CHOICE,ignored,Who was the first President of India? (${runId}),भारत के पहले राष्ट्रपति कौन थे? (${runId}),Nehru,Rajendra Prasad,Patel,Gandhi,B,EASY,1,0.25`,
+    `TRUE_FALSE,ignored,India is a federal state. (${runId}),भारत एक संघीय राज्य है। (${runId}),,,,,TRUE,EASY,1,0`,
   ].join('\n');
   const csvPath = path.join(os.tmpdir(), `e2e-bulk-questions-${runId}.csv`);
   fs.writeFileSync(csvPath, csv);
