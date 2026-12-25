@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/i18n/i18n.dart';
+import '../../../core/navigation/student_menu.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -16,6 +17,8 @@ class LiveClassesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final classes = ref.watch(upcomingLiveClassesProvider);
+    // Only an institute's student has My Batch.
+    final hasInstitute = ref.watch(studentMenuProvider).valueOrNull?.myBatch ?? true;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Live Classes'))),
       body: RefreshIndicator(
@@ -28,7 +31,15 @@ class LiveClassesScreen extends ConsumerWidget {
                     EmptyState(
                       icon: Icons.videocam_outlined,
                       title: tr('No live classes right now'),
-                      message: tr('Check back later — your institute will schedule new sessions here.'),
+                      message: hasInstitute
+                          ? tr('Your institute hasn’t scheduled one yet. It will show here as soon as it does.')
+                          : tr('Live classes come with some courses. Once you have one of those courses, its classes show here.'),
+                      action: hasInstitute
+                          ? null
+                          : ElevatedButton(
+                              onPressed: () => context.push('/courses'),
+                              child: Text(tr('See courses')),
+                            ),
                     ),
                   ],
                 )

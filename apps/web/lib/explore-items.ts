@@ -1,4 +1,4 @@
-import type { FeatureKey } from '@rajyarank/contracts';
+import type { FeatureKey, StudentMenu } from '@rajyarank/contracts';
 
 export interface FeatureCard { href: string; icon: string; nameHi: string; nameEn: string; descHi: string; descEn: string }
 export interface Group { titleHi: string; titleEn: string; items: FeatureCard[] }
@@ -13,7 +13,7 @@ export const GROUPS = [
     items: [
       { href: '/my-subjects', icon: '📚', nameHi: 'मेरे विषय', nameEn: 'My subjects', descHi: 'जो पढ़ना है उसे लिखकर, बोलकर या सिलेबस की फ़ोटो से जोड़ें।', descEn: 'Add what you need to learn by typing, by voice, or from a photo of your syllabus.' },
       { href: '/study-plan', icon: '🗺', nameHi: 'स्टडी प्लान', nameEn: 'Study Plan', descHi: 'कोई भी परीक्षा चुनें — कैटलॉग से या अपना नाम लिखकर — और अपने विषय जोड़कर एक दैनिक योजना बनवाएँ।', descEn: "Pick any exam — from the catalog or type your own — and get a day-by-day plan built from your own topics." },
-      { href: '/live-classes', icon: '📹', nameHi: 'लाइव क्लासेस', nameEn: 'Live Classes', descHi: 'अपने संस्थान की शेड्यूल्ड लाइव क्लास में शामिल हों।', descEn: 'Join your institute\'s scheduled live sessions.' },
+      { href: '/live-classes', icon: '📹', nameHi: 'लाइव क्लासेस', nameEn: 'Live Classes', descHi: 'अपने कोर्स की लाइव क्लास में शामिल हों।', descEn: 'Join the live classes of your courses.' },
     ],
   },
   {
@@ -60,7 +60,8 @@ export type ExploreHref = (typeof GROUPS)[number]['items'][number]['href'];
 
 const FEATURE_BY_HREF: Partial<Record<string, FeatureKey>> = { '/tutor': 'student_tutor', '/my-subjects': 'my_subjects' };
 
-/** GROUPS without the cards whose feature is paused for this student. */
-export function visibleGroups(paused: readonly string[] = []): Group[] {
-  return GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !paused.includes(FEATURE_BY_HREF[i.href] ?? '')) }));
+/** GROUPS without the cards whose feature is paused for this student, or that
+ *  are not in their menu. */
+export function visibleGroups(paused: readonly string[], menu: StudentMenu): Group[] {
+  return GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !paused.includes(FEATURE_BY_HREF[i.href] ?? '') && (menu.tests || i.href !== '/tests')) }));
 }

@@ -22,7 +22,7 @@ export default async function MyPapersPage(props: { params: Promise<{ locale: st
   const papers = await apiFetchServer<StudentPaperView[]>('/student/my-papers', cookie);
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे पेपर', 'My papers')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे पेपर', 'My papers')}>
       <div className="mb-6">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('मेरे पिछले वर्ष के पेपर', 'My previous-year papers')}</h1>
         <p className="mt-1 max-w-xl text-sm text-muted">

@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { StudentTestListItem } from '@rajyarank/contracts';
+import { studentMenu, type StudentTestListItem } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
+import { InstituteTestsOnly } from '@/components/InstituteTestsOnly';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,16 +27,17 @@ export default async function TestsPage(props: { params: Promise<{ locale: strin
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);
-  const tests = (await apiFetchServer<StudentTestListItem[]>('/student/tests', cookie)) ?? [];
+  const shown = studentMenu(me).tests;
+  const tests = shown ? ((await apiFetchServer<StudentTestListItem[]>('/student/tests', cookie)) ?? []) : [];
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('टेस्ट और अभ्यास', 'Tests & Practice')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('टेस्ट और अभ्यास', 'Tests & Practice')}>
       <div className="mb-6">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('टेस्ट और अभ्यास', 'Tests & Practice')}</h1>
         <p className="mt-1 text-sm text-muted">{L('नियमित अभ्यास करें और जानें कि कहाँ सुधार करना है।', 'Practise regularly and understand exactly where to improve.')}</p>
       </div>
 
-      {tests.length === 0 ? (
+      {!shown ? <InstituteTestsOnly locale={locale} /> : tests.length === 0 ? (
         <div className="rounded-[20px] border border-line bg-white p-10 text-center">
           <div className="mx-auto grid h-16 w-16 place-items-center rounded-[20px] bg-surface-soft text-2xl">🧪</div>
           <h3 className="mt-3.5 text-[15px] font-black text-navy-900">{L('अभी कोई टेस्ट नहीं', 'No tests yet')}</h3>

@@ -37,7 +37,7 @@ export default async function MyCoursesPage(props: { params: Promise<{ locale: s
   );
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे कोर्स', 'My Courses')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे कोर्स', 'My Courses')}>
       <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-start">
         <div>
           <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('मेरे कोर्स', 'My Courses')}</h1>

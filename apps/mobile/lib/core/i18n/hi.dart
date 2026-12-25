@@ -114,8 +114,8 @@ const hindi = <String, String>{
   'Plan your prep': 'अपनी तैयारी की योजना बनाएँ',
   'Type your own topics or pick a course for a day-by-day schedule — mark tasks done or reschedule anytime.': 'अपने टॉपिक लिखें या कोर्स चुनकर रोज़ का शेड्यूल पाएँ। काम पूरा करें या कभी भी तारीख बदलें।',
   'Live Classes': 'लाइव क्लास',
-  'Join your institute\'s scheduled live sessions.':
-      'अपने संस्थान की तय लाइव क्लास से जुड़ें।',
+  'Join the live classes of your courses.':
+      'अपने कोर्स की लाइव क्लास से जुड़ें।',
   'My Batch': 'मेरा बैच',
   'Your enrolled batch, attendance, and join-by-code.':
       'आपका बैच, उपस्थिति और कोड से जुड़ने की सुविधा।',
@@ -476,8 +476,11 @@ const hindi = <String, String>{
   'Load lesson': 'पाठ लोड करें',
   'Live class': 'लाइव क्लास',
   'No live classes right now': 'अभी कोई लाइव क्लास नहीं',
-  'Check back later — your institute will schedule new sessions here.':
-      'बाद में देखें। आपका संस्थान यहाँ नई क्लास तय करेगा।',
+  'Your institute hasn’t scheduled one yet. It will show here as soon as it does.':
+      'आपके संस्थान ने अभी कोई लाइव क्लास तय नहीं की है। तय होते ही वह यहाँ दिखेगी।',
+  'Live classes come with some courses. Once you have one of those courses, its classes show here.':
+      'लाइव क्लास कुछ कोर्स के साथ मिलती हैं। ऐसा कोर्स लेने पर उसकी क्लास यहाँ दिखेंगी।',
+  'See courses': 'कोर्स देखें',
   'Could not load live classes.': 'लाइव क्लास लोड नहीं हो पाईं।',
   'Soon': 'जल्द',
   // My batch

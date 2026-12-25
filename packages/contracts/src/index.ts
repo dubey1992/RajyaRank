@@ -40,6 +40,7 @@ export * from './agent';
 export * from './parent-consent';
 export * from './self-learning';
 export * from './student-start';
+export * from './student-menu';
 export * from './my-subjects';
 export * from './tutor-plan';
 export * from './topic-session';

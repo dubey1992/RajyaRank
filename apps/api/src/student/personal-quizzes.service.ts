@@ -140,7 +140,9 @@ export class PersonalQuizzesService {
     const studentId = this.studentId(p);
     const quiz = await this.requireOwnedQuiz(studentId, quizId);
     const questions = await this.prisma.personalQuizQuestion.findMany({ where: { quizId }, orderBy: { sequence: 'asc' } });
-    const attempts = await this.prisma.personalQuizAttempt.findMany({ where: { quizId, submittedAt: { not: null } }, select: { score: true, maxScore: true } });
+    const attempts = await this.prisma.personalQuizAttempt.findMany({ where: { quizId, submittedAt: { not: null } }, orderBy: { submittedAt: 'desc' }, select: { score: true, maxScore: true, submittedAt: true, answers: true } });
+    const last = attempts[0];
+    const given = (last?.answers ?? {}) as Record<string, unknown>;
     return {
       id: quiz.id,
       title: quiz.title,
@@ -158,6 +160,14 @@ export class PersonalQuizzesService {
         sequence: q.sequence,
         generatedByAi: q.generatedByAi,
       })),
+      lastResult: last
+        ? {
+            score: last.score ?? 0,
+            maxScore: last.maxScore,
+            submittedAt: last.submittedAt!.toISOString(),
+            answers: questions.map((q) => ({ questionId: q.id, response: given[q.id] ?? null, correct: isResponseCorrect(q.type, q.correctAnswer, given[q.id]) })),
+          }
+        : null,
     };
   }
 

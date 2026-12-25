@@ -127,6 +127,10 @@ it('learns, practises and passes a topic in one session, for two questions', asy
   expect(quiz.title).toBe('Practice: Fractions');
   expect(quiz.questions.every((x) => x.generatedByAi)).toBe(true);
   expect(quiz.attempts[0]).toMatchObject({ score: 0, maxScore: 4 });
+  // Opened from My Practice Tests, it shows how that went.
+  const { data } = (await api('get', `student/my-quizzes/${quiz.id}`, me.cookie).expect(200)).body;
+  expect(data.lastResult).toMatchObject({ score: 0, maxScore: 4 });
+  expect(data.lastResult.answers).toHaveLength(4);
   expect(await questionBank()).toEqual(bank);
 });
 

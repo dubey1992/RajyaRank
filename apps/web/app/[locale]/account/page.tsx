@@ -64,7 +64,6 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
       target={L('प्रोफ़ाइल व सेटिंग्स', 'Profile & Settings')}
       hasActivePlan={hasActivePlan}
       activeEntitlementEndsAt={activeEntitlementEndsAt}
-      hasInstitute={Boolean(me.orgId)}
       planNotice={false}
     >
       <div className="mb-6">

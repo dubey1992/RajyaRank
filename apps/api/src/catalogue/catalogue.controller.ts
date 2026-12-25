@@ -193,6 +193,7 @@ export class CatalogueController {
       select: {
         id: true, code: true, titleHi: true, titleEn: true, stateId: true, examId: true, orgId: true,
         createdAt: true, updatedAt: true, organization: { select: { name: true } },
+        _count: { select: { liveClasses: { where: { status: 'SCHEDULED', deletedAt: null, startsAt: { gt: new Date() } } } } },
       },
     });
     const courseIds = rows.map((r) => r.id);
@@ -202,8 +203,9 @@ export class CatalogueController {
     ]);
     const ratingByCourse = new Map(ratingAgg.map((r) => [r.courseId, { avgRating: r._avg.rating ?? 0, ratingCount: r._count.rating }]));
     const enrollmentByCourse = new Map(enrollmentAgg.map((e) => [e.courseId as string, e._count.courseId]));
-    return rows.map(({ organization, createdAt, updatedAt, ...c }) => ({
+    return rows.map(({ organization, createdAt, updatedAt, _count, ...c }) => ({
       ...c,
+      upcomingLiveClasses: _count.liveClasses,
       createdAt: createdAt.toISOString(),
       updatedAt: updatedAt.toISOString(),
       orgName: organization?.name ?? null,

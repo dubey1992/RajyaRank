@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/i18n/i18n.dart';
+import '../../../core/navigation/student_menu.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/updates/app_update_banner.dart';
@@ -76,7 +77,10 @@ class DashboardScreen extends ConsumerWidget {
           ),
           data: (data) => _DashboardBody(
             data: data,
-            onRefresh: () async => ref.invalidate(dashboardProvider),
+            onRefresh: () async {
+              ref.invalidate(dashboardProvider);
+              ref.invalidate(studentMenuProvider);
+            },
           ),
         ),
       ),
@@ -183,6 +187,18 @@ class _DashboardBody extends ConsumerWidget {
                 ),
               ],
             ),
+            // With no Tests tab, the student's own tests need a way in.
+            if (!(ref.watch(studentMenuProvider).valueOrNull?.tests ?? true)) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/my-quizzes'),
+                  icon: const Icon(Icons.edit_note, size: 18),
+                  label: Text(tr('My Practice Tests')),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             HeroPanel(data: data),
             const SizedBox(height: 20),

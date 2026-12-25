@@ -117,8 +117,8 @@ test.beforeEach(() => {
 });
 
 const W = {
-  en: { topic: 'Adding fractions', learn: 'Learn Adding fractions', ai: 'This explanation is from the AI tutor. Check it with your textbook.', examples: 'Next: examples', practice: 'Next: practice', mark: 'Check my answers', check: 'Next: check', done: 'Topic done. Well done!', expert: 'Ask a RajyaRank expert' },
-  hi: { topic: 'भिन्न जोड़ना', learn: 'भिन्न जोड़ना सीखें', ai: 'यह AI ट्यूटर ने समझाया है। इसे अपनी किताब से मिला लें।', examples: 'आगे: उदाहरण', practice: 'आगे: अभ्यास', mark: 'जवाब जाँचें', check: 'आगे: जाँच', done: 'टॉपिक पूरा हुआ। बहुत बढ़िया!', expert: 'RajyaRank विशेषज्ञ से पूछें' },
+  en: { topic: 'Adding fractions', learn: 'Learn Adding fractions', ai: 'This explanation is from the AI tutor. Check it with your textbook.', examples: 'Next: examples', practice: 'Next: practice', mark: 'Check my answers', check: 'Next: check', done: 'Topic done. Well done!', saved: 'See the saved test and your results', last: 'Your last result: 0/4', right: 'Right answer: 5/9', expert: 'Ask a RajyaRank expert' },
+  hi: { topic: 'भिन्न जोड़ना', learn: 'भिन्न जोड़ना सीखें', ai: 'यह AI ट्यूटर ने समझाया है। इसे अपनी किताब से मिला लें।', examples: 'आगे: उदाहरण', practice: 'आगे: अभ्यास', mark: 'जवाब जाँचें', check: 'आगे: जाँच', done: 'टॉपिक पूरा हुआ। बहुत बढ़िया!', saved: 'सेव किया टेस्ट और नतीजा देखें', last: 'पिछला नतीजा: 0/4', right: 'सही जवाब: 5/9', expert: 'RajyaRank विशेषज्ञ से पूछें' },
 } as const;
 for (const locale of ['en', 'hi'] as const) {
   test(`a topic is learned, practised and checked in one session (${locale})`, async ({ page }) => {
@@ -148,6 +148,7 @@ for (const locale of ['en', 'hi'] as const) {
     await expect(page.getByText(TEXT[locale].why)).toHaveCount(4);
     await noSideScroll(page);
     await shot(page, `practice-${locale}`);
+    const saved = (await page.getByRole('link', { name: w.saved }).getAttribute('href'))!;
 
     await page.getByRole('button', { name: w.check }).click();
     await expect(page.getByRole('group')).toHaveCount(2);
@@ -167,6 +168,17 @@ for (const locale of ['en', 'hi'] as const) {
     expect(await prisma.customTopic.count({ where: { studentId: me.id, name: w.topic, planItems: { some: { status: 'PENDING' } } } })).toBe(0);
     expect(await bank()).toEqual(was);
     expect(await prisma.personalQuiz.count({ where: { studentId: me.id } })).toBe(locale === 'en' ? 1 : 2);
+
+    // The practice is an ordinary test of theirs, with its results.
+    const session = page.url();
+    await page.goto(`/${locale}/my-quizzes`);
+    await page.locator(`a[href="${saved}"]`).first().click();
+    await expect(page.getByRole('heading', { name: w.last })).toBeVisible();
+    await expect(page.getByText(w.right)).toHaveCount(4);
+    await noSideScroll(page);
+    await shot(page, `saved-${locale}`);
+    await page.goto(session);
+    await expect(page.getByText(w.ai)).toBeVisible();
 
     // Coming back costs nothing.
     await page.reload();

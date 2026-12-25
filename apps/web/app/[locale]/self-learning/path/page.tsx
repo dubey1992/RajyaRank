@@ -23,7 +23,7 @@ export default async function SelfLearningPathPage(props: { params: Promise<{ lo
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/self-learning/path`)}`);
 
-  const shellProps = { locale, name: me.displayName ?? L('विद्यार्थी', 'Student'), initials: initialsOf(me.displayName), target: L('आपका रास्ता', 'Your path'), hasInstitute: Boolean(me.orgId) };
+  const shellProps = { locale, name: me.displayName ?? L('विद्यार्थी', 'Student'), initials: initialsOf(me.displayName), target: L('आपका रास्ता', 'Your path') };
   const breadcrumbItems = [
     { label: L('डैशबोर्ड', 'Dashboard'), href: `/${locale}/dashboard` },
     { label: L('सेल्फ़-लर्निंग', 'Self-learning'), href: `/${locale}/self-learning/start` },

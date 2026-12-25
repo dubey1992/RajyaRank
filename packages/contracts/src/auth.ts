@@ -171,6 +171,9 @@ export const meResponseSchema = z.object({
   /** Features switched off for this person. Listed as "off" rather than "on"
    *  so a client that has never heard of a key keeps showing the feature. */
   pausedFeatures: z.array(z.string()),
+  /** What studentMenu() says for this student, for the app, which can't call
+   *  it. Students only. */
+  studentMenu: z.object({ tests: z.boolean(), myBatch: z.boolean() }).optional(),
   /** Every switch this API version has. The websites are deployed first, and
    *  use it to keep a feature hidden until the API can serve it. */
   knownFeatures: z.array(z.string()).optional(),

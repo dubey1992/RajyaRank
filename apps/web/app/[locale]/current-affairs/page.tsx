@@ -86,7 +86,7 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
   // Logged-in student → render inside the portal shell.
   if (me && me.kind === 'STUDENT') {
     return (
-      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('करंट अफेयर्स', 'Current Affairs')} hasInstitute={Boolean(me.orgId)}>
+      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('करंट अफेयर्स', 'Current Affairs')}>
         <div className="mb-2">
           <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">
             {L('रोज़ाना करेंट अफेयर्स: BPSC, JPSC, SSC के लिए (फ्री)', 'Daily Current Affairs for BPSC, JPSC & SSC (Free)')}

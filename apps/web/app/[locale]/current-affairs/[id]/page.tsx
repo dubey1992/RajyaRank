@@ -116,7 +116,7 @@ export default async function CurrentAffairDetailPage(props: { params: Promise<{
   // Logged-in student → portal shell.
   if (me && me.kind === 'STUDENT') {
     return (
-      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('करंट अफेयर्स', 'Current Affairs')} hasInstitute={Boolean(me.orgId)}>
+      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('करंट अफेयर्स', 'Current Affairs')}>
         {content}
       </StudentShell>
     );

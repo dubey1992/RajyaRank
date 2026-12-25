@@ -53,7 +53,7 @@ export default async function SelfLearningSessionPage(props: { params: Promise<{
   const waitsForParent = Boolean(me.parentConsentNeeded || (me.ageUnknown && !isPaused(me, 'tutor_parent_consent')));
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सेशन', 'Session')} hasInstitute={Boolean(me.orgId)} planNotice={!ended}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सेशन', 'Session')} planNotice={!ended}>
       <Breadcrumbs
         items={[
           { label: L('डैशबोर्ड', 'Dashboard'), href: `/${locale}/dashboard` },

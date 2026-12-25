@@ -223,7 +223,7 @@ export default async function CourseDetailPage(props: {
   // Logged-in student → portal shell (no public login CTAs).
   if (isStudent) {
     return (
-      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={title} hasInstitute={Boolean(me.orgId)}>
+      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={title}>
         {content}
       </StudentShell>
     );

@@ -32,7 +32,7 @@ export default async function StartPage(props: { params: Promise<{ locale: strin
   const edit = searchParams.edit === 'school' || searchParams.edit === 'exam' ? searchParams.edit : null;
   const first: StartStep = edit ?? (searchParams.for === 'school' ? (saved.classLevel ? 'next' : 'school') : 'choose');
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('शुरू करें', 'Get started')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('शुरू करें', 'Get started')}>
       <StartClient
         key={first}
         locale={locale}

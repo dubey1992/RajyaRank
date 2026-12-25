@@ -40,7 +40,7 @@ export default async function SelfLearningPlansPage(props: { params: Promise<{ l
     const card = mine || (access && access.state !== 'ACTIVE');
     const exams = paused ? [] : await getPlanExams();
     return (
-      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('प्लान', 'Plans')} hasInstitute={Boolean(me.orgId)} planNotice={false}>
+      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('प्लान', 'Plans')} planNotice={false}>
         <Breadcrumbs items={[{ label: L('डैशबोर्ड', 'Dashboard'), href: `/${locale}/dashboard` }, { label: L('प्लान', 'Plans') }]} />
         <h1 className="mb-1 text-2xl font-black text-navy-950">{L('प्लान', 'Plans')}</h1>
         <p className="mb-5 text-sm text-muted">{L('स्कूल और परीक्षा, दोनों के लिए एक ही सूची। जो कीमत दिखती है, वही पूरा भुगतान है।', 'One list for school and exams. The price you see is all you pay.')}</p>
@@ -60,7 +60,7 @@ export default async function SelfLearningPlansPage(props: { params: Promise<{ l
   }
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सेल्फ-लर्निंग प्लान', 'Self-learning plans')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सेल्फ-लर्निंग प्लान', 'Self-learning plans')}>
       <Breadcrumbs
         items={[
           { label: L('डैशबोर्ड', 'Dashboard'), href: `/${locale}/dashboard` },

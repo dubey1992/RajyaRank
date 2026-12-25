@@ -30,7 +30,7 @@ export default async function SelfLearningStartPage(props: { params: Promise<{ l
   }
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सेल्फ़-लर्निंग', 'Self-learning')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सेल्फ़-लर्निंग', 'Self-learning')}>
       {isPaused(me, 'self_learning') ? <FeaturePaused locale={locale} title={L('सेल्फ़-लर्निंग', 'Self-learning')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : <SelfLearningStartForm test={test} />}
     </StudentShell>
   );

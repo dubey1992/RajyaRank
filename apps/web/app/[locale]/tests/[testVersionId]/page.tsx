@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { studentMenu } from '@rajyarank/contracts';
 import { LogoMark } from '@rajyarank/ui';
 import { resolveLocale } from '@/lib/i18n';
 import { getMe } from '@/lib/student';
@@ -36,7 +37,7 @@ export default async function TestAttemptPage(props: { params: Promise<{ locale:
         </Link>
       </header>
       <main id="main" className="mx-auto max-w-[1180px] px-4 py-6 sm:px-7">
-        <TestRunner testVersionId={params.testVersionId} locale={locale} wasPaid={me.planAccess?.state === 'ENDED'} />
+        <TestRunner testVersionId={params.testVersionId} locale={locale} wasPaid={me.planAccess?.state === 'ENDED'} instituteTests={studentMenu(me).tests} />
       </main>
     </div>
   );
