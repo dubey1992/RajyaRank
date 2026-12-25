@@ -61,7 +61,9 @@ import { SelfLearningModule } from './self-learning/self-learning.module';
 import { CorrelationMiddleware } from './common/correlation/correlation.middleware';
 import { ResponseInterceptor } from './common/envelope/response.interceptor';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { RedisThrottlerStorage } from './common/guards/redis-throttler.storage';
 import { VisitorThrottlerGuard } from './common/guards/visitor-throttler.guard';
+import { RedisService } from './redis/redis.service';
 import { AccessGuard } from './auth/access.guard';
 import { PermissionsGuard } from './authz/permissions.guard';
 import { CsrfGuard } from './authz/csrf.guard';
@@ -77,7 +79,10 @@ import { CsrfGuard } from './authz/csrf.guard';
         customProps: (req) => ({ requestId: (req as { correlationId?: string }).correlationId }),
       },
     }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRootAsync({
+      inject: [RedisService],
+      useFactory: (redis: RedisService) => ({ throttlers: [{ ttl: 60_000, limit: 120 }], storage: new RedisThrottlerStorage(redis) }),
+    }),
     PrismaModule,
     RedisModule,
     AuditModule,

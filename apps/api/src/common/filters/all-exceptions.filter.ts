@@ -29,6 +29,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (typeof body === 'object' && body && 'code' in body) {
         code = (body as { code: ErrorCode }).code;
         message = (body as { message?: string }).message ?? message;
+      } else if (status === HttpStatus.TOO_MANY_REQUESTS) {
+        code = 'RATE_LIMITED';
+        message = 'Too many tries. Please wait a minute and try again.';
       } else {
         code =
           status === HttpStatus.FORBIDDEN
