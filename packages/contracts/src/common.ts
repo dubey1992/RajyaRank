@@ -109,3 +109,26 @@ export const passwordSchema = z
   .refine((p) => PASSWORD_RULES.every((r) => r.test(p)), {
     message: 'Password must be at least 10 characters and include an uppercase letter, a lowercase letter, a number and a special character.',
   });
+
+/** The same form for an edit: every field may be left out, and a field left out
+ *  stays out. Zod's own partial() would fill in the field's default, so saving
+ *  one change would reset the others. */
+export function editSchema<S extends z.ZodRawShape>(form: z.ZodObject<S>): z.ZodObject<{ [K in keyof S]: z.ZodOptional<S[K]> }> {
+  const shape = Object.fromEntries(
+    Object.entries(form.shape).map(([key, field]) => [key, (field instanceof z.ZodDefault ? field.unwrap() : field) as z.ZodType]),
+  );
+  return z.object(shape).partial() as unknown as z.ZodObject<{ [K in keyof S]: z.ZodOptional<S[K]> }>;
+}
+
+// People see these on forms. Zod 4 words them for programmers ("Too small:
+// expected string to have >=1 characters"), so the plainer wording stays.
+z.config({
+  customError: (issue) => {
+    if (issue.code === 'invalid_type' && issue.input === undefined) return 'Required';
+    if (issue.origin === 'string' && issue.code === 'too_small') return `String must contain at least ${issue.minimum} character(s)`;
+    if (issue.origin === 'string' && issue.code === 'too_big') return `String must contain at most ${issue.maximum} character(s)`;
+    if (issue.code === 'invalid_format' && issue.format === 'email') return 'Invalid email';
+    if (issue.code === 'invalid_format' && issue.format === 'url') return 'Invalid url';
+    return undefined;
+  },
+});

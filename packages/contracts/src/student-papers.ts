@@ -7,8 +7,8 @@ import { z } from 'zod';
  *  auto-scores, which is correct, not a missing feature. */
 export const createStudentPaperSchema = z.object({
   title: z.string().trim().min(1).max(200),
-  assetId: z.string().uuid(),
-  examId: z.string().uuid().optional(),
+  assetId: z.guid(),
+  examId: z.guid().optional(),
   year: z.number().int().min(1990).max(2100).optional(),
   /** So the timed-practice answer sheet knows how many slots to render even
    *  before/without an answer key — derived from the key's length server-side

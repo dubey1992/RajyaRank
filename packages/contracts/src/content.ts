@@ -39,20 +39,20 @@ export const scheduleSchema = z.object({ publishAt: z.string().datetime() });
 export const unpublishSchema = z.object({ reason: z.string().min(1).max(500) });
 
 export const attachAssetSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.guid(),
   role: z.enum(['PRIMARY_VIDEO', 'PDF_NOTES', 'ATTACHMENT', 'THUMBNAIL']),
   sequence: z.number().int().default(0),
 });
 export type AttachAsset = z.infer<typeof attachAssetSchema>;
 
 export const reviewQueueItemSchema = z.object({
-  versionId: z.string().uuid(),
-  lessonId: z.string().uuid(),
+  versionId: z.guid(),
+  lessonId: z.guid(),
   titleHi: z.string(),
   titleEn: z.string(),
   status: contentStatusSchema,
-  courseId: z.string().uuid(),
-  subjectId: z.string().uuid(),
+  courseId: z.guid(),
+  subjectId: z.guid(),
   submittedAt: z.string().nullable(),
   createdBy: z.string(),
 });

@@ -20,7 +20,7 @@ export interface AiCreditsUsageView {
 
 export const setAutoTopUpSchema = z.object({
   enabled: z.boolean(),
-  packProductId: z.string().uuid().nullable(),
+  packProductId: z.guid().nullable(),
 });
 export type SetAutoTopUp = z.infer<typeof setAutoTopUpSchema>;
 

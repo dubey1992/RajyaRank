@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { updateStudentPlanSettingsSchema, upsertStudentPlanSchema, type UpdateStudentPlanSettings, type UpsertStudentPlan } from '@rajyarank/contracts';
+import { editSchema, updateStudentPlanSettingsSchema, upsertStudentPlanSchema, type UpdateStudentPlanSettings, type UpsertStudentPlan } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -54,7 +54,7 @@ export class StudentPlansController {
   update(
     @CurrentPrincipal() principal: Principal,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertStudentPlanSchema.partial())) body: Partial<UpsertStudentPlan>,
+    @Body(new ZodValidationPipe(editSchema(upsertStudentPlanSchema))) body: Partial<UpsertStudentPlan>,
   ) {
     return this.plans.update(principal, id, body);
   }

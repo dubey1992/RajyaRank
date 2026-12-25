@@ -18,8 +18,8 @@ export const assignmentInputSchema = z.object({
   // a bare text field, so a plain trimmed string is accepted here and
   // resolved (ID or exact name) server-side — see StaffAdminService's
   // resolveCourseId/resolveSubjectId/resolveBatchId.
-  stateId: z.string().uuid().optional(),
-  examId: z.string().uuid().optional(),
+  stateId: z.guid().optional(),
+  examId: z.guid().optional(),
   courseId: z.string().trim().min(1).max(200).optional(),
   subjectId: z.string().trim().min(1).max(200).optional(),
   batchId: z.string().trim().min(1).max(200).optional(),
@@ -39,7 +39,7 @@ export const createInvitationSchema = z.object({
   expiresInHours: z.number().int().positive().max(24 * 14).optional(),
   /** Target institution. Super Admin may set it; an Institution Head's invites
    *  are always forced to their own org server-side. */
-  orgId: z.string().uuid().optional(),
+  orgId: z.guid().optional(),
 });
 
 export const registerOrganizationSchema = z.object({

@@ -131,7 +131,7 @@ export interface AutopayCheckout {
 }
 
 export const subscribeStudentPlanSchema = z.object({
-  planId: z.string().uuid(),
+  planId: z.guid(),
   billingCycle: billingCycleSchema,
 });
 export type SubscribeStudentPlan = z.infer<typeof subscribeStudentPlanSchema>;

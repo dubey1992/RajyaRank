@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { upsertBlogPostSchema, type UpsertBlogPost } from '@rajyarank/contracts';
+import { editSchema, upsertBlogPostSchema, type UpsertBlogPost } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -57,7 +57,7 @@ export class BlogAdminController {
   @RequirePermission('marketing.manage')
   update(
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertBlogPostSchema.partial())) body: Partial<UpsertBlogPost>,
+    @Body(new ZodValidationPipe(editSchema(upsertBlogPostSchema))) body: Partial<UpsertBlogPost>,
   ) {
     return this.blog.update(id, body);
   }

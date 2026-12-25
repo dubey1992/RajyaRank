@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import {
+  editSchema,
   upsertTestimonialSchema,
   upsertFaqSchema,
   upsertStudyContentTeaserSchema,
@@ -76,7 +77,7 @@ export class MarketingAdminController {
   @RequirePermission('marketing.manage')
   updateTestimonial(
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertTestimonialSchema.partial())) body: Partial<UpsertTestimonial>,
+    @Body(new ZodValidationPipe(editSchema(upsertTestimonialSchema))) body: Partial<UpsertTestimonial>,
   ) {
     return this.marketing.updateTestimonial(id, body);
   }
@@ -106,7 +107,7 @@ export class MarketingAdminController {
   @RequirePermission('marketing.manage')
   updateFaq(
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertFaqSchema.partial())) body: Partial<UpsertFaq>,
+    @Body(new ZodValidationPipe(editSchema(upsertFaqSchema))) body: Partial<UpsertFaq>,
   ) {
     return this.marketing.updateFaq(id, body);
   }
@@ -136,7 +137,7 @@ export class MarketingAdminController {
   @RequirePermission('marketing.manage')
   updateStudyContentTeaser(
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertStudyContentTeaserSchema.partial())) body: Partial<UpsertStudyContentTeaser>,
+    @Body(new ZodValidationPipe(editSchema(upsertStudyContentTeaserSchema))) body: Partial<UpsertStudyContentTeaser>,
   ) {
     return this.marketing.updateStudyContentTeaser(id, body);
   }

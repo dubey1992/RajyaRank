@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { upsertAiCreditPackSchema, type UpsertAiCreditPack } from '@rajyarank/contracts';
+import { editSchema, upsertAiCreditPackSchema, type UpsertAiCreditPack } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -34,7 +34,7 @@ export class AdminAiCreditsController {
   updatePack(
     @CurrentPrincipal() principal: Principal,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertAiCreditPackSchema.partial())) body: Partial<UpsertAiCreditPack>,
+    @Body(new ZodValidationPipe(editSchema(upsertAiCreditPackSchema))) body: Partial<UpsertAiCreditPack>,
   ) {
     return this.aiCredits.adminUpdatePack(principal, id, body);
   }

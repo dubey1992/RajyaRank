@@ -7,11 +7,11 @@ import { z } from 'zod';
  *  state machine. `assetId` is an already-uploaded MediaAsset id (via the
  *  existing /staff/assets/upload-intents -> S3 PUT -> /complete flow). */
 export const createPyqPaperSchema = z.object({
-  examId: z.string().uuid(),
+  examId: z.guid(),
   titleHi: z.string().min(1).max(200),
   titleEn: z.string().min(1).max(200),
   year: z.number().int().min(1990).max(2100),
-  assetId: z.string().uuid(),
+  assetId: z.guid(),
 });
 export type CreatePyqPaper = z.infer<typeof createPyqPaperSchema>;
 

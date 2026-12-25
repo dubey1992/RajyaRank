@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { requestCorrectionSchema, unpublishSchema, upsertOfficialNoticeSchema } from '@rajyarank/contracts';
+import { editSchema, requestCorrectionSchema, unpublishSchema, upsertOfficialNoticeSchema } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -29,7 +29,7 @@ export class OfficialNoticesController {
   update(
     @CurrentPrincipal() p: Principal,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertOfficialNoticeSchema.partial())) dto: any,
+    @Body(new ZodValidationPipe(editSchema(upsertOfficialNoticeSchema))) dto: any,
   ) {
     return this.service.update(p, id, dto);
   }

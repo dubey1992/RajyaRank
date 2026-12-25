@@ -19,7 +19,7 @@ export interface StudentPlanView {
 }
 
 export const upsertStudentPlanSchema = z.object({
-  examId: z.string().uuid().nullable(),
+  examId: z.guid().nullable(),
   titleHi: z.string().min(1).max(120),
   titleEn: z.string().min(1).max(120),
   priceMinor: z.number().int().min(0),

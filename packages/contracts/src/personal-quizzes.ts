@@ -13,7 +13,7 @@ export type PersonalQuizOption = z.infer<typeof personalQuizOptionSchema>;
 
 export const personalQuizInputSchema = z.object({
   title: z.string().trim().min(1).max(200),
-  customTopicId: z.string().uuid().optional(),
+  customTopicId: z.guid().optional(),
 });
 export type PersonalQuizInput = z.infer<typeof personalQuizInputSchema>;
 

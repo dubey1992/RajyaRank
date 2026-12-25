@@ -46,7 +46,7 @@ const repeatSchema = z.object({
 });
 
 export const createLiveClassSchema = z.object({
-  courseId: z.string().uuid(),
+  courseId: z.guid(),
   titleHi: z.string().min(1),
   titleEn: z.string().min(1),
   descriptionHi: z.string().optional(),
@@ -57,9 +57,9 @@ export const createLiveClassSchema = z.object({
   // assets.service.ts#toEmbeddableUrl) into the canonical embed URL.
   youtubeUrlOrId: z.string().min(1),
   // Display-only tag — see LiveClassView.batchId's own comment.
-  batchId: z.string().uuid().optional(),
+  batchId: z.guid().optional(),
   // Record-keeping only — see LiveClassView.coHostUserId's own comment.
-  coHostUserId: z.string().uuid().optional(),
+  coHostUserId: z.guid().optional(),
   // Creation-time convenience only: loop-creates independent rows, one per
   // occurrence, each fully standalone afterward — not a recurring-series
   // model. See LiveClassesService#create's own comment for the occurrence cap.
@@ -75,8 +75,8 @@ export const updateLiveClassSchema = z.object({
   startsAt: z.string().datetime().optional(),
   durationMinutes: z.number().int().min(5).max(360).optional(),
   youtubeUrlOrId: z.string().min(1).optional(),
-  batchId: z.string().uuid().nullable().optional(),
-  coHostUserId: z.string().uuid().nullable().optional(),
+  batchId: z.guid().nullable().optional(),
+  coHostUserId: z.guid().nullable().optional(),
 });
 export type UpdateLiveClassInput = z.infer<typeof updateLiveClassSchema>;
 

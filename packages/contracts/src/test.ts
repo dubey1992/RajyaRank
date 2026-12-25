@@ -48,13 +48,13 @@ export const importResultSchema = z.object({
 });
 export type ImportResult = z.infer<typeof importResultSchema>;
 
-export const bulkDeleteQuestionsSchema = z.object({ questionIds: z.array(z.string().uuid()).min(1) });
+export const bulkDeleteQuestionsSchema = z.object({ questionIds: z.array(z.guid()).min(1) });
 export type BulkDeleteQuestions = z.infer<typeof bulkDeleteQuestionsSchema>;
 
 // ── Test builder ────────────────────────────────────────────────────────────
 export const createTestSchema = z.object({
-  examId: z.string().uuid(),
-  courseId: z.string().uuid().optional(),
+  examId: z.guid(),
+  courseId: z.guid().optional(),
   type: z.enum(['DAILY_QUIZ', 'CHAPTER', 'TOPIC', 'SUBJECT', 'SECTIONAL', 'PREVIOUS_YEAR', 'FULL_MOCK', 'CUSTOM']),
   titleHi: z.string().min(1),
   titleEn: z.string().min(1),
@@ -73,7 +73,7 @@ export type CreateTest = z.infer<typeof createTestSchema>;
 
 export const addSectionSchema = z.object({ nameHi: z.string().min(1), nameEn: z.string().min(1), sequence: z.number().int().default(0) });
 export const addTestQuestionSchema = z.object({
-  questionVersionId: z.string().uuid(),
+  questionVersionId: z.guid(),
   sequence: z.number().int().default(0),
   marks: z.number().positive().optional(),
   negativeMarks: z.number().min(0).optional(),
@@ -88,8 +88,8 @@ export const addTestQuestionSchema = z.object({
  *  gate for bulk-uploaded content, not a separate per-question review). */
 export const quickCreateQuizSchema = z
   .object({
-    examId: z.string().uuid(),
-    courseId: z.string().uuid().optional(),
+    examId: z.guid(),
+    courseId: z.guid().optional(),
     type: z.enum(['DAILY_QUIZ', 'CHAPTER', 'TOPIC', 'SUBJECT', 'SECTIONAL', 'PREVIOUS_YEAR', 'FULL_MOCK', 'CUSTOM']).default('CUSTOM'),
     titleHi: z.string().min(1),
     titleEn: z.string().min(1),
@@ -98,7 +98,7 @@ export const quickCreateQuizSchema = z
     attemptLimit: z.number().int().positive().optional(),
     resultRelease: z.enum(['IMMEDIATE', 'AFTER_WINDOW', 'MANUAL']).default('IMMEDIATE'),
     passingScore: z.number().int().min(0).max(100).optional(),
-    questionVersionIds: z.array(z.string().uuid()).default([]),
+    questionVersionIds: z.array(z.guid()).default([]),
     newQuestions: z.array(createQuestionSchema).default([]),
     submitForReview: z.boolean().default(true),
     /** Mirrors Lesson.freePreview — attemptable with zero entitlements. */

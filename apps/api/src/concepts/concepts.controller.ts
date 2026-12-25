@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { upsertConceptSchema, type UpsertConcept } from '@rajyarank/contracts';
+import { editSchema, upsertConceptSchema, type UpsertConcept } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -37,7 +37,7 @@ export class ConceptsController {
   update(
     @CurrentPrincipal() p: Principal,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertConceptSchema.partial())) body: Partial<UpsertConcept>,
+    @Body(new ZodValidationPipe(editSchema(upsertConceptSchema))) body: Partial<UpsertConcept>,
   ) {
     return this.concepts.update(p, id, body);
   }

@@ -3,7 +3,7 @@ import type { ApiError } from './api';
 type SafeParsable = {
   safeParse: (v: unknown) =>
     | { success: true }
-    | { success: false; error: { issues: { path: (string | number)[]; message: string }[] } };
+    | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
 };
 
 /** Client-side validation against a shared zod schema → { field: message }. */

@@ -11,7 +11,7 @@ export const selfLearningOnboardingSchema = z.object({
   // The target school Exam row (e.g. "CBSE Class 7") — a catalog pick only,
   // no free-text option: unlike job-exam onboarding there's no equivalent of
   // "an exam not yet in our catalog" for a fixed K-12 curriculum.
-  targetExamId: z.string().uuid(),
+  targetExamId: z.guid(),
   locale: z.enum(['hi', 'en']).optional(),
 });
 export type SelfLearningOnboarding = z.infer<typeof selfLearningOnboardingSchema>;
@@ -75,7 +75,7 @@ export interface PlacementStartResponse {
 }
 
 export const placementAnswerSchema = z.object({
-  questionVersionId: z.string().uuid(),
+  questionVersionId: z.guid(),
   response: z.unknown(),
 });
 

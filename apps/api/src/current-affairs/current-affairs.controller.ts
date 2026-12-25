@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import {
+  editSchema,
   requestCorrectionSchema,
   unpublishSchema,
   upsertCurrentAffairSchema,
@@ -32,7 +33,7 @@ export class CurrentAffairsController {
   update(
     @CurrentPrincipal() p: Principal,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertCurrentAffairSchema.partial())) dto: any,
+    @Body(new ZodValidationPipe(editSchema(upsertCurrentAffairSchema))) dto: any,
   ) {
     return this.service.update(p, id, dto);
   }

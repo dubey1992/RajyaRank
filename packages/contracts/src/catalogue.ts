@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const stateSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   code: z.string(),
   nameEn: z.string(),
   nameHi: z.string(),
@@ -9,12 +9,12 @@ export const stateSchema = z.object({
 export type State = z.infer<typeof stateSchema>;
 
 export const examSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   code: z.string(),
   nameEn: z.string(),
   nameHi: z.string(),
-  examBodyId: z.string().uuid(),
-  stateId: z.string().uuid().nullable(),
+  examBodyId: z.guid(),
+  stateId: z.guid().nullable(),
 });
 export type Exam = z.infer<typeof examSchema>;
 
@@ -74,7 +74,7 @@ export const createExamSchema = z.object({
   code,
   nameEn: z.string().min(1).max(160),
   nameHi: z.string().min(1).max(160),
-  examBodyId: z.string().uuid(),
-  stateId: z.string().uuid().optional(),
+  examBodyId: z.guid(),
+  stateId: z.guid().optional(),
 });
 export type CreateExam = z.infer<typeof createExamSchema>;

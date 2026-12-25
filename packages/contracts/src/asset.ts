@@ -17,7 +17,7 @@ export const uploadIntentSchema = z.object({
 export type UploadIntent = z.infer<typeof uploadIntentSchema>;
 
 export const uploadIntentResponseSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.guid(),
   uploadUrl: z.string().url(),
   storageKey: z.string(),
   expiresInSeconds: z.number().int(),

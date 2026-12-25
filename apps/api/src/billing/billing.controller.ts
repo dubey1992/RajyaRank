@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { Principal } from '@rajyarank/auth';
 import {
+  editSchema,
   upsertSubscriptionPlanSchema,
   subscribeOrganizationSchema,
   setTrialEndSchema,
@@ -42,7 +43,7 @@ export class BillingController {
   updatePlan(
     @CurrentPrincipal() principal: Principal,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertSubscriptionPlanSchema.partial())) body: Partial<UpsertSubscriptionPlan>,
+    @Body(new ZodValidationPipe(editSchema(upsertSubscriptionPlanSchema))) body: Partial<UpsertSubscriptionPlan>,
   ) {
     return this.billing.updatePlan(principal, id, body);
   }

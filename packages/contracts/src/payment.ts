@@ -65,7 +65,7 @@ export interface CreateOrderResponse {
 
 /** Frontend posts Razorpay's callback here; the backend re-verifies the HMAC. */
 export const verifyPaymentSchema = z.object({
-  orderId: z.string().uuid(),
+  orderId: z.guid(),
   razorpayPaymentId: z.string().min(1),
   razorpaySignature: z.string().min(1),
 });
@@ -86,15 +86,15 @@ export interface EntitlementView {
 }
 
 export const grantEntitlementSchema = z.object({
-  userId: z.string().uuid(),
-  productId: z.string().uuid(),
+  userId: z.guid(),
+  productId: z.guid(),
   source: z.enum(['ADMIN', 'SCHOLARSHIP', 'PROMOTION']).default('ADMIN'),
   reason: z.string().max(500).optional(),
   endsAt: z.string().datetime().optional(),
 });
 
 export const refundSchema = z.object({
-  paymentId: z.string().uuid(),
+  paymentId: z.guid(),
   amountMinor: z.number().int().positive().optional(),
   reason: z.string().max(500).optional(),
 });
@@ -173,7 +173,7 @@ export const createCouponSchema = z.object({
   validTo: z.string().datetime().optional(),
   maxRedemptions: z.number().int().positive().optional(),
   perUserLimit: z.number().int().positive().default(1),
-  courseId: z.string().uuid().optional(),
+  courseId: z.guid().optional(),
   active: z.boolean().default(true),
 });
 export type CreateCoupon = z.infer<typeof createCouponSchema>;
