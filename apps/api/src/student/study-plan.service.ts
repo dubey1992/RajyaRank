@@ -582,6 +582,20 @@ export class StudyPlanService {
       .slice(0, 10);
   }
 
+  /** A topic was passed in its session (OL-05): its next slot in the plan is
+   *  done, or a done one is added if it wasn't planned. */
+  async completeTopic(studentId: string, topic: { customTopicId: string } | { topicId: string }): Promise<void> {
+    if ('topicId' in topic) await this.prisma.learningPathTopic.updateMany({ where: { studentId, ...topic }, data: { status: 'COMPLETED' } });
+    const plan = await this.activeOrGenerate(studentId);
+    const kind = 'topicId' in topic ? ('WEAK_TOPIC_DRILL' as const) : ('CUSTOM' as const);
+    const done = { status: 'DONE' as const, completedAt: new Date() };
+    const next = await this.prisma.planItem.findFirst({ where: { planId: plan.id, ...topic, kind, status: 'PENDING', revision: false }, orderBy: [{ scheduledFor: 'asc' }, { sequence: 'asc' }] });
+    if (next) await this.prisma.planItem.update({ where: { id: next.id }, data: done });
+    else if ('customTopicId' in topic && !(await this.prisma.planItem.count({ where: { ...topic, status: 'DONE', plan: { studentId } } }))) {
+      await this.prisma.planItem.create({ data: { planId: plan.id, ...topic, kind, scheduledFor: startOfDay(new Date()), sequence: 1000, ...done } });
+    }
+  }
+
   private async activeOrGenerate(studentId: string) {
     const existing = await this.prisma.studyPlan.findFirst({ where: { studentId, status: 'ACTIVE' }, orderBy: { createdAt: 'desc' } });
     const runningOut = existing?.builtUntil && existing.builtUntil > new Date() && existing.createdAt < addDays(startOfDay(new Date()), -BUILT_REFRESH_DAYS);

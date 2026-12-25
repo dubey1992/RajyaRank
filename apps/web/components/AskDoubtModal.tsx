@@ -12,11 +12,14 @@ import { serverFieldErrors } from '@/lib/form';
  */
 export function AskDoubtModal({
   lessonId,
+  start = '',
   locale,
   triggerClassName,
   children,
 }: {
-  lessonId: string;
+  lessonId?: string;
+  /** Already in the box when it opens, such as the topic's name. */
+  start?: string;
   locale: string;
   triggerClassName: string;
   children: ReactNode;
@@ -24,20 +27,21 @@ export function AskDoubtModal({
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [open, setOpen] = useState(false);
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(start);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
 
   function close() {
     setOpen(false);
-    setBody('');
+    setBody(start);
     setErrors({});
     setSubmitted(false);
   }
 
   function bodyError(): string | undefined {
     if (!body.trim()) return L('कृपया अपना प्रश्न दर्ज करें।', 'Please enter your doubt.');
+    if (start && body.trim() === start.trim()) return L('अपना सवाल लिखें।', 'Write your question.');
     if (body.trim().length < 10) return L('प्रश्न कम से कम 10 अक्षर का होना चाहिए।', 'Your doubt must be at least 10 characters.');
     return undefined;
   }

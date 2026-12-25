@@ -414,15 +414,18 @@ export class AgentService {
   }
 
   /** One paid question outside the chat, such as reading a photo. It has the
-   *  same rules, price and refunds as a chat message. */
-  async runStudentTurn<T>(principal: Principal, work: (client: Anthropic) => Promise<T>): Promise<T> {
+   *  same rules, price and refunds as a chat message. `topicId` goes in the
+   *  institute's credit log. */
+  async runStudentTurn<T>(principal: Principal, work: (client: Anthropic) => Promise<T>, topicId: string | null = null): Promise<T> {
     await this.assertParentConsent(principal, '');
     await this.features.assertOn('student_tutor', principal);
     const { client } = this;
     const hi = await this.wantsHindi(principal, '');
     if (!client) throw AppError.tutor('TUTOR_OFF', STUDENT_MESSAGES.notSetUp[hi ? 'hi' : 'en']);
     const charge = await this.chargeStudent(principal, '', null, hi);
-    return this.settle(principal, '', charge, () => work(client));
+    const done = await this.settle(principal, '', charge, () => work(client));
+    if (charge.creditTxId && topicId) await this.aiCredits.annotateTransaction(charge.creditTxId, { topicId });
+    return done;
   }
 
   /** The paid part of a turn: ask the model, run its tools, save the reply. */

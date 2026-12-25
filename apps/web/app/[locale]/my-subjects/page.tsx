@@ -33,7 +33,7 @@ export default async function MySubjectsPage({ params, searchParams }: { params:
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे विषय', 'My subjects')} hasInstitute={Boolean(me.orgId)}>
       {saved ? (
-        <MySubjects locale={locale} initial={saved} gate={gate} voice={!isPaused(me, 'voice_typing')} first={add} />
+        <MySubjects locale={locale} initial={saved} gate={gate} voice={!isPaused(me, 'voice_typing')} first={add} sessions={!isPaused(me, 'topic_sessions') && !isPaused(me, 'self_learning')} />
       ) : (
         <p className="text-sm text-muted">{L('आपके विषय नहीं खुल सके। पेज फिर से खोलें।', 'Your subjects couldn’t be loaded. Reload the page.')}</p>
       )}

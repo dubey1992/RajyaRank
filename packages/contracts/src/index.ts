@@ -42,6 +42,7 @@ export * from './self-learning';
 export * from './student-start';
 export * from './my-subjects';
 export * from './tutor-plan';
+export * from './topic-session';
 export * from './self-learning-plans';
 export * from './ai-credits';
 export * from './feature-flags';

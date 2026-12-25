@@ -40,6 +40,7 @@ export default async function StudyPlanPage({ params }: { params: { locale: stri
           initialTopics={topics ?? []}
           initialAccessStatus={accessStatus}
           mySubjects={!isPaused(me, 'my_subjects')}
+          sessions={!isPaused(me, 'topic_sessions') && !isPaused(me, 'self_learning')}
           locale={locale}
         />
       ) : (

@@ -29,6 +29,7 @@ export const FEATURE_KEYS = [
   'tutor_photos',
   'tutor_voice',
   'tutor_read_aloud',
+  'topic_sessions',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -221,6 +222,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'ट्यूटर: जवाब सुनें', nameEn: 'Tutor: read it to me',
     descHi: 'ट्यूटर के जवाब के नीचे "सुनाएँ" बटन नहीं दिखेगा। आवाज़ छात्र के अपने फ़ोन या कंप्यूटर की होती है, इसलिए इसका कोई खर्च नहीं है।',
     descEn: 'Hides the “Read it to me” button under the tutor’s answers. The voice is the student’s own phone or computer, so it costs nothing.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  topic_sessions: {
+    nameHi: 'टॉपिक सेशन: सीखें, उदाहरण, अभ्यास, जाँच', nameEn: 'Topic sessions: learn, examples, practice, check',
+    descHi: 'टॉपिक खोलने पर पहले की तरह ट्यूटर की चैट खुलेगी। चालू होने पर ट्यूटर टॉपिक समझाता है, उदाहरण देता है, अभ्यास कराता है और जाँच करता है। हर टॉपिक पर ट्यूटर के 2 सवाल लगते हैं।',
+    descEn: 'Opening a topic starts a tutor chat, as before. When on, the tutor explains the topic, gives examples, sets practice and checks it. Each topic uses 2 of the student’s tutor questions.',
     defaultOn: false, orgs: true, percent: true,
   },
 };
