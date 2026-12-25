@@ -267,9 +267,9 @@ export class ConceptsService {
 
   /** Exam ids that have at least one concept — drives the sitemap, which
    *  must only list /exams/:id/syllabus once there's real content there. */
-  async syllabusExamIds(): Promise<string[]> {
-    const rows = await this.prisma.concept.findMany({ where: { exam: NOT_SCHOOL_EXAM }, distinct: ['examId'], select: { examId: true } });
-    return rows.map((r) => r.examId);
+  async syllabusExams(): Promise<{ id: string; updatedAt: string | null }[]> {
+    const rows = await this.prisma.concept.groupBy({ by: ['examId'], where: { exam: NOT_SCHOOL_EXAM }, _max: { updatedAt: true } });
+    return rows.map((r) => ({ id: r.examId, updatedAt: r._max.updatedAt?.toISOString() ?? null }));
   }
 
   /** Admin "syllabus coverage" summary (AT-01 item 8) — one row per exam

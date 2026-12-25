@@ -4,21 +4,25 @@ import Link from 'next/link';
 import { Alert, Button } from '@rajyarank/ui';
 import type { SyllabusDraftView, TutorCard, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
-import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, steerMessage, tutorErrorText, type TutorLang } from '@/lib/tutor';
+import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, photoQuestion, steerMessage, tutorErrorText, type AskWays, type TutorLang } from '@/lib/tutor';
 import { PlanCard } from './PlanCard';
+import { ReadAloud } from './ReadAloud';
 import { SyllabusCard } from './SyllabusCard';
+import { MyTutorPhotos, SentPhoto, TutorAskTools, type AskPhoto } from './TutorAskTools';
 import { TutorReply } from './TutorReply';
 import { TutorNextSteps, type TutorHelp } from './TutorOff';
 
-interface ChatMessage { role: 'user' | 'assistant'; text: string; cards?: TutorCard[] }
+interface ChatMessage { role: 'user' | 'assistant'; text: string; cards?: TutorCard[]; photo?: AskPhoto | null }
 
-export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck, plans, unsaved }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null }) {
+export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck, plans, unsaved, ways }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState(initialDraft);
   const [lang, setLang] = useState<TutorLang>(locale);
   const [check, setCheck] = useState(false);
+  const [photo, setPhoto] = useState<AskPhoto | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState(initialStatus);
@@ -46,16 +50,18 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
   ];
 
   async function send(raw: string) {
-    const text = raw.trim();
-    if (!text || sending) return;
+    const text = raw.trim() || (photo ? photoQuestion(locale) : '');
+    if (!text || sending || uploading) return;
+    const sent = photo;
     setDraft('');
+    setPhoto(null);
     setError(null);
     setSending(true);
-    setMessages((m) => [...m, { role: 'user', text }]);
+    setMessages((m) => [...m, { role: 'user', text, photo: sent }]);
     try {
       const res = await apiFetch<{ chatId: string; reply: string; cards?: TutorCard[] }>('/agent/chat', {
         method: 'POST',
-        body: JSON.stringify({ chatId, message: steerMessage(text, lang), ...(check ? { check } : {}), ...(plans ? { cards: true } : {}) }),
+        body: JSON.stringify({ chatId, message: steerMessage(text, lang), ...(check ? { check } : {}), ...(plans ? { cards: true } : {}), ...(sent ? { photoId: sent.id } : {}) }),
       });
       setChatId(res.chatId);
       setMessages((m) => [...m, { role: 'assistant', text: res.reply, cards: res.cards }]);
@@ -63,7 +69,8 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
     } catch (e) {
       // Put the question back in the box so nothing has to be typed again.
       setMessages((m) => m.slice(0, -1));
-      setDraft(text);
+      setDraft(raw.trim());
+      setPhoto(sent);
       setError(tutorErrorText(e, locale));
     } finally {
       setSending(false);
@@ -75,6 +82,11 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
   function saved(draftId: string) {
     setSaves((n) => n + 1);
     setOffer((o) => (o?.id === draftId ? null : o));
+  }
+
+  function photoDeleted(id: string) {
+    setMessages((all) => all.map((m) => (m.photo?.id === id ? { ...m, photo: null } : m)));
+    setPhoto((p) => (p?.id === id ? null : p));
   }
 
   function newChat() {
@@ -106,12 +118,12 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
         ) : null}
       </div>
 
-      <div ref={transcript} aria-live="polite" className={`mb-3 min-h-[200px] overflow-y-auto rounded-xl border border-line bg-surface-soft p-3 ${canCheck ? 'h-[calc(100dvh-482px)]' : 'h-[calc(100dvh-430px)]'}`}>
+      <div ref={transcript} aria-live="polite" className={`mb-3 min-h-[200px] overflow-y-auto rounded-xl border border-line bg-surface-soft p-3 ${ways.photos || ways.voice ? 'h-[calc(100dvh-560px)]' : canCheck ? 'h-[calc(100dvh-482px)]' : 'h-[calc(100dvh-430px)]'}`}>
         {messages.length === 0 ? (
           <div className="flex min-h-full flex-col items-center justify-center gap-2 text-center">
             <p className="mb-1 text-sm text-muted">{L('इनमें से कोई सवाल चुनें या अपना लिखें।', 'Pick one of these questions or type your own.')}</p>
             {suggestions.map((s) => (
-              <button key={s} type="button" onClick={() => void send(s)} disabled={sending} className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold text-navy-900 hover:border-orange-500">
+              <button key={s} type="button" onClick={() => void send(s)} disabled={sending || uploading} className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold text-navy-900 hover:border-orange-500">
                 {s}
               </button>
             ))}
@@ -126,11 +138,15 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
             <div key={i} className="mb-2">
             <div className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {m.role === 'user' ? (
-                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-navy-900 px-3 py-2 text-sm text-white">{m.text}</div>
+                <div className="flex max-w-[85%] flex-col items-end">
+                  {m.photo ? <SentPhoto locale={locale} photo={m.photo} onDeleted={() => photoDeleted(m.photo!.id)} /> : null}
+                  <div className="whitespace-pre-wrap break-words rounded-lg bg-navy-900 px-3 py-2 text-sm text-white">{m.text}</div>
+                </div>
               ) : (
                 <TutorReply text={m.text} />
               )}
             </div>
+              {ways.readAloud && m.role === 'assistant' ? <ReadAloud locale={locale} text={m.text} /> : null}
               {m.cards?.map((c) =>
                 c.type === 'syllabus' ? (
                   <SyllabusCard key={c.draftId} locale={locale} draftId={c.draftId} onSaved={() => saved(c.draftId)} onAsk={(text) => void send(text)} />
@@ -146,6 +162,9 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
 
       {error ? <div className="mb-3"><Alert tone="error">{error}</Alert></div> : null}
 
+      {ways.photos || ways.voice ? (
+        <TutorAskTools locale={locale} lang={lang} photos={ways.photos} voice={ways.voice} photo={photo} onPhoto={setPhoto} onError={setError} uploading={uploading} onUploading={setUploading} disabled={sending} onHeard={(heard) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${heard}` : heard).slice(0, TUTOR_MESSAGE_MAX))} />
+      ) : null}
       <form noValidate onSubmit={(e) => { e.preventDefault(); void send(draft); }} className="flex items-end gap-2">
         <textarea
           ref={input}
@@ -164,7 +183,7 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
           placeholder={L('अपना सवाल लिखें…', 'Type your question…')}
           className="min-w-0 flex-1 resize-none rounded-md border border-line bg-white px-3 py-2 text-sm outline-none focus:border-orange-500"
         />
-        <Button type="submit" disabled={sending || !draft.trim()}>{L('भेजें', 'Send')}</Button>
+        <Button type="submit" disabled={sending || uploading || (!draft.trim() && !photo)}>{L('भेजें', 'Send')}</Button>
       </form>
       {canCheck ? (
         <label className="mt-2 flex min-h-[44px] items-center gap-2 text-sm text-navy-900">
@@ -184,6 +203,7 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
         </span>
         <span>{L('AI से गलती हो सकती है। ज़रूरी तथ्य जाँच लें।', 'AI can make mistakes. Check important facts.')}</span>
       </div>
+      {ways.photos ? <MyTutorPhotos locale={locale} onDeleted={photoDeleted} /> : null}
       {/* Below the box, so trying again never needs a scroll. */}
       {error && help ? <TutorNextSteps locale={locale} {...help} /> : null}
     </section>

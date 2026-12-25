@@ -8,12 +8,17 @@ import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
 import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
+import { KeepExploring, studyLinks } from '@/components/KeepExploring';
+import type { BlogPostSummary } from '@rajyarank/contracts';
 import type { StateRef, ExamRef } from '@/components/ExamExplorer';
 
 export const dynamic = 'force-dynamic';
 
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+
+interface ExamRow extends ExamRef { examBodyId: string }
+interface BodyRef { id: string; nameHi: string; nameEn: string }
 
 interface CourseRef {
   id: string;
@@ -60,17 +65,25 @@ export default async function ExamDetailPage({ params }: { params: { locale: str
   const nm = (o: { nameHi: string; nameEn: string }) => (hi ? o.nameHi : o.nameEn);
   const cookie = cookies().toString();
 
-  const [me, exams, courses, states] = await Promise.all([
+  const [me, exams, courses, states, bodies, syllabusIds, posts] = await Promise.all([
     getMe(cookie),
-    apiFetchServer<ExamRef[]>('/exams', ''),
+    apiFetchServer<ExamRow[]>('/exams', ''),
     apiFetchServer<CourseRef[]>('/courses', ''),
     apiFetchServer<StateRef[]>('/states', ''),
+    apiFetchServer<BodyRef[]>('/exam-bodies', ''),
+    apiFetchServer<string[]>('/syllabus-exam-ids', ''),
+    apiFetchServer<BlogPostSummary[]>('/blog', ''),
   ]);
   const exam = exams?.find((e) => e.id === params.examId);
   if (!exam) notFound();
   const examCourses = (courses ?? []).filter((c) => c.examId === exam.id);
   const state = states?.find((s) => s.id === exam.stateId);
   const isStudent = !!me && me.kind === 'STUDENT';
+  const body = bodies?.find((b) => b.id === exam.examBodyId);
+  const hasSyllabus = !!syllabusIds?.includes(exam.id);
+  // Other exams by the same body, then in the same state.
+  const others = (exams ?? []).filter((e) => e.id !== exam.id);
+  const related = [...new Set([...others.filter((e) => e.examBodyId === exam.examBodyId), ...others.filter((e) => exam.stateId && e.stateId === exam.stateId)])].slice(0, 8);
 
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -90,6 +103,10 @@ export default async function ExamDetailPage({ params }: { params: { locale: str
       <div className="mb-1 text-xs font-extrabold uppercase text-orange-600">{exam.code}</div>
       <h1 className="text-3xl font-black text-navy-950">{nm(exam)}</h1>
       {state ? <p className="mt-1 text-muted">{nm(state)}</p> : null}
+      <p className="mt-3 max-w-2xl text-ink">
+        {body ? L(`परीक्षा कराने वाली संस्था: ${nm(body)}। `, `Conducted by ${nm(body)}. `) : null}
+        {L('इस पेज पर इसके कोर्स, सिलेबस और तैयारी के साधन हैं।', 'This page brings together its courses, syllabus and ways to prepare.')}
+      </p>
 
       <h2 className="mb-4 mt-8 text-xl font-black text-navy-900">{L('कोर्स', 'Courses')}</h2>
       {examCourses.length === 0 ? (
@@ -117,6 +134,30 @@ export default async function ExamDetailPage({ params }: { params: { locale: str
             </Link>
           ))}
         </div>
+      )}
+      {isStudent ? null : (
+        <>
+          <KeepExploring
+            locale={locale}
+            links={[
+              ...(hasSyllabus ? [{ href: `/${locale}/exams/${exam.id}/syllabus`, title: L(`${nm(exam)} सिलेबस`, `${nm(exam)} syllabus`), text: L('सभी टॉपिक एक जगह देखें।', 'See every topic in one place.') }] : []),
+              ...studyLinks(locale),
+            ]}
+            posts={(posts ?? []).slice(0, 4)}
+          />
+          {related.length ? (
+            <section className="mt-10" aria-labelledby="related-exams">
+              <h2 id="related-exams" className="mb-4 text-xl font-black text-navy-900">{L('मिलती-जुलती परीक्षाएँ', 'Related exams')}</h2>
+              <ul className="flex flex-wrap gap-2">
+                {related.map((e) => (
+                  <li key={e.id}>
+                    <Link href={`/${locale}/exams/${e.id}`} prefetch={false} className="flex min-h-[44px] items-center rounded-full border border-line bg-white px-4 text-sm font-bold text-navy-900 hover:border-orange-500">{nm(e)}</Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
       )}
     </>
   );

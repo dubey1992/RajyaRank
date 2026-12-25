@@ -6,14 +6,16 @@ import { Alert, Button, Card } from '@rajyarank/ui';
 import type { PlanItemView, StudyPlanDay, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
-import { TUTOR_LANGS, steerMessage, tutorErrorText, type TutorLang } from '@/lib/tutor';
+import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, photoQuestion, steerMessage, tutorErrorText, type AskWays, type TutorLang } from '@/lib/tutor';
 import { TutorNextSteps, type TutorHelp } from '@/components/TutorOff';
+import { ReadAloud } from '@/components/ReadAloud';
+import { SentPhoto, TutorAskTools, type AskPhoto } from '@/components/TutorAskTools';
 import { TutorReply } from '@/components/TutorReply';
 
 type Step = 'loading' | 'chat' | 'complete' | 'done-for-today' | 'empty';
-type ChatMessage = { role: 'user' | 'assistant'; text: string };
+type ChatMessage = { role: 'user' | 'assistant'; text: string; photo?: AskPhoto | null };
 
-export default function SelfLearningSessionClient({ help, mySubjects }: { help: TutorHelp | null; mySubjects: boolean }) {
+export default function SelfLearningSessionClient({ help, mySubjects, ways }: { help: TutorHelp | null; mySubjects: boolean; ways: AskWays }) {
   const params = useParams<{ locale: string }>();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
@@ -32,6 +34,8 @@ export default function SelfLearningSessionClient({ help, mySubjects }: { help: 
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [photo, setPhoto] = useState<AskPhoto | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [chatLang, setChatLang] = useState<TutorLang>(hi ? 'hi' : 'en');
   const [sending, setSending] = useState(false);
   const [tutorFailed, setTutorFailed] = useState(false);
@@ -79,21 +83,22 @@ export default function SelfLearningSessionClient({ help, mySubjects }: { help: 
     void sendToAgent(kickoff, undefined, true);
   }
 
-  async function sendToAgent(message: string, existingChatId: string | undefined, silent: boolean) {
+  async function sendToAgent(message: string, existingChatId: string | undefined, silent: boolean, sent: AskPhoto | null = null) {
     setSending(true);
     setTutorFailed(false);
     setError(null);
     try {
       const res = await apiFetch<{ chatId: string; reply: string }>('/agent/chat', {
         method: 'POST',
-        body: JSON.stringify({ chatId: existingChatId, message: steerMessage(message, chatLang) }),
+        body: JSON.stringify({ chatId: existingChatId, message: steerMessage(message, chatLang), ...(sent ? { photoId: sent.id } : {}) }),
       });
       setChatId(res.chatId);
-      setMessages((m) => (silent ? [...m, { role: 'assistant', text: res.reply }] : [...m, { role: 'user', text: message }, { role: 'assistant', text: res.reply }]));
+      setMessages((m) => (silent ? [...m, { role: 'assistant', text: res.reply }] : [...m, { role: 'user', text: message, photo: sent }, { role: 'assistant', text: res.reply }]));
       void apiFetch<TutorStatusView>('/agent/tutor-status').then(setTutorStatus).catch(() => undefined);
     } catch (e) {
       // Back in the box, so nothing has to be typed again.
       setDraft(message);
+      setPhoto(sent);
       setTutorFailed(true);
       setError(tutorErrorText(e, locale));
     } finally {
@@ -102,10 +107,11 @@ export default function SelfLearningSessionClient({ help, mySubjects }: { help: 
   }
 
   function send() {
-    const text = draft.trim();
-    if (!text || sending) return;
+    const text = draft.trim() || (photo ? photoQuestion(locale) : '');
+    if (!text || sending || uploading) return;
     setDraft('');
-    void sendToAgent(text, chatId, false);
+    setPhoto(null);
+    void sendToAgent(text, chatId, false, photo);
   }
 
   async function markDone() {
@@ -235,14 +241,19 @@ export default function SelfLearningSessionClient({ help, mySubjects }: { help: 
 
       <div className="mb-3 flex-1 overflow-y-auto rounded-md border border-line bg-surface-soft p-3" style={{ minHeight: '40vh', maxHeight: '55vh' }}>
         {messages.map((m, i) => (
-          <div key={i} className={`mb-2 flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+          <div key={i} className={`mb-2 flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+            {m.photo ? <SentPhoto locale={locale} photo={m.photo} onDeleted={() => setMessages((all) => all.map((x) => (x === m ? { ...x, photo: null } : x)))} /> : null}
             {m.role === 'user' ? <div className="max-w-[85%] rounded-lg bg-orange-500 px-3 py-2 text-sm text-white">{m.text}</div> : <TutorReply text={m.text} />}
+            {ways.readAloud && m.role === 'assistant' ? <ReadAloud locale={locale} text={m.text} /> : null}
           </div>
         ))}
         {sending ? <p className="text-xs text-muted">{L('ट्यूटर लिख रहा है…', 'Tutor is typing…')}</p> : null}
         <div ref={transcriptEnd} />
       </div>
 
+      {ways.photos || ways.voice ? (
+        <TutorAskTools locale={locale} lang={chatLang} photos={ways.photos} voice={ways.voice} photo={photo} onPhoto={setPhoto} onError={setError} uploading={uploading} onUploading={setUploading} disabled={sending} onHeard={(heard) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${heard}` : heard).slice(0, TUTOR_MESSAGE_MAX))} />
+      ) : (
       <div className="mb-2 flex gap-2">
         <button type="button" disabled className="flex-1 rounded-md border border-line bg-white px-2 py-2 text-xs font-semibold text-muted opacity-60">
           📷 {L('नोटबुक फोटो (जल्द आ रहा है)', 'Notebook photo (soon)')}
@@ -251,6 +262,7 @@ export default function SelfLearningSessionClient({ help, mySubjects }: { help: 
           🎤 {L('आवाज़ (जल्द आ रहा है)', 'Voice (soon)')}
         </button>
       </div>
+      )}
 
       <form
         noValidate
@@ -264,7 +276,7 @@ export default function SelfLearningSessionClient({ help, mySubjects }: { help: 
           placeholder={L('अपना सवाल लिखें…', 'Type your question…')}
           disabled={sending}
         />
-        <Button type="submit" disabled={sending || !draft.trim()}>{L('भेजें', 'Send')}</Button>
+        <Button type="submit" disabled={sending || uploading || (!draft.trim() && !photo)}>{L('भेजें', 'Send')}</Button>
       </form>
 
       <Button type="button" loading={marking} className="w-full" onClick={() => void markDone()}>

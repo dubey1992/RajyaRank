@@ -58,6 +58,7 @@ function buildService(overrides: {
   checkAllowed?: boolean;
   lookupsLeft?: number;
   sites?: { domain: string; nameHi: string; nameEn: string }[];
+  photoFile?: Buffer | null;
 }) {
   const off = overrides.off ?? ['tutor_check_this', 'official_lookups'];
   const env = { ANTHROPIC_API_KEY: overrides.apiKey ?? 'test-key', ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5', ANTHROPIC_STRONG_MODEL: 'claude-sonnet-5-6' };
@@ -94,8 +95,9 @@ function buildService(overrides: {
     refundFailedTurn: jest.fn(),
     getBalance: jest.fn().mockResolvedValue({ balance: overrides.balance ?? 0, assistantPaused: false, studentDailyTutorLimit: 10 }),
   };
-  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => !off.includes(key) && (key !== 'tutor_parent_consent' || !!overrides.consentSwitch)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue(off) } as never, ops as never, { active: jest.fn().mockResolvedValue(overrides.sites ?? SITES) } as never);
-  return { service, prisma, quota, studentSubscriptions, aiCredits, tools, ops };
+  const photos = { assertOwn: jest.fn(), read: jest.fn().mockResolvedValue(overrides.photoFile === undefined ? Buffer.from('PHOTO') : overrides.photoFile), gone: jest.fn(async () => AppError.conflict('This photo is no longer here.')) };
+  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => !off.includes(key) && (key !== 'tutor_parent_consent' || !!overrides.consentSwitch)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue(off) } as never, ops as never, { active: jest.fn().mockResolvedValue(overrides.sites ?? SITES) } as never, photos as never);
+  return { photos, service, prisma, quota, studentSubscriptions, aiCredits, tools, ops };
 }
 
 describe('AgentService.chat — AT-02 institute AI-credits gate for STUDENT_TUTOR', () => {
@@ -619,5 +621,58 @@ describe('AgentService — Check this and official look-ups (OL-13)', () => {
     const { service } = buildService({ off: [] });
     await service.chat({ ...p, kind: 'STAFF', orgId: 'org-1' } as never, { message: FACT_QUESTION, check: true });
     expect(sent()).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 1024, tools: undefined });
+  });
+});
+
+describe('AgentService.chat — photos (OL-04)', () => {
+  const sum = { id: 'm1', role: 'USER', bodyText: 'Help me with this photo.', photo: { storageKey: 'tutor-photos/a.jpg' } };
+  const lastCall = () => mockMessagesCreate.mock.calls.at(-1)![0] as { system: string; max_tokens: number; messages: { role: string; content: any }[] };
+
+  it('sends the photo as an image block before the words, with the photo rules', async () => {
+    const { service, prisma, photos } = buildService({});
+    prisma.agentChatMessage.findMany.mockResolvedValue([sum]);
+    await service.chat(studentPrincipal(null), { message: sum.bodyText, photoId: 'p1' });
+    expect(photos.assertOwn).toHaveBeenCalledWith(expect.anything(), 'p1');
+    expect(prisma.agentChatMessage.create).toHaveBeenCalledWith({ data: { chatId: 'chat-1', role: 'USER', bodyText: sum.bodyText, photoAssetId: 'p1' } });
+    expect(lastCall().messages).toEqual([
+      { role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: Buffer.from('PHOTO').toString('base64') } }, { type: 'text', text: sum.bodyText }] },
+    ]);
+    expect(lastCall().system).toMatch(/only help with their studies/);
+    expect(lastCall().system).toMatch(/Never describe, name or comment on a person/);
+    expect(lastCall().max_tokens).toBeGreaterThan(1024);
+  });
+
+  it('sends only the latest two photos again, and says there was an earlier one', async () => {
+    const { service, prisma } = buildService({});
+    prisma.agentChatMessage.findMany.mockResolvedValue([1, 2, 3].map((n) => ({ ...sum, id: `m${n}` })));
+    await service.chat(studentPrincipal(null), { message: 'And now?' });
+    const contents = lastCall().messages.map((m) => m.content);
+    expect(contents[0]).toMatch(/^\[The student sent a photo with this message/);
+    expect(contents.slice(1).every((c) => c[0].type === 'image')).toBe(true);
+  });
+
+  it('gives the question back when the photo can’t be read, instead of guessing', async () => {
+    mockMessagesCreate.mockClear();
+    const { service, prisma, quota } = buildService({ photoFile: null });
+    prisma.agentChatMessage.findMany.mockResolvedValue([sum]);
+    await expect(service.chat(studentPrincipal(null), { message: sum.bodyText, photoId: 'p1' })).rejects.toThrow('no longer here');
+    expect(quota.giveBack).toHaveBeenCalled();
+    expect(mockMessagesCreate).not.toHaveBeenCalled();
+  });
+
+  it('never lets a photo get in the way of the self-harm reply', async () => {
+    const { service, photos } = buildService({});
+    photos.assertOwn.mockRejectedValue(new Error('no such photo'));
+    const { reply } = await service.chat(studentPrincipal(null), { message: 'I want to kill myself', photoId: 'p1' });
+    expect(reply).toBeTruthy();
+    expect(photos.assertOwn).not.toHaveBeenCalled();
+  });
+
+  it('without a photo, the request is the same as before', async () => {
+    const { service, prisma } = buildService({});
+    prisma.agentChatMessage.findMany.mockResolvedValue([{ id: 'm1', role: 'USER', bodyText: 'hello', photo: null }]);
+    await service.chat(studentPrincipal(null), { message: 'hello' });
+    expect(lastCall().messages).toEqual([{ role: 'user', content: 'hello' }]);
+    expect(lastCall().system).not.toMatch(/photo/);
   });
 });

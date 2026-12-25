@@ -16,6 +16,12 @@ const LANG_STEER: Record<TutorLang, string> = {
 
 export const steerMessage = (message: string, lang: TutorLang) => `${message}${LANG_STEER[lang]}`;
 
+/** Sent when a photo has no words with it. */
+export const photoQuestion = (locale: 'hi' | 'en') => (locale === 'hi' ? 'इस फ़ोटो में मेरी मदद करें।' : 'Help me with this photo.');
+
+/** What the tutor page offers besides typing (OL-04). Each has its switch. */
+export interface AskWays { photos: boolean; voice: boolean; readAloud: boolean }
+
 /** The API accepts 2000 characters; leave room for the longest steer above. */
 export const TUTOR_MESSAGE_MAX = 1900;
 

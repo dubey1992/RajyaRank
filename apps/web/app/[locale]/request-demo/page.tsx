@@ -40,7 +40,7 @@ export default async function RequestDemoPage({ params }: { params: { locale: st
 
   return (
     <div className={`${SITE_CLASS} bg-site-mist text-site-ink`}>
-      <PublicHeader locale={locale} />
+      <PublicHeader locale={locale} hideDemoLink />
       <main id="main" className="relative">
         <div className="absolute inset-x-0 top-0 h-[430px] bg-site-ink" aria-hidden="true" />
         <DemoRequestForm

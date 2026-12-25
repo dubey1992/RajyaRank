@@ -10,6 +10,11 @@ final speechInputProvider = Provider<SpeechInput>((ref) {
   return input;
 });
 
+/// Speech-to-text splits the name into everyday words. The same rule as
+/// `fixBrandName` in packages/contracts/src/speech-text.ts.
+String fixBrandName(String heard) =>
+    heard.replaceAll(RegExp(r'\b(?:rajya\s*rank(?:ed)?|raj\s+rank)\b', caseSensitive: false), 'RajyaRank');
+
 /// Turns one spoken phrase into text with the phone's own speech recognition.
 /// RajyaRank never receives the sound. The phone may send it to its maker.
 class SpeechInput {
@@ -52,7 +57,7 @@ class SpeechInput {
       await _speech.listen(
         onResult: (result) {
           final text = result.recognizedWords.trim();
-          if (result.finalResult && text.isNotEmpty) finish(() => onText(text));
+          if (result.finalResult && text.isNotEmpty) finish(() => onText(fixBrandName(text)));
         },
         listenOptions: SpeechListenOptions(
           partialResults: false,

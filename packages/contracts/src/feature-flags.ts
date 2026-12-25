@@ -26,6 +26,9 @@ export const FEATURE_KEYS = [
   'tutor_check_this',
   'official_lookups',
   'tutor_syllabus',
+  'tutor_photos',
+  'tutor_voice',
+  'tutor_read_aloud',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -199,6 +202,25 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'ट्यूटर: सिलेबस और स्टडी प्लान', nameEn: 'Tutor: syllabus and study plan',
     descHi: 'ट्यूटर किसी परीक्षा या कक्षा का सिलेबस नहीं बनाएगा, न ही लक्ष्य या तय तारीख तक का प्लान। चालू होने पर छात्र पहले देखता है, फिर खुद सेव करता है। "मेरे विषय" चालू होना चाहिए। हर नए सिलेबस पर लगभग $0.12 खर्च, हर छात्र के लिए दिन में 3।',
     descEn: 'The tutor stops drafting syllabuses, setting goals and making plans up to a date. When on, the student sees each one first and saves it themselves. Needs “My subjects”. A new syllabus costs about $0.12, up to 3 a day for each student.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_photos: {
+    nameHi: 'ट्यूटर: फ़ोटो से पूछें', nameEn: 'Tutor: ask with a photo',
+    descHi: 'ट्यूटर में फ़ोटो का बटन नहीं दिखेगा। चालू होने पर छात्र सवाल या पन्ने की फ़ोटो भेज सकते हैं। फ़ोटो 30 दिन बाद अपने आप हटती है, और छात्र उसे पहले भी हटा सकते हैं। स्विच बंद करने पर भी हटाना चलता रहता है।',
+    descEn: 'Hides the photo button in the tutor. When on, students can send a photo of a question or page. Photos are deleted after 30 days, or sooner by the student. Deleting carries on while this is off.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  // Apart from voice_typing, which was already on when this was built.
+  tutor_voice: {
+    nameHi: 'ट्यूटर: बोलकर पूछें', nameEn: 'Tutor: ask by speaking',
+    descHi: 'ट्यूटर में "बोलें" बटन नहीं दिखेगा। चालू होने पर ब्राउज़र आवाज़ को लिखने के लिए अपनी कंपनी (जैसे Google या Apple) को भेज सकता है, बच्चों की आवाज़ भी। RajyaRank आवाज़ नहीं रखता।',
+    descEn: 'Hides the Speak button in the tutor. When on, the browser may send the sound, including a child’s voice, to its maker, such as Google or Apple, to turn it into text. RajyaRank doesn’t keep it.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_read_aloud: {
+    nameHi: 'ट्यूटर: जवाब सुनें', nameEn: 'Tutor: read it to me',
+    descHi: 'ट्यूटर के जवाब के नीचे "सुनाएँ" बटन नहीं दिखेगा। आवाज़ छात्र के अपने फ़ोन या कंप्यूटर की होती है, इसलिए इसका कोई खर्च नहीं है।',
+    descEn: 'Hides the “Read it to me” button under the tutor’s answers. The voice is the student’s own phone or computer, so it costs nothing.',
     defaultOn: false, orgs: true, percent: true,
   },
 };

@@ -14,8 +14,21 @@ export const agentChatRequestSchema = z.object({
   /** Sent by a client that can show cards (OL-12). Without it the tutor isn't
    *  offered the tools that need one, so older apps work as before. */
   cards: z.boolean().optional(),
+  /** A photo from POST /agent/photos to ask about (OL-04). */
+  photoId: z.string().uuid().optional(),
 });
 export type AgentChatRequest = z.infer<typeof agentChatRequestSchema>;
+
+/** Photos sent to the tutor (OL-04). */
+export const MAX_TUTOR_PHOTO_BYTES = 5 * 1024 * 1024;
+export const TUTOR_PHOTO_DAYS = 30;
+export const TUTOR_PHOTOS_PER_DAY = 40;
+export interface TutorPhotoView {
+  id: string;
+  createdAt: string;
+  /** Opens the photo for five minutes. */
+  url: string;
+}
 
 export const agentFeedbackRequestSchema = z.object({
   rating: z.enum(['UP', 'DOWN']),

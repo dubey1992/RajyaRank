@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
@@ -7,18 +8,19 @@ import { PublicHeader } from '@/components/PublicHeader';
 import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
 import { CoursesFilterGrid } from '@/components/CoursesFilterGrid';
+import { KeepExploring, studyLinks } from '@/components/KeepExploring';
 import { toFilterableCourses, type CourseListItem } from '@/lib/courses';
-import type { ProductView, State, Exam } from '@rajyarank/contracts';
+import type { BlogPostSummary, ProductView, State, Exam } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
 export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
-  const title = hi ? 'सभी कोर्स' : 'All courses';
+  const title = hi ? 'सरकारी परीक्षाओं के कोर्स, हिंदी और अंग्रेज़ी में' : 'Government exam courses in Hindi and English';
   const description = hi
-    ? 'सभी उपलब्ध कोर्स खोजें, फ़िल्टर करें और सीधे खरीदें।'
-    : 'Browse, filter, and buy any available course directly.';
+    ? 'UPSC, SSC, रेलवे, बैंक और राज्य PCS की तैयारी के कोर्स खोजें। परीक्षा या राज्य से चुनें, कीमत देखें और RajyaRank पर हिंदी या अंग्रेज़ी में पढ़ें।'
+    : 'Find courses for UPSC, SSC, railway, bank and state PCS exams. Choose by exam or state, see the price, and study in Hindi or English on RajyaRank.';
   return {
     title,
     description,
@@ -35,12 +37,13 @@ export default async function AllCoursesPage({ params }: { params: { locale: str
   const L = (h: string, e: string) => (hi ? h : e);
   const cookie = cookies().toString();
 
-  const [me, courseList, products, states, exams] = await Promise.all([
+  const [me, courseList, products, states, exams, posts] = await Promise.all([
     getMe(cookie),
     apiFetchServer<CourseListItem[]>('/courses', ''),
     apiFetchServer<ProductView[]>('/products', ''),
     apiFetchServer<State[]>('/states', ''),
     apiFetchServer<Exam[]>('/exams', ''),
+    apiFetchServer<BlogPostSummary[]>('/blog', ''),
   ]);
   const courses = toFilterableCourses(courseList ?? [], products ?? []);
   const isStudent = !!me && me.kind === 'STUDENT';
@@ -66,9 +69,32 @@ export default async function AllCoursesPage({ params }: { params: { locale: str
       <main id="main" className="mx-auto max-w-6xl px-4 py-10">
         <h1 className="text-3xl font-black text-navy-950">{heading}</h1>
         <p className="mt-2 max-w-2xl text-muted">
-          {L('सभी उपलब्ध कोर्स खोजें, फ़िल्टर करें और सीधे यहीं से खरीदें।', 'Browse all available courses, filter them, and buy right here.')}
+          {L(
+            'RajyaRank पर संस्थान और RajyaRank की टीम सरकारी परीक्षाओं के कोर्स देते हैं, हिंदी और अंग्रेज़ी में। परीक्षा या राज्य से चुनें और यहीं से खरीदें।',
+            'Institutes and the RajyaRank team offer government exam courses here, in Hindi and English. Choose by exam or state, and buy right here.',
+          )}
         </p>
-        <div className="mt-8">{grid}</div>
+        {courses.length ? (
+          <div className="mt-8">{grid}</div>
+        ) : (
+          <p className="mt-8 rounded-lg border border-line bg-white p-6 text-ink">
+            {L('अभी यहाँ कोई कोर्स नहीं है। नए कोर्स आते ही यहीं दिखेंगे। तब तक नीचे दी गई चीज़ों से पढ़ाई शुरू करें।', 'No courses are listed yet. New ones will appear here. Until then, you can start with what’s below.')}
+          </p>
+        )}
+        {exams?.length ? (
+          <section className="mt-12" aria-labelledby="by-exam">
+            <h2 id="by-exam" className="mb-4 text-xl font-black text-navy-900">{L('परीक्षा के हिसाब से देखें', 'Browse by exam')}</h2>
+            <ul className="flex flex-wrap gap-2">
+              {exams.slice(0, 24).map((e) => (
+                <li key={e.id}>
+                  <Link href={`/${locale}/exams/${e.id}`} prefetch={false} className="flex min-h-[44px] items-center rounded-full border border-line bg-white px-4 text-sm font-bold text-navy-900 hover:border-orange-500">{hi ? e.nameHi : e.nameEn}</Link>
+                </li>
+              ))}
+              <li><Link href={`/${locale}/exams`} prefetch={false} className="flex min-h-[44px] items-center px-2 text-sm font-bold text-orange-600 hover:underline">{L('सभी परीक्षाएँ', 'All exams')}</Link></li>
+            </ul>
+          </section>
+        ) : null}
+        <KeepExploring locale={locale} links={studyLinks(locale)} posts={(posts ?? []).slice(0, 4)} />
       </main>
       <SiteFooter locale={locale} />
     </>

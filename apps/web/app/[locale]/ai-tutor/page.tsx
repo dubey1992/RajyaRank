@@ -47,7 +47,11 @@ export default async function AiTutorPage({ params }: { params: { locale: string
   const { title, description } = copy(hi);
 
   const steps: [string, string, Status][] = [
-    [L('अपने तरीके से पूछें', 'Ask your way'), L('हिंदी या अंग्रेज़ी में लिखकर पूछें। फ़ोटो और आवाज़ से पूछना जल्द आ रहा है।', 'Type your question in Hindi or English. Asking by photo or voice is coming soon.'), status],
+    [L('अपने तरीके से पूछें', 'Ask your way'), facts.askByPhoto && facts.askByVoice
+      ? L('हिंदी या अंग्रेज़ी में लिखें, बोलें, या सवाल की फ़ोटो भेजें।', 'Type or say your question in Hindi or English, or send a photo of it.')
+      : facts.askByPhoto
+        ? L('हिंदी या अंग्रेज़ी में लिखें, या सवाल की फ़ोटो भेजें। बोलकर पूछना जल्द आ रहा है।', 'Type your question in Hindi or English, or send a photo of it. Asking by voice is coming soon.')
+        : L('हिंदी या अंग्रेज़ी में लिखकर पूछें। फ़ोटो और आवाज़ से पूछना जल्द आ रहा है।', 'Type your question in Hindi or English. Asking by photo or voice is coming soon.'), status],
     [L('अपनी परीक्षा या कक्षा चुनें', 'Choose your exam or class'), L('ट्यूटर उसी के विषयों और टॉपिक पर, आपके स्तर पर समझाता है।', 'The tutor keeps to its subjects and topics, and explains at your level.'), status],
     [L('सिलेबस और प्लान पाएँ', 'Get a syllabus and a plan'), L('किसी भी परीक्षा का नाम बताएँ: ट्यूटर उसका सिलेबस बनाएगा, फिर आपकी तारीख और समय से हफ़्ते का प्लान।', 'Name any exam: the tutor will draft its syllabus with you, then turn your exam date and hours a day into a weekly plan.'), 'coming'],
     [L('सीखें और अभ्यास करें', 'Learn and practise'), L('हर टॉपिक पर सीखें, उदाहरण देखें, अभ्यास करें और खुद को जाँचें। जवाब से पहले संकेत।', 'Learn, see examples, practise and check yourself on each topic, with hints before answers.'), status],

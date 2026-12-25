@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
+  BlogPostSummary,
   ContentProductView,
   Exam,
   FaqView,
@@ -95,7 +96,7 @@ export default async function LandingPage({ params }: { params: { locale: string
   const L = (h: string, e: string) => (hi ? h : e);
 
   const cookie = cookies().toString();
-  const [me, facts, courseList, products, institutes, states, examList, testimonials, faqRows, contentProducts, platformStats, androidRelease, banner] = await Promise.all([
+  const [me, facts, courseList, products, institutes, states, examList, testimonials, faqRows, contentProducts, platformStats, androidRelease, banner, posts] = await Promise.all([
     getMe(cookie),
     getSiteFacts(),
     apiFetchServer<CourseListItem[]>('/courses', ''),
@@ -109,6 +110,7 @@ export default async function LandingPage({ params }: { params: { locale: string
     apiFetchServer<PlatformStatsView>('/platform-stats', ''),
     apiFetchServer<MobileAppLatestReleaseView | null>('/app-releases/android/latest', ''),
     apiFetchServer<MarketingBannerView | null>('/marketing-banner', ''),
+    apiFetchServer<BlogPostSummary[]>('/blog', ''),
   ]);
   const isStudent = me?.kind === 'STUDENT';
   const courses = toFilterableCourses(courseList ?? [], products ?? []).slice(0, 24);
@@ -137,7 +139,10 @@ export default async function LandingPage({ params }: { params: { locale: string
     [tutorStatus, L('आपके लिए बना अभ्यास', 'Practice made for you'), L('अभी सीखे टॉपिक पर छोटे अभ्यास सेट।', 'Short practice sets on the topic you just learned.')],
     [tutorStatus, L('परीक्षा की जानकारी, स्रोत के साथ', 'Exam facts with a source'), L('तारीख, फ़ीस और पात्रता सिर्फ़ आधिकारिक सूचनाओं से, लिंक के साथ।', 'Dates, fees and eligibility only from official notices, with the link.')],
     [facts.expertDoubtsLive ? 'live' : 'starting', L('ज़रूरत पर एक इंसान', 'A person when needed'), L('सवाल RajyaRank विशेषज्ञ या आपके अपने शिक्षक तक जाते हैं।', 'Doubts go to a RajyaRank expert or your own teacher.')],
-    ['coming', L('फ़ोटो या आवाज़ से पूछें', 'Ask by photo or voice'), L('किताब के सवाल की फ़ोटो लें, या बस बोल दें।', 'Photograph a sum from your book, or just say it.')],
+    // One of the two can be on before the other.
+    facts.askByPhoto && !facts.askByVoice
+      ? ['live', L('फ़ोटो से पूछें', 'Ask with a photo'), L('किताब के सवाल की फ़ोटो लें और कदम-दर-कदम संकेत पाएँ।', 'Photograph a sum from your book and get step-by-step hints.')]
+      : [facts.askByPhoto && facts.askByVoice ? 'live' : 'coming', L('फ़ोटो या आवाज़ से पूछें', 'Ask by photo or voice'), L('किताब के सवाल की फ़ोटो लें, या बस बोल दें।', 'Photograph a sum from your book, or just say it.')],
     ['coming', L('कोई भी परीक्षा, कोई भी सिलेबस', 'Any exam, any syllabus'), L('परीक्षा का नाम बताएँ और ट्यूटर आपके साथ उसका सिलेबस बनाएगा।', 'Name your exam and the tutor builds its syllabus with you.')],
   ];
   const toolkit: [IconName, string, string][] = [
@@ -545,6 +550,25 @@ export default async function LandingPage({ params }: { params: { locale: string
             ) : null}
           </div>
         </section>
+
+        {posts?.length ? (
+          <section id="blog">
+            <div className={`${WRAP} flex flex-col gap-6 border-t border-site-rule py-12 md:py-16`}>
+              <h2 className="font-display text-2xl font-extrabold md:text-[28px]">{L('नए लेख', 'New on the blog')}</h2>
+              <ul className="grid gap-4 md:grid-cols-3">
+                {posts.slice(0, 6).map((p) => (
+                  <li key={p.id}>
+                    <Link prefetch={false} href={`/${locale}/blog/${p.slug}`} className="flex h-full flex-col gap-2 rounded-lg border border-site-rule p-5 transition-colors hover:border-site-field">
+                      <span className="font-bold leading-snug">{hi ? p.titleHi : p.titleEn}</span>
+                      <span className="mt-auto text-sm text-site-body">{L(`${p.readingMinutes} मिनट का लेख`, `${p.readingMinutes} min read`)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Link prefetch={false} href={`/${locale}/blog`} className={`${TEXT_LINK} self-start`}>{L('सभी लेख', 'All articles')}</Link>
+            </div>
+          </section>
+        ) : null}
 
         <section id="faq" className="bg-site-mist">
           <div className={`${WRAP} ${SECTION} grid gap-10 lg:grid-cols-[1fr_1.9fr] lg:gap-12`}>

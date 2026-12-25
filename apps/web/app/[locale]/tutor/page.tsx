@@ -48,6 +48,7 @@ export default async function TutorPage({ params, searchParams }: { params: { lo
           canCheck={!isPaused(me, 'tutor_check_this')}
           plans={plans}
           unsaved={unsaved}
+          ways={{ photos: !isPaused(me, 'tutor_photos'), voice: !isPaused(me, 'tutor_voice'), readAloud: !isPaused(me, 'tutor_read_aloud') }}
           initialStatus={status}
           initialDraft={searchParams.ask === 'retest' ? L('मेरा बाकी पुनः-परीक्षण शुरू करें।', 'Start the re-test I have due.') : ''}
         />
