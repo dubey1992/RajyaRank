@@ -1,10 +1,13 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { apiFetch } from '@/lib/api';
-import { CourseBuyModal } from './CourseBuyModal';
 import type { FilterableCourse } from '@/lib/courses';
 import type { StudentCourseSummary } from '@rajyarank/contracts';
+
+// Only the All Courses page buys in place, so the home page doesn't load it.
+const CourseBuyModal = dynamic(() => import('./CourseBuyModal').then((m) => m.CourseBuyModal));
 
 export type { FilterableCourse } from '@/lib/courses';
 
@@ -113,23 +116,24 @@ export function CoursesFilterGrid({
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          aria-label={hi ? 'कोर्स, परीक्षा या राज्य खोजें' : 'Search course, exam, or state'}
           placeholder={hi ? 'कोर्स, परीक्षा या राज्य खोजें' : 'Search course, exam, or state'}
           className="min-w-[200px] flex-1 rounded-md border border-line px-3 py-2 text-sm outline-none focus:border-orange-500"
         />
-        <select value={examId} onChange={(e) => setExamId(e.target.value)} className="rounded-md border border-line px-3 py-2 text-sm">
+        <select aria-label={hi ? 'परीक्षा' : 'Exam'} value={examId} onChange={(e) => setExamId(e.target.value)} className="max-w-full rounded-md border border-line px-3 py-2 text-sm">
           <option value="">{hi ? 'सभी परीक्षाएँ' : 'All exams'}</option>
           {exams.map((e) => <option key={e.id} value={e.id}>{hi ? e.nameHi : e.nameEn}</option>)}
         </select>
-        <select value={stateId} onChange={(e) => setStateId(e.target.value)} className="rounded-md border border-line px-3 py-2 text-sm">
+        <select aria-label={hi ? 'राज्य' : 'State'} value={stateId} onChange={(e) => setStateId(e.target.value)} className="max-w-full rounded-md border border-line px-3 py-2 text-sm">
           <option value="">{hi ? 'सभी राज्य' : 'All states'}</option>
           {states.map((s) => <option key={s.id} value={s.id}>{hi ? s.nameHi : s.nameEn}</option>)}
         </select>
-        <select value={audience} onChange={(e) => setAudience(e.target.value as 'ALL' | 'PUBLIC' | 'INSTITUTE')} className="rounded-md border border-line px-3 py-2 text-sm">
+        <select aria-label={hi ? 'एक्सेस प्रकार' : 'Access type'} value={audience} onChange={(e) => setAudience(e.target.value as 'ALL' | 'PUBLIC' | 'INSTITUTE')} className="max-w-full rounded-md border border-line px-3 py-2 text-sm">
           <option value="ALL">{hi ? 'सभी एक्सेस प्रकार' : 'All access types'}</option>
           <option value="PUBLIC">{hi ? 'सार्वजनिक' : 'Public'}</option>
           <option value="INSTITUTE">{hi ? 'संस्थान' : 'Institute-affiliated'}</option>
         </select>
-        <select value={sort} onChange={(e) => setSort(e.target.value as 'NEWEST' | 'POPULAR' | 'RATED')} className="rounded-md border border-line px-3 py-2 text-sm">
+        <select aria-label={hi ? 'क्रम' : 'Sort by'} value={sort} onChange={(e) => setSort(e.target.value as 'NEWEST' | 'POPULAR' | 'RATED')} className="max-w-full rounded-md border border-line px-3 py-2 text-sm">
           <option value="NEWEST">{hi ? 'नवीनतम' : 'Newest'}</option>
           <option value="POPULAR">{hi ? 'सबसे लोकप्रिय' : 'Most popular'}</option>
           <option value="RATED">{hi ? 'उच्चतम रेटिंग' : 'Highest rated'}</option>
@@ -156,9 +160,9 @@ export function CoursesFilterGrid({
               <div className="flex flex-wrap gap-1.5">
                 <span className="rounded-full bg-surface-soft px-2 py-1 text-[10px] font-extrabold text-muted">{nameOf(exams, c.examId)}</span>
                 {c.orgName ? (
-                  <span className="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-extrabold text-orange-600">{c.orgName}</span>
+                  <span className="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-extrabold text-site-saffron-deep">{c.orgName}</span>
                 ) : (
-                  <span className="rounded-full bg-teal-100 px-2 py-1 text-[10px] font-extrabold text-success">{hi ? 'सार्वजनिक' : 'Public'}</span>
+                  <span className="rounded-full bg-teal-100 px-2 py-1 text-[10px] font-extrabold text-site-mint-ink">{hi ? 'सार्वजनिक' : 'Public'}</span>
                 )}
                 {isNew(c.createdAt) ? (
                   <span className="rounded-full bg-navy-100 px-2 py-1 text-[10px] font-extrabold text-navy-800">{hi ? 'नया' : 'New'}</span>

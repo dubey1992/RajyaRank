@@ -251,8 +251,11 @@ export class CatalogueController {
   @Public()
   @Get('platform-stats')
   async platformStats(): Promise<PlatformStatsView> {
-    const rejectedOrgIds = await this.rejectedKycOrgIds();
-    const [students, orgs] = await Promise.all([
+    const [rejectedOrgIds, suspendedOrgIds, demoOrgIds] = await Promise.all([this.rejectedKycOrgIds(), this.suspendedOrgIds(), this.demoOrgIds()]);
+    const hidden = [...new Set([...rejectedOrgIds, ...suspendedOrgIds, ...demoOrgIds])];
+    const visibleOrg = { OR: [{ orgId: null }, { orgId: { notIn: hidden } }] };
+    const published = { deletedAt: null, currentVersion: { status: 'PUBLISHED' as const } };
+    const [students, orgs, exams, lessons, questions, tests] = await Promise.all([
       // A demo org's own (likely test) student accounts must not inflate the
       // real "active students" count shown on the public marketing page —
       // independent students (orgId null) are unaffected, same as elsewhere.
@@ -261,9 +264,13 @@ export class CatalogueController {
         where: { status: 'ACTIVE', isDemo: false, id: { notIn: rejectedOrgIds } },
         select: { courses: { where: { deletedAt: null, status: 'ACTIVE' }, select: { id: true } } },
       }),
+      this.prisma.exam.count({ where: NOT_SCHOOL_EXAM }),
+      this.prisma.lesson.count({ where: { ...published, topic: { chapter: { subject: { course: { deletedAt: null, status: 'ACTIVE', visibility: 'PUBLIC', ...visibleOrg } } } } } }),
+      this.prisma.question.count({ where: { ...published, subject: { course: { deletedAt: null, ...visibleOrg } } } }),
+      this.prisma.test.count({ where: { ...published, ...visibleOrg } }),
     ]);
     const institutes = orgs.filter((o) => o.courses.length > 0).length;
-    return { students, institutes };
+    return { students, institutes, exams, lessons, questions, tests };
   }
 
   /** Preview an institute price-redemption code against a course, without

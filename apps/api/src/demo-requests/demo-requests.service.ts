@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import type { ApiEnv } from '@rajyarank/config/env';
-import type { DemoRequestReplyInput, DemoRequestReplyView, DemoRequestView, SubmitDemoRequest } from '@rajyarank/contracts';
+import type { DemoRequestReceipt, DemoRequestReplyInput, DemoRequestReplyView, DemoRequestView, SubmitDemoRequest, UpdateDemoRequest } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotifierService } from '../notifications/notifier.service';
 import { demoRequestNotifyEmail } from '../notifications/email-templates/internal-notifications';
@@ -9,13 +9,19 @@ import { demoReplyEmail } from '../notifications/email-templates/sales';
 import { ENV } from '../config/config.module';
 import { AppError } from '../common/errors/app-error';
 import { AuditService } from '../audit/audit.service';
+import { readDemoToken, signDemoToken } from './demo-token';
 
 type DemoRequestRow = {
   id: string;
   institutionName: string;
   contactName: string;
-  email: string;
+  email: string | null;
   phone: string;
+  audience: string | null;
+  studentRange: string | null;
+  preferredCallTime: string | null;
+  interests: string[];
+  whatsappOptIn: boolean;
   role: string | null;
   city: string | null;
   studentCount: number | null;
@@ -63,6 +69,11 @@ export class DemoRequestsService {
       contactName: row.contactName,
       email: row.email,
       phone: row.phone,
+      audience: row.audience,
+      studentRange: row.studentRange,
+      preferredCallTime: row.preferredCallTime,
+      interests: row.interests,
+      whatsappOptIn: row.whatsappOptIn,
       role: row.role,
       city: row.city,
       studentCount: row.studentCount,
@@ -95,9 +106,9 @@ export class DemoRequestsService {
     };
   }
 
-  private async queueReplyEmail(demoRequest: { contactName: string; email: string; message: string | null }, reply: { id: string; subject: string; bodyText: string; ccEmails: string[] }) {
+  private async queueReplyEmail(to: string, demoRequest: { contactName: string; message: string | null }, reply: { id: string; subject: string; bodyText: string; ccEmails: string[] }) {
     await this.notifier.sendEmail({
-      to: demoRequest.email,
+      to,
       subject: reply.subject,
       html: demoReplyEmail({ contactName: demoRequest.contactName, bodyText: reply.bodyText, originalMessage: demoRequest.message }),
       locale: 'en',
@@ -109,15 +120,20 @@ export class DemoRequestsService {
 
   /** A filled honeypot field means a bot, not a real visitor — silently
    *  no-op instead of a 400, matching ContactService.submit()'s pattern. */
-  async submit(dto: SubmitDemoRequest): Promise<{ ok: true }> {
+  async submit(dto: SubmitDemoRequest): Promise<DemoRequestReceipt> {
     if (dto.hp) return { ok: true };
 
-    await this.prisma.demoRequest.create({
+    const row = await this.prisma.demoRequest.create({
       data: {
         institutionName: dto.institutionName.trim(),
         contactName: dto.contactName.trim(),
-        email: dto.email.trim(),
+        email: dto.email?.trim() || null,
         phone: dto.phone.trim(),
+        audience: dto.audience ?? null,
+        studentRange: dto.studentRange ?? null,
+        preferredCallTime: dto.preferredCallTime ?? null,
+        interests: dto.interests ?? [],
+        whatsappOptIn: dto.whatsappOptIn ?? false,
         role: dto.role?.trim() || null,
         city: dto.city?.trim() || null,
         studentCount: dto.studentCount ?? null,
@@ -130,23 +146,31 @@ export class DemoRequestsService {
       },
     });
 
-    if (this.env.DEMO_NOTIFY_EMAIL) {
-      const { subject, html } = demoRequestNotifyEmail({
-        institutionName: dto.institutionName.trim(),
-        contactName: dto.contactName.trim(),
-        email: dto.email.trim(),
-        phone: dto.phone.trim(),
-        role: dto.role?.trim() || null,
-        city: dto.city?.trim() || null,
-        studentCount: dto.studentCount ?? null,
-        message: dto.message?.trim() || null,
-        adminUrl: `${this.env.ADMIN_PUBLIC_URL}/en/admin/support`,
-      });
-      await this.notifier.sendEmail({ to: this.env.DEMO_NOTIFY_EMAIL, subject, html, locale: 'en' });
-    } else {
-      this.logger.warn('DEMO_NOTIFY_EMAIL not set — demo request persisted but no email sent.');
-    }
+    await this.notifyStaff(row, false);
+    return { ok: true, updateToken: signDemoToken(row.id, this.env.JWT_ACCESS_SECRET) };
+  }
 
+  private async notifyStaff(row: DemoRequestRow, updated: boolean): Promise<void> {
+    if (!this.env.DEMO_NOTIFY_EMAIL) {
+      this.logger.warn('DEMO_NOTIFY_EMAIL not set — demo request persisted but no email sent.');
+      return;
+    }
+    const { subject, html } = demoRequestNotifyEmail({ ...row, updated, adminUrl: `${this.env.ADMIN_PUBLIC_URL}/en/admin/support` });
+    await this.notifier.sendEmail({ to: this.env.DEMO_NOTIFY_EMAIL, subject, html, locale: 'en' });
+  }
+
+  /** The visitor adds to the request they sent a moment ago. Only what they
+   *  send changes. The answer repeats nothing that is saved. */
+  async update(dto: UpdateDemoRequest): Promise<{ ok: true }> {
+    const { token, ...fields } = dto;
+    const read = readDemoToken(token, this.env.JWT_ACCESS_SECRET);
+    if (read.status !== 'ok') throw AppError.demoToken(read.status);
+    if (!(await this.prisma.demoRequest.findUnique({ where: { id: read.id }, select: { id: true } }))) throw AppError.demoToken('invalid');
+
+    const row = await this.prisma.demoRequest.update({ where: { id: read.id }, data: fields });
+    // When to call matters today, so staff hear about step 2 and not only see
+    // it in the admin portal.
+    if (dto.preferredCallTime || dto.interests?.length || dto.email || dto.whatsappOptIn) await this.notifyStaff(row, true);
     return { ok: true };
   }
 
@@ -177,6 +201,7 @@ export class DemoRequestsService {
   async reply(principal: Principal, id: string, input: DemoRequestReplyInput): Promise<DemoRequestView> {
     const demoRequest = await this.prisma.demoRequest.findUnique({ where: { id } });
     if (!demoRequest) throw AppError.notFound('Demo request not found.');
+    if (!demoRequest.email) throw AppError.conflict('This lead gave no email address. Call them instead.');
 
     const reply = await this.prisma.demoRequestReply.create({
       data: {
@@ -197,7 +222,7 @@ export class DemoRequestsService {
         ...(input.markResolved ? { resolvedBy: principal.userId, resolvedAt: new Date() } : {}),
       },
     });
-    await this.queueReplyEmail(demoRequest, reply);
+    await this.queueReplyEmail(reply.toEmail, demoRequest, reply);
     await this.audit.record({
       actorUserId: principal.userId,
       action: 'demo_request.reply',
@@ -228,7 +253,7 @@ export class DemoRequestsService {
       where: { id: replyId },
       data: { status: 'QUEUED', error: null },
     });
-    await this.queueReplyEmail(demoRequest, retried);
+    await this.queueReplyEmail(demoRequest.email ?? retried.toEmail, demoRequest, retried);
     await this.audit.record({
       actorUserId: principal.userId,
       action: 'demo_request.reply_retry',

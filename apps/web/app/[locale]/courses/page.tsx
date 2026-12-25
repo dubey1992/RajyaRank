@@ -4,6 +4,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
 import { CoursesFilterGrid } from '@/components/CoursesFilterGrid';
 import { toFilterableCourses, type CourseListItem } from '@/lib/courses';
@@ -69,6 +70,7 @@ export default async function AllCoursesPage({ params }: { params: { locale: str
         </p>
         <div className="mt-8">{grid}</div>
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

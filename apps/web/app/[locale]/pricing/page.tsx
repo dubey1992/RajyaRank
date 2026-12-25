@@ -6,6 +6,7 @@ import { getMe } from '@/lib/student';
 import { WaitingForParent } from '@/components/WaitingForParent';
 import { BuyButton } from '@/components/BuyButton';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import type { ProductView, EntitlementView } from '@rajyarank/contracts';
 import { formatDate } from '@rajyarank/ui';
 
@@ -150,6 +151,7 @@ export default async function PricingPage({ params }: { params: { locale: string
           </div>
         )}
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

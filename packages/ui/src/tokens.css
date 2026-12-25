@@ -36,3 +36,31 @@
 :lang(hi) {
   font-family: var(--rr-font-deva);
 }
+
+/* The public website's fonts and focus ring. Latin letters use Inter or
+   Bricolage Grotesque, Hindi falls through to Noto Sans Devanagari. English
+   pages show only a few Hindi words, so those use the device's own Hindi font
+   instead of a 118 KB download. Setting --rr-font-deva here makes the
+   :lang(hi) rule above follow along. */
+.rr-site {
+  --rr-site-hindi: 'Noto Sans Devanagari', 'Nirmala UI', 'Kohinoor Devanagari';
+  --rr-font-body: var(--font-rupee, 'Inter'), var(--font-inter, 'Inter'), var(--rr-site-hindi), ui-sans-serif, system-ui, sans-serif;
+  --rr-font-display: var(--font-rupee, 'Inter'), var(--font-bricolage, 'Bricolage Grotesque'), var(--rr-site-hindi), ui-sans-serif, system-ui, sans-serif;
+  --rr-font-deva: var(--rr-font-body);
+  --rr-focus: 3px solid #2b4bb8;
+}
+html:lang(hi) .rr-site {
+  --rr-site-hindi: var(--font-noto-deva, 'Noto Sans Devanagari');
+}
+.rr-site .font-display {
+  --rr-font-deva: var(--rr-font-display);
+}
+.rr-site .rr-on-ink {
+  --rr-focus: 3px solid #ffb877;
+}
+.rr-site .rr-on-saffron {
+  --rr-focus: 3px solid #0b1736;
+}
+.rr-site .rr-on-white {
+  --rr-focus: 3px solid #2b4bb8;
+}

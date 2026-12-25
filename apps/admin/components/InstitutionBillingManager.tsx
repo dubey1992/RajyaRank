@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Alert, Button, ConfirmDialog, Toast, formatDate } from '@rajyarank/ui';
 import { apiFetch, apiDownload, type ApiError } from '@/lib/api';
-import type { OrganizationSubscriptionView, InstitutionInvoiceView, SubscriptionPlanView } from '@rajyarank/contracts';
+import { INSTITUTE_TRIAL_DAYS, type OrganizationSubscriptionView, type InstitutionInvoiceView, type SubscriptionPlanView } from '@rajyarank/contracts';
 
 function rupees(minor: number) {
   return `₹${(minor / 100).toLocaleString('en-IN')}`;
@@ -101,13 +101,13 @@ export function InstitutionBillingManager({
   }
 
   /** Pre-fills with the institution's actual current trial end date (falling
-   *  back to +15 days if it has none yet) — so the field always starts by
+   *  back to a full trial from today if it has none yet) — so the field always starts by
    *  showing the real current value, editable in place, rather than a
    *  meaningless fixed default that looked like it "reverted" after saving. */
   function defaultNewEndDate(s: OrganizationSubscriptionView): string {
     if (s.currentPeriodEnd) return s.currentPeriodEnd.slice(0, 10);
     const d = new Date();
-    d.setDate(d.getDate() + 15);
+    d.setDate(d.getDate() + INSTITUTE_TRIAL_DAYS);
     return d.toISOString().slice(0, 10);
   }
 

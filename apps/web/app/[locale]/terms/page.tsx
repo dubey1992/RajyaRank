@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { resolveLocale } from '@/lib/i18n';
 import { LegalPageLayout } from '@/components/LegalPageLayout';
 
-export const dynamic = 'force-static';
+// Not static: see the same line in request-demo/page.tsx.
+export const dynamic = 'force-dynamic';
 
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';

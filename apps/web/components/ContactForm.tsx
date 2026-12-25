@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
 import { Alert, Button, Field } from '@rajyarank/ui';
-import { submitContactSchema, type ContactCategory } from '@rajyarank/contracts';
+import { PHONE_COUNTRIES, phoneCountry, phoneError, submitContactSchema, typedPhone, type ContactCategory } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { serverFieldErrors, validate } from '@/lib/form';
 import { trackEvent } from '@/lib/analytics';
 import { getStoredAttribution } from '@/lib/attribution';
+import { phoneErrorText } from '@/lib/phone-text';
 
 const CATEGORIES: { value: ContactCategory; hi: string; en: string }[] = [
   { value: 'GENERAL', hi: 'सामान्य प्रश्न', en: 'General enquiry' },
@@ -20,7 +21,7 @@ export function ContactForm({ locale }: { locale: 'hi' | 'en' }) {
   const L = (h: string, e: string) => (hi ? h : e);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [{ dial, phone }, setPhone] = useState({ dial: '91', phone: '' });
   const [category, setCategory] = useState<ContactCategory>('GENERAL');
   const [message, setMessage] = useState('');
   const [hp, setHp] = useState(''); // honeypot — must stay empty
@@ -29,8 +30,10 @@ export function ContactForm({ locale }: { locale: 'hi' | 'en' }) {
   const [done, setDone] = useState(false);
 
   async function submit() {
-    const payload = { name: name.trim(), email: email.trim(), phone: phone.trim() || undefined, category, message: message.trim(), ...getStoredAttribution(), hp };
+    const payload = { name: name.trim(), email: email.trim(), phone: phone ? `+${dial}${phone}` : undefined, category, message: message.trim(), ...getStoredAttribution(), hp };
     const errs = validate(submitContactSchema, payload);
+    const badPhone = phone ? phoneError(dial, phone) : null;
+    if (badPhone) errs.phone = phoneErrorText(badPhone, dial, phone, hi);
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -59,7 +62,16 @@ export function ContactForm({ locale }: { locale: 'hi' | 'en' }) {
       <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }} className="grid gap-3">
         <Field label={L('नाम', 'Name')} name="name" value={name} error={errors.name} onChange={(e) => setName(e.target.value)} />
         <Field label={L('ईमेल', 'Email')} name="email" type="email" value={email} error={errors.email} onChange={(e) => setEmail(e.target.value)} />
-        <Field label={L('फ़ोन (वैकल्पिक)', 'Phone (optional)')} name="phone" value={phone} error={errors.phone} onChange={(e) => setPhone(e.target.value)} />
+        <div className="mb-4">
+          <label htmlFor="contact-phone" className="mb-1 block text-sm font-extrabold text-ink">{L('फ़ोन (वैकल्पिक)', 'Phone (optional)')}</label>
+          <div className="flex gap-2">
+            <select aria-label={L('देश कोड', 'Country code')} autoComplete="tel-country-code" value={dial} onChange={(e) => setPhone({ dial: e.target.value, phone })} className="w-[8.5rem] flex-none rounded-md border border-line bg-white px-2 py-3 text-sm outline-none focus:border-orange-500">
+              {PHONE_COUNTRIES.map((c) => <option key={c.code} value={c.dial}>{`${hi ? c.nameHi : c.nameEn} +${c.dial}`}</option>)}
+            </select>
+            <input id="contact-phone" name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder={phoneCountry(dial)?.example} value={phone} onChange={(e) => setPhone(typedPhone(dial, e.target.value))} aria-invalid={errors.phone ? true : undefined} aria-describedby={errors.phone ? 'contact-phone-error' : undefined} className="w-full min-w-0 rounded-md border border-line bg-white px-3 py-3 outline-none focus:border-orange-500" />
+          </div>
+          {errors.phone ? <p id="contact-phone-error" role="alert" className="mt-1 text-sm text-danger">{errors.phone}</p> : null}
+        </div>
         <div>
           <label className="mb-1 block text-sm font-extrabold text-ink">{L('विषय', 'Topic')}</label>
           <select value={category} onChange={(e) => setCategory(e.target.value as ContactCategory)} className="w-full rounded-md border border-line px-3 py-3 text-sm">

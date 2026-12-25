@@ -1,10 +1,15 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { resolveLocale } from '@/lib/i18n';
+import { getSiteFacts, rupees, starterOf } from '@/lib/site';
+import { SITE_CLASS } from '@/lib/site-fonts';
 import { PublicHeader } from '@/components/PublicHeader';
 import { DemoRequestForm } from '@/components/DemoRequestForm';
+import { SiteFooter } from '@/components/site/ui';
 
-export const dynamic = 'force-static';
+// Not static: middleware gives every visit its own script nonce, and a saved
+// copy of the page keeps the first visitor's, so the browser would block all
+// its scripts for everyone after them.
+export const dynamic = 'force-dynamic';
 
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
@@ -12,10 +17,10 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
-  const title = hi ? 'डेमो का अनुरोध करें' : 'Request a demo';
+  const title = hi ? 'संस्थान के लिए मुफ़्त डेमो बुक करें' : 'Book a free demo for your institute';
   const description = hi
-    ? 'अपने कोचिंग संस्थान, स्कूल या NGO के लिए RajyaRank का लाइव डेमो देखें।'
-    : 'Request a live demo of RajyaRank for your coaching institute, school, or NGO.';
+    ? 'अपने कोचिंग संस्थान, स्कूल या NGO के लिए RajyaRank का लाइव डेमो देखें: बैच, टेस्ट, उपस्थिति और RajyaRank AI ट्यूटर।'
+    : 'See RajyaRank live with your coaching institute, school or NGO: batches, tests, attendance and RajyaRank AI Tutor.';
   return {
     title,
     description,
@@ -28,34 +33,27 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   };
 }
 
-export default function RequestDemoPage({ params }: { params: { locale: string } }) {
+export default async function RequestDemoPage({ params }: { params: { locale: string } }) {
   const locale = resolveLocale(params.locale);
-  const hi = locale === 'hi';
-  const L = (h: string, e: string) => (hi ? h : e);
+  const facts = await getSiteFacts();
+  const starter = starterOf(facts);
 
   return (
-    <>
+    <div className={`${SITE_CLASS} bg-site-mist text-site-ink`}>
       <PublicHeader locale={locale} />
-      <main id="main" className="mx-auto max-w-2xl px-4 py-10">
-        <span className="inline-flex items-center gap-2 rounded-full border border-teal-500/40 bg-teal-100 px-3 py-1.5 text-[13px] font-extrabold text-teal-600">
-          {L('संस्थानों के लिए', 'For Institutions')}
-        </span>
-        <h1 className="mt-3 text-2xl font-black text-navy-950 md:text-3xl">{L('डेमो का अनुरोध करें', 'Request a demo')}</h1>
-        <p className="mt-2 text-muted">
-          {L(
-            'अपने कोचिंग संस्थान, स्कूल या NGO के बारे में बताएं — हमारी टीम आपको RajyaRank का लाइव डेमो दिखाएगी और सवालों के जवाब देगी।',
-            'Tell us about your coaching institute, school, or NGO — our team will walk you through a live demo of RajyaRank and answer any questions.',
-          )}
-        </p>
-        <div className="mt-8">
-          <DemoRequestForm locale={locale} />
-        </div>
-        <p className="mt-6 text-center text-sm text-muted">
-          <Link href={`/${locale}/request-demo/ai-pricing`} className="font-bold text-teal-600 underline">
-            {L('अपनी संस्थान की AI असिस्टेंट लागत का अनुमान लगाएं →', "Estimate your institute's AI-assistant cost →")}
-          </Link>
-        </p>
+      <main id="main" className="relative">
+        <div className="absolute inset-x-0 top-0 h-[430px] bg-site-ink" aria-hidden="true" />
+        <DemoRequestForm
+          locale={locale}
+          facts={{
+            trial: facts.institute?.trial ?? null,
+            starterPrice: starter ? rupees(starter.priceMonthlyMinor) : null,
+            tutorLive: facts.tutorLive,
+            parentConfirms: facts.parentConfirms,
+          }}
+        />
       </main>
-    </>
+      <SiteFooter locale={locale} />
+    </div>
   );
 }

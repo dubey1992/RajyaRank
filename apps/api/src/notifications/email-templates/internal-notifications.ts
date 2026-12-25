@@ -1,3 +1,4 @@
+import { DEMO_CALL_TIMES, DEMO_INTERESTS, DEMO_STUDENT_RANGES, demoLabel } from '@rajyarank/contracts';
 import { escapeHtml, renderEmailLayout } from './layout';
 
 /** Internal staff notifications for the public site's "Contact Us" and
@@ -19,31 +20,42 @@ function messageBlock(message: string): string {
 export interface DemoRequestNotifyInput {
   institutionName: string;
   contactName: string;
-  email: string;
+  email: string | null;
   phone: string;
   role: string | null;
   city: string | null;
   studentCount: number | null;
+  studentRange: string | null;
+  preferredCallTime: string | null;
+  interests: string[];
+  whatsappOptIn: boolean;
+  /** The visitor added details to a request already emailed. */
+  updated: boolean;
   message: string | null;
   /** Deep link back to the admin Support queue's Demo Requests tab. */
   adminUrl: string;
 }
 
 export function demoRequestNotifyEmail(input: DemoRequestNotifyInput) {
-  const subject = `New demo request: ${input.institutionName}`;
+  const title = input.updated ? 'More details for a demo request' : 'New demo request';
+  const subject = `${title}: ${input.institutionName}`;
   const rows = [
     fieldRow('Institution', escapeHtml(input.institutionName)),
     fieldRow('Contact', escapeHtml(input.contactName)),
-    fieldRow('Email', escapeHtml(input.email)),
     fieldRow('Phone', escapeHtml(input.phone)),
+    input.email ? fieldRow('Email', escapeHtml(input.email)) : '',
+    fieldRow('WhatsApp updates', input.whatsappOptIn ? 'Yes' : 'Not agreed'),
+    input.preferredCallTime ? fieldRow('Best time to call', demoLabel(DEMO_CALL_TIMES, input.preferredCallTime, false)!) : '',
+    input.interests.length ? fieldRow('Wants to see', input.interests.map((i) => demoLabel(DEMO_INTERESTS, i, false)).join(', ')) : '',
     input.role ? fieldRow('Role', escapeHtml(input.role)) : '',
     input.city ? fieldRow('City', escapeHtml(input.city)) : '',
+    input.studentRange ? fieldRow('Students', demoLabel(DEMO_STUDENT_RANGES, input.studentRange, false)!) : '',
     input.studentCount ? fieldRow('Approx. students', String(input.studentCount)) : '',
   ].join('');
   const bodyHtml = `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;">${rows}</table>${input.message ? messageBlock(input.message) : ''}`;
   const html = renderEmailLayout({
     locale: 'en',
-    heading: 'New demo request',
+    heading: title,
     preheader: `${input.institutionName} — ${input.contactName}`,
     bodyHtml,
     cta: { label: 'View in admin', href: input.adminUrl },

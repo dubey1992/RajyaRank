@@ -6,6 +6,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
 import { formatDate } from '@rajyarank/ui';
 
@@ -139,6 +140,7 @@ export default async function CurrentAffairDetailPage({ params }: { params: { lo
       <main id="main" className="mx-auto max-w-3xl px-4 py-10">
         {content}
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

@@ -2145,11 +2145,17 @@ model DemoRequest {
   id              String             @id @default(uuid())
   institutionName String             @map("institution_name")
   contactName     String             @map("contact_name")
-  email           String
+  email           String?
   phone           String
   role            String?
   city            String?
   studentCount    Int?               @map("student_count")
+  // Codes from packages/contracts/src/demo-request.ts.
+  audience          String?
+  studentRange      String?          @map("student_range")
+  preferredCallTime String?          @map("preferred_call_time")
+  interests         String[]         @default([])
+  whatsappOptIn     Boolean          @default(false) @map("whatsapp_opt_in")
   message         String?
   status          DemoRequestStatus  @default(NEW)
   resolvedBy      String?            @map("resolved_by")

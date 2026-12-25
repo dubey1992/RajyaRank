@@ -1,0 +1,67 @@
+import type { InstitutePricingView, PlatformStatsView, StudentSubscriptionPlanView, TutorAvailabilityView } from '@rajyarank/contracts';
+import { apiFetchServer } from '@/lib/api';
+
+/** What the public website says about prices, the trial and RajyaRank AI
+ *  Tutor. A missing answer hides its line; it never becomes a guess. */
+export interface SiteFacts {
+  /** RajyaRank AI Tutor works for everyone today. */
+  tutorLive: boolean;
+  staffAssistantLive: boolean;
+  expertDoubtsLive: boolean;
+  /** A parent must confirm before a student under 18 uses the tutor. */
+  parentConfirms: boolean;
+  /** Under-18s can't pay themselves; a parent pays. */
+  parentPays: boolean;
+  batchConsent: boolean;
+  /** Sign-up offers Nursery to Class 12, not only exams. */
+  schoolClasses: boolean;
+  plans: StudentSubscriptionPlanView[];
+  institute: InstitutePricingView | null;
+}
+
+const ask = <T>(path: string) => apiFetchServer<T>(path, '').catch(() => null);
+
+export async function getSiteFacts(): Promise<SiteFacts> {
+  const [tutor, features, plans, institute] = await Promise.all([
+    ask<TutorAvailabilityView>('/tutor-availability'),
+    ask<{ paused: string[] }>('/features'),
+    ask<StudentSubscriptionPlanView[]>('/self-learning/plans'),
+    ask<InstitutePricingView>('/institute-pricing'),
+  ]);
+  const on = (key: string) => !!features && !features.paused.includes(key);
+  const tutorLive = tutor?.live ?? false;
+  return {
+    tutorLive,
+    staffAssistantLive: tutorLive && on('staff_assistant'),
+    expertDoubtsLive: on('expert_doubts'),
+    parentConfirms: on('tutor_parent_consent'),
+    parentPays: on('parent_pays'),
+    batchConsent: on('institute_parent_consent'),
+    schoolClasses: on('simple_start'),
+    plans: (plans ?? []).filter((p) => p.active),
+    institute,
+  };
+}
+
+export const rupees = (minor: number) => `₹${(minor / 100).toLocaleString('en-IN')}`;
+export const count = (n: number) => n.toLocaleString('en-IN');
+
+export const planOf = (facts: SiteFacts, code: string) => facts.plans.find((p) => p.code === code);
+export const starterOf = (facts: SiteFacts) => facts.institute?.plans.find((p) => p.code === 'STARTER');
+
+/** Numbers worth showing, rounded down. A small number says less than none,
+ *  so each has a floor below which it is left out. */
+const STATS: [keyof PlatformStatsView, number, number, string, string][] = [
+  ['students', 100, 50, 'सक्रिय छात्र', 'Active students'],
+  ['institutes', 5, 1, 'साझेदार संस्थान', 'Partner institutes'],
+  ['exams', 10, 10, 'सरकारी परीक्षाएँ', 'Government exams'],
+  ['lessons', 50, 10, 'संरचित पाठ', 'Structured lessons'],
+  ['questions', 500, 100, 'अभ्यास प्रश्न', 'Practice questions'],
+  ['tests', 10, 5, 'मॉक टेस्ट', 'Mock tests'],
+];
+export function shownStats(stats: PlatformStatsView | null, hi: boolean): { value: string; label: string }[] {
+  return STATS.flatMap(([key, floor, step, labelHi, labelEn]) => {
+    const n = stats?.[key] ?? 0;
+    return n >= floor ? [{ value: `${count(Math.floor(n / step) * step)}+`, label: hi ? labelHi : labelEn }] : [];
+  });
+}

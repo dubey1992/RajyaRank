@@ -4,6 +4,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
 import { ExamExplorer, type StateRef, type ExamRef } from '@/components/ExamExplorer';
 
@@ -65,6 +66,7 @@ export default async function ExamsPage({ params }: { params: { locale: string }
         </p>
         <div className="mt-8">{explorer}</div>
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }
