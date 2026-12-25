@@ -12,6 +12,7 @@ import { ownTopicKey, topicMatcher } from '../student/topic-match';
 import { AgentService } from './agent.service';
 import { TURN_DEADLINE_MS } from './claude-client';
 import { cleanJpeg } from './jpeg';
+import { modelFor } from './models';
 import { TutorOpsService } from './tutor-ops.service';
 
 /** A full page takes longer than a chat answer. */
@@ -86,8 +87,9 @@ export class SyllabusPhotoService {
   }
 
   private async ask(client: Anthropic, p: Principal, photo: Buffer): Promise<Omit<SyllabusSuggestion, 'alreadyAdded' | 'match'>[]> {
+    const model = modelFor(this.env, 'syllabus_photo');
     const body = {
-      model: this.env.ANTHROPIC_AGENT_MODEL,
+      model,
       max_tokens: 8000,
       messages: [
         {
@@ -102,7 +104,7 @@ export class SyllabusPhotoService {
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     };
     const res = await client.messages.create(body as Anthropic.MessageCreateParamsNonStreaming, { signal: AbortSignal.timeout(TURN_DEADLINE_MS), timeout: PHOTO_TIMEOUT_MS });
-    await this.ops.recordUsage(res.usage);
+    await this.ops.recordUsage(res.usage, model);
     if (res.stop_reason === 'max_tokens') throw await this.problem(p, 'tooMuch');
 
     const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').at(-1)?.text;

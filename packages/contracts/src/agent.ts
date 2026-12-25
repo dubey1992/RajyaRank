@@ -7,6 +7,9 @@ import { z } from 'zod';
 export const agentChatRequestSchema = z.object({
   chatId: z.string().uuid().optional(),
   message: z.string().min(1).max(2000),
+  /** The student marked the question "Check this" (OL-13). Ignored while the
+   *  `tutor_check_this` switch is off. */
+  check: z.boolean().optional(),
 });
 export type AgentChatRequest = z.infer<typeof agentChatRequestSchema>;
 
@@ -61,6 +64,32 @@ export interface TutorHealthView {
   dailyLimitUsd: number;
   lastCheck: { at: string; ok: boolean; error: string | null } | null;
 }
+
+/** A site the tutor may read exam facts from (OL-13). */
+export interface OfficialSiteView {
+  id: string;
+  domain: string;
+  nameHi: string;
+  nameEn: string;
+  active: boolean;
+}
+export const MAX_OFFICIAL_SITES = 60;
+
+export const addOfficialSiteSchema = z.object({
+  // A pasted link is cut down to its domain. Claude rejects the whole request
+  // over one bad entry, so only plain ASCII domain names get through.
+  domain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .transform((s) => s.replace(/^https?:\/\//, '').replace(/[/?#].*$/, '').replace(/^www\./, ''))
+    .pipe(z.string().max(100).regex(/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/, 'Enter a site address such as upsc.gov.in.')),
+  nameHi: z.string().trim().min(2).max(120),
+  nameEn: z.string().trim().min(2).max(120),
+});
+export type AddOfficialSite = z.infer<typeof addOfficialSiteSchema>;
+export const updateOfficialSiteSchema = z.object({ active: z.boolean() });
+export type UpdateOfficialSite = z.infer<typeof updateOfficialSiteSchema>;
 
 export const updateTutorLimitSchema = z.object({ dailyLimitUsd: z.number().int().min(1).max(1000) });
 export type UpdateTutorLimit = z.infer<typeof updateTutorLimitSchema>;

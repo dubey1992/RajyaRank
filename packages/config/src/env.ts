@@ -123,6 +123,9 @@ export const apiEnvSchema = z.object({
   // agent module reports itself unavailable rather than failing boot.
   ANTHROPIC_API_KEY: z.string().optional().default(''),
   ANTHROPIC_AGENT_MODEL: z.string().default('claude-haiku-5-5'),
+  // For jobs where being right matters more than cost. Which job uses which
+  // model is in apps/api/src/agent/models.ts.
+  ANTHROPIC_STRONG_MODEL: z.string().default('claude-sonnet-5-6'),
 
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 }).refine((env) => !(env.COOKIE_SAME_SITE === 'none' && !env.COOKIE_SECURE), {

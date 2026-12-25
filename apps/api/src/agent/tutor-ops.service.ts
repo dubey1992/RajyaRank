@@ -9,6 +9,7 @@ import { AuditService } from '../audit/audit.service';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { NotifierService } from '../notifications/notifier.service';
 import { costUsd, createClaudeClient, describeClaudeError } from './claude-client';
+import { modelFor } from './models';
 
 const TICK_MS = 60_000;
 /** A little under 15 minutes, so a tick that comes slightly early still counts. */
@@ -72,10 +73,10 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
 
   /** Counts one answer from Claude. Never throws: the student already has a
    *  paid-for answer on the way. */
-  async recordUsage(usage: Anthropic.Usage | undefined): Promise<void> {
+  async recordUsage(usage: Anthropic.Usage | undefined, model: string): Promise<void> {
     if (!usage) return;
     try {
-      const cost = costUsd(this.env.ANTHROPIC_AGENT_MODEL, usage);
+      const cost = costUsd(model, usage);
       const day = spendDay();
       const { spentUsd } = await this.prisma.aiSpendDay.upsert({
         where: { day },
@@ -130,8 +131,9 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
     let error: string | null = null;
     try {
       // A fixed question with no student, chat or tools behind it.
-      const res = await client.messages.create({ model: this.env.ANTHROPIC_AGENT_MODEL, max_tokens: 200, messages: [{ role: 'user', content: 'What is 7 + 5? Reply with the number only.' }] });
-      await this.recordUsage(res.usage);
+      const model = modelFor(this.env, 'health_check');
+      const res = await client.messages.create({ model, max_tokens: 200, messages: [{ role: 'user', content: 'What is 7 + 5? Reply with the number only.' }] });
+      await this.recordUsage(res.usage, model);
     } catch (err) {
       error = describeClaudeError(err);
       this.logger.error(`Tutor health check failed: ${error}`);

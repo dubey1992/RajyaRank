@@ -3336,6 +3336,18 @@ model TutorOps {
   @@map("tutor_ops")
 }
 
+// A site the tutor may read exam facts from (OL-13), kept by Super Admins.
+model OfficialSite {
+  id        String   @id @default(uuid())
+  domain    String   @unique // "upsc.gov.in"; covers its subdomains too
+  nameHi    String   @map("name_hi")
+  nameEn    String   @map("name_en")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("official_sites")
+}
+
 model AuditLog {
   id            String      @id @default(uuid())
   correlationId String?     @map("correlation_id")

@@ -1,0 +1,63 @@
+-- The official sites RajyaRank AI Tutor may read exam facts from. A new table
+-- only, so an API from before this change keeps working.
+CREATE TABLE "official_sites" (
+    "id" TEXT NOT NULL,
+    "domain" TEXT NOT NULL,
+    "name_hi" TEXT NOT NULL,
+    "name_en" TEXT NOT NULL,
+    "active" BOOLEAN NOT NULL DEFAULT true,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "official_sites_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "official_sites_domain_key" ON "official_sites"("domain");
+
+INSERT INTO "official_sites" ("id", "domain", "name_hi", "name_en") VALUES
+  (gen_random_uuid()::text, 'upsc.gov.in', 'संघ लोक सेवा आयोग (UPSC)', 'Union Public Service Commission (UPSC)'),
+  (gen_random_uuid()::text, 'ssc.gov.in', 'कर्मचारी चयन आयोग (SSC)', 'Staff Selection Commission (SSC)'),
+  (gen_random_uuid()::text, 'ibps.in', 'आईबीपीएस (IBPS)', 'Institute of Banking Personnel Selection (IBPS)'),
+  (gen_random_uuid()::text, 'sbi.co.in', 'भारतीय स्टेट बैंक (SBI)', 'State Bank of India (SBI)'),
+  (gen_random_uuid()::text, 'rbi.org.in', 'भारतीय रिज़र्व बैंक (RBI)', 'Reserve Bank of India (RBI)'),
+  (gen_random_uuid()::text, 'indianrailways.gov.in', 'भारतीय रेल', 'Indian Railways'),
+  (gen_random_uuid()::text, 'rrbapply.gov.in', 'रेलवे भर्ती बोर्ड (RRB)', 'Railway Recruitment Boards (RRB)'),
+  (gen_random_uuid()::text, 'nta.ac.in', 'राष्ट्रीय परीक्षा एजेंसी (NTA)', 'National Testing Agency (NTA)'),
+  (gen_random_uuid()::text, 'nta.nic.in', 'एनटीए परीक्षा साइटें (NEET, JEE, CUET)', 'NTA exam sites (NEET, JEE, CUET)'),
+  (gen_random_uuid()::text, 'ctet.nic.in', 'केंद्रीय शिक्षक पात्रता परीक्षा (CTET)', 'Central Teacher Eligibility Test (CTET)'),
+  (gen_random_uuid()::text, 'cbse.gov.in', 'सीबीएसई (CBSE)', 'Central Board of Secondary Education (CBSE)'),
+  (gen_random_uuid()::text, 'cisce.org', 'सीआईएससीई (ICSE, ISC)', 'CISCE (ICSE, ISC)'),
+  (gen_random_uuid()::text, 'ncert.nic.in', 'एनसीईआरटी (NCERT)', 'National Council of Educational Research and Training (NCERT)'),
+  (gen_random_uuid()::text, 'nios.ac.in', 'राष्ट्रीय मुक्त विद्यालयी शिक्षा संस्थान (NIOS)', 'National Institute of Open Schooling (NIOS)'),
+  (gen_random_uuid()::text, 'india.gov.in', 'भारत का राष्ट्रीय पोर्टल', 'National Portal of India'),
+  (gen_random_uuid()::text, 'joinindianarmy.nic.in', 'भारतीय सेना भर्ती', 'Indian Army recruitment'),
+  (gen_random_uuid()::text, 'joinindiannavy.gov.in', 'भारतीय नौसेना भर्ती', 'Indian Navy recruitment'),
+  (gen_random_uuid()::text, 'bpsc.bihar.gov.in', 'बिहार लोक सेवा आयोग (BPSC)', 'Bihar Public Service Commission (BPSC)'),
+  (gen_random_uuid()::text, 'bssc.bihar.gov.in', 'बिहार कर्मचारी चयन आयोग (BSSC)', 'Bihar Staff Selection Commission (BSSC)'),
+  (gen_random_uuid()::text, 'bpssc.bihar.gov.in', 'बिहार पुलिस अवर सेवा आयोग (BPSSC)', 'Bihar Police Subordinate Services Commission (BPSSC)'),
+  (gen_random_uuid()::text, 'csbc.bihar.gov.in', 'केंद्रीय चयन पर्षद, सिपाही भर्ती (CSBC)', 'Central Selection Board of Constable, Bihar (CSBC)'),
+  (gen_random_uuid()::text, 'biharboardonline.bihar.gov.in', 'बिहार विद्यालय परीक्षा समिति (BSEB)', 'Bihar School Examination Board (BSEB)'),
+  (gen_random_uuid()::text, 'jpsc.gov.in', 'झारखंड लोक सेवा आयोग (JPSC)', 'Jharkhand Public Service Commission (JPSC)'),
+  (gen_random_uuid()::text, 'jssc.jharkhand.gov.in', 'झारखंड कर्मचारी चयन आयोग (JSSC)', 'Jharkhand Staff Selection Commission (JSSC)'),
+  (gen_random_uuid()::text, 'jac.jharkhand.gov.in', 'झारखंड अधिविद्य परिषद (JAC)', 'Jharkhand Academic Council (JAC)'),
+  (gen_random_uuid()::text, 'uppsc.up.nic.in', 'उत्तर प्रदेश लोक सेवा आयोग (UPPSC)', 'Uttar Pradesh Public Service Commission (UPPSC)'),
+  (gen_random_uuid()::text, 'upsssc.gov.in', 'उत्तर प्रदेश अधीनस्थ सेवा चयन आयोग (UPSSSC)', 'UP Subordinate Services Selection Commission (UPSSSC)'),
+  (gen_random_uuid()::text, 'upmsp.edu.in', 'उत्तर प्रदेश माध्यमिक शिक्षा परिषद (UPMSP)', 'UP Board of High School and Intermediate Education (UPMSP)'),
+  (gen_random_uuid()::text, 'mppsc.mp.gov.in', 'मध्य प्रदेश लोक सेवा आयोग (MPPSC)', 'Madhya Pradesh Public Service Commission (MPPSC)'),
+  (gen_random_uuid()::text, 'rpsc.rajasthan.gov.in', 'राजस्थान लोक सेवा आयोग (RPSC)', 'Rajasthan Public Service Commission (RPSC)'),
+  (gen_random_uuid()::text, 'rssb.rajasthan.gov.in', 'राजस्थान कर्मचारी चयन बोर्ड (RSSB)', 'Rajasthan Staff Selection Board (RSSB)'),
+  (gen_random_uuid()::text, 'mpsc.gov.in', 'महाराष्ट्र लोक सेवा आयोग (MPSC)', 'Maharashtra Public Service Commission (MPSC)'),
+  (gen_random_uuid()::text, 'tnpsc.gov.in', 'तमिलनाडु लोक सेवा आयोग (TNPSC)', 'Tamil Nadu Public Service Commission (TNPSC)'),
+  (gen_random_uuid()::text, 'kpsc.kar.nic.in', 'कर्नाटक लोक सेवा आयोग (KPSC)', 'Karnataka Public Service Commission (KPSC)'),
+  (gen_random_uuid()::text, 'keralapsc.gov.in', 'केरल लोक सेवा आयोग', 'Kerala Public Service Commission'),
+  (gen_random_uuid()::text, 'psc.wb.gov.in', 'पश्चिम बंगाल लोक सेवा आयोग (WBPSC)', 'West Bengal Public Service Commission (WBPSC)'),
+  (gen_random_uuid()::text, 'gpsc.gujarat.gov.in', 'गुजरात लोक सेवा आयोग (GPSC)', 'Gujarat Public Service Commission (GPSC)'),
+  (gen_random_uuid()::text, 'opsc.gov.in', 'ओडिशा लोक सेवा आयोग (OPSC)', 'Odisha Public Service Commission (OPSC)'),
+  (gen_random_uuid()::text, 'hpsc.gov.in', 'हरियाणा लोक सेवा आयोग (HPSC)', 'Haryana Public Service Commission (HPSC)'),
+  (gen_random_uuid()::text, 'ppsc.gov.in', 'पंजाब लोक सेवा आयोग (PPSC)', 'Punjab Public Service Commission (PPSC)'),
+  (gen_random_uuid()::text, 'psc.uk.gov.in', 'उत्तराखंड लोक सेवा आयोग (UKPSC)', 'Uttarakhand Public Service Commission (UKPSC)'),
+  (gen_random_uuid()::text, 'psc.cg.gov.in', 'छत्तीसगढ़ लोक सेवा आयोग (CGPSC)', 'Chhattisgarh Public Service Commission (CGPSC)'),
+  (gen_random_uuid()::text, 'psc.ap.gov.in', 'आंध्र प्रदेश लोक सेवा आयोग (APPSC)', 'Andhra Pradesh Public Service Commission (APPSC)'),
+  (gen_random_uuid()::text, 'tgpsc.gov.in', 'तेलंगाना लोक सेवा आयोग (TGPSC)', 'Telangana Public Service Commission (TGPSC)'),
+  (gen_random_uuid()::text, 'apsc.nic.in', 'असम लोक सेवा आयोग (APSC)', 'Assam Public Service Commission (APSC)'),
+  (gen_random_uuid()::text, 'hppsc.hp.gov.in', 'हिमाचल प्रदेश लोक सेवा आयोग (HPPSC)', 'Himachal Pradesh Public Service Commission (HPPSC)'),
+  (gen_random_uuid()::text, 'jkpsc.nic.in', 'जम्मू और कश्मीर लोक सेवा आयोग (JKPSC)', 'Jammu and Kashmir Public Service Commission (JKPSC)');

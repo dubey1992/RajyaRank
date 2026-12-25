@@ -123,4 +123,24 @@ void main() {
 
     expect(find.text('The AI assistant is not available yet.'), findsOneWidget);
   });
+
+  testWidgets('a web link in a reply can be tapped, and the words stay as sent', (tester) async {
+    const reply = 'See this.\n\nSources:\n- BPSC: https://bpsc.bihar.gov.in/n.pdf (read on 25 Dec 2026)';
+    await _pumpTutorScreen(
+      tester,
+      _FakeTutorRepository(
+        status: TutorStatus(dailyCap: 5, usedToday: 1, remainingToday: 4),
+        chatResult: TutorChatResult(chatId: 'c1', reply: reply),
+      ),
+    );
+    await _askQuestion(tester, 'BPSC fee?');
+
+    expect(find.text(reply), findsOneWidget);
+    final links = <String>[];
+    tester.widget<Text>(find.text(reply)).textSpan!.visitChildren((span) {
+      if (span is TextSpan && span.recognizer != null) links.add(span.text!);
+      return true;
+    });
+    expect(links, ['https://bpsc.bihar.gov.in/n.pdf']);
+  });
 }

@@ -35,7 +35,7 @@ Messages about self-harm always get the help reply, whatever the reason.
 
 ## Retries
 
-Set in `apps/api/src/agent/claude-client.ts`: 20 seconds per try, 3 retries with growing waits, 50 seconds for the whole turn. A wrong key isn't retried.
+Set in `apps/api/src/agent/claude-client.ts`: 20 seconds per try, 3 retries with growing waits, 50 seconds for the whole turn. A try can take 45 seconds for a question marked Check this, or while official look-ups are on. A wrong key isn't retried.
 
 ## Daily spending limit
 
@@ -46,7 +46,7 @@ Set in `apps/api/src/agent/claude-client.ts`: 20 seconds per try, 3 retries with
 - Questions already being answered when the limit is reached are finished.
 - Changing the limit allows that day's emails to be sent again.
 
-The cost is worked out from the tokens Claude reports and the price list in `claude-client.ts`. **When you change `ANTHROPIC_AGENT_MODEL`, add its price there.** A model with no price is counted at $10 in and $50 out per million tokens, so the guard stops early rather than late. Compare with the Anthropic Console bill now and then: tries that time out may be billed but can't be counted here.
+The cost is worked out from the tokens Claude reports and the price list in `claude-client.ts`. **When you change `ANTHROPIC_AGENT_MODEL` or `ANTHROPIC_STRONG_MODEL`, add its price there.** A model with no price is counted at $10 in and $50 out per million tokens, so the guard stops early rather than late. Compare with the Anthropic Console bill now and then: tries that time out may be billed but can't be counted here.
 
 ## Health check
 
