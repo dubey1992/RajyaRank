@@ -39,7 +39,7 @@ function buildService(overrides: {
   const notifications = {};
   const studyPlan = {};
   const mistakeRetests = {};
-  const service = new StudentService(prisma as never, s3 as never, entitlements as never, audit as never, authz as never, notifications as never, studyPlan as never, mistakeRetests as never);
+  const service = new StudentService(prisma as never, s3 as never, entitlements as never, audit as never, authz as never, notifications as never, studyPlan as never, mistakeRetests as never, {} as never);
   return { service };
 }
 
@@ -91,9 +91,9 @@ describe('StudentService.revision — AT-07 dueRetests passthrough', () => {
     };
     const dueItems = [{ retestId: 'r1', stage: 'DAY_3', mistakeType: 'CONCEPT_GAP', conceptIds: ['c1'], conceptNames: [{ id: 'c1', nameHi: 'x', nameEn: 'Concept 1' }], dueSince: '2026-12-20T00:00:00.000Z' }];
     const mistakeRetests = { dueForStudent: jest.fn().mockResolvedValue(dueItems) };
-    const service = new StudentService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, mistakeRetests as never);
+    const service = new StudentService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, mistakeRetests as never, { isOn: jest.fn().mockResolvedValue(false) } as never);
     const result = await service.revision(studentPrincipal());
     expect(result.dueRetests).toEqual(dueItems);
-    expect(mistakeRetests.dueForStudent).toHaveBeenCalledWith(expect.objectContaining({ userId: 'student-1' }));
+    expect(mistakeRetests.dueForStudent).toHaveBeenCalledWith(expect.objectContaining({ userId: 'student-1' }), false);
   });
 });

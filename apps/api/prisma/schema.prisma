@@ -578,6 +578,7 @@ model Topic {
   lessons            Lesson[]
   learningPathTopics LearningPathTopic[]
   customTopics       CustomTopic[]
+  sessions           TopicSession[]
 
   @@index([chapterId])
   @@index([strand])
@@ -783,6 +784,7 @@ model User {
   studyPlans              StudyPlan[]
   customTopics            CustomTopic[]
   syllabusDrafts          SyllabusDraft[]
+  topicSessions           TopicSession[]
   personalQuizzes         PersonalQuiz[]
   personalQuizAttempts    PersonalQuizAttempt[]
   studentPapers           StudentPaper[]
@@ -1151,6 +1153,7 @@ model CustomTopic {
   topic     Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
   planItems PlanItem[]
   quizzes   PersonalQuiz[]
+  sessions  TopicSession[]
 
   @@index([studentId])
   @@map("custom_topics")
@@ -1555,7 +1558,9 @@ enum MistakeRetestStage {
 model MistakeRetest {
   id              String             @id @default(uuid())
   studentId       String             @map("student_id")
-  attemptAnswerId String             @unique @map("attempt_answer_id")
+  /// The wrong test answer, or null when it came from a topic session's check.
+  attemptAnswerId String?            @unique @map("attempt_answer_id")
+  topicSessionId  String?            @unique @map("topic_session_id")
   conceptIds      String[]           @map("concept_ids")
   mistakeType     MistakeType        @map("mistake_type")
   wrongAt         DateTime           @map("wrong_at")
@@ -1565,7 +1570,8 @@ model MistakeRetest {
   createdAt       DateTime           @default(now()) @map("created_at")
 
   student       User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  attemptAnswer AttemptAnswer @relation(fields: [attemptAnswerId], references: [id], onDelete: Cascade)
+  attemptAnswer AttemptAnswer? @relation(fields: [attemptAnswerId], references: [id], onDelete: Cascade)
+  topicSession  TopicSession?  @relation(fields: [topicSessionId], references: [id], onDelete: Cascade)
 
   @@index([studentId, stage, nextDueAt])
   @@map("mistake_retests")
@@ -3345,6 +3351,33 @@ model TutorOps {
 
 // A site the tutor may read exam facts from (OL-13), kept by Super Admins.
 /// A syllabus shown to one student for them to keep, edit or ignore (OL-12).
+/// One student learning one topic: Learn, Examples, Practice, Check (OL-05).
+/// It belongs to one of their own topics or to a RajyaRank topic, never both.
+model TopicSession {
+  id            String    @id @default(uuid())
+  studentId     String    @map("student_id")
+  customTopicId String?   @map("custom_topic_id")
+  topicId       String?   @map("topic_id")
+  /// What the tutor wrote and the student answered, by language. See
+  /// topic-session.service.ts. Never copied to the question bank.
+  content       Json      @default("{}")
+  /// Someone is writing to it, such as a slow answer from the tutor.
+  busyUntil     DateTime? @map("busy_until")
+  /// When the check was first passed.
+  passedAt      DateTime? @map("passed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  student     User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  customTopic CustomTopic?   @relation(fields: [customTopicId], references: [id], onDelete: Cascade)
+  topic       Topic?         @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  retest      MistakeRetest?
+
+  @@unique([studentId, customTopicId])
+  @@unique([studentId, topicId])
+  @@map("topic_sessions")
+}
+
 model SyllabusDraft {
   id         String    @id @default(uuid())
   studentId  String    @map("student_id")

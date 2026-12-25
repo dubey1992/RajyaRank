@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
 import type { CustomTopicView, StudyGoals, StudyPlanAccessStatus, StudyPlanDay } from '@rajyarank/contracts';
 import { trackEvent } from '@/lib/analytics';
+import { topicHref } from '@/lib/topic-session';
 import { StudyPlanSetup } from './StudyPlanSetup';
 
 const STATUS_TONE: Record<string, string> = {
@@ -29,6 +30,7 @@ export function StudyPlanWeekView({
   initialTopics,
   initialAccessStatus,
   mySubjects,
+  sessions,
   locale,
 }: {
   initial: StudyPlanDay[];
@@ -36,6 +38,8 @@ export function StudyPlanWeekView({
   initialTopics: CustomTopicView[];
   initialAccessStatus: StudyPlanAccessStatus | null;
   mySubjects: boolean;
+  /** Topics open in a session (OL-05). */
+  sessions: boolean;
   locale: 'hi' | 'en';
 }) {
   const hi = locale === 'hi';
@@ -211,6 +215,11 @@ export function StudyPlanWeekView({
                       ✓ {L('पूर्ण', 'Done')}
                     </button>
                   </>
+                ) : null}
+                {sessions && item.kind === 'WEAK_TOPIC_DRILL' && item.topicId ? (
+                  <Link href={topicHref(locale, { topicId: item.topicId })} className="inline-flex min-h-[44px] items-center text-xs font-black text-orange-700">{L('सीखें', 'Learn')} →</Link>
+                ) : sessions && mySubjects && item.kind === 'CUSTOM' && item.customTopicId ? (
+                  <Link href={topicHref(locale, { customTopicId: item.customTopicId })} className="inline-flex min-h-[44px] items-center text-xs font-black text-orange-700">{L('सीखें', 'Learn')} →</Link>
                 ) : null}
                 {item.lessonId ? (
                   <Link href={`/${locale}/learn/${item.lessonId}`} className="text-[10.5px] font-black text-orange-600">

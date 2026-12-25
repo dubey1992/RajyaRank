@@ -158,7 +158,7 @@ export class PersonalQuizzesService {
     };
   }
 
-  async addQuestion(p: Principal, quizId: string, dto: PersonalQuizQuestionInput) {
+  async addQuestion(p: Principal, quizId: string, dto: PersonalQuizQuestionInput, generatedByAi = false) {
     const studentId = this.studentId(p);
     await this.requireOwnedQuiz(studentId, quizId);
     // Same shape-validation a staff-authored question goes through — a
@@ -174,6 +174,7 @@ export class PersonalQuizzesService {
         correctAnswer: dto.correctAnswer as object,
         explanation: dto.explanation ?? null,
         sequence: count,
+        generatedByAi,
       },
     });
   }

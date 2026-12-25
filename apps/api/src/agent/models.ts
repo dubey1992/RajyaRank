@@ -6,6 +6,8 @@ const JOBS = {
   chat: 'everyday',
   syllabus_photo: 'everyday',
   health_check: 'everyday',
+  topic_lesson: 'everyday',
+  topic_questions: 'everyday',
   check_this: 'strong',
   syllabus_draft: 'strong',
   // Not built yet. The task that adds it asks here, so the choice stays in one place.

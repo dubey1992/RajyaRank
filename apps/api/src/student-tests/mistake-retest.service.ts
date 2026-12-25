@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { MistakeRetestStage, Prisma } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
@@ -7,6 +8,7 @@ import { AppError } from '../common/errors/app-error';
 // days after the ORIGINAL wrong answer (MistakeRetest.wrongAt), not 7 more
 // days after the first checkpoint resolves — see schema.prisma's own doc
 // comment on MistakeRetest.
+const RETEST_DAY_3_MS = 3 * 86_400_000;
 const RETEST_DAY_10_MS = 10 * 86_400_000;
 
 export interface DueRetestItem {
@@ -16,6 +18,8 @@ export interface DueRetestItem {
   conceptIds: string[];
   conceptNames: { id: string; nameHi: string; nameEn: string }[];
   dueSince: string;
+  /** Set when this is a topic to check again in its session (OL-05). */
+  topic?: { customTopicId: string | null; topicId: string | null };
 }
 
 @Injectable()
@@ -29,12 +33,15 @@ export class MistakeRetestService {
 
   /** Rows whose checkpoint has come due — DAY_3 or DAY_10, never DONE.
    *  Always scoped to the caller's own userId, same as every other
-   *  student-facing tool in this file's module. */
-  async dueForStudent(p: Principal): Promise<DueRetestItem[]> {
+   *  student-facing tool in this file's module. Topics to check again are
+   *  left out unless asked for: they are done in their own session, not in a
+   *  quiz the tutor makes. */
+  async dueForStudent(p: Principal, withTopics = false): Promise<DueRetestItem[]> {
     const studentId = this.studentId(p);
     const due = await this.prisma.mistakeRetest.findMany({
-      where: { studentId, stage: { not: 'DONE' }, nextDueAt: { lte: new Date() } },
+      where: { studentId, stage: { not: 'DONE' }, nextDueAt: { lte: new Date() }, ...(withTopics ? { OR: [{ topicSessionId: null }, { topicSession: { OR: [{ customTopicId: null }, { customTopic: { deletedAt: null } }] } }] } : { topicSessionId: null }) },
       orderBy: { nextDueAt: 'asc' },
+      include: { topicSession: { select: { customTopicId: true, topicId: true, customTopic: { select: { id: true, name: true } }, topic: { select: { id: true, nameHi: true, nameEn: true } } } } },
     });
     if (!due.length) return [];
 
@@ -44,13 +51,16 @@ export class MistakeRetestService {
       : [];
     const conceptById = new Map(concepts.map((c) => [c.id, c]));
 
+    const topicName = ({ topic, customTopic }: NonNullable<(typeof due)[number]['topicSession']>) => topic ?? { id: customTopic!.id, nameHi: customTopic!.name, nameEn: customTopic!.name };
+
     return due.map((d) => ({
       retestId: d.id,
       stage: d.stage as 'DAY_3' | 'DAY_10',
       mistakeType: d.mistakeType,
       conceptIds: d.conceptIds,
-      conceptNames: d.conceptIds.map((id) => conceptById.get(id)).filter((c): c is { id: string; nameHi: string; nameEn: string } => !!c),
+      conceptNames: d.topicSession ? [topicName(d.topicSession)] : d.conceptIds.map((id) => conceptById.get(id)).filter((c): c is { id: string; nameHi: string; nameEn: string } => !!c),
       dueSince: d.nextDueAt.toISOString(),
+      ...(d.topicSession ? { topic: { customTopicId: d.topicSession.customTopicId, topicId: d.topicSession.topicId } } : {}),
     }));
   }
 
@@ -66,17 +76,28 @@ export class MistakeRetestService {
   async advanceDue(p: Principal): Promise<void> {
     const studentId = this.studentId(p);
     const due = await this.prisma.mistakeRetest.findMany({
-      where: { studentId, stage: { not: 'DONE' }, nextDueAt: { lte: new Date() } },
+      where: { studentId, stage: { not: 'DONE' }, nextDueAt: { lte: new Date() }, topicSessionId: null },
       select: { id: true, stage: true, wrongAt: true },
     });
     if (!due.length) return;
-    const now = new Date();
-    await this.prisma.$transaction(
-      due.map((d) =>
-        d.stage === 'DAY_3'
-          ? this.prisma.mistakeRetest.update({ where: { id: d.id }, data: { stage: 'DAY_10', nextDueAt: new Date(d.wrongAt.getTime() + RETEST_DAY_10_MS) } })
-          : this.prisma.mistakeRetest.update({ where: { id: d.id }, data: { stage: 'DONE', resolvedAt: now } }),
-      ),
-    );
+    await this.prisma.$transaction(due.map((d) => this.prisma.mistakeRetest.update({ where: { id: d.id }, data: nextStage(d) })));
   }
+
+  /** A topic session's check was answered (OL-05). Wrong: the topic comes back
+   *  in 3 days and again at 10. Right: a re-test that was due moves on; one
+   *  that isn't due yet stays, because the student got it wrong once. */
+  async topicChecked(studentId: string, topicSessionId: string, passed: boolean): Promise<void> {
+    const now = new Date();
+    if (!passed) {
+      const again = { wrongAt: now, stage: 'DAY_3' as const, nextDueAt: new Date(now.getTime() + RETEST_DAY_3_MS), resolvedAt: null };
+      await this.prisma.mistakeRetest.upsert({ where: { topicSessionId }, create: { studentId, topicSessionId, conceptIds: [], mistakeType: 'CONCEPT_GAP', ...again }, update: again });
+      return;
+    }
+    const due = await this.prisma.mistakeRetest.findFirst({ where: { topicSessionId, stage: { not: 'DONE' }, nextDueAt: { lte: now } } });
+    if (due) await this.prisma.mistakeRetest.update({ where: { id: due.id }, data: nextStage(due) });
+  }
+}
+
+function nextStage(d: { stage: MistakeRetestStage; wrongAt: Date }): Prisma.MistakeRetestUpdateInput {
+  return d.stage === 'DAY_3' ? { stage: 'DAY_10', nextDueAt: new Date(d.wrongAt.getTime() + RETEST_DAY_10_MS) } : { stage: 'DONE', resolvedAt: new Date() };
 }

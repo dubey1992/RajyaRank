@@ -6,6 +6,7 @@ import { studyLabel, type AddMyTopics, type AddMyTopicsResult, type MySubjectsVi
 import { apiFetch } from '@/lib/api';
 import { AddTopics } from './AddTopics';
 import { PhotoTopics } from './PhotoTopics';
+import { topicHref } from '@/lib/topic-session';
 
 /** Why the photo can't be used yet. Typing and speaking always work. */
 export type PhotoGate = 'off' | 'age' | 'consent' | null;
@@ -24,7 +25,7 @@ const ICONS: Record<Mode, ReactNode> = {
   photo: <path d="M4 8h3l2-3h6l2 3h3v11H4V8Zm8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />,
 };
 
-export function MySubjects({ locale, initial, gate, voice, first }: { locale: 'hi' | 'en'; initial: MySubjectsView; gate: PhotoGate; voice: boolean; first: Mode | null }) {
+export function MySubjects({ locale, initial, gate, voice, first, sessions }: { locale: 'hi' | 'en'; initial: MySubjectsView; gate: PhotoGate; voice: boolean; first: Mode | null; /** Topics open in a session (OL-05). */ sessions: boolean }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [topics, setTopics] = useState(initial.topics);
@@ -112,7 +113,7 @@ export function MySubjects({ locale, initial, gate, voice, first }: { locale: 'h
                 <div key={c.key} className="mt-3">
                   {c.name ? <h3 className="mb-1 break-words text-xs font-extrabold uppercase tracking-wide text-muted">{c.name}</h3> : null}
                   <ul className="divide-y divide-line">
-                    {c.topics.map((t) => <TopicRow key={t.id} locale={locale} topic={t} onRemove={() => void remove(t)} onSaved={reload} />)}
+                    {c.topics.map((t) => <TopicRow key={t.id} sessions={sessions} locale={locale} topic={t} onRemove={() => void remove(t)} onSaved={reload} />)}
                   </ul>
                 </div>
               ))}
@@ -127,7 +128,7 @@ export function MySubjects({ locale, initial, gate, voice, first }: { locale: 'h
   );
 }
 
-function TopicRow({ locale, topic, onRemove, onSaved }: { locale: 'hi' | 'en'; topic: MyTopicView; onRemove: () => void; onSaved: () => Promise<void> }) {
+function TopicRow({ sessions, locale, topic, onRemove, onSaved }: { sessions: boolean; locale: 'hi' | 'en'; topic: MyTopicView; onRemove: () => void; onSaved: () => Promise<void> }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [editing, setEditing] = useState(false);
@@ -175,9 +176,10 @@ function TopicRow({ locale, topic, onRemove, onSaved }: { locale: 'hi' | 'en'; t
     <li className="py-2">
       <p className="break-words text-[15px] font-bold text-ink">
         {topic.done ? <span className="mr-2 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-extrabold text-success">{L('पूरा', 'Done')}</span> : null}
-        {topic.name}
+        {sessions ? <Link href={topicHref(locale, { customTopicId: topic.id })} className="hover:underline">{topic.name}</Link> : topic.name}
       </p>
       <div className="flex flex-wrap items-center gap-x-4">
+        {sessions ? <Link href={topicHref(locale, { customTopicId: topic.id })} aria-label={L(`${topic.name} सीखें`, `Learn ${topic.name}`)} className="inline-flex min-h-[44px] items-center rounded-md text-sm font-extrabold text-orange-700 hover:underline">{topic.done ? L('दोहराएँ', 'Revise') : L('सीखें', 'Learn')} →</Link> : null}
         {topic.match?.lessonId ? <Link href={`/${locale}/learn/${topic.match.lessonId}`} className={`${link} text-orange-600`}>{L('RajyaRank का पाठ', 'RajyaRank lesson')}</Link> : null}
         <Link href={`/${locale}/my-quizzes?topic=${topic.id}`} className={`${link} text-navy-900`}>{L('अभ्यास टेस्ट', 'Practice test')}</Link>
         <button type="button" aria-label={L(`${topic.name} बदलें`, `Edit ${topic.name}`)} onClick={() => { setDraft({ name: topic.name, subject: topic.subject ?? '', chapter: topic.chapter ?? '' }); setEditing(true); }} className={`${link} text-muted`}>{L('बदलें', 'Edit')}</button>

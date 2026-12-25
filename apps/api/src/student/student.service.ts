@@ -27,6 +27,7 @@ import { institutionJoinedEmail } from '../notifications/email-templates/engagem
 import { StudyPlanService } from './study-plan.service';
 import { MistakeRetestService } from '../student-tests/mistake-retest.service';
 import { AppError } from '../common/errors/app-error';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { visibleCourse, visibleLesson } from '../common/suspended-org.util';
 import { assertCanAddStudent } from '../common/assert-student-seat.util';
 
@@ -54,6 +55,7 @@ export class StudentService {
     private readonly notifications: NotificationService,
     private readonly studyPlan: StudyPlanService,
     private readonly mistakeRetests: MistakeRetestService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -732,7 +734,7 @@ export class StudentService {
       }),
       // AT-07 — same source the tutor's get_due_retests tool reads, so the
       // revision page and the tutor always show the same due re-tests.
-      this.mistakeRetests.dueForStudent(p),
+      this.features.isOn('topic_sessions', p).then((on) => this.mistakeRetests.dueForStudent(p, on)),
     ]);
     return {
       bookmarked: bookmarks.map((b) => ({ lessonId: b.lessonId, titleHi: b.lesson.currentVersion?.titleHi ?? '', titleEn: b.lesson.currentVersion?.titleEn ?? '' })),

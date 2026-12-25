@@ -6,6 +6,7 @@ import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { topicHref } from '@/lib/topic-session';
 import { FeaturePaused } from '@/components/FeaturePaused';
 import { Button, Card } from '@rajyarank/ui';
 import type { MySubjectsView, PlacementResultView } from '@rajyarank/contracts';
@@ -40,6 +41,7 @@ export default async function SelfLearningPathPage({ params }: { params: { local
     apiFetchServer<PlacementResultView>('/self-learning/path', cookie),
     isPaused(me, 'my_subjects') ? null : apiFetchServer<MySubjectsView>('/student/my-subjects', cookie),
   ]);
+  const sessions = !isPaused(me, 'topic_sessions');
   const onPath = new Set(result?.path.map((t) => t.topicId));
   const own = (mine?.topics ?? []).filter((t) => !t.done && !(t.match && onPath.has(t.match.topicId)));
   /** Null while My subjects is off. */
@@ -48,7 +50,7 @@ export default async function SelfLearningPathPage({ params }: { params: { local
       <h2 className="mb-2 text-base font-bold text-navy-950">{L('आपके अपने टॉपिक', 'Your own topics')}</h2>
       {own.length ? (
         <ul className="mb-2 grid gap-1 text-sm text-ink">
-          {own.slice(0, 5).map((t) => <li key={t.id} className="break-words">{t.name}{t.subject ? <span className="text-muted"> · {t.subject}</span> : null}</li>)}
+          {own.slice(0, 5).map((t) => <li key={t.id} className="break-words">{sessions ? <Link href={topicHref(locale, { customTopicId: t.id })} className="inline-flex min-h-[44px] items-center font-bold text-navy-900 underline decoration-orange-500 underline-offset-4">{t.name}</Link> : t.name}{t.subject ? <span className="text-muted"> · {t.subject}</span> : null}</li>)}
           {own.length > 5 ? <li className="text-muted">{L(`और ${own.length - 5}`, `and ${own.length - 5} more`)}</li> : null}
         </ul>
       ) : (
@@ -131,7 +133,7 @@ export default async function SelfLearningPathPage({ params }: { params: { local
                 {i < result.path.length - 1 ? <div className="w-0.5 flex-1 bg-line" /> : null}
               </div>
               <div className="pb-4">
-                <div className="font-semibold text-navy-900">{hi ? topic.nameHi : topic.nameEn}</div>
+                <div className="font-semibold text-navy-900">{sessions ? <Link href={topicHref(locale, { topicId: topic.topicId })} className="underline decoration-orange-500 underline-offset-4">{hi ? topic.nameHi : topic.nameEn}</Link> : hi ? topic.nameHi : topic.nameEn}</div>
                 <div className="text-sm text-muted">
                   {topic.classLevel ? L(`कक्षा ${topic.classLevel}`, `Class ${topic.classLevel}`) : ''}
                   {i === 0 ? L(' · आज', ' · Today') : ''}
