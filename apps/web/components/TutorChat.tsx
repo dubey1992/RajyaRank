@@ -1,22 +1,22 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { Alert, Button } from '@rajyarank/ui';
 import type { TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, steerMessage, tutorErrorText, type TutorLang } from '@/lib/tutor';
+import { TutorReply } from './TutorReply';
 import { TutorNextSteps, type TutorHelp } from './TutorOff';
 
 interface ChatMessage { role: 'user' | 'assistant'; text: string }
 
-export function TutorChat({ locale, initialStatus, initialDraft, help }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null }) {
+export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** Whether "Check this" is offered. */ canCheck: boolean }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState(initialDraft);
   const [lang, setLang] = useState<TutorLang>(locale);
+  const [check, setCheck] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState(initialStatus);
@@ -45,10 +45,11 @@ export function TutorChat({ locale, initialStatus, initialDraft, help }: { local
     try {
       const res = await apiFetch<{ chatId: string; reply: string }>('/agent/chat', {
         method: 'POST',
-        body: JSON.stringify({ chatId, message: steerMessage(text, lang) }),
+        body: JSON.stringify({ chatId, message: steerMessage(text, lang), ...(check ? { check } : {}) }),
       });
       setChatId(res.chatId);
       setMessages((m) => [...m, { role: 'assistant', text: res.reply }]);
+      setCheck(false);
     } catch (e) {
       // Put the question back in the box so nothing has to be typed again.
       setMessages((m) => m.slice(0, -1));
@@ -90,7 +91,7 @@ export function TutorChat({ locale, initialStatus, initialDraft, help }: { local
         ) : null}
       </div>
 
-      <div ref={transcript} aria-live="polite" className="mb-3 h-[calc(100dvh-430px)] min-h-[200px] overflow-y-auto rounded-xl border border-line bg-surface-soft p-3">
+      <div ref={transcript} aria-live="polite" className={`mb-3 min-h-[200px] overflow-y-auto rounded-xl border border-line bg-surface-soft p-3 ${canCheck ? 'h-[calc(100dvh-482px)]' : 'h-[calc(100dvh-430px)]'}`}>
         {messages.length === 0 ? (
           <div className="flex min-h-full flex-col items-center justify-center gap-2 text-center">
             <p className="mb-1 text-sm text-muted">{L('इनमें से कोई सवाल चुनें या अपना लिखें।', 'Pick one of these questions or type your own.')}</p>
@@ -106,14 +107,12 @@ export function TutorChat({ locale, initialStatus, initialDraft, help }: { local
               {m.role === 'user' ? (
                 <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-navy-900 px-3 py-2 text-sm text-white">{m.text}</div>
               ) : (
-                <div className="min-w-0 max-w-[90%] break-words rounded-lg bg-white px-3 py-2 text-sm leading-relaxed text-navy-900 [&>*:last-child]:mb-0 [&_a]:text-orange-600 [&_a]:underline [&_h1]:mb-1 [&_h1]:font-black [&_h2]:mb-1 [&_h2]:font-black [&_h3]:mb-1 [&_h3]:font-bold [&_li]:mb-1 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_pre]:overflow-x-auto [&_table]:mb-2 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:border-line [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-line [&_th]:px-2 [&_th]:py-1 [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>{m.text}</ReactMarkdown>
-                </div>
+                <TutorReply text={m.text} />
               )}
             </div>
           ))
         )}
-        {sending ? <p className="text-xs text-muted">{L('ट्यूटर लिख रहा है…', 'Tutor is typing…')}</p> : null}
+        {sending ? <p className="text-xs text-muted">{check ? L('ट्यूटर जाँच रहा है। इसमें एक मिनट तक लग सकता है…', 'Tutor is checking. This can take up to a minute…') : L('ट्यूटर लिख रहा है…', 'Tutor is typing…')}</p> : null}
       </div>
 
       {error ? <div className="mb-3"><Alert tone="error">{error}</Alert></div> : null}
@@ -138,6 +137,12 @@ export function TutorChat({ locale, initialStatus, initialDraft, help }: { local
         />
         <Button type="submit" disabled={sending || !draft.trim()}>{L('भेजें', 'Send')}</Button>
       </form>
+      {canCheck ? (
+        <label className="mt-2 flex min-h-[44px] items-center gap-2 text-sm text-navy-900">
+          <input type="checkbox" checked={check} disabled={sending} onChange={(e) => setCheck(e.target.checked)} className="h-4 w-4 flex-none accent-orange-500" />
+          <span><b>{L('इसे जाँचें', 'Check this')}</b> <span className="text-muted">{L('गणित या विज्ञान का सवाल दोबारा जाँचकर जवाब मिलेगा। दिन में 3 बार।', 'The tutor double-checks a maths or science question. 3 a day.')}</span></span>
+        </label>
+      ) : null}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span>

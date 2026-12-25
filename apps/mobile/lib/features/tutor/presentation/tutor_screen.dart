@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
@@ -199,10 +201,7 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
                             color: message.isUser ? AppColors.orange500 : AppColors.surfaceSoft,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text(
-                            message.text,
-                            style: TextStyle(color: message.isUser ? Colors.white : AppColors.navy900),
-                          ),
+                          child: _MessageText(message: message),
                         ),
                       );
                     },
@@ -230,6 +229,59 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A message whose web links open in the browser, so a student can check the
+/// official page the tutor names (OL-13).
+class _MessageText extends StatefulWidget {
+  const _MessageText({required this.message});
+  final _ChatMessage message;
+
+  @override
+  State<_MessageText> createState() => _MessageTextState();
+}
+
+class _MessageTextState extends State<_MessageText> {
+  static final _link = RegExp(r'https?://[^\s)\]>]+');
+  final List<TapGestureRecognizer> _taps = [];
+  late final List<InlineSpan> _spans = _build();
+
+  List<InlineSpan> _build() {
+    final text = widget.message.text;
+    if (widget.message.isUser) return [TextSpan(text: text)];
+    final spans = <InlineSpan>[];
+    var end = 0;
+    for (final match in _link.allMatches(text)) {
+      final url = match[0]!;
+      final tap = TapGestureRecognizer()..onTap = () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      _taps.add(tap);
+      spans
+        ..add(TextSpan(text: text.substring(end, match.start)))
+        ..add(TextSpan(
+          text: url,
+          recognizer: tap,
+          style: const TextStyle(color: AppColors.orange500, decoration: TextDecoration.underline),
+        ));
+      end = match.end;
+    }
+    return spans..add(TextSpan(text: text.substring(end)));
+  }
+
+  @override
+  void dispose() {
+    for (final tap in _taps) {
+      tap.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(children: _spans),
+      style: TextStyle(color: widget.message.isUser ? Colors.white : AppColors.navy900),
     );
   }
 }

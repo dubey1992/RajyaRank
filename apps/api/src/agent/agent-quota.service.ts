@@ -7,7 +7,12 @@ import { RedisService } from '../redis/redis.service';
 // tutor-status endpoint can show the same number a student with no plan and
 // no Plus/Pro entitlement is actually capped at.
 export const DEFAULT_DAILY_STUDENT_MESSAGES = 5;
+/** "Check this" uses the costly model, so it has its own small limit (OL-13). */
+export const DAILY_CHECKS = 3;
+/** Web searches one student can cause in a day, until plans set it (OL-07). */
+export const DAILY_LOOKUPS = 6;
 const DAY_SECONDS = 24 * 60 * 60;
+const today = () => new Date().toISOString().slice(0, 10);
 
 /** Per-user daily message quota (Phase 9) — a fixed-window Redis counter,
  *  same primitive Analytics/Auth already use for rate limiting
@@ -49,5 +54,22 @@ export class AgentQuotaService {
   async usedToday(userId: string): Promise<number> {
     const day = new Date().toISOString().slice(0, 10);
     return this.redis.peek(`agent:quota:${userId}:${day}`);
+  }
+
+  async consumeCheck(userId: string): Promise<boolean> {
+    return this.redis.allow(`agent:check:${userId}:${today()}`, DAILY_CHECKS, DAY_SECONDS);
+  }
+
+  async giveBackCheck(userId: string, askedAt: Date): Promise<void> {
+    await this.redis.giveBack(`agent:check:${userId}:${askedAt.toISOString().slice(0, 10)}`);
+  }
+
+  async lookupsLeft(userId: string): Promise<number> {
+    return Math.max(0, DAILY_LOOKUPS - (await this.redis.peek(`agent:lookup:${userId}:${today()}`)));
+  }
+
+  /** Counted after the answer: only Claude knows how many searches it made. */
+  async addLookups(userId: string, count: number): Promise<void> {
+    for (let i = 0; i < count; i++) await this.redis.allow(`agent:lookup:${userId}:${today()}`, DAILY_LOOKUPS, DAY_SECONDS);
   }
 }

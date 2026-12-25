@@ -136,6 +136,23 @@ test('the pages say Live only when RajyaRank AI Tutor is on', async ({ page, req
   await page.goto('/en/ai-tutor');
   await expect(page.locator('#how li').nth(2).getByText('Coming soon', { exact: true })).toBeVisible();
   await expect(page.locator('#plans th', { hasText: 'planned, may change' })).toHaveCount(1);
+
+  // The staff assistant needs the tutor's key and its own switch.
+  const { data: features } = await (await request.get(`${API}/api/v1/features`)).json();
+  const soon = !data.live || features.paused.includes('staff_assistant');
+  await page.goto('/en/request-demo');
+  await expect(page.getByText(`The staff assistant that drafts nudges and questions${soon ? ' (starting soon)' : ''}`, { exact: true })).toBeVisible();
+  await page.goto('/hi/request-demo');
+  await expect(page.getByText(`स्टाफ़ सहायक${soon ? ' (जल्द शुरू)' : ''}, जो संदेश और प्रश्न तैयार करता है`, { exact: true })).toBeVisible();
+});
+
+test('the numbers row is hidden with fewer than three numbers', async ({ page, request }) => {
+  const { data } = await (await request.get(`${API}/api/v1/platform-stats`)).json();
+  const floors = { students: 100, institutes: 5, exams: 10, lessons: 50, questions: 500, tests: 10 };
+  const { data: features } = await (await request.get(`${API}/api/v1/features`)).json();
+  const shown = Object.entries(floors).filter(([key, floor]) => data[key] >= floor).length + (features.paused.includes('simple_start') ? 0 : 1) + 1;
+  await page.goto('/en');
+  await expect(page.getByText('Languages, Hindi and English')).toHaveCount(shown >= 3 ? 1 : 0);
 });
 
 test('the header stays the same while the page scrolls, and Pricing, Blog and FAQ are in the footer', async ({ page }) => {
@@ -160,12 +177,18 @@ test('the header stays the same while the page scrolls, and Pricing, Blog and FA
     const header = page.locator('header').first();
     await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
     expect((await header.boundingBox())!.height).toBeLessThan(120);
+    await expect(header.getByRole('link', { name: locale === 'hi' ? /डेमो|लॉगिन/ : /demo|Login/ })).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/en');
   await page.locator('header').getByRole('link', { name: 'Staff Login' }).click();
   await expect(page).toHaveURL(/login\?tab=staff/);
+  for (const [locale, name] of [['en', 'Book a demo'], ['hi', 'डेमो बुक करें']]) {
+    await page.goto(`/${locale}`);
+    await page.locator('header').getByRole('link', { name }).click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/request-demo$`));
+  }
 });
 
 test('the language switch keeps the page, and search engines get both languages and the visible questions', async ({ page }) => {

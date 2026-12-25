@@ -21,6 +21,11 @@ import { APIConnectionTimeoutError, APIError } from '@anthropic-ai/sdk/error';
 import { AgentService } from './agent.service';
 import { AppError } from '../common/errors/app-error';
 
+const SITES = [
+  { domain: 'bpsc.bihar.gov.in', nameHi: 'बिहार लोक सेवा आयोग (BPSC)', nameEn: 'Bihar Public Service Commission (BPSC)' },
+  { domain: 'upsc.gov.in', nameHi: 'संघ लोक सेवा आयोग (UPSC)', nameEn: 'Union Public Service Commission (UPSC)' },
+];
+
 function studentPrincipal(orgId: string | null): Principal {
   return {
     userId: 'student-1',
@@ -50,9 +55,12 @@ function buildService(overrides: {
   paidPlan?: boolean;
   off?: string[];
   balance?: number;
+  checkAllowed?: boolean;
+  lookupsLeft?: number;
+  sites?: { domain: string; nameHi: string; nameEn: string }[];
 }) {
-  const off = overrides.off ?? [];
-  const env = { ANTHROPIC_API_KEY: overrides.apiKey ?? 'test-key', ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5' };
+  const off = overrides.off ?? ['tutor_check_this', 'official_lookups'];
+  const env = { ANTHROPIC_API_KEY: overrides.apiKey ?? 'test-key', ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5', ANTHROPIC_STRONG_MODEL: 'claude-sonnet-5-6' };
   const prisma = {
     agentChat: { findFirst: jest.fn(), create: jest.fn().mockResolvedValue({ id: 'chat-1' }), update: jest.fn() },
     agentChatMessage: { create: jest.fn().mockResolvedValue({ id: 'msg-1' }), findMany: jest.fn().mockResolvedValue([]) },
@@ -70,6 +78,10 @@ function buildService(overrides: {
     usedToday: jest.fn().mockResolvedValue(overrides.usedToday ?? 0),
     orgUsedToday: jest.fn().mockResolvedValue(0),
     giveBack: jest.fn().mockResolvedValue(undefined),
+    consumeCheck: jest.fn().mockResolvedValue(overrides.checkAllowed ?? true),
+    giveBackCheck: jest.fn().mockResolvedValue(undefined),
+    lookupsLeft: jest.fn().mockResolvedValue(overrides.lookupsLeft ?? 6),
+    addLookups: jest.fn().mockResolvedValue(undefined),
     giveBackOrgStudentDaily: jest.fn().mockResolvedValue(undefined),
   };
   const studentSubscriptions = { getActiveDailyTutorCap: jest.fn().mockResolvedValue(overrides.planCap === undefined ? undefined : overrides.planCap), hasPaidTutorPlan: jest.fn().mockResolvedValue(overrides.paidPlan ?? false) };
@@ -82,7 +94,7 @@ function buildService(overrides: {
     refundFailedTurn: jest.fn(),
     getBalance: jest.fn().mockResolvedValue({ balance: overrides.balance ?? 0, assistantPaused: false, studentDailyTutorLimit: 10 }),
   };
-  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => !off.includes(key) && (key !== 'tutor_parent_consent' || !!overrides.consentSwitch)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue(off) } as never, ops as never);
+  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => !off.includes(key) && (key !== 'tutor_parent_consent' || !!overrides.consentSwitch)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue(off) } as never, ops as never, { active: jest.fn().mockResolvedValue(overrides.sites ?? SITES) } as never);
   return { service, prisma, quota, studentSubscriptions, aiCredits, tools, ops };
 }
 
@@ -384,7 +396,7 @@ describe('AgentService — when the AI is not there (OL-06)', () => {
     const { service, ops, tools } = buildService({});
     tools.execute.mockResolvedValue({ allowed: true, result: [] });
     await service.chat(studentPrincipal(null), ask());
-    expect(ops.recordUsage.mock.calls).toEqual([[usage], [usage]]);
+    expect(ops.recordUsage.mock.calls).toEqual([[usage, 'claude-haiku-5-5'], [usage, 'claude-haiku-5-5']]);
   });
 
   it('the spending guard stops a Free student before a question is used', async () => {
@@ -452,5 +464,124 @@ describe('AgentService.runStudentTurn — a question outside the chat (OL-03 pho
   it('says today’s questions are used up in the student’s own language', async () => {
     const { service } = buildService({ personalQuotaAllowed: false, locale: 'hi' });
     await expect(service.runStudentTurn(studentPrincipal(null), jest.fn())).rejects.toThrow('कल फिर कोशिश करें');
+  });
+});
+
+describe('AgentService — Check this and official look-ups (OL-13)', () => {
+  const p = studentPrincipal(null);
+  const FACT_QUESTION = 'What is the application fee for the BPSC exam?';
+  const says = (...content: object[]) => ({ content, stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } });
+  const text = (t: string, citations?: object[]) => ({ type: 'text', text: t, ...(citations ? { citations } : {}) });
+  const searched = (...pages: object[]) => [
+    { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'BPSC application fee' } },
+    { type: 'web_search_tool_result', tool_use_id: 's1', content: pages.map((x) => ({ type: 'web_search_result', ...x })) },
+  ];
+  const PAGE = { url: 'https://bpsc.bihar.gov.in/notice.pdf', title: 'BPSC Notice' };
+  const CITE = { type: 'web_search_result_location', ...PAGE };
+  const sent = (n = 0) => mockMessagesCreate.mock.calls[n]![0];
+  const searchOf = (n = 0) => sent(n).tools?.find((t: { name: string }) => t.name === 'web_search');
+  /** The chat's stored messages, as the service reads them back. */
+  function build(question: string, o: Parameters<typeof buildService>[0] = {}) {
+    const built = buildService({ off: [], ...o });
+    built.prisma.agentChatMessage.findMany.mockResolvedValue([{ role: 'USER', bodyText: question }] as never);
+    return { ...built, ask: (check?: boolean) => built.service.chat(p, { message: question, check }) };
+  }
+  beforeEach(() => mockMessagesCreate.mockReset().mockResolvedValue(says(text('ok'))));
+  afterAll(() => mockMessagesCreate.mockReset().mockResolvedValue({ content: [{ type: 'text', text: 'ok' }] }));
+
+  it('both switches off: the request is exactly the old one, even if "check" is sent', async () => {
+    await build('What is 2 + 2?', { off: ['tutor_check_this', 'official_lookups'] }).ask(true);
+    expect(Object.keys(sent()).sort()).toEqual(['max_tokens', 'messages', 'model', 'system', 'tools']);
+    expect(sent()).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 1024, tools: undefined });
+    expect(sent().system).toContain('get your fact from there only');
+    expect(sent().system).not.toContain('web_search');
+    expect(mockMessagesCreate.mock.calls[0]![1]).toEqual({ signal: expect.anything() });
+  });
+
+  it('a checked question goes to the strong model and is priced as one; others stay on the everyday model', async () => {
+    const checked = build('What is 17 x 23?');
+    await checked.ask(true);
+    expect(sent()).toMatchObject({ model: 'claude-sonnet-5-6', output_config: { effort: 'medium' } });
+    expect(sent().system).toContain('Check this');
+    expect(checked.ops.recordUsage).toHaveBeenCalledWith(expect.anything(), 'claude-sonnet-5-6');
+    expect(checked.quota.consumeCheck).toHaveBeenCalledTimes(1);
+
+    const usual = build('What is 17 x 23?');
+    await usual.ask();
+    expect(sent(1).model).toBe('claude-haiku-5-5');
+    expect(usual.quota.consumeCheck).not.toHaveBeenCalled();
+  });
+
+  it('no checks left: says so, gives the question back and asks nothing', async () => {
+    const { ask, quota } = build('What is 17 x 23?', { checkAllowed: false });
+    await expect(ask(true)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('Untick') });
+    expect(quota.giveBack).toHaveBeenCalledTimes(1);
+    expect(quota.giveBackCheck).not.toHaveBeenCalled();
+    expect(mockMessagesCreate).not.toHaveBeenCalled();
+  });
+
+  it('a failed check gives back both the check and the question', async () => {
+    mockMessagesCreate.mockReset().mockRejectedValue(new APIError(529, {}, 'x', {}));
+    const { ask, quota } = build('What is 17 x 23?');
+    await expect(ask(true)).rejects.toMatchObject({ code: 'TUTOR_BUSY' });
+    expect(quota.giveBackCheck).toHaveBeenCalledTimes(1);
+    expect(quota.giveBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('when the strong model declines, the everyday model answers', async () => {
+    mockMessagesCreate.mockResolvedValueOnce({ content: [], stop_reason: 'refusal' });
+    expect((await build('How do acids react?').ask(true)).reply).toBe('ok');
+    expect([sent(0).model, sent(1).model]).toEqual(['claude-sonnet-5-6', 'claude-haiku-5-5']);
+  });
+
+  it('a cited official page: one sentence, its link and the date it was read', async () => {
+    mockMessagesCreate.mockResolvedValueOnce(says(text('Let me look.'), ...searched(PAGE), text('The fee is '), text('₹600', [CITE]), text(' for general.')));
+    const { ask, prisma } = build(FACT_QUESTION);
+    const { reply, toolCalls } = await ask();
+    expect(reply).toMatch(/^The fee is ₹600 for general\.\n\nSources:\n- BPSC Notice: https:\/\/bpsc\.bihar\.gov\.in\/notice\.pdf \(read on \d{1,2} \w+ \d{4}\)$/);
+    expect(searchOf()).toMatchObject({ allowed_domains: ['bpsc.bihar.gov.in', 'upsc.gov.in'], max_uses: 2, allowed_callers: ['direct'] });
+    expect(toolCalls).toEqual([{ toolName: 'web_search', allowed: true, denyReason: null }]);
+    expect(prisma.agentToolCall.create).toHaveBeenCalledWith({ data: expect.objectContaining({ toolName: 'web_search', inputJson: { query: 'BPSC application fee' } }) });
+  });
+
+  it.each([
+    ['made up without looking', [text('The fee is ₹600.')]],
+    ['nothing found', [...searched(), text('The fee is ₹600.')]],
+    ['a page that is not on the list', [...searched({ url: 'https://exam-blog.example/x', title: 'Blog' }), text('The fee is ₹600.', [{ type: 'web_search_result_location', url: 'https://exam-blog.example/x', title: 'Blog' }])]],
+  ])('no official source (%s): the "not in the notice" reply with a link', async (_name, content) => {
+    mockMessagesCreate.mockResolvedValueOnce(says(...content));
+    const { reply } = await build(FACT_QUESTION).ask();
+    expect(reply).toContain('This isn’t in the notice');
+    expect(reply).toContain('https://bpsc.bihar.gov.in/');
+    expect(reply).not.toContain('600');
+    expect(reply).not.toContain('exam-blog');
+  });
+
+  it('counts the searches, and offers none when today’s are used', async () => {
+    mockMessagesCreate.mockResolvedValueOnce({ ...says(...searched(PAGE), text('See the notice.', [CITE])), usage: { input_tokens: 1, output_tokens: 1, server_tool_use: { web_search_requests: 2 } } });
+    const { ask, quota } = build(FACT_QUESTION);
+    await ask();
+    expect(quota.addLookups).toHaveBeenCalledWith('student-1', 2);
+    await build(FACT_QUESTION, { lookupsLeft: 0 }).ask();
+    expect(searchOf(1)).toBeUndefined();
+    expect(sent(1).system).not.toContain('web_search');
+  });
+
+  it('goes on after a pause, and without the search if Claude refuses it', async () => {
+    mockMessagesCreate.mockResolvedValueOnce({ content: [searched(PAGE)[0]], stop_reason: 'pause_turn' }).mockResolvedValueOnce(says(searched(PAGE)[1]!, text('Done.', [CITE])));
+    const paused = build(FACT_QUESTION);
+    expect((await paused.ask()).reply).toMatch(/^Done\./);
+    expect(sent(1).messages.at(-1)).toMatchObject({ role: 'assistant' });
+    expect(paused.prisma.agentToolCall.create).toHaveBeenCalledWith({ data: expect.objectContaining({ inputJson: { query: 'BPSC application fee' } }) });
+
+    mockMessagesCreate.mockReset().mockRejectedValueOnce(new APIError(400, {}, 'web search is not enabled', {})).mockResolvedValue(says(text('ok')));
+    expect((await build('What is 2 + 2?').ask()).reply).toBe('ok');
+    expect([!!searchOf(0), !!searchOf(1)]).toEqual([true, false]);
+  });
+
+  it('staff never get the search', async () => {
+    const { service } = buildService({ off: [] });
+    await service.chat({ ...p, kind: 'STAFF', orgId: 'org-1' } as never, { message: FACT_QUESTION, check: true });
+    expect(sent()).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 1024, tools: undefined });
   });
 });

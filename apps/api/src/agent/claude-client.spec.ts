@@ -56,5 +56,9 @@ describe('costUsd', () => {
     expect(costUsd('claude-haiku-5-5', usage(100_000, 1000))).toBeCloseTo(0.0105, 8);
     expect(costUsd('claude-haiku-5-5', usage(200_000, 1000))).toBeCloseTo(0.1025, 8);
   });
+  it('adds one cent for each web search', () => {
+    expect(costUsd('claude-haiku-5-5', { ...usage(1000, 0), server_tool_use: { web_search_requests: 2 } } as never)).toBeCloseTo(0.0201, 8);
+    expect(costUsd('claude-haiku-5-5', { ...usage(1000, 0), server_tool_use: null } as never)).toBeCloseTo(0.0001, 8);
+  });
   it('counts an unknown model at a high price', () => expect(costUsd('new-model', usage(1_000_000, 0))).toBe(10));
 });

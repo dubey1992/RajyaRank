@@ -23,6 +23,7 @@ export interface DemoFacts {
   /** Already formatted, such as "₹1,499". */
   starterPrice: string | null;
   tutorLive: boolean;
+  staffAssistantLive: boolean;
   parentConfirms: boolean;
 }
 type Step = 'one' | 'two' | 'done';
@@ -116,13 +117,15 @@ export function DemoRequestForm({ locale, facts }: { locale: 'hi' | 'en'; facts:
   }
 
   const tutor = L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor');
-  const soon = facts.tutorLive ? '' : L(' (जल्द शुरू)', ' (starting soon)');
+  const soonUnless = (live: boolean) => (live ? '' : L(' (जल्द शुरू)', ' (starting soon)'));
+  const soon = soonUnless(facts.tutorLive);
+  const staffSoon = soonUnless(facts.staffAssistantLive);
   const side = institute
     ? [
         L('शैक्षणिक प्रमुख डैशबोर्ड और जोखिम वाले छात्र', 'The Academic Head dashboard and students at risk'),
         L('आपकी परीक्षाओं के साथ बैच, उपस्थिति और टेस्ट', 'Batches, attendance and tests with your exams'),
         L(`आपके छात्रों के लिए ${tutor}${soon}, और AI क्रेडिट कैसे काम करते हैं`, `${tutor} for your students${soon}, and how AI credits work`),
-        L('स्टाफ़ सहायक, जो संदेश और प्रश्न तैयार करता है', 'The staff assistant that drafts nudges and questions'),
+        L(`स्टाफ़ सहायक${staffSoon}, जो संदेश और प्रश्न तैयार करता है`, `The staff assistant that drafts nudges and questions${staffSoon}`),
         L('अपने कोर्स बेचना, अपने छात्रों के लिए अलग कीमत के साथ', 'Selling your courses, with private pricing for your students'),
       ]
     : [

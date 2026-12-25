@@ -8,6 +8,7 @@ import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 import { TUTOR_LANGS, steerMessage, tutorErrorText, type TutorLang } from '@/lib/tutor';
 import { TutorNextSteps, type TutorHelp } from '@/components/TutorOff';
+import { TutorReply } from '@/components/TutorReply';
 
 type Step = 'loading' | 'chat' | 'complete' | 'done-for-today' | 'empty';
 type ChatMessage = { role: 'user' | 'assistant'; text: string };
@@ -235,9 +236,7 @@ export default function SelfLearningSessionClient({ help, mySubjects }: { help: 
       <div className="mb-3 flex-1 overflow-y-auto rounded-md border border-line bg-surface-soft p-3" style={{ minHeight: '40vh', maxHeight: '55vh' }}>
         {messages.map((m, i) => (
           <div key={i} className={`mb-2 flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${m.role === 'user' ? 'bg-orange-500 text-white' : 'bg-white text-navy-900'}`}>
-              {m.text}
-            </div>
+            {m.role === 'user' ? <div className="max-w-[85%] rounded-lg bg-orange-500 px-3 py-2 text-sm text-white">{m.text}</div> : <TutorReply text={m.text} />}
           </div>
         ))}
         {sending ? <p className="text-xs text-muted">{L('ट्यूटर लिख रहा है…', 'Tutor is typing…')}</p> : null}

@@ -7,6 +7,8 @@ import type { ApiEnv } from '@rajyarank/config/env';
 export const CLAUDE_MAX_RETRIES = 3;
 /** For one try. A 1,024-token answer normally takes a few seconds. */
 export const CLAUDE_TIMEOUT_MS = 20_000;
+/** For one try of a checked question or one that may read official sites. */
+export const LONG_TIMEOUT_MS = 45_000;
 /** For a whole turn, all tries and tool rounds together. Load balancers
  *  usually drop a request that is silent for 60 seconds. */
 export const TURN_DEADLINE_MS = 50_000;
@@ -46,8 +48,13 @@ const PRICES: Record<string, Price> = {
 /** A model not listed counts at a high price, so the guard stops early, not late. */
 const UNKNOWN_PRICE: Price = { in: 10, out: 50 };
 
+const SEARCH_USD = 0.01;
+
+/** Searches made by Claude's web search tool. Newer than this SDK's types. */
+export const searchesIn = (usage: object | undefined): number => (usage as { server_tool_use?: { web_search_requests?: number } | null } | undefined)?.server_tool_use?.web_search_requests ?? 0;
+
 export function costUsd(model: string, usage: { input_tokens: number; output_tokens: number }): number {
   const price = PRICES[model] ?? UNKNOWN_PRICE;
   const rate = usage.input_tokens > 100_000 ? (price.long ?? price) : price;
-  return (usage.input_tokens * rate.in + usage.output_tokens * rate.out) / 1_000_000;
+  return (usage.input_tokens * rate.in + usage.output_tokens * rate.out) / 1_000_000 + searchesIn(usage) * SEARCH_USD;
 }

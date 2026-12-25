@@ -23,6 +23,8 @@ export const FEATURE_KEYS = [
   'simple_start',
   'my_subjects',
   'voice_typing',
+  'tutor_check_this',
+  'official_lookups',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -178,6 +180,18 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'बोलकर लिखें', nameEn: 'Voice typing',
     descHi: '"मेरे विषय" में बोलने का बटन नहीं दिखेगा। चालू होने पर ब्राउज़र या फ़ोन आवाज़ को लिखने के लिए अपनी कंपनी (जैसे Google या Apple) को भेज सकता है। RajyaRank आवाज़ नहीं रखता।',
     descEn: 'Hides the Say button on My subjects. When on, the browser or phone may send the sound to its maker, such as Google or Apple, to turn it into text. RajyaRank doesn’t keep it.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_check_this: {
+    nameHi: 'ट्यूटर: "इसे जाँचें"', nameEn: 'Tutor: “Check this”',
+    descHi: 'गणित और विज्ञान के सवालों को ज़्यादा सटीक मॉडल से जँचवाने का विकल्प नहीं दिखेगा। हर छात्र दिन में 3 सवाल जँचवा सकता है। एक जाँच सामान्य सवाल से लगभग 20 गुना महँगी है।',
+    descEn: 'Hides the option to have a maths or science question checked by the more accurate model. Each student gets 3 checks a day. A check costs about 20 times a normal question.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  official_lookups: {
+    nameHi: 'ट्यूटर: आधिकारिक साइट से जानकारी', nameEn: 'Tutor: official look-ups',
+    descHi: 'ट्यूटर परीक्षा की तारीख, फ़ीस, पद और पात्रता केवल RajyaRank के नोटिस से बताएगा। चालू होने पर वह नीचे दी गई आधिकारिक साइटें भी पढ़ता है और स्रोत का लिंक देता है। हर खोज का खर्च लगभग $0.01 है।',
+    descEn: 'The tutor takes exam dates, fees, vacancies and eligibility only from RajyaRank’s notices. When on, it also reads the official sites listed on this page and links its source. Each search costs about $0.01.',
     defaultOn: false, orgs: true, percent: true,
   },
 };

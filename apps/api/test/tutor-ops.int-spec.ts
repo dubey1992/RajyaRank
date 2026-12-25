@@ -6,6 +6,7 @@ import { spendDay, TutorOpsService } from '../src/agent/tutor-ops.service';
  *  minutes check depend on what the database does with updates at once. */
 const db = new PrismaClient();
 const HALF_LIMIT = { input_tokens: 0, output_tokens: 20_000_000 }; // $10 on Haiku 5.5
+const HAIKU = 'claude-haiku-5-5';
 let on: Set<string>;
 
 function build() {
@@ -39,13 +40,13 @@ it('adds up answers that finish at the same time, and emails once at 80% and onc
   const { ops, sendEmail, subjects } = build();
   const admins = await db.user.count({ where: { kind: 'STAFF', status: 'ACTIVE', deletedAt: null, email: { not: null }, roles: { some: { role: { key: 'SUPER_ADMIN' } } } } });
   expect(admins).toBeGreaterThan(0);
-  await ops.recordUsage(HALF_LIMIT);
+  await ops.recordUsage(HALF_LIMIT, HAIKU);
   expect(sendEmail).not.toHaveBeenCalled();
-  await Promise.all(Array.from({ length: 10 }, () => ops.recordUsage({ input_tokens: 0, output_tokens: 1_300_000 }))); // to $16.50
+  await Promise.all(Array.from({ length: 10 }, () => ops.recordUsage({ input_tokens: 0, output_tokens: 1_300_000 }, HAIKU))); // to $16.50
   expect((await ops.health()).spentTodayUsd).toBeCloseTo(16.5, 6);
   expect(sendEmail).toHaveBeenCalledTimes(admins);
   expect(await ops.isResting()).toBe(false);
-  await Promise.all([ops.recordUsage(HALF_LIMIT), ops.recordUsage(HALF_LIMIT)]);
+  await Promise.all([ops.recordUsage(HALF_LIMIT, HAIKU), ops.recordUsage(HALF_LIMIT, HAIKU)]);
   expect(await ops.isResting()).toBe(true);
   expect(sendEmail).toHaveBeenCalledTimes(admins * 2);
   expect(subjects()).toHaveLength(4); // Hindi and English, twice
@@ -53,14 +54,14 @@ it('adds up answers that finish at the same time, and emails once at 80% and onc
 
 it('loses nothing when the first answers of a day finish together', async () => {
   const { ops } = build();
-  await Promise.all(Array.from({ length: 20 }, () => ops.recordUsage({ input_tokens: 0, output_tokens: 1_000_000 })));
+  await Promise.all(Array.from({ length: 20 }, () => ops.recordUsage({ input_tokens: 0, output_tokens: 1_000_000 }, HAIKU)));
   expect((await ops.health()).spentTodayUsd).toBeCloseTo(10, 6);
 });
 
 it('with the guard off, spending is counted but nobody is stopped or emailed', async () => {
   on.delete('tutor_spend_guard');
   const { ops, sendEmail } = build();
-  for (let i = 0; i < 3; i++) await ops.recordUsage(HALF_LIMIT);
+  for (let i = 0; i < 3; i++) await ops.recordUsage(HALF_LIMIT, HAIKU);
   expect(await ops.isResting()).toBe(false);
   expect((await ops.health()).spentTodayUsd).toBeCloseTo(30, 6);
   expect(sendEmail).not.toHaveBeenCalled();
@@ -68,13 +69,13 @@ it('with the guard off, spending is counted but nobody is stopped or emailed', a
 
 it('a raised limit lets Free students back in and gets its own emails', async () => {
   const { ops, sendEmail } = build();
-  await ops.recordUsage({ input_tokens: 0, output_tokens: 40_000_000 });
+  await ops.recordUsage({ input_tokens: 0, output_tokens: 40_000_000 }, HAIKU);
   expect(await ops.isResting()).toBe(true);
   const before = sendEmail.mock.calls.length;
   await ops.setDailyLimit({ userId: 'x' } as never, 40);
   expect(await ops.isResting()).toBe(false);
-  await ops.recordUsage(HALF_LIMIT);
-  await ops.recordUsage({ input_tokens: 0, output_tokens: 4_000_000 });
+  await ops.recordUsage(HALF_LIMIT, HAIKU);
+  await ops.recordUsage({ input_tokens: 0, output_tokens: 4_000_000 }, HAIKU);
   expect(sendEmail.mock.calls.length).toBe(before * 2);
 });
 
