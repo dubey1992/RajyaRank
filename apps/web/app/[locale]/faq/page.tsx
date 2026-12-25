@@ -4,6 +4,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import { adminFaqs, faqJsonLd, siteFaqs } from '@/lib/marketing-faq';
 import { getSiteFacts } from '@/lib/site';
 import type { FaqView } from '@rajyarank/contracts';
@@ -73,6 +74,7 @@ export default async function FaqPage({ params }: { params: { locale: string } }
           ))}
         </div>
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

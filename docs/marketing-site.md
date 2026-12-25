@@ -9,7 +9,7 @@ The student tutor at `/tutor` is a different page.
 | --- | --- |
 | Pages | `apps/web/app/[locale]/page.tsx`, `ai-tutor/page.tsx`, `request-demo/page.tsx` |
 | Buttons, badges, footer, product pictures | `apps/web/components/site/` |
-| Header of every public page | `apps/web/components/PublicHeader.tsx` |
+| Header of every public page (no menu button; narrower screens get a row of links) | `apps/web/components/PublicHeader.tsx` |
 | Prices, trial, switches, stats floors | `apps/web/lib/site.ts` |
 | The five questions that depend on them | `apps/web/lib/marketing-faq.ts` (other questions are edited in admin) |
 | Colours and fonts | `site` colours in `packages/ui/src/tailwind-preset.ts`, `.rr-site` in `tokens.css`, `apps/web/lib/site-fonts.ts` |

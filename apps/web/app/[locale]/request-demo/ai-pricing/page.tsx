@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { resolveLocale } from '@/lib/i18n';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import AiPricingCalculator from './calculator';
 
 // Not static: see the same line in request-demo/page.tsx.
@@ -51,6 +52,7 @@ export default function AiPricingCalculatorPage({ params }: { params: { locale: 
           <AiPricingCalculator locale={locale} />
         </div>
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

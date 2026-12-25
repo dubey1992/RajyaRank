@@ -238,7 +238,7 @@ export default async function LandingPage({ params }: { params: { locale: string
     <div className={`${SITE_CLASS} bg-white text-site-ink`}>
       <AnnouncementBanner banner={banner ?? null} locale={locale} />
       <PublicHeader locale={locale} me={me} />
-      <main id="main" className="[&_section]:scroll-mt-[68px]">
+      <main id="main" className="[&_section]:scroll-mt-[114px] min-[1360px]:[&_section]:scroll-mt-[68px]">
         {jsonLd.map((d) => <script key={d['@type']} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(d).replace(/</g, '\\u003c') }} />)}
 
         <section className="rr-on-ink overflow-hidden bg-site-ink text-white">

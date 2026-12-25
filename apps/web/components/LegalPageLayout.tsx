@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { PublicHeader } from './PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import type { Locale } from '@/lib/i18n';
 
 export function LegalPageLayout({
@@ -26,6 +27,7 @@ export function LegalPageLayout({
           {children}
         </div>
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

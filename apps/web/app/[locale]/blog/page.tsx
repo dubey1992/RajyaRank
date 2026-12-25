@@ -5,6 +5,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import type { BlogPostSummary } from '@rajyarank/contracts';
 import { formatDate } from '@rajyarank/ui';
 
@@ -124,6 +125,7 @@ export default async function BlogIndexPage({
           </div>
         )}
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }

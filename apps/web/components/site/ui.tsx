@@ -1,3 +1,4 @@
+import { SITE_CLASS } from '@/lib/site-fonts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Locale } from '@/lib/i18n';
@@ -131,7 +132,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
   ];
   const link = 'inline-flex min-h-[36px] items-center text-site-soft hover:text-white hover:underline';
   return (
-    <footer className="rr-on-ink border-t border-site-line bg-site-ink text-white">
+    <footer className={`${SITE_CLASS} rr-on-ink border-t border-site-line bg-site-ink text-white`}>
       <div className={`${WRAP} grid gap-x-8 gap-y-10 py-14 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]`}>
         <div>
           <p className="font-display text-[22px] font-extrabold">RajyaRank</p>

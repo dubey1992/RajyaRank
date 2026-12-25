@@ -138,6 +138,24 @@ test('the pages say Live only when RajyaRank AI Tutor is on', async ({ page, req
   await expect(page.locator('#plans th', { hasText: 'planned, may change' })).toHaveCount(1);
 });
 
+test('the header stays the same while the page scrolls, and Blog and FAQ are in the footer', async ({ page }) => {
+  for (const path of ['', '/courses']) {
+    await page.goto(`/en${path}`);
+    const header = page.locator('header').first();
+    for (const name of ['RajyaRank AI Tutor', 'Courses', 'Exams', 'Current Affairs', 'Pricing', 'Student Login', 'Staff Login']) await expect(header.getByRole('link', { name, exact: true })).toBeVisible();
+    for (const name of ['Blog', 'FAQ']) {
+      await expect(header.getByRole('link', { name })).toHaveCount(0);
+      await expect(page.locator('footer').getByRole('link', { name, exact: true })).toHaveCount(1);
+    }
+    const text = await header.innerText();
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
+    expect(await header.innerText()).toBe(text);
+  }
+  await page.locator('header').getByRole('link', { name: 'Staff Login' }).click();
+  await expect(page).toHaveURL(/login\?tab=staff/);
+});
+
 test('the language switch keeps the page, and search engines get both languages and the visible questions', async ({ page }) => {
   await page.goto('/en/ai-tutor');
   await page.locator('header').getByRole('button', { name: 'हिं' }).click();

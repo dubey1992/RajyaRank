@@ -4,6 +4,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
+import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
 import { BuyButton } from '@/components/BuyButton';
 import type { ContentProductView } from '@rajyarank/contracts';
@@ -94,6 +95,7 @@ export default async function ContentPage({ params }: { params: { locale: string
         </p>
         <div className="mt-8">{grid}</div>
       </main>
+      <SiteFooter locale={locale} />
     </>
   );
 }
