@@ -6,6 +6,7 @@ import { BillingService } from './billing.service';
 import { StudentSubscriptionsService } from './student-subscriptions.service';
 import { StudentPlanPurchasesService } from './student-plan-purchases.service';
 import { SelfLearningPlansController } from './self-learning-plans.controller';
+import { PlanRemindersService } from './plan-reminders.service';
 import { AiCreditsService } from './ai-credits.service';
 import { AiCreditActivityService } from './ai-credit-activity.service';
 import { AiCreditActivityController } from './ai-credit-activity.controller';
@@ -16,7 +17,7 @@ import { RazorpayModule } from '../payments/razorpay.module';
 @Module({
   imports: [RazorpayModule],
   controllers: [BillingController, InstitutePricingController, AcademicBillingController, SelfLearningPlansController, AiCreditsController, AiCreditActivityController, AdminAiCreditsController],
-  providers: [BillingService, StudentSubscriptionsService, StudentPlanPurchasesService, AiCreditsService, AiCreditActivityService],
+  providers: [BillingService, StudentSubscriptionsService, StudentPlanPurchasesService, PlanRemindersService, AiCreditsService, AiCreditActivityService],
   exports: [BillingService, StudentSubscriptionsService, StudentPlanPurchasesService, AiCreditsService],
 })
 export class BillingModule {}

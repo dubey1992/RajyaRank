@@ -117,6 +117,17 @@ export class AppError extends HttpException {
         : 'You’re under 18, so a parent needs to pay. Open this on rajyarank.com and send them a payment link.',
     );
   }
+  /** The free days or a plan ended ("one student plan"). The website shows its
+   *  own screen for this code; the message is for the app. */
+  static planEnded(wasPaid: boolean, hi = false) {
+    return new AppError(
+      'PLAN_ENDED',
+      HttpStatus.CONFLICT,
+      hi
+        ? `${wasPaid ? 'आपका प्लान खत्म हो गया है।' : 'आपके मुफ़्त दिन पूरे हो गए हैं।'} आगे पढ़ने के लिए rajyarank.com पर प्लान चुनें। आपका पुराना काम सुरक्षित है।`
+        : `Your ${wasPaid ? 'plan has' : 'free days have'} ended. Choose a plan on rajyarank.com to carry on. Your earlier work is safe.`,
+    );
+  }
   /** Not 401: the website answers a 401 by trying to renew a sign-in. */
   static demoToken(status: 'invalid' | 'expired') {
     return status === 'expired'

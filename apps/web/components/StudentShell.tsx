@@ -2,11 +2,15 @@ import type { ComponentProps } from 'react';
 import { cookies } from 'next/headers';
 import { offFeatures } from '@rajyarank/contracts';
 import { getMe } from '@/lib/student';
+import { PlanNotice } from './PlanPaused';
 import { StudentShellClient } from './StudentShellClient';
 
 /** Adds the features paused for this student, so every page's menu hides them
  *  without each page having to pass the list. */
-export async function StudentShell(props: Omit<ComponentProps<typeof StudentShellClient>, 'paused'>) {
+export async function StudentShell({ planNotice = true, ...props }: Omit<ComponentProps<typeof StudentShellClient>, 'paused' | 'planAccess'> & {
+  /** False where the page itself says how the plan stands. */
+  planNotice?: boolean;
+}) {
   const me = await getMe(cookies().toString());
   // Only reaches a page while suspended_student_access is on.
   const notice = me?.orgSuspended && !me.orgId ? (
@@ -17,8 +21,9 @@ export async function StudentShell(props: Omit<ComponentProps<typeof StudentShel
     </p>
   ) : null;
   return (
-    <StudentShellClient {...props} paused={offFeatures(me)}>
+    <StudentShellClient {...props} paused={offFeatures(me)} planAccess={me?.planAccess}>
       {notice}
+      {planNotice && me?.planAccess ? <PlanNotice access={me.planAccess} locale={props.locale} /> : null}
       {props.children}
     </StudentShellClient>
   );

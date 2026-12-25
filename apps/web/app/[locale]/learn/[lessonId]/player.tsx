@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Alert } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { SeePlans } from '@/components/PlanPaused';
 import { AskDoubtModal } from '@/components/AskDoubtModal';
 import type { PlaybackTokenResponse } from '@rajyarank/contracts';
 
@@ -40,6 +41,7 @@ export function LessonPlayer({
   const [media, setMedia] = useState<PlaybackTokenResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [planEnded, setPlanEnded] = useState(false);
   const [percent, setPercent] = useState(initialProgress);
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
   const [done, setDone] = useState(initialProgress >= 100);
@@ -59,6 +61,7 @@ export function LessonPlayer({
       setMedia(res);
     } catch (e) {
       const err = e as ApiError;
+      setPlanEnded(err.code === 'PLAN_ENDED');
       setError(err.code === 'ENTITLEMENT_REQUIRED' ? L('यह पाठ नामांकन के बाद खुलेगा।', 'This lesson unlocks after enrolment.') : err.message);
     } finally {
       setBusy(false);
@@ -163,7 +166,7 @@ export function LessonPlayer({
   return (
     <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
       <div>
-        {error ? <div className="mb-3"><Alert tone="error">{error}</Alert></div> : null}
+        {error ? <div className="mb-3"><Alert tone="error">{error}</Alert>{planEnded ? <div className="mt-3"><SeePlans locale={hi ? 'hi' : 'en'} /></div> : null}</div> : null}
 
         {/* Media shell */}
         <div className={`relative grid aspect-video place-items-center overflow-hidden rounded-[20px] text-white ${!media && isDocumentType ? 'bg-navy-900' : 'bg-[#06121d]'}`}>

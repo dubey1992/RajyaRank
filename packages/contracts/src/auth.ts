@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PlanAccessView } from './self-learning-plans';
 import { emailSchema, localeSchema, passwordSchema, phoneSchema } from './common';
 import { worldPhoneSchema } from './phone';
 
@@ -173,6 +174,8 @@ export const meResponseSchema = z.object({
   /** Every switch this API version has. The websites are deployed first, and
    *  use it to keep a feature hidden until the API can serve it. */
   knownFeatures: z.array(z.string()).optional(),
+  /** Free days and plan of a student without an institute. */
+  planAccess: z.custom<PlanAccessView | null>().optional(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

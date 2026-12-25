@@ -12,6 +12,8 @@ import type {
 import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
 import { isResponseCorrect, validateAnswerShape } from '../question-bank/answer-shape';
+import { assertPlanOpen } from '../billing/student-plan-access';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { StudyPlanService } from './study-plan.service';
 
 /** Deterministic text-template parser — no AI. Splits on lines starting
@@ -87,6 +89,7 @@ export class PersonalQuizzesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly studyPlan: StudyPlanService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -224,8 +227,10 @@ export class PersonalQuizzesService {
 
   /** Take-quiz view — no correctAnswer/explanation, matching the real test
    *  runner's own non-leaking contract. Needs at least one question. */
-  async startAttempt(p: Principal, quizId: string) {
+  /** `begun`: the answers of a lesson the student had already opened. */
+  async startAttempt(p: Principal, quizId: string, begun = false) {
     const studentId = this.studentId(p);
+    if (!begun) await assertPlanOpen(this.prisma, this.features, studentId);
     await this.requireOwnedQuiz(studentId, quizId);
     const questions = await this.prisma.personalQuizQuestion.findMany({ where: { quizId }, orderBy: { sequence: 'asc' } });
     if (!questions.length) throw AppError.conflict('Add at least one question before taking this quiz.');

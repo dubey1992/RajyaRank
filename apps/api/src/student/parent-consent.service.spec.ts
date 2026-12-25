@@ -104,7 +104,7 @@ describe('SelfLearningService.onboard — a child cannot become an adult', () =>
       studentProfile: { findUnique: jest.fn().mockResolvedValue(current && { ...current, user: { locale: 'en' } }), update },
       $transaction: jest.fn(),
     };
-    const service = new SelfLearningService(prisma as never, {} as never);
+    const service = new SelfLearningService(prisma as never, {} as never, { isOn: jest.fn().mockResolvedValue(false) } as never);
     return { result: service.onboard(child, { dateOfBirth, targetExamId: 'exam' }), update };
   }
 

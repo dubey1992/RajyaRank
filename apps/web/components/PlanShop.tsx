@@ -1,20 +1,22 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Alert, Button, formatDate } from '@rajyarank/ui';
-import { PLAN_MONTHS, PLAN_SUBJECTS, planPriceMinor, type BuyStudentPlanResult, type MyStudentSubscriptionView, type PlanChoice, type PlanExamChoice, type PlanMonths, type PlanSubject, type StudentSubscriptionPlanView } from '@rajyarank/contracts';
+import { Alert, Button } from '@rajyarank/ui';
+import { PLAN_MONTHS, PLAN_SUBJECTS, planPriceMinor, type BuyStudentPlanResult, type MyStudentSubscriptionView, type PlanAccessView, type PlanChoice, type PlanExamChoice, type PlanMonths, type PlanSubject, type StudentSubscriptionPlanView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { getFacebookBrowserIds, newEventId, trackPixelEvent } from '@/lib/analytics';
 import { loadRazorpay, type RazorpayResult } from '@/lib/razorpay';
-import { monthsLabel, planIncludes, planIsOpen, rupees } from '@/lib/plans';
+import { monthsLabel, planDate, planIncludes, planIsOpen, rupees } from '@/lib/plans';
 import { AskParentToPay } from './AskParentToPay';
 
 /** Every student plan with its full price, and the one checkout for all of
  *  them. Prices, limits and what is included come from the plan settings. */
-export function PlanShop({ plans, exams, mine, locale, loggedIn, isMinor = false, start }: {
+export function PlanShop({ plans, exams, mine, access, locale, loggedIn, isMinor = false, start }: {
   plans: StudentSubscriptionPlanView[];
   exams: PlanExamChoice[];
   mine: MyStudentSubscriptionView | null;
+  /** Signed-in students only, for the free days still left. */
+  access?: PlanAccessView | null;
   locale: 'hi' | 'en';
   loggedIn: boolean;
   isMinor?: boolean;
@@ -34,6 +36,8 @@ export function PlanShop({ plans, exams, mine, locale, loggedIn, isMinor = false
 
   const current = mine && planIsOpen(mine) && plans.find((p) => p.id === mine.planId)?.priceMonthlyMinor !== 0 ? mine : null;
   const timeLeft = current?.currentPeriodEnd && !current.graceEndsAt ? current.currentPeriodEnd : null;
+
+  const freeUntil = !timeLeft && access?.freeUntil ? planDate(access.freeUntil, hi) : null;
 
   function pick(plan: StudentSubscriptionPlanView | null, length = months) {
     setChosen(plan);
@@ -123,7 +127,7 @@ export function PlanShop({ plans, exams, mine, locale, loggedIn, isMinor = false
           </label>
         ) : null}
         {lengths(chosen)}
-        {!isMinor && months !== 3 && !timeLeft ? (
+        {!isMinor && months !== 3 && !timeLeft && !freeUntil ? (
           <label className="flex cursor-pointer items-start gap-3 text-sm text-ink">
             <input type="checkbox" checked={autopay} onChange={(e) => setAutopay(e.target.checked)} className="mt-1 h-4 w-4 accent-teal-600" />
             <span><b>{L('ऑटोपे चालू करें (ज़रूरी नहीं)', 'Turn on autopay (optional)')}</b><br />{L(`हर ${months === 12 ? 'साल' : 'महीने'} ${rupees(price)} अपने आप कटेंगे, जब तक आप बंद न करें।`, `${rupees(price)} is taken every ${months === 12 ? 'year' : 'month'} until you turn it off.`)}</span>
@@ -132,7 +136,7 @@ export function PlanShop({ plans, exams, mine, locale, loggedIn, isMinor = false
         <div className="border-t border-line pt-4">
           <p className="flex items-end justify-between gap-4"><span className="text-sm font-extrabold text-navy-950">{L('कुल भुगतान, टैक्स सहित', 'Total you pay, taxes included')}</span><span className="text-2xl font-black text-navy-950">{rupees(price)}</span></p>
           <p className="mt-1.5 text-xs text-muted">
-            {timeLeft ? (same ? L(`यह समय ${formatDate(timeLeft)} के बाद जुड़ेगा।`, `This time is added after ${formatDate(timeLeft)}.`) : L(`यह प्लान ${formatDate(timeLeft)} को शुरू होगा, जब आपका मौजूदा प्लान खत्म होगा।`, `This plan starts on ${formatDate(timeLeft)}, when your current one ends.`)) : L('भुगतान होते ही प्लान शुरू हो जाता है।', 'Your plan starts as soon as you pay.')}{' '}
+            {timeLeft ? (same ? L(`यह समय ${planDate(timeLeft, true)} के बाद जुड़ेगा।`, `This time is added after ${planDate(timeLeft, false)}.`) : L(`यह प्लान ${planDate(timeLeft, true)} को शुरू होगा, जब आपका मौजूदा प्लान खत्म होगा।`, `This plan starts on ${planDate(timeLeft, false)}, when your current one ends.`)) : freeUntil ? L(`प्लान भुगतान होते ही खुल जाता है। इसका समय मुफ़्त दिनों के बाद, ${freeUntil} से गिना जाएगा।`, `Your plan opens as soon as you pay. Its time is counted after your free days, from ${freeUntil}.`) : L('भुगतान होते ही प्लान शुरू हो जाता है।', 'Your plan starts as soon as you pay.')}{' '}
             {autopay ? '' : L('यह अपने आप नहीं बढ़ेगा।', 'It doesn’t renew by itself.')}
           </p>
         </div>

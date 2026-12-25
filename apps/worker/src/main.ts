@@ -154,7 +154,10 @@ async function deadLetter(queue: string, payload: string, reason: string): Promi
     // Redis itself is unhealthy; the payload is lost, so make that explicit.
     console.error(`[worker] DEAD-LETTER WRITE FAILED, job lost from ${queue}:`, err);
   }
-  if (queue === EMAIL_QUEUE) await markReplyFailed(payload, reason);
+  if (queue === EMAIL_QUEUE) {
+    await markReplyFailed(payload, reason);
+    await recordPlanReminder(payload, reason);
+  }
 }
 
 /** A tracked email job (currently only demo-request replies) carries its own
@@ -167,6 +170,21 @@ async function markReplyFailed(payload: string, reason: string): Promise<void> {
     await prisma.demoRequestReply.update({ where: { id: replyId }, data: { status: 'FAILED', error: reason } });
   } catch (err) {
     console.error('[worker] failed to mark demo request reply FAILED:', err);
+  }
+}
+
+/** Writes down whether a student plan reminder left us. The address isn't
+ *  kept: audit rows are read by staff. Never throws, so a database hiccup
+ *  can't make an email that was sent go out again. */
+async function recordPlanReminder(payload: string, failure: string | null): Promise<void> {
+  try {
+    const reminder = (JSON.parse(payload) as { track?: { planReminder?: { userId: string; kind: string } } }).track?.planReminder;
+    if (!reminder) return;
+    await prisma.auditLog.create({
+      data: { action: 'student_plan.reminder_email', targetType: 'User', targetId: reminder.userId, result: failure ? 'FAILED' : 'SUCCESS', after: { kind: reminder.kind, channel: 'EMAIL' } },
+    });
+  } catch (err) {
+    console.error('[worker] could not record a plan reminder:', err);
   }
 }
 
@@ -193,6 +211,7 @@ async function handleEmail(raw: string) {
     attachments: job.attachments?.map((a) => ({ filename: a.filename, content: a.contentBase64, encoding: 'base64' as const, contentType: a.contentType })),
   });
   console.log(`[worker] email sent → ${job.to}`);
+  await recordPlanReminder(raw, null);
   const replyId = job.track?.demoRequestReplyId;
   if (replyId) {
     await prisma.demoRequestReply.update({ where: { id: replyId }, data: { status: 'SENT', providerMessageId: info.messageId, sentAt: new Date() } });

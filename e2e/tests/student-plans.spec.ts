@@ -35,6 +35,9 @@ async function student(name: string, profile: object = {}) {
   await send(ctx, 'post', 'auth/student/email-code/verify', { email, code: '555555', locale: 'en' });
   const { id } = await prisma.user.findFirstOrThrow({ where: { email } });
   await prisma.studentProfile.update({ where: { userId: id }, data: { onboardedAt: new Date(), dateOfBirth: new Date('1999-05-04'), classLevel: '7', ...profile } });
+  // Free days have their own spec, student-free-days. Here they are over.
+  const over = { startsAt: new Date(Date.now() - 40 * 86_400_000), endsAt: new Date(Date.now() - 86_400_000) };
+  await prisma.studentFreeDays.upsert({ where: { userId: id }, update: over, create: { userId: id, ...over } });
   return { id, ctx, cookies: (await ctx.storageState()).cookies as Parameters<BrowserContext['addCookies']>[0] };
 }
 /** Razorpay's window, paid the moment it opens. Keeps what it was given. */

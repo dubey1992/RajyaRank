@@ -3,7 +3,9 @@ import { Prisma } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import type { AttemptResult, MistakeType, SaveAnswer, StartAttemptResponse, StudentTestListItem } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertPlanOpen, planEnded } from '../billing/student-plan-access';
 import { opensExam } from '../billing/student-plan.util';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { EntitlementService } from '../payments/entitlement.service';
 import { AppError } from '../common/errors/app-error';
 import { isResponseCorrect } from '../question-bank/answer-shape';
@@ -35,6 +37,7 @@ export class StudentTestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly entitlements: EntitlementService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -100,8 +103,9 @@ export class StudentTestsService {
       activeEntitlements.filter((e) => e.product.kind === 'SUBSCRIPTION' && e.product.examId !== null).map((e) => e.product.examId as string),
     );
     const plan = await this.entitlements.planExams(studentId);
+    const ended = await planEnded(this.prisma, this.features, studentId);
     const isAccessible = (test: { id: string; courseId: string | null; examId: string; orgId: string | null; freeDemo: boolean }) =>
-      test.freeDemo ||
+      (test.freeDemo && !ended) ||
       directTestIds.has(test.id) ||
       (test.courseId !== null && directCourseIds.has(test.courseId)) ||
       hasProSubscription ||
@@ -133,12 +137,15 @@ export class StudentTestsService {
     // everything else needs a direct purchase of the linked course (if any)
     // or a Plus/Pro subscription covering this test's exam. Same pattern as
     // the lesson-playback gate in student.service.ts.
-    if (!tv.test.freeDemo) {
-      const hasAccess =
-        (await this.entitlements.hasTestAccess(studentId, tv.testId)) ||
-        (tv.test.courseId !== null && (await this.entitlements.hasCourseAccess(studentId, tv.test.courseId))) ||
-        (await this.entitlements.hasExamAccess(studentId, tv.test.examId, tv.test.orgId));
-      if (!hasAccess) throw AppError.entitlementRequired();
+    const hasAccess =
+      (await this.entitlements.hasTestAccess(studentId, tv.testId)) ||
+      (tv.test.courseId !== null && (await this.entitlements.hasCourseAccess(studentId, tv.test.courseId))) ||
+      (await this.entitlements.hasExamAccess(studentId, tv.test.examId, tv.test.orgId));
+    if (!hasAccess) {
+      // A test already running can be finished.
+      const running = await this.prisma.attempt.count({ where: { studentId, testVersionId, status: 'IN_PROGRESS', expiresAt: { gt: new Date() } } });
+      if (!running) await assertPlanOpen(this.prisma, this.features, studentId);
+      if (!tv.test.freeDemo) throw AppError.entitlementRequired();
     }
 
     const now = Date.now();

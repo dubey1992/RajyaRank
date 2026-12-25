@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@rajyarank/ui';
 import type { PyqPaperDownload, StudentPaperAttemptResult, StudentPaperView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { SeePlans } from './PlanPaused';
 
 export function StudentPaperDetail({ initial, locale }: { initial: StudentPaperView; locale: 'hi' | 'en' }) {
   const hi = locale === 'hi';
@@ -14,6 +15,7 @@ export function StudentPaperDetail({ initial, locale }: { initial: StudentPaperV
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [planEnded, setPlanEnded] = useState(false);
   const [result, setResult] = useState<StudentPaperAttemptResult | null>(null);
 
   async function openPdf() {
@@ -37,6 +39,7 @@ export function StudentPaperDetail({ initial, locale }: { initial: StudentPaperV
       setAnswers({});
       setMode('take');
     } catch (e) {
+      setPlanEnded((e as ApiError).code === 'PLAN_ENDED');
       setError((e as ApiError).message);
     } finally {
       setBusy(false);
@@ -134,7 +137,7 @@ export function StudentPaperDetail({ initial, locale }: { initial: StudentPaperV
             <p className="text-[10.5px] text-muted">{L('अभ्यास शुरू करने के लिए पहले सवालों की संख्या या उत्तर कुंजी सेट करें।', 'Set a question count or answer key before you can practice.')}</p>
           )}
         </div>
-        {error ? <p className="mt-2 text-xs font-bold text-danger">{error}</p> : null}
+        {error ? <div role="alert" className="mt-2 grid justify-items-start gap-2"><p className="text-xs font-bold text-danger">{error}</p>{planEnded ? <SeePlans locale={hi ? 'hi' : 'en'} /> : null}</div> : null}
       </div>
     </div>
   );

@@ -43,6 +43,14 @@ export class SelfLearningPlansController {
     return this.plans.confirmPayment(p, body);
   }
 
+  /** Autopay for the plan the student already has. Approved with
+   *  subscribe/verify, turned off with cancel. */
+  @Post('autopay')
+  @RequireFeature('one_student_plan')
+  autopay(@CurrentPrincipal() p: Principal) {
+    return this.plans.turnAutopayOn(p);
+  }
+
   @Post('cancel')
   cancel(@CurrentPrincipal() p: Principal) {
     return this.plans.cancelSubscription(p);

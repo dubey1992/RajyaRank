@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { NotificationCategory } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { NotifierService } from './notifier.service';
+import { NotifierService, type EmailJob } from './notifier.service';
 import { PushService } from './push.service';
 import { FcmService } from './fcm.service';
 
@@ -18,7 +18,12 @@ export interface EmitInput {
    *  needing to look up the user's locale themselves. */
   email?: { subject: string; html: string } | ((locale: 'hi' | 'en') => { subject: string; html: string });
   sms?: { text: string };
+  /** Passed to the worker with the email, to record whether it arrived. */
+  track?: EmailJob['track'];
 }
+
+/** What was sent, for callers that keep a record. */
+export interface EmitResult { inApp: boolean; email: 'QUEUED' | 'NO_ADDRESS' | 'TURNED_OFF' | null }
 
 /** Essential categories are always delivered and can never be muted. */
 const ESSENTIAL: NotificationCategory[] = ['SECURITY', 'PAYMENT'];
@@ -37,7 +42,7 @@ export class NotificationService {
     private readonly fcm: FcmService,
   ) {}
 
-  async emit(input: EmitInput): Promise<void> {
+  async emit(input: EmitInput): Promise<EmitResult> {
     const essential = ESSENTIAL.includes(input.category);
     const pref = await this.prisma.notificationPreference.findUnique({ where: { userId: input.userId } });
     const muted = pref?.mutedCategories?.includes(input.category) ?? false;
@@ -57,12 +62,15 @@ export class NotificationService {
     }
 
     const user = await this.prisma.user.findUnique({ where: { id: input.userId } });
-    if (!user) return;
+    const inApp = essential || !muted;
+    if (!user) return { inApp, email: null };
+    let email: EmitResult['email'] = !input.email ? null : user.email ? 'TURNED_OFF' : 'NO_ADDRESS';
     const locale: 'hi' | 'en' = user.locale === 'hi' ? 'hi' : 'en';
 
     if (input.email && user.email && (essential || pref?.emailEnabled !== false) && (essential || !muted)) {
       const built = typeof input.email === 'function' ? input.email(locale) : input.email;
-      await this.notifier.sendEmail({ to: user.email, subject: built.subject, html: built.html, locale });
+      await this.notifier.sendEmail({ to: user.email, subject: built.subject, html: built.html, locale, ...(input.track ? { track: input.track } : {}) });
+      email = 'QUEUED';
     }
     if (input.sms && user.phone && (essential || pref?.smsEnabled) && (essential || !muted)) {
       await this.notifier.sendSms(user.phone, input.sms.text);
@@ -76,6 +84,7 @@ export class NotificationService {
         this.fcm.sendToUser(input.userId, { title, body }),
       ]);
     }
+    return { inApp, email };
   }
 
   async list(userId: string) {

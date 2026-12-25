@@ -13,6 +13,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { holdFreeDays } from '../billing/student-plan-access';
 
 /** Each API copy re-reads the switches this often, so a change reaches every
  *  copy within 15 seconds without a query on every request. */
@@ -105,6 +106,7 @@ export class FeatureFlagsService {
     const before = (await this.list()).find((f) => f.key === key)!;
     const data = { enabled: dto.enabled, orgIds, percent: dto.percent, updatedByUserId: actor.userId };
     await this.prisma.featureFlag.upsert({ where: { key }, create: { key, ...data }, update: data });
+    if (key === 'one_student_plan' && dto.enabled !== before.enabled) await holdFreeDays(this.prisma, dto.enabled);
     await this.audit.record({
       actorUserId: actor.userId,
       action: 'feature_flag.updated',
