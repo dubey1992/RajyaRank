@@ -193,6 +193,23 @@ test('the header stays the same while the page scrolls, and Pricing, Blog and FA
   }
 });
 
+test('on a wide screen the header lines up with the page and its links are evenly spaced', async ({ page }) => {
+  for (const [locale, width] of [['en', 1905], ['hi', 1905], ['en', 1200], ['hi', 1200]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/${locale}`);
+    await page.evaluate(() => document.fonts.ready);
+    const header = page.locator('header').first();
+    const logo = header.getByRole('link', { name: 'RajyaRank', exact: true });
+    const parts = [logo, ...(await header.getByRole('navigation').getByRole('link').all()), header.getByRole('group', { name: 'Language' })];
+    const boxes = await Promise.all(parts.map(async (x) => (await x.boundingBox())!));
+    const gaps = boxes.slice(1).map((b, i) => b.x - (boxes[i]!.x + boxes[i]!.width));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(20);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(4);
+    expect(Math.abs(boxes[0]!.x - (await page.locator('h1').first().boundingBox())!.x)).toBeLessThan(2);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/header-${locale}-${width}.png`, clip: { x: 0, y: 0, width, height: 620 } });
+  }
+});
+
 test('the header has one Log in button and no Book a demo link', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   for (const [locale, demo, login] of [['en', 'Book a demo', 'Log in'], ['hi', 'डेमो बुक करें', 'लॉगिन']]) {
