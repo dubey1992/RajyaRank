@@ -55,6 +55,7 @@ export function TicketPanel({ ticket, locale = 'en' }: { ticket: TicketView; loc
       </div>
 
       <div className="mb-2 grid gap-1">
+        {ticket.bodyText ? <p className="whitespace-pre-wrap break-words rounded-md bg-surface-soft p-2 text-sm text-ink">{ticket.bodyText}</p> : null}
         {ticket.replies.map((r) => (
           <p key={r.id} className={`rounded-md p-2 text-sm ${r.internal ? 'bg-orange-100/50 text-warning' : 'bg-surface-soft text-ink'}`}>
             {r.internal ? '🔒 ' : ''}{r.bodyText}

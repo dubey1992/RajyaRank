@@ -104,7 +104,8 @@ test('student submits a support ticket, staff replies, student replies back', as
 
   const studentTicketCard = studentPage.locator('article', { hasText: ticketSubject });
   await expect(studentTicketCard).toBeVisible({ timeout: 10_000 });
-  await expect(studentTicketCard.getByText('OPEN', { exact: true })).toBeVisible();
+  await expect(studentTicketCard.getByText('Open', { exact: true })).toBeVisible();
+  await expect(studentTicketCard.getByText('e2e regression check')).toBeVisible();
 
   // ── 2) Support Agent sees and replies to the ticket ──
   const staffCtx = await browser.newContext();
@@ -114,6 +115,7 @@ test('student submits a support ticket, staff replies, student replies back', as
 
   const staffTicketPanel = staffPage.locator('div.rounded-lg', { hasText: ticketSubject });
   await expect(staffTicketPanel).toBeVisible({ timeout: 10_000 });
+  await expect(staffTicketPanel.getByText('e2e regression check')).toBeVisible();
   await staffTicketPanel.getByPlaceholder('Reply…').fill('Thanks for reporting — looking into it now.');
   // Wait for the save: the typed text is on the page before the reply is.
   const saved = staffPage.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/replies') && r.ok());
@@ -126,13 +128,21 @@ test('student submits a support ticket, staff replies, student replies back', as
   const studentTicketCard2 = studentPage.locator('article', { hasText: ticketSubject });
   await expect(studentTicketCard2.getByText('Thanks for reporting')).toBeVisible({ timeout: 10_000 });
   // staffReply() flips status to WAITING_ON_STUDENT (support.service.ts).
-  await expect(studentTicketCard2.getByText('WAITING_ON_STUDENT', { exact: true })).toBeVisible();
+  await expect(studentTicketCard2.getByText('Waiting for your reply', { exact: true })).toBeVisible();
 
   await studentTicketCard2.getByPlaceholder('Add a message…').fill('Still happening on Chrome mobile.');
   await studentTicketCard2.getByRole('button', { name: 'Send' }).click();
   await expect(studentTicketCard2.getByText('Still happening on Chrome mobile')).toBeVisible({ timeout: 10_000 });
   // ownerReply() flips status to IN_PROGRESS (support.service.ts).
-  await expect(studentTicketCard2.getByText('IN_PROGRESS', { exact: true })).toBeVisible();
+  await expect(studentTicketCard2.getByText('In progress', { exact: true })).toBeVisible();
+
+  if (process.env.SHOTS) {
+    for (const [name, locale, width] of [['wide', 'en', 1660], ['phone', 'en', 390], ['hindi', 'hi', 1280]] as const) {
+      await studentPage.setViewportSize({ width, height: 900 });
+      await studentPage.goto(`${WEB}/${locale}/support`);
+      await studentPage.screenshot({ path: `${process.env.SHOTS}/support-${name}.png`, fullPage: true });
+    }
+  }
 
   await studentCtx.close();
   await staffCtx.close();

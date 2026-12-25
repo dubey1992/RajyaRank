@@ -54,7 +54,7 @@ export function SupportTicketComposer({ locale }: { locale: string }) {
   }
 
   return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }} className="rounded-lg border border-line bg-white p-4">
+    <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }} >
       {errors._form ? <div className="mb-3"><Alert tone="error">{errors._form}</Alert></div> : null}
 
       <label className="mb-1 block text-xs font-extrabold text-ink">{L('श्रेणी', 'Category')}</label>

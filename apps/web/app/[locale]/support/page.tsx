@@ -47,14 +47,16 @@ export default async function SupportPage(props: { params: Promise<{ locale: str
         </Link>
       </div>
 
-      <section className="mb-6 grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div>
+      {/* On a wide screen the form sits beside everything else. The second row
+          takes the spare height, so a tall form leaves no gap under the tickets. */}
+      <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr]">
+        <section className="min-w-0">
           <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('मेरे सपोर्ट टिकट', 'My support tickets')}</h2>
           {(tickets ?? []).length === 0 ? (
             <div className="rounded-[18px] border border-line bg-white p-10 text-center">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-[20px] bg-surface-soft text-2xl">🎫</div>
               <h3 className="mt-3.5 text-[15px] font-black text-navy-900">{L('अभी कोई टिकट नहीं', 'No tickets yet')}</h3>
-              <p className="mx-auto mt-1 max-w-xs text-[10.5px] text-muted">{L('दाईं ओर से अपना पहला टिकट भेजें।', 'Submit your first ticket from the form on the right.')}</p>
+              <p className="mx-auto mt-1 max-w-xs text-xs text-muted">{L('फ़ॉर्म भरकर अपना पहला टिकट भेजें।', 'Use the form to send your first ticket.')}</p>
             </div>
           ) : (
             <div className="grid gap-2.5">
@@ -63,42 +65,42 @@ export default async function SupportPage(props: { params: Promise<{ locale: str
               ))}
             </div>
           )}
-        </div>
-        <aside className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)] lg:sticky lg:top-[94px] lg:self-start">
+        </section>
+        <aside className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)] lg:sticky lg:top-[94px] lg:row-span-2 lg:self-start">
           <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('नया टिकट भेजें', 'Submit a new ticket')}</h2>
           <SupportTicketComposer locale={locale} />
         </aside>
-      </section>
 
-      <section className="mb-6 max-w-md">
-        <article className="rounded-[18px] border border-line bg-white p-5 text-center shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-          <span className="mx-auto grid h-[46px] w-[46px] place-items-center rounded-[15px] bg-navy-100 text-xl text-navy-800">📞</span>
-          <h3 className="mt-3 text-sm font-black text-navy-900">{L('कॉल सपोर्ट', 'Call support')}</h3>
-          {headPhone ? (
-            <>
-              <p className="mt-1 text-[10.5px] text-muted">{L('लॉगिन या भुगतान-एक्सेस की तत्काल समस्याओं के लिए अपने संस्थान से संपर्क करें।', 'For urgent login or payment-access issues, contact your institute.')}</p>
-              <a href={`tel:${headPhone}`} className="mt-3 inline-block text-lg font-black text-orange-600 hover:underline">{headPhone}</a>
-            </>
-          ) : (
-            <p className="mt-1 text-[10.5px] text-muted">{L('आपका खाता अभी किसी संस्थान से जुड़ा नहीं है, इसलिए कोई कॉल सपोर्ट नंबर उपलब्ध नहीं है।', "Your account isn't linked to an institute yet, so no call support number is available.")}</p>
-          )}
-        </article>
-      </section>
+        <div className="grid min-w-0 content-start gap-[18px]">
+          <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
+            <span aria-hidden="true" className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-[15px] bg-navy-100 text-xl">📞</span>
+            <div className="min-w-0 flex-1 basis-52">
+              <h2 className="text-sm font-black text-navy-900">{L('कॉल सपोर्ट', 'Call support')}</h2>
+              <p className="mt-0.5 text-xs text-muted">
+                {headPhone
+                  ? L('लॉगिन या भुगतान-एक्सेस की तत्काल समस्याओं के लिए अपने संस्थान से संपर्क करें।', 'For urgent login or payment-access issues, contact your institute.')
+                  : L('आपका खाता अभी किसी संस्थान से जुड़ा नहीं है, इसलिए कोई कॉल सपोर्ट नंबर उपलब्ध नहीं है।', "Your account isn't linked to an institute yet, so no call support number is available.")}
+              </p>
+            </div>
+            {headPhone ? <a href={`tel:${headPhone}`} className="text-lg font-black text-orange-600 hover:underline">{headPhone}</a> : null}
+          </section>
 
-      <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-        <h2 className="mb-4 text-base font-black tracking-tight text-navy-950">{L('अक्सर पूछे जाने वाले प्रश्न', 'Frequently asked questions')}</h2>
-        <div className="grid gap-3">
-          {faqs.map((f) => (
-            <details key={f.q} className="group rounded-md border border-line">
-              <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-[13px] font-extrabold text-navy-900 [&::-webkit-details-marker]:hidden">
-                <span>{f.q}</span>
-                <span className="text-lg text-orange-500 transition-transform group-open:rotate-45">+</span>
-              </summary>
-              <p className="px-4 pb-3.5 text-[11.5px] text-muted">{f.a}</p>
-            </details>
-          ))}
+          <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
+            <h2 className="mb-4 text-base font-black tracking-tight text-navy-950">{L('अक्सर पूछे जाने वाले प्रश्न', 'Frequently asked questions')}</h2>
+            <div className="grid gap-3">
+              {faqs.map((f) => (
+                <details key={f.q} className="group rounded-md border border-line">
+                  <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-[13px] font-extrabold text-navy-900 [&::-webkit-details-marker]:hidden">
+                    <span>{f.q}</span>
+                    <span className="text-lg text-orange-500 transition-transform group-open:rotate-45">+</span>
+                  </summary>
+                  <p className="px-4 pb-3.5 text-[13px] text-muted">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </StudentShell>
   );
 }
