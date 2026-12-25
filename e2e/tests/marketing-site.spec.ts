@@ -176,7 +176,10 @@ test('the language switch keeps the page, and search engines get both languages 
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/hi\/ai-tutor$/);
   expect(await (await page.request.get('/sitemap.xml')).text()).toContain('/hi/ai-tutor');
 
+  await page.goto('/hi');
+  await expect(page).toHaveTitle(/सरकारी परीक्षा/);
   await page.goto('/en');
+  await expect(page).toHaveTitle('RajyaRank: Government exam prep in Hindi and English');
   const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
   const faq = blocks.map((b) => JSON.parse(b)).find((b) => b['@type'] === 'FAQPage');
   expect(faq.mainEntity.map((q: { name: string }) => q.name)).toEqual(await page.locator('#faq summary span').allTextContents());

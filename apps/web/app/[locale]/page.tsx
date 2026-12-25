@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
@@ -69,6 +70,24 @@ const EXAM_CHIPS: [string[], string, string][] = [
 ];
 const TINTS = ['bg-site-cream', 'bg-site-sky', 'bg-site-mint', 'bg-site-lilac'];
 type IconName = keyof typeof ICONS;
+
+/** What search results show for the home page. Only what is live today: school
+ *  classes and RajyaRank AI Tutor sit behind switches, so they are not claimed. */
+export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+  const locale = resolveLocale(params.locale);
+  const hi = locale === 'hi';
+  const title = hi ? 'RajyaRank: सरकारी परीक्षा की तैयारी, हिंदी और अंग्रेज़ी में' : 'RajyaRank: Government exam prep in Hindi and English';
+  const description = hi
+    ? 'पूरे भारत के छात्रों के लिए UPSC, SSC, रेलवे, बैंकिंग और पुलिस परीक्षा की तैयारी: वीडियो क्लास, नोट्स, मॉक टेस्ट, करेंट अफेयर्स और हर दिन का स्टडी प्लान।'
+    : 'Prepare for UPSC, SSC, Railways, Banking and Police exams from anywhere in India: video classes, notes, mock tests, current affairs and a daily study plan.';
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: `/${locale}`, languages: { 'hi-IN': '/hi', 'en-IN': '/en', 'x-default': '/en' } },
+    openGraph: { type: 'website', siteName: 'RajyaRank', locale: hi ? 'hi_IN' : 'en_IN', title, description, url: `${SITE}/${locale}`, images: [`${SITE}/opengraph-image`] },
+    twitter: { card: 'summary_large_image', title, description },
+  };
+}
 
 export default async function LandingPage({ params }: { params: { locale: string } }) {
   const locale = resolveLocale(params.locale);
