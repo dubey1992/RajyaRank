@@ -91,7 +91,8 @@ export default async function LocaleLayout({
   // MetaPixel.tsx's own comment on why this must be suppressed, not just
   // the server-side Conversions API call.
   const studentCookie = cookies().get('rr_at');
-  const isMinor = studentCookie ? Boolean((await getMe(cookies().toString()))?.isMinor) : false;
+  const me = studentCookie ? await getMe(cookies().toString()) : null;
+  const isMinor = Boolean(me?.isMinor || me?.ageUnknown);
   // The parent's payment page (SS-02) holds a secret link and is about a child.
   const isPayPage = /^\/(hi|en)\/pay\/?$/.test(headers().get('x-pathname') ?? '');
   const noTracking = isMinor || isPayPage;

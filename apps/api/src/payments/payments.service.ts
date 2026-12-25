@@ -17,7 +17,7 @@ import { renderOrderReceiptPdf } from '../common/pdf/pdf.util';
 import { AppError } from '../common/errors/app-error';
 import { MetaConversionsApiService } from '../integrations/meta-conversions-api.service';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
-import { parentMustPay } from '../student/parent-consent.util';
+import { noAdTracking, parentMustPay } from '../student/parent-consent.util';
 
 /** Browser-side identifiers threaded from the controller for a specific
  *  checkout/payment call, so the matching server-side Meta Conversions API
@@ -220,7 +220,7 @@ export class PaymentsService {
     // Never thrown on failure (send() itself never throws) — a Pixel outage
     // must not block a real checkout. Never fires at all for a minor's own
     // account (DPDP Act — no ads/behavioural tracking on children).
-    if (!byParent && !(await this.isMinorBuyer(principal.userId))) {
+    if (!byParent && !(await noAdTracking(this.prisma, this.features, principal.userId))) {
       void this.metaCapi.send({
         eventName: 'InitiateCheckout',
         eventId: fbMeta?.eventId,
@@ -811,7 +811,7 @@ export class PaymentsService {
     // (fbp/fbc/eventId) at all.
     const buyer = await this.prisma.user.findUnique({
       where: { id: order.userId },
-      select: { razorpayCustomerId: true, email: true, phone: true, studentProfile: { select: { isMinor: true } } },
+      select: { razorpayCustomerId: true, email: true, phone: true },
     });
 
     if (providerPaymentId) {
@@ -827,7 +827,7 @@ export class PaymentsService {
     // Purchase event fires per order no matter which caller wins the race.
     // Never thrown on failure — a Pixel outage must not affect a real sale.
     // Never fires for a minor's own account (DPDP Act — see InitiateCheckout above).
-    if (!buyer?.studentProfile?.isMinor) {
+    if (!(await noAdTracking(this.prisma, this.features, order.userId))) {
       void this.metaCapi.send({
         eventName: 'Purchase',
         eventId: fbMeta?.eventId,
@@ -911,13 +911,6 @@ export class PaymentsService {
 
     const discount = coupon.type === 'PERCENT' ? Math.round((priceMinor * coupon.value) / 100) : coupon.value;
     return { amountMinor: Math.max(0, priceMinor - discount), coupon };
-  }
-
-  /** DPDP Act — no ads/behavioural tracking tied to a minor's own account.
-   *  Checked before every Meta Conversions API call this service makes. */
-  private async isMinorBuyer(userId: string): Promise<boolean> {
-    const profile = await this.prisma.studentProfile.findUnique({ where: { userId }, select: { isMinor: true } });
-    return profile?.isMinor ?? false;
   }
 }
 

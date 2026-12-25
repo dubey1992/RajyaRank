@@ -89,6 +89,10 @@ export interface StudyGoals {
   category: string | null;
   dailyStudyMinutes: number | null;
   targetDate: string | null;
+  /** From the start screen (OL-02); see studyLabel(). Missing on an older API. */
+  classLevel?: string | null;
+  board?: string | null;
+  collegeCourse?: string | null;
 }
 
 export const customTopicInputSchema = z.object({

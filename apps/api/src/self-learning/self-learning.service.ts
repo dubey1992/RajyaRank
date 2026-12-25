@@ -13,7 +13,7 @@ import type {
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
-import { isUnder18, lacksParentConsent } from '../student/parent-consent.util';
+import { assertBirthDateAllowed, isUnder18, lacksParentConsent } from '../student/parent-consent.util';
 import { isResponseCorrect } from '../question-bank/answer-shape';
 import { StudyPlanService } from '../student/study-plan.service';
 
@@ -182,17 +182,7 @@ export class SelfLearningService {
     const dob = new Date(dto.dateOfBirth);
     const isMinor = isUnder18(dob);
 
-    // A child can't drop the consent rule by typing an adult's birth date. The
-    // same date still works once they really turn 18.
-    const current = await this.prisma.studentProfile.findUnique({ where: { userId }, select: { isMinor: true, dateOfBirth: true } });
-    if (current?.isMinor && !isMinor && current.dateOfBirth?.getTime() !== dob.getTime()) {
-      const hi = dto.locale ? dto.locale === 'hi' : await this.prefersHindi(userId);
-      throw AppError.conflict(
-        hi
-          ? 'यह खाता 18 साल से कम उम्र के छात्र का है, इसलिए यह जन्मतिथि नहीं बदली जा सकती। गलती हुई हो तो सहायता टीम से संपर्क करें।'
-          : 'This account belongs to a student under 18, so it can’t be changed to this date of birth. If it was a mistake, contact support.',
-      );
-    }
+    await assertBirthDateAllowed(this.prisma, userId, dob, dto.locale);
 
     const allIndia = await this.prisma.state.findUnique({ where: { code: 'ALL_INDIA' } });
     if (!allIndia) throw AppError.conflict('Reference data not seeded.');

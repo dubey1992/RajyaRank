@@ -7,6 +7,7 @@ import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { FeaturePaused } from '@/components/FeaturePaused';
+import { AskBirthDate } from '@/components/AskBirthDate';
 import { ParentConsentGate } from '@/components/ParentConsentGate';
 import { TutorOff, type TutorHelp } from '@/components/TutorOff';
 import SelfLearningSessionClient from './session-client';
@@ -38,6 +39,8 @@ export default async function SelfLearningSessionPage({ params }: { params: { lo
         <TutorOff locale={locale} reason={off} {...help} />
       ) : isPaused(me, 'self_learning') || isPaused(me, 'student_tutor') ? (
         <FeaturePaused locale={locale} title={isPaused(me, 'self_learning') ? L('सेल्फ़-लर्निंग', 'Self-learning') : L('AI ट्यूटर', 'The AI tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
+      ) : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? (
+        <AskBirthDate locale={locale} />
       ) : me.parentConsentNeeded ? (
         <ParentConsentGate locale={locale} />
       ) : (

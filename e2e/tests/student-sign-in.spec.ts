@@ -20,7 +20,7 @@ async function enterCode(page: Page, button = 'Sign in') {
   await page.getByLabel('6-digit code').fill('555555');
   await page.locator('form').getByRole('button', { name: button, exact: true }).click();
   // A new student goes on to choose what to learn.
-  await page.waitForURL(/\/en\/(dashboard|self-learning)/, { timeout: 45_000 });
+  await page.waitForURL(/\/en\/(dashboard|self-learning|start)/, { timeout: 45_000 });
 }
 
 test.describe.configure({ mode: 'serial' });

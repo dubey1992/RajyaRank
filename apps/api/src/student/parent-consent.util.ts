@@ -8,6 +8,26 @@ export function isUnder18(dateOfBirth: Date): boolean {
   return (Date.now() - dateOfBirth.getTime()) / (365.25 * 24 * 60 * 60 * 1000) < 18;
 }
 
+/** A child can't drop the consent rule by typing an adult's birth date. The
+ *  same date still works once they really turn 18. */
+export async function assertBirthDateAllowed(prisma: PrismaService, userId: string, dob: Date, locale?: 'hi' | 'en'): Promise<void> {
+  const current = await prisma.studentProfile.findUnique({ where: { userId }, select: { isMinor: true, dateOfBirth: true, user: { select: { locale: true } } } });
+  if (!current?.isMinor || isUnder18(dob) || current.dateOfBirth?.getTime() === dob.getTime()) return;
+  throw AppError.conflict(
+    (locale ?? current.user.locale) === 'hi'
+      ? 'यह खाता 18 साल से कम उम्र के छात्र का है, इसलिए यह जन्मतिथि नहीं बदली जा सकती। गलती हुई हो तो सहायता टीम से संपर्क करें।'
+      : 'This account belongs to a student under 18, so it can’t be changed to this date of birth. If it was a mistake, contact support.',
+  );
+}
+
+/** No ads or behaviour tracking for a child or, with `simple_start` on, for a
+ *  student who hasn't said how old they are. */
+export async function noAdTracking(prisma: PrismaService, features: FeatureFlagsService, userId: string): Promise<boolean> {
+  const p = await prisma.studentProfile.findUnique({ where: { userId }, select: { isMinor: true, dateOfBirth: true, user: { select: { orgId: true } } } });
+  if (!p) return false;
+  return p.isMinor || (!p.dateOfBirth && (await features.isOn('simple_start', { userId, orgId: p.user.orgId, kind: 'STUDENT' })));
+}
+
 /** With the switch on, a student under 18 can't pay: a parent does (SS-02).
  *  Gives the error to throw, or null when this student may pay. The date is
  *  checked too, because isMinor stays set after an 18th birthday. */

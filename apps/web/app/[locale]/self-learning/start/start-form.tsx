@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Alert, Button } from '@rajyarank/ui';
 import type {
@@ -13,7 +13,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { ParentConsentForm } from '@/components/ParentConsentForm';
-import { stopTracking } from '@/lib/analytics';
+import { isUnder18, stopTracking } from '@/lib/analytics';
 
 type Step = 'goal' | 'setup' | 'consent' | 'placement';
 type Goal = 'school' | 'exam' | 'parent';
@@ -28,7 +28,9 @@ const CLASS_LABELS = ['Nur', 'LKG', 'UKG', '1', '2', '3', '4', '5', '6', '7', '8
 
 const selectCls = 'mb-4 w-full rounded-md border border-line bg-white px-3 py-3 outline-none focus:border-orange-500';
 
-export default function SelfLearningStartForm() {
+/** With `test`, the class and date of birth are already known (OL-02) and it
+ *  goes straight to the placement test. */
+export default function SelfLearningStartForm({ test }: { test?: { targetExamId: string; dateOfBirth: string } }) {
   const params = useParams<{ locale: string }>();
   const router = useRouter();
   const locale = resolveLocale(params.locale);
@@ -49,13 +51,21 @@ export default function SelfLearningStartForm() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [questionIndex, setQuestionIndex] = useState(0);
   const [confirmLeaveTest, setConfirmLeaveTest] = useState(false);
+  const started = useRef(false);
+  const leaveTest = () => (test ? router.push(`/${locale}/start?for=school`) : setStep('setup'));
 
   useEffect(() => {
+    if (test) {
+      if (!started.current) void submitSetup(test);
+      started.current = true;
+      return;
+    }
     void apiFetch<SelfLearningExamOption[]>('/self-learning/exam-options').then(setExamOptions).catch(() => undefined);
     void apiFetch<SelfLearningGoalsView>('/self-learning/goals').then((goals) => {
       if (goals.targetExamId) setTargetExamId(goals.targetExamId);
       if (goals.dateOfBirth) setDateOfBirth(goals.dateOfBirth);
     }).catch(() => undefined);
+    // Once, when the page opens.
   }, []);
 
   const stepLabel = (s: Step) => ({
@@ -71,7 +81,7 @@ export default function SelfLearningStartForm() {
     } else if (step === 'setup') {
       setStep('goal');
     } else if (step === 'consent') {
-      setStep('setup');
+      leaveTest();
     } else if (step === 'placement') {
       setConfirmLeaveTest(true);
     }
@@ -91,14 +101,14 @@ export default function SelfLearningStartForm() {
           <button type="button" onClick={goBack} className="text-xs font-bold text-muted">
             {L('← वापस', '← Back')}
           </button>
-          <span className="text-xs font-bold text-muted">{L(`चरण ${STEP_INDEX[step]} / ${TOTAL_STEPS}`, `Step ${STEP_INDEX[step]} of ${TOTAL_STEPS}`)}</span>
+          {test ? null : <span className="text-xs font-bold text-muted">{L(`चरण ${STEP_INDEX[step]} / ${TOTAL_STEPS}`, `Step ${STEP_INDEX[step]} of ${TOTAL_STEPS}`)}</span>}
         </div>
         {confirmLeaveTest ? (
           <div className="mb-4 flex flex-col gap-2 rounded-md border border-orange-300 bg-orange-50 p-3">
             <p className="text-sm font-semibold text-navy-950">{L('टेस्ट छोड़ें? अब तक के आपके उत्तर सुरक्षित हैं।', 'Leave the test? Your answers so far are saved.')}</p>
             <div className="flex gap-2">
               <Button type="button" variant="outline" className="flex-1" onClick={() => setConfirmLeaveTest(false)}>{L('रुकें', 'Stay')}</Button>
-              <Button type="button" className="flex-1" onClick={() => { setConfirmLeaveTest(false); setStep('setup'); }}>{L('छोड़ें', 'Leave')}</Button>
+              <Button type="button" className="flex-1" onClick={() => { setConfirmLeaveTest(false); leaveTest(); }}>{L('छोड़ें', 'Leave')}</Button>
             </div>
           </div>
         ) : null}
@@ -125,7 +135,8 @@ export default function SelfLearningStartForm() {
     }
   }
 
-  async function submitSetup() {
+  async function submitSetup(known = { targetExamId, dateOfBirth }) {
+    const { targetExamId, dateOfBirth } = known;
     setError(null);
     if (!targetExamId || !dateOfBirth) {
       setError(L('कक्षा और जन्मतिथि दोनों भरें।', 'Select a class and enter a date of birth.'));
@@ -134,9 +145,7 @@ export default function SelfLearningStartForm() {
     setBusy(true);
     try {
       await apiFetch('/self-learning/onboard', { method: 'POST', body: JSON.stringify({ dateOfBirth, targetExamId, locale }) });
-      const adultOn = new Date(dateOfBirth);
-      adultOn.setFullYear(adultOn.getFullYear() + 18);
-      if (adultOn > new Date()) stopTracking();
+      if (isUnder18(dateOfBirth)) stopTracking();
       await beginPlacement();
     } catch (e) {
       setError((e as ApiError).message);
@@ -161,6 +170,15 @@ export default function SelfLearningStartForm() {
       setError((e as ApiError).message);
       setBusy(false);
     }
+  }
+
+  if (test && (step === 'goal' || step === 'setup')) {
+    return (
+      <div className="mx-auto max-w-md py-2">
+        {error ? <div className="mb-4"><Alert tone="error">{error}</Alert></div> : <p role="status" className="mb-4 text-sm text-muted">{L('टेस्ट तैयार हो रहा है…', 'Getting your test ready…')}</p>}
+        <Button type="button" variant="outline" className="w-full" onClick={leaveTest}>{L('वापस जाएँ', 'Go back')}</Button>
+      </div>
+    );
   }
 
   if (step === 'goal') {
