@@ -19,6 +19,7 @@ export * from './current-affairs';
 export * from './contact';
 export * from './demo-request';
 export * from './blog';
+export * from './speech-text';
 export * from './settlements';
 export * from './announcements';
 export * from './ratings';

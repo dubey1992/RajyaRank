@@ -139,7 +139,10 @@ export default async function LandingPage({ params }: { params: { locale: string
     [tutorStatus, L('आपके लिए बना अभ्यास', 'Practice made for you'), L('अभी सीखे टॉपिक पर छोटे अभ्यास सेट।', 'Short practice sets on the topic you just learned.')],
     [tutorStatus, L('परीक्षा की जानकारी, स्रोत के साथ', 'Exam facts with a source'), L('तारीख, फ़ीस और पात्रता सिर्फ़ आधिकारिक सूचनाओं से, लिंक के साथ।', 'Dates, fees and eligibility only from official notices, with the link.')],
     [facts.expertDoubtsLive ? 'live' : 'starting', L('ज़रूरत पर एक इंसान', 'A person when needed'), L('सवाल RajyaRank विशेषज्ञ या आपके अपने शिक्षक तक जाते हैं।', 'Doubts go to a RajyaRank expert or your own teacher.')],
-    ['coming', L('फ़ोटो या आवाज़ से पूछें', 'Ask by photo or voice'), L('किताब के सवाल की फ़ोटो लें, या बस बोल दें।', 'Photograph a sum from your book, or just say it.')],
+    // One of the two can be on before the other.
+    facts.askByPhoto && !facts.askByVoice
+      ? ['live', L('फ़ोटो से पूछें', 'Ask with a photo'), L('किताब के सवाल की फ़ोटो लें और कदम-दर-कदम संकेत पाएँ।', 'Photograph a sum from your book and get step-by-step hints.')]
+      : [facts.askByPhoto && facts.askByVoice ? 'live' : 'coming', L('फ़ोटो या आवाज़ से पूछें', 'Ask by photo or voice'), L('किताब के सवाल की फ़ोटो लें, या बस बोल दें।', 'Photograph a sum from your book, or just say it.')],
     ['coming', L('कोई भी परीक्षा, कोई भी सिलेबस', 'Any exam, any syllabus'), L('परीक्षा का नाम बताएँ और ट्यूटर आपके साथ उसका सिलेबस बनाएगा।', 'Name your exam and the tutor builds its syllabus with you.')],
   ];
   const toolkit: [IconName, string, string][] = [

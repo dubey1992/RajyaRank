@@ -687,6 +687,7 @@ model MediaAsset {
   lessonAssets  LessonAsset[]
   pyqPapers     PreviousYearPaper[]
   studentPapers StudentPaper[]
+  tutorMessages AgentChatMessage[]
 
   @@index([ownerUserId, status])
   @@map("media_assets")
@@ -3651,11 +3652,15 @@ model AgentChatMessage {
   role      AgentMessageRole
   bodyText  String           @map("body_text")
   createdAt DateTime         @default(now()) @map("created_at")
+  // A photo the student asked about (OL-04). Emptied when the photo is deleted.
+  photoAssetId String? @map("photo_asset_id")
 
   chat     AgentChat       @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  photo    MediaAsset?     @relation(fields: [photoAssetId], references: [id], onDelete: SetNull)
   feedback AgentFeedback[]
 
   @@index([chatId, createdAt])
+  @@index([photoAssetId])
   @@map("agent_chat_messages")
 }
 

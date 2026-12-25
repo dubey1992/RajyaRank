@@ -8,6 +8,9 @@ export interface SiteFacts {
   tutorLive: boolean;
   staffAssistantLive: boolean;
   expertDoubtsLive: boolean;
+  /** Ask the tutor with a photo, or by speaking, on the website (OL-04). */
+  askByPhoto: boolean;
+  askByVoice: boolean;
   /** A parent must confirm before a student under 18 uses the tutor. */
   parentConfirms: boolean;
   /** Under-18s can't pay themselves; a parent pays. */
@@ -34,6 +37,8 @@ export async function getSiteFacts(): Promise<SiteFacts> {
     tutorLive,
     staffAssistantLive: tutorLive && on('staff_assistant'),
     expertDoubtsLive: on('expert_doubts'),
+    askByPhoto: tutorLive && on('tutor_photos'),
+    askByVoice: tutorLive && on('tutor_voice'),
     parentConfirms: on('tutor_parent_consent'),
     parentPays: on('parent_pays'),
     batchConsent: on('institute_parent_consent'),

@@ -44,7 +44,7 @@ export default async function SelfLearningSessionPage({ params }: { params: { lo
       ) : me.parentConsentNeeded ? (
         <ParentConsentGate locale={locale} />
       ) : (
-        <SelfLearningSessionClient help={help} mySubjects={!isPaused(me, 'my_subjects')} />
+        <SelfLearningSessionClient help={help} mySubjects={!isPaused(me, 'my_subjects')} ways={{ photos: !isPaused(me, 'tutor_photos'), voice: !isPaused(me, 'tutor_voice'), readAloud: !isPaused(me, 'tutor_read_aloud') }} />
       )}
     </StudentShell>
   );
