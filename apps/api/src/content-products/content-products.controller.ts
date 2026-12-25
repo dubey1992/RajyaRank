@@ -57,14 +57,14 @@ export class ContentProductsAdminController {
   // reasoning as ConceptsController's lessons/questions search).
   @Get('content-packs/search-lessons')
   @RequirePermission('course.manage')
-  searchLessonsForPack(@Query('q') q: string) {
-    return this.contentProducts.searchLessonsForPack(q ?? '');
+  searchLessonsForPack(@CurrentPrincipal() principal: Principal, @Query('q') q: string) {
+    return this.contentProducts.searchLessonsForPack(principal, q ?? '');
   }
 
   @Get('content-packs/search-tests')
   @RequirePermission('course.manage')
-  searchTestsForPack(@Query('q') q: string) {
-    return this.contentProducts.searchTestsForPack(q ?? '');
+  searchTestsForPack(@CurrentPrincipal() principal: Principal, @Query('q') q: string) {
+    return this.contentProducts.searchTestsForPack(principal, q ?? '');
   }
 
   @Post('content-packs')

@@ -36,7 +36,7 @@ export async function signInStaff(app: INestApplication, prisma: PrismaClient, e
   const { id: roleId } = await prisma.role.findUniqueOrThrow({ where: { key: role } });
   const user = await prisma.user.create({
     data: {
-      kind: 'STAFF', status: 'ACTIVE', email, emailVerified: true, passwordHash, displayName: email, orgId,
+      kind: 'STAFF', status: 'ACTIVE', email, emailVerified: true, mfaEnabled: true, passwordHash, displayName: email, orgId,
       staffProfile: { create: { fullName: email, workEmail: email } },
       roles: { create: { roleId } },
       ...(orgId ? { assignments: { create: { scope: 'ORG', orgId } } } : {}),

@@ -14,6 +14,7 @@ import type {
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { notOtherInstitutes, ownOrShared } from '../common/org-scope';
 import { NOT_SCHOOL_EXAM } from '../catalogue/school-courses';
 
 /** Exam-syllabus-scoped concept graph — cross-cutting per-exam tags, not a
@@ -31,13 +32,28 @@ export class ConceptsService {
     return { ...c, lessonCount: _count.lessons, questionCount: _count.questions };
   }
 
-  async list(examId: string): Promise<ConceptView[]> {
+  /** An exam can belong to one institute, and its concepts with it. */
+  private async ownConcept(principal: Principal, id: string) {
+    const concept = await this.prisma.concept.findFirst({ where: { id, exam: ownOrShared(principal) } });
+    if (!concept) throw AppError.notFound('Concept not found.');
+    return concept;
+  }
+
+  private ownLesson(principal: Principal, id: string) {
+    return this.prisma.lesson.findFirst({ where: { id, topic: { chapter: { subject: { course: ownOrShared(principal) } } } }, select: { id: true } });
+  }
+
+  private ownQuestion(principal: Principal, id: string) {
+    return this.prisma.question.findFirst({ where: { id, subject: { course: ownOrShared(principal) } }, select: { id: true } });
+  }
+
+  async list(principal: Principal, examId: string): Promise<ConceptView[]> {
     // A missing examId must not silently fall through to Prisma treating
     // `where: { examId: undefined }` as "no filter" — that would return the
     // entire concept graph across every exam instead of failing cleanly.
     if (!examId) throw AppError.notFound('examId is required.');
     const rows = await this.prisma.concept.findMany({
-      where: { examId },
+      where: { examId, exam: ownOrShared(principal) },
       orderBy: { sequence: 'asc' },
       include: { _count: { select: { lessons: true, questions: true } } },
     });
@@ -47,6 +63,7 @@ export class ConceptsService {
   async create(principal: Principal, dto: UpsertConcept): Promise<ConceptView> {
     const exam = await this.prisma.exam.findUnique({ where: { id: dto.examId } });
     if (!exam) throw AppError.notFound('Exam not found.');
+    notOtherInstitutes(principal, exam.orgId, 'Exam');
     if (dto.parentConceptId) {
       const parent = await this.prisma.concept.findUnique({ where: { id: dto.parentConceptId } });
       if (!parent || parent.examId !== dto.examId) throw AppError.notFound('Parent concept not found for this exam.');
@@ -60,8 +77,11 @@ export class ConceptsService {
   }
 
   async update(principal: Principal, id: string, dto: Partial<UpsertConcept>): Promise<ConceptView> {
-    const existing = await this.prisma.concept.findUnique({ where: { id } });
-    if (!existing) throw AppError.notFound('Concept not found.');
+    const existing = await this.ownConcept(principal, id);
+    if (dto.examId && dto.examId !== existing.examId) {
+      const exam = await this.prisma.exam.findFirst({ where: { id: dto.examId, ...ownOrShared(principal) }, select: { id: true } });
+      if (!exam) throw AppError.notFound('Exam not found.');
+    }
     if (dto.parentConceptId !== undefined && dto.parentConceptId !== null) {
       if (dto.parentConceptId === id) throw AppError.conflict('A concept cannot be its own parent.');
       const parent = await this.prisma.concept.findUnique({ where: { id: dto.parentConceptId } });
@@ -78,8 +98,7 @@ export class ConceptsService {
   }
 
   async remove(principal: Principal, id: string): Promise<{ ok: true }> {
-    const existing = await this.prisma.concept.findUnique({ where: { id } });
-    if (!existing) throw AppError.notFound('Concept not found.');
+    await this.ownConcept(principal, id);
     const childCount = await this.prisma.concept.count({ where: { parentConceptId: id } });
     if (childCount > 0) throw AppError.conflict('Delete or reparent this concept’s child concepts first.');
     await this.prisma.concept.delete({ where: { id } });
@@ -89,9 +108,10 @@ export class ConceptsService {
 
   /** Backs the admin UI's "linked lessons" list — lets an admin see (and then
    *  detach) exactly which lessons a concept is tagged to, not just a count. */
-  async listLessonLinks(conceptId: string): Promise<ConceptLessonLink[]> {
+  async listLessonLinks(principal: Principal, conceptId: string): Promise<ConceptLessonLink[]> {
+    await this.ownConcept(principal, conceptId);
     const links = await this.prisma.lessonConcept.findMany({
-      where: { conceptId },
+      where: { conceptId, lesson: { topic: { chapter: { subject: { course: ownOrShared(principal) } } } } },
       include: { lesson: { include: { currentVersion: true } } },
     });
     return links.map((l) => ({
@@ -101,9 +121,10 @@ export class ConceptsService {
     }));
   }
 
-  async listQuestionLinks(conceptId: string): Promise<ConceptQuestionLink[]> {
+  async listQuestionLinks(principal: Principal, conceptId: string): Promise<ConceptQuestionLink[]> {
+    await this.ownConcept(principal, conceptId);
     const links = await this.prisma.questionConcept.findMany({
-      where: { conceptId },
+      where: { conceptId, question: { subject: { course: ownOrShared(principal) } } },
       include: { question: { include: { currentVersion: true } } },
     });
     return links.map((l) => ({
@@ -117,13 +138,13 @@ export class ConceptsService {
    *  UUIDs never otherwise shown anywhere in the admin UI, so staff search by
    *  title instead of needing to already have one. Scoped to the concept's
    *  exam via topic -> chapter -> subject -> course. */
-  async searchLessons(examId: string, q: string): Promise<ConceptLessonSearchResult[]> {
+  async searchLessons(principal: Principal, examId: string, q: string): Promise<ConceptLessonSearchResult[]> {
     const query = q.trim();
     if (!examId || query.length < 2) return [];
     const rows = await this.prisma.lesson.findMany({
       where: {
         deletedAt: null,
-        topic: { chapter: { subject: { course: { examId } } } },
+        topic: { chapter: { subject: { course: { examId, ...ownOrShared(principal) } } } },
         currentVersion: { OR: [{ titleHi: { contains: query, mode: 'insensitive' } }, { titleEn: { contains: query, mode: 'insensitive' } }] },
       },
       take: 20,
@@ -141,13 +162,13 @@ export class ConceptsService {
   }
 
   /** Same idea as searchLessons() but for questions — scoped via subject -> course. */
-  async searchQuestions(examId: string, q: string): Promise<ConceptQuestionSearchResult[]> {
+  async searchQuestions(principal: Principal, examId: string, q: string): Promise<ConceptQuestionSearchResult[]> {
     const query = q.trim();
     if (!examId || query.length < 2) return [];
     const rows = await this.prisma.question.findMany({
       where: {
         deletedAt: null,
-        subject: { course: { examId } },
+        subject: { course: { examId, ...ownOrShared(principal) } },
         currentVersion: { OR: [{ textHi: { contains: query, mode: 'insensitive' } }, { textEn: { contains: query, mode: 'insensitive' } }] },
       },
       take: 20,
@@ -159,11 +180,10 @@ export class ConceptsService {
   }
 
   async attachLesson(principal: Principal, conceptId: string, lessonId: string): Promise<{ ok: true }> {
-    const [concept, lesson] = await Promise.all([
-      this.prisma.concept.findUnique({ where: { id: conceptId } }),
-      this.prisma.lesson.findUnique({ where: { id: lessonId } }),
+    const [, lesson] = await Promise.all([
+      this.ownConcept(principal, conceptId),
+      this.ownLesson(principal, lessonId),
     ]);
-    if (!concept) throw AppError.notFound('Concept not found.');
     if (!lesson) throw AppError.notFound('Lesson not found.');
     await this.prisma.lessonConcept.upsert({
       where: { lessonId_conceptId: { lessonId, conceptId } },
@@ -175,17 +195,18 @@ export class ConceptsService {
   }
 
   async detachLesson(principal: Principal, conceptId: string, lessonId: string): Promise<{ ok: true }> {
+    await this.ownConcept(principal, conceptId);
+    if (!(await this.ownLesson(principal, lessonId))) throw AppError.notFound('Lesson not found.');
     await this.prisma.lessonConcept.deleteMany({ where: { conceptId, lessonId } });
     await this.audit.record({ actorUserId: principal.userId, action: 'concept.lesson_unlinked', targetType: 'Concept', targetId: conceptId, result: 'SUCCESS', after: { lessonId } });
     return { ok: true };
   }
 
   async attachQuestion(principal: Principal, conceptId: string, questionId: string): Promise<{ ok: true }> {
-    const [concept, question] = await Promise.all([
-      this.prisma.concept.findUnique({ where: { id: conceptId } }),
-      this.prisma.question.findUnique({ where: { id: questionId } }),
+    const [, question] = await Promise.all([
+      this.ownConcept(principal, conceptId),
+      this.ownQuestion(principal, questionId),
     ]);
-    if (!concept) throw AppError.notFound('Concept not found.');
     if (!question) throw AppError.notFound('Question not found.');
     await this.prisma.questionConcept.upsert({
       where: { questionId_conceptId: { questionId, conceptId } },
@@ -197,6 +218,8 @@ export class ConceptsService {
   }
 
   async detachQuestion(principal: Principal, conceptId: string, questionId: string): Promise<{ ok: true }> {
+    await this.ownConcept(principal, conceptId);
+    if (!(await this.ownQuestion(principal, questionId))) throw AppError.notFound('Question not found.');
     await this.prisma.questionConcept.deleteMany({ where: { conceptId, questionId } });
     await this.audit.record({ actorUserId: principal.userId, action: 'concept.question_unlinked', targetType: 'Concept', targetId: conceptId, result: 'SUCCESS', after: { questionId } });
     return { ok: true };
@@ -276,8 +299,9 @@ export class ConceptsService {
    *  that has any concepts at all, showing how many still have no lesson
    *  linked, so an authoring gap is visible without opening every exam's
    *  Concept Graph by hand. */
-  async coverageByExam(): Promise<ExamSyllabusCoverage[]> {
+  async coverageByExam(principal: Principal): Promise<ExamSyllabusCoverage[]> {
     const concepts = await this.prisma.concept.findMany({
+      where: { exam: ownOrShared(principal) },
       select: { id: true, examId: true, exam: { select: { nameHi: true, nameEn: true } }, _count: { select: { lessons: true } } },
     });
     const byExam = new Map<string, { nameHi: string; nameEn: string; conceptCount: number; conceptsWithNoLessonCount: number }>();

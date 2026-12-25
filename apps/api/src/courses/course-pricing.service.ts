@@ -120,8 +120,9 @@ export class CoursePricingService {
       const decision = this.authz.check(principal, 'course.manage', { type: 'course', scope: {} });
       if (!decision.allow) throw AppError.permissionDenied();
     }
+    const mine = principal.orgId && !principal.isSuperAdmin ? await this.prisma.course.findMany({ where: { orgId: principal.orgId }, select: { id: true } }) : null;
     const coupons = await this.prisma.coupon.findMany({
-      where: courseId ? { courseId } : undefined,
+      where: courseId ? { courseId } : mine ? { courseId: { in: mine.map((c) => c.id) } } : undefined,
       orderBy: { createdAt: 'desc' },
     });
     return coupons.map((c) => ({
@@ -143,6 +144,9 @@ export class CoursePricingService {
     if (dto.courseId) {
       const { scope } = await this.courseScope(dto.courseId);
       this.assertScope(principal, scope);
+    } else if (principal.orgId && !principal.isSuperAdmin) {
+      // A coupon with no course works on every institute's courses.
+      throw AppError.permissionDenied('Choose the course this coupon is for.');
     }
     const existing = await this.prisma.coupon.findUnique({ where: { code: dto.code } });
     if (existing) throw AppError.conflict('A coupon with this code already exists.');

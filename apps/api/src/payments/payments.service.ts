@@ -1018,7 +1018,7 @@ export class PaymentsService {
     if (!coupon.active) throw AppError.couponInvalid();
     if (coupon.validFrom && coupon.validFrom > now) throw AppError.couponInvalid('Coupon not yet active.');
     if (coupon.validTo && coupon.validTo < now) throw AppError.couponInvalid('Coupon expired.');
-    if (coupon.courseId && product.courseId && coupon.courseId !== product.courseId) throw AppError.couponInvalid('Coupon not valid for this course.');
+    if (coupon.courseId && coupon.courseId !== product.courseId) throw AppError.couponInvalid('Coupon not valid for this course.');
     if (coupon.maxRedemptions && coupon.redeemedCount >= coupon.maxRedemptions) throw AppError.couponInvalid('Coupon fully redeemed.');
     const usedByUser = await this.prisma.order.count({ where: { userId, couponId: coupon.id, status: 'PAID' } });
     if (usedByUser >= coupon.perUserLimit) throw AppError.couponInvalid('Coupon usage limit reached.');
@@ -1043,7 +1043,7 @@ export class PaymentsService {
     if (!coupon.active) throw AppError.couponInvalid();
     if (coupon.validFrom && coupon.validFrom > now) throw AppError.couponInvalid('Coupon not yet active.');
     if (coupon.validTo && coupon.validTo < now) throw AppError.couponInvalid('Coupon expired.');
-    if (coupon.courseId && courseId && coupon.courseId !== courseId) throw AppError.couponInvalid('Coupon not valid for this course.');
+    if (coupon.courseId && coupon.courseId !== courseId) throw AppError.couponInvalid('Coupon not valid for this course.');
     if (coupon.maxRedemptions && coupon.redeemedCount >= coupon.maxRedemptions) throw AppError.couponInvalid('Coupon fully redeemed.');
     const usedByUser = await tx.order.count({ where: { userId, couponId: coupon.id, status: 'PAID' } });
     if (usedByUser >= coupon.perUserLimit) throw AppError.couponInvalid('Coupon usage limit reached.');

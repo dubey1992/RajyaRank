@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { ownOrShared } from '../common/org-scope';
 
 /**
  * Individual Content Purchase — admin authoring (per-lesson/per-test
@@ -179,12 +180,13 @@ export class ContentProductsService {
    *  title-matched. Not itself the authorization boundary: ensureItemProduct
    *  (below) re-checks the caller's actual scope at create/update time, same
    *  defense-in-depth pattern as ConceptsService.searchLessons(). */
-  async searchLessonsForPack(q: string): Promise<ContentPackItemSearchResult[]> {
+  async searchLessonsForPack(principal: Principal, q: string): Promise<ContentPackItemSearchResult[]> {
     const query = q.trim();
     if (query.length < 2) return [];
     const rows = await this.prisma.lesson.findMany({
       where: {
         deletedAt: null,
+        topic: { chapter: { subject: { course: ownOrShared(principal) } } },
         currentVersion: {
           status: 'PUBLISHED',
           OR: [{ titleHi: { contains: query, mode: 'insensitive' } }, { titleEn: { contains: query, mode: 'insensitive' } }],
@@ -205,13 +207,14 @@ export class ContentProductsService {
   }
 
   /** Same idea as searchLessonsForPack but for standalone tests. */
-  async searchTestsForPack(q: string): Promise<ContentPackItemSearchResult[]> {
+  async searchTestsForPack(principal: Principal, q: string): Promise<ContentPackItemSearchResult[]> {
     const query = q.trim();
     if (query.length < 2) return [];
     const rows = await this.prisma.test.findMany({
       where: {
         deletedAt: null,
         currentVersion: { status: 'PUBLISHED' },
+        AND: [ownOrShared(principal)],
         OR: [{ titleHi: { contains: query, mode: 'insensitive' } }, { titleEn: { contains: query, mode: 'insensitive' } }],
       },
       take: 20,
@@ -264,6 +267,13 @@ export class ContentProductsService {
     return { productId: created.id, titleHi: created.titleHi, titleEn: created.titleEn };
   }
 
+  /** Packs with nothing of another institute's in them. A pack does not record
+   *  who made it, so its lessons and tests decide. */
+  private ownPacks(principal: Principal) {
+    const mine = !principal.isSuperAdmin && principal.orgId;
+    return { kind: 'BUNDLE' as const, ...ownOrShared(principal), ...(mine ? { bundleItems: { none: { itemProduct: { orgId: { not: mine } } } } } : {}) };
+  }
+
   async createPack(principal: Principal, dto: UpsertContentPackInput): Promise<ContentPackAdminView> {
     // v1 simplification: any staff holding course.manage anywhere can create
     // a pack (packs can span courses/exams, so there's no one scope to check
@@ -298,7 +308,7 @@ export class ContentProductsService {
 
   async updatePack(principal: Principal, id: string, dto: UpsertContentPackInput): Promise<ContentPackAdminView> {
     this.assertCourseManage(principal, {});
-    const existing = await this.prisma.product.findFirst({ where: { id, kind: 'BUNDLE' } });
+    const existing = await this.prisma.product.findFirst({ where: { id, ...this.ownPacks(principal) } });
     if (!existing) throw AppError.notFound('Pack not found.');
     const resolvedItems = await Promise.all(dto.items.map((i) => this.ensureItemProduct(principal, i)));
 
@@ -323,7 +333,7 @@ export class ContentProductsService {
 
   async listPacks(principal: Principal): Promise<ContentPackAdminView[]> {
     this.assertCourseManage(principal, {});
-    const bundles = await this.prisma.product.findMany({ where: { kind: 'BUNDLE' }, orderBy: { createdAt: 'desc' } });
+    const bundles = await this.prisma.product.findMany({ where: this.ownPacks(principal), orderBy: { createdAt: 'desc' } });
     return Promise.all(bundles.map((b) => this.toPackView(b.id)));
   }
 

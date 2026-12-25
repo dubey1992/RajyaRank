@@ -6,6 +6,7 @@ import { AuthorizationService } from '../authz/authorization.service';
 import { AuditService } from '../audit/audit.service';
 import { S3Service } from '../s3/s3.service';
 import { AppError } from '../common/errors/app-error';
+import { notOtherInstitutes } from '../common/org-scope';
 
 type PaperRow = {
   id: string;
@@ -64,6 +65,9 @@ export class PreviousYearPapersService {
     if (!exam) throw AppError.notFound('Exam not found.');
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: dto.assetId } });
     if (!asset || asset.status !== 'READY') throw AppError.conflict('Asset not found or not ready.');
+    const owner = await this.prisma.user.findUnique({ where: { id: asset.ownerUserId }, select: { orgId: true } });
+    notOtherInstitutes(principal, owner?.orgId, 'Asset');
+    notOtherInstitutes(principal, exam.orgId, 'Exam');
 
     const row = await this.prisma.previousYearPaper.create({
       data: {
@@ -101,7 +105,7 @@ export class PreviousYearPapersService {
   }
 
   async submit(principal: Principal, id: string): Promise<PyqPaperView> {
-    const row = await this.loadRow(id);
+    const row = await this.loadRow(principal, id);
     this.authorize(principal, 'content.submit_review', row.status);
     if (row.status !== 'DRAFT' && row.status !== 'CORRECTION_REQUIRED') throw AppError.contentStateInvalid();
     const updated = await this.prisma.previousYearPaper.update({
@@ -117,7 +121,7 @@ export class PreviousYearPapersService {
    *  — the policy engine's STATUS_ALLOWS only lets content.approve act on
    *  UNDER_REVIEW, never SUBMITTED directly. */
   async startReview(principal: Principal, id: string): Promise<PyqPaperView> {
-    const row = await this.loadRow(id);
+    const row = await this.loadRow(principal, id);
     this.authorize(principal, 'content.review', row.status);
     if (row.status !== 'SUBMITTED') throw AppError.contentStateInvalid();
     const updated = await this.prisma.previousYearPaper.update({
@@ -130,7 +134,7 @@ export class PreviousYearPapersService {
   }
 
   async approve(principal: Principal, id: string): Promise<PyqPaperView> {
-    const row = await this.loadRow(id);
+    const row = await this.loadRow(principal, id);
     this.authorize(principal, 'content.approve', row.status);
     if (row.status !== 'UNDER_REVIEW') throw AppError.contentStateInvalid();
     const updated = await this.prisma.previousYearPaper.update({
@@ -143,7 +147,7 @@ export class PreviousYearPapersService {
   }
 
   async publish(principal: Principal, id: string): Promise<PyqPaperView> {
-    const row = await this.loadRow(id);
+    const row = await this.loadRow(principal, id);
     this.authorize(principal, 'content.publish', row.status);
     if (row.status !== 'APPROVED') throw AppError.contentStateInvalid();
     const updated = await this.prisma.previousYearPaper.update({
@@ -201,9 +205,10 @@ export class PreviousYearPapersService {
     return { url, expiresInSeconds };
   }
 
-  private async loadRow(id: string) {
+  private async loadRow(principal: Principal, id: string) {
     const row = await this.prisma.previousYearPaper.findUnique({ where: { id } });
     if (!row) throw AppError.notFound('Previous-year paper not found.');
+    notOtherInstitutes(principal, row.orgId, 'Previous-year paper');
     return row;
   }
 }
