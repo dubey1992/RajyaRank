@@ -31,7 +31,7 @@ export function LanguageSwitch({ locale, tone = 'light' }: { locale: 'hi' | 'en'
           aria-pressed={locale === l}
           onClick={() => switchTo(l)}
           lang={l}
-          className={ink ? `h-[42px] min-w-[42px] rounded-full px-2.5 text-[13px] font-bold ${locale === l ? 'bg-white text-site-ink' : 'text-white hover:bg-site-raised'}` : `rounded px-2 py-1 text-xs font-extrabold ${locale === l ? 'bg-navy-900 text-white' : 'text-muted'}`}
+          className={ink ? `h-[42px] min-w-[34px] rounded-full px-1.5 text-[13px] min-[380px]:min-w-[42px] min-[380px]:px-2.5 font-bold ${locale === l ? 'bg-white text-site-ink' : 'text-white hover:bg-site-raised'}` : `rounded px-2 py-1 text-xs font-extrabold ${locale === l ? 'bg-navy-900 text-white' : 'text-muted'}`}
         >
           {l === 'en' ? 'EN' : 'हिं'}
         </button>

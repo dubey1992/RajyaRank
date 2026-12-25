@@ -27,7 +27,7 @@ export function PublicHeader({ locale, me = null }: { locale: Locale; me?: MeRes
     { href: `/${locale}#institutes`, label: L('संस्थानों के लिए', 'For institutes') },
     { href: `/${locale}#pricing`, label: L('मूल्य', 'Pricing') },
   ];
-  const pill = 'inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[13px] font-bold sm:px-4 sm:text-sm';
+  const pill = 'inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[12px] font-bold min-[380px]:px-2.5 min-[380px]:text-[13px] sm:px-4 sm:text-sm';
 
   return (
     <header className={`${SITE_CLASS} sticky top-0 z-50 border-b border-site-line bg-site-ink text-white`}>
@@ -50,7 +50,7 @@ export function PublicHeader({ locale, me = null }: { locale: Locale; me?: MeRes
           </ul>
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex items-center gap-1 min-[380px]:gap-1.5 sm:gap-2">
           <LanguageSwitch locale={locale} tone="ink" />
           {isStudent ? (
             <Link href={`/${locale}${me.homeRoute}`} className={`${pill} gap-2 bg-site-saffron text-site-ink hover:bg-site-saffron-soft`}>

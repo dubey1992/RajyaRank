@@ -152,6 +152,17 @@ test('the header stays the same while the page scrolls, and Blog and FAQ are in 
     await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
     expect(await header.innerText()).toBe(text);
   }
+  // On a small phone: two rows at most, still at the top, no sideways scrolling.
+  await page.setViewportSize({ width: 340, height: 700 });
+  for (const locale of ['en', 'hi']) {
+    await page.goto(`/${locale}`);
+    await page.evaluate(() => window.scrollTo(0, 900));
+    const header = page.locator('header').first();
+    await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
+    expect((await header.boundingBox())!.height).toBeLessThan(120);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.locator('header').getByRole('link', { name: 'Staff Login' }).click();
   await expect(page).toHaveURL(/login\?tab=staff/);
 });

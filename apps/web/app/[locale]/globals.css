@@ -8,6 +8,13 @@ body {
   overflow-x: hidden;
 }
 
+/* Hiding overflow on html and body together makes body its own scroll box, and
+   the public header then has nothing to stick to. `clip` hides sideways
+   overflow without that. Only for pages with the public header. */
+body:has(header.rr-site) {
+  overflow-x: clip;
+}
+
 body {
   background: #ffffff;
   color: var(--rr-ink);
