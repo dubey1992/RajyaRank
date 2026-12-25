@@ -61,11 +61,13 @@ export default async function BlogPostPage({ params }: { params: { locale: strin
   const post = await getPost(params.slug);
   if (!post) notFound();
 
-  const [me, relatedRaw] = await Promise.all([
+  const [me, allPosts] = await Promise.all([
     getMe(cookies().toString()),
-    apiFetchServer<BlogPostSummary[]>(`/blog?category=${encodeURIComponent(post.category)}`, ''),
+    apiFetchServer<BlogPostSummary[]>('/blog', ''),
   ]);
-  const related = (relatedRaw ?? []).filter((p) => p.id !== post.id).slice(0, 3);
+  // The same category first, then the newest, so every post gets links to it.
+  const others = (allPosts ?? []).filter((p) => p.id !== post.id);
+  const related = [...others.filter((p) => p.category === post.category), ...others.filter((p) => p.category !== post.category)].slice(0, 6);
 
   const jsonLd = {
     '@context': 'https://schema.org',

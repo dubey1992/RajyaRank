@@ -12,6 +12,7 @@ The student tutor at `/tutor` is a different page.
 | Header of every public page: one Log in button for students and staff, and a Book a demo text link from 768px up, except on the demo pages (`hideDemoLink`). No menu button; narrower screens get a row of links | `apps/web/components/PublicHeader.tsx` |
 | Prices, trial, switches, stats floors | `apps/web/lib/site.ts` |
 | The five questions that depend on them | `apps/web/lib/marketing-faq.ts` (other questions are edited in admin) |
+| Sitemap dates and languages. Change `PAGES_CHANGED` there when the words on a fixed page change | `apps/web/app/sitemap.ts`, checked by `e2e/tests/sitemap.spec.ts` |
 | Colours and fonts | `site` colours in `packages/ui/src/tailwind-preset.ts`, `.rr-site` in `tokens.css`, `apps/web/lib/site-fonts.ts` |
 
 ## What the pages promise

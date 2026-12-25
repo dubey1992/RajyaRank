@@ -26,7 +26,14 @@ const nextConfig = {
   experimental: { outputFileTracingRoot: path.join(__dirname, '../../') },
   transpilePackages: ['@rajyarank/ui', '@rajyarank/i18n', '@rajyarank/contracts'],
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    const noindex = [{ key: 'X-Robots-Tag', value: 'noindex' }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // Google reported the news feed and the font files as pages it couldn't
+      // index. They aren't pages (SEO-03).
+      { source: '/:locale(hi|en)/feed.xml', headers: noindex },
+      { source: '/_next/static/media/:file*', headers: noindex },
+    ];
   },
   // Two "mock test mistakes" blog posts split search impressions for the
   // same topic (SEO-02); the second was folded into
@@ -34,6 +41,9 @@ const nextConfig = {
   // addresses need a permanent redirect rather than a 404.
   async redirects() {
     return [
+      // An old address Google still asks for (SEO-03).
+      { source: '/demo', destination: '/en/request-demo', permanent: true },
+      { source: '/:locale(hi|en)/demo', destination: '/:locale/request-demo', permanent: true },
       {
         source: '/hi/blog/why-you-keep-repeating-the-same-mock-test-mistakes',
         destination: '/hi/blog/why-you-keep-making-same-mistakes-mock-tests',

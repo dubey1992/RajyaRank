@@ -155,9 +155,12 @@ export default async function ExamSyllabusPage({ params }: { params: { locale: s
             `RajyaRank ने अभी ${nm(exam)} का सिलेबस नहीं जोड़ा है। आधिकारिक सूचना देखें।`,
             `RajyaRank hasn't added the ${nm(exam)} syllabus yet. Check the official notice instead.`,
           )}
-          <div className="mt-3">
-            <Link href={`/${locale}/exam-notices`} className="font-bold text-orange-600 hover:underline">{L('आधिकारिक सूचनाएँ देखें →', 'See official notices →')}</Link>
-          </div>
+          {/* The notices page needs a login and is blocked for search engines. */}
+          {isStudent ? (
+            <div className="mt-3">
+              <Link href={`/${locale}/exam-notices`} className="font-bold text-orange-600 hover:underline">{L('आधिकारिक सूचनाएँ देखें →', 'See official notices →')}</Link>
+            </div>
+          ) : null}
         </div>
       )}
     </>

@@ -65,11 +65,14 @@ export class CatalogueController {
   }
 
   /** Which exams have a syllabus to show at all — sitemap.ts only lists
-   *  /exams/:id/syllabus once there's real content there. */
+   *  /exams/:id/syllabus once there's real content there. `?dates=1` adds the
+   *  day each syllabus last changed, for the sitemap. */
   @Public()
   @Get('syllabus-exam-ids')
-  async syllabusExamIds() {
-    return (await this.features.isOn('public_syllabus')) ? this.concepts.syllabusExamIds() : [];
+  async syllabusExamIds(@Query('dates') dates?: string) {
+    if (!(await this.features.isOn('public_syllabus'))) return [];
+    const rows = await this.concepts.syllabusExams();
+    return dates === '1' ? rows : rows.map((r) => r.id);
   }
 
   /** Public free resource (§8.5): published current affairs, newest first. */
@@ -189,7 +192,7 @@ export class CatalogueController {
       orderBy: { sequence: 'asc' },
       select: {
         id: true, code: true, titleHi: true, titleEn: true, stateId: true, examId: true, orgId: true,
-        createdAt: true, organization: { select: { name: true } },
+        createdAt: true, updatedAt: true, organization: { select: { name: true } },
       },
     });
     const courseIds = rows.map((r) => r.id);
@@ -199,9 +202,10 @@ export class CatalogueController {
     ]);
     const ratingByCourse = new Map(ratingAgg.map((r) => [r.courseId, { avgRating: r._avg.rating ?? 0, ratingCount: r._count.rating }]));
     const enrollmentByCourse = new Map(enrollmentAgg.map((e) => [e.courseId as string, e._count.courseId]));
-    return rows.map(({ organization, createdAt, ...c }) => ({
+    return rows.map(({ organization, createdAt, updatedAt, ...c }) => ({
       ...c,
       createdAt: createdAt.toISOString(),
+      updatedAt: updatedAt.toISOString(),
       orgName: organization?.name ?? null,
       avgRating: ratingByCourse.get(c.id)?.avgRating ?? 0,
       ratingCount: ratingByCourse.get(c.id)?.ratingCount ?? 0,
