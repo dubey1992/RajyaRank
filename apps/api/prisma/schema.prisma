@@ -577,6 +577,7 @@ model Topic {
   chapter            Chapter             @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   lessons            Lesson[]
   learningPathTopics LearningPathTopic[]
+  customTopics       CustomTopic[]
 
   @@index([chapterId])
   @@index([strand])
@@ -1119,8 +1120,17 @@ model PlanItem {
 model CustomTopic {
   id               String    @id @default(uuid())
   studentId        String    @map("student_id")
+  /// The chapter, on My subjects (OL-03). Named before that existed.
   moduleName       String?   @map("module_name")
   name             String
+  subject          String?
+  /// The student's class and board when the topic was added.
+  classLevel       String?   @map("class_level")
+  board            String?
+  /// TYPED, VOICE, PHOTO or RAJYARANK.
+  source           String    @default("TYPED")
+  /// The RajyaRank topic with the same name, if there is one.
+  topicId          String?   @map("topic_id")
   noteText         String?   @map("note_text")
   resourceUrl      String?   @map("resource_url")
   resourceLabel    String?   @map("resource_label")
@@ -1131,6 +1141,7 @@ model CustomTopic {
   deletedAt        DateTime? @map("deleted_at")
 
   student   User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topic     Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
   planItems PlanItem[]
   quizzes   PersonalQuiz[]
 

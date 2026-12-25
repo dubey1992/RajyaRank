@@ -8,7 +8,7 @@ import { StudentShell } from '@/components/StudentShell';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { FeaturePaused } from '@/components/FeaturePaused';
 import { Button, Card } from '@rajyarank/ui';
-import type { PlacementResultView } from '@rajyarank/contracts';
+import type { MySubjectsView, PlacementResultView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +36,27 @@ export default async function SelfLearningPathPage({ params }: { params: { local
     );
   }
 
-  const result = await apiFetchServer<PlacementResultView>('/self-learning/path', cookie);
+  const [result, mine] = await Promise.all([
+    apiFetchServer<PlacementResultView>('/self-learning/path', cookie),
+    isPaused(me, 'my_subjects') ? null : apiFetchServer<MySubjectsView>('/student/my-subjects', cookie),
+  ]);
+  const onPath = new Set(result?.path.map((t) => t.topicId));
+  const own = (mine?.topics ?? []).filter((t) => !t.done && !(t.match && onPath.has(t.match.topicId)));
+  /** Null while My subjects is off. */
+  const ownTopics = mine ? (
+    <Card>
+      <h2 className="mb-2 text-base font-bold text-navy-950">{L('आपके अपने टॉपिक', 'Your own topics')}</h2>
+      {own.length ? (
+        <ul className="mb-2 grid gap-1 text-sm text-ink">
+          {own.slice(0, 5).map((t) => <li key={t.id} className="break-words">{t.name}{t.subject ? <span className="text-muted"> · {t.subject}</span> : null}</li>)}
+          {own.length > 5 ? <li className="text-muted">{L(`और ${own.length - 5}`, `and ${own.length - 5} more`)}</li> : null}
+        </ul>
+      ) : (
+        <p className="mb-2 text-sm text-muted">{L('स्कूल या परीक्षा के सिलेबस से टॉपिक जोड़ें।', 'Add topics from your school or exam syllabus.')}</p>
+      )}
+      <Link href={`/${locale}/my-subjects`} className="inline-flex min-h-[44px] items-center text-sm font-bold text-orange-600 hover:underline">{own.length ? L('मेरे विषय खोलें', 'Open My subjects') : L('टॉपिक जोड़ें', 'Add topics')}</Link>
+    </Card>
+  ) : null;
 
   // A completed placement with zero gaps is a real, reachable outcome (every
   // answer correct) — distinct from never having taken the test. Conflating
@@ -57,6 +77,7 @@ export default async function SelfLearningPathPage({ params }: { params: { local
           <Link href={`/${locale}/dashboard`} className="mt-4 block">
             <Button type="button" className="w-full">{L('डैशबोर्ड पर जाएँ', 'Go to dashboard')}</Button>
           </Link>
+          {ownTopics ? <div className="mt-4">{ownTopics}</div> : null}
         </div>
       </StudentShell>
     );
@@ -72,6 +93,7 @@ export default async function SelfLearningPathPage({ params }: { params: { local
           <Link href={`/${locale}/self-learning/start`}>
             <Button type="button" className="w-full">{L('शुरू करें', 'Get started')}</Button>
           </Link>
+          {ownTopics ? <div className="mt-6">{ownTopics}</div> : null}
         </div>
       </StudentShell>
     );
@@ -128,6 +150,7 @@ export default async function SelfLearningPathPage({ params }: { params: { local
             <Button type="button" className="w-full">{L('आज का सेशन शुरू करें', "Start today's session")}</Button>
           </Link>
         </div>
+        {ownTopics}
       </div>
     </StudentShell>
   );

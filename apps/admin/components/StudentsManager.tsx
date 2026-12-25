@@ -154,7 +154,7 @@ export function StudentsManager({
       title: L('क्या आपके पास अभिभावक की सहमति है?', 'Do you have the parent’s consent?'),
       message:
         (s.consent === 'WITHDRAWN' ? L('इस छात्र की सहमति पहले वापस ली गई थी। अभिभावक से दोबारा पूछने के बाद ही आगे बढ़ें। ', 'Consent for this student was withdrawn earlier. Continue only if you have asked the parent again. ') : '') +
-        L(`आप पुष्टि कर रहे हैं कि ${s.fullName || s.phone} के अभिभावक ने आपके संस्थान को AI ट्यूटर के लिए सहमति दी है। यह आपके नाम से दर्ज होगा।`, `You confirm that a parent of ${s.fullName || s.phone} agreed, to your institute, that their child may use the AI tutor. This is saved with your name.`),
+        L(`आप पुष्टि कर रहे हैं कि ${s.fullName || s.phone} के अभिभावक ने आपके संस्थान को RajyaRank AI ट्यूटर के लिए सहमति दी है। यह आपके नाम से दर्ज होगा।`, `You confirm that a parent of ${s.fullName || s.phone} agreed, to your institute, that their child may use RajyaRank AI Tutor. This is saved with your name.`),
       danger: s.consent === 'WITHDRAWN',
       run: async () => {
         const res = await apiFetch<StudentConsentView>(`/admin/students/${s.id}/parent-consent`, { method: 'POST' });

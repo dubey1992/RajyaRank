@@ -13,12 +13,13 @@ interface Named { id: string; nameHi: string; nameEn: string; code?: string }
 const inputCls = 'mb-4 w-full rounded-md border border-line bg-white px-3 py-3 outline-none focus:border-orange-500';
 const YOUNG: ClassLevel[] = ['NURSERY', 'LKG', 'UKG', '1', '2'];
 
-export function StartClient({ locale, first, initial, placementOpen, tutorOpen, hasInstitute }: {
+export function StartClient({ locale, first, initial, placementOpen, tutorOpen, mySubjects, hasInstitute }: {
   locale: 'hi' | 'en';
   first: StartStep;
   initial: StudentStartView;
   placementOpen: boolean;
   tutorOpen: boolean;
+  mySubjects: boolean;
   hasInstitute: boolean;
 }) {
   const hi = locale === 'hi';
@@ -101,7 +102,7 @@ export function StartClient({ locale, first, initial, placementOpen, tutorOpen, 
     <>
       <Field label={L('जन्मतिथि', 'Date of birth')} name="dateOfBirth" type="date" min="1920-01-01" max={today} value={dob} error={errors.dob} onChange={(e) => setDob(e.target.value)} />
       <p className="-mt-2 mb-5 text-xs text-muted">
-        {L('अभिभावक: बच्चे की जन्मतिथि भरें। 18 साल से कम उम्र हो तो AI ट्यूटर से पहले माता-पिता की सहमति चाहिए।', 'Parents: enter your child’s. Under 18, a parent agrees before the AI tutor answers.')}
+        {L('अभिभावक: बच्चे की जन्मतिथि भरें। 18 साल से कम उम्र हो तो RajyaRank AI ट्यूटर से पहले माता-पिता की सहमति चाहिए।', 'Parents: enter your child’s. Under 18, a parent agrees before RajyaRank AI Tutor answers.')}
       </p>
       <Button type="submit" loading={busy} className="w-full">{label}</Button>
       <div className="mt-3 flex justify-between text-sm font-bold text-muted">
@@ -118,7 +119,7 @@ export function StartClient({ locale, first, initial, placementOpen, tutorOpen, 
     const cards: [Path, string, string, string][] = [
       ['school', '📚', L('अपने स्कूल के विषय पढ़ना', 'Study my school subjects'), L('नर्सरी से कक्षा 12 और कॉलेज', 'Nursery to Class 12, and college')],
       ['exam', '🎯', L('परीक्षा की तैयारी करना', 'Prepare for an exam'), L('सरकारी नौकरी या कोई भी परीक्षा', 'A government job or any other exam')],
-      ['doubt', '💬', L('बस एक सवाल पूछना', 'Just ask a doubt'), L('सीधे AI ट्यूटर पर जाएँ', 'Go straight to the AI tutor')],
+      ['doubt', '💬', L('बस एक सवाल पूछना', 'Just ask a doubt'), L('सीधे RajyaRank AI ट्यूटर पर जाएँ', 'Go straight to RajyaRank AI Tutor')],
     ];
     return (
       <div className="mx-auto max-w-md">
@@ -240,9 +241,11 @@ export function StartClient({ locale, first, initial, placementOpen, tutorOpen, 
   const child = Boolean(saved.dateOfBirth && isUnder18(saved.dateOfBirth));
   const placement = placementOpen && saved.placementExamId && !saved.hasPath;
   const next: [string, string, string][] = [
-    ...(tutorOpen ? [['/tutor', L('AI ट्यूटर से पढ़ें', 'Learn with the AI tutor'), child ? L('कोई भी टॉपिक पूछें। पहले एक बार माता-पिता की सहमति चाहिए।', 'Ask about any topic. A parent agrees once first.') : L('कोई भी टॉपिक पूछें और तुरंत जवाब पाएँ।', 'Ask about any topic and get an answer right away.')] as [string, string, string]] : []),
+    ...(tutorOpen ? [['/tutor', L('RajyaRank AI ट्यूटर से पढ़ें', 'Learn with RajyaRank AI Tutor'), child ? L('कोई भी टॉपिक पूछें। पहले एक बार माता-पिता की सहमति चाहिए।', 'Ask about any topic. A parent agrees once first.') : L('कोई भी टॉपिक पूछें और तुरंत जवाब पाएँ।', 'Ask about any topic and get an answer right away.')] as [string, string, string]] : []),
     ...(placementOpen && saved.hasPath ? [['/self-learning/path', L('अपना रास्ता जारी रखें', 'Carry on with your path'), L('प्लेसमेंट टेस्ट से बने टॉपिक।', 'The topics from your placement test.')] as [string, string, string]] : []),
-    ['/study-plan', L('अपने टॉपिक जोड़ें', 'Add your own topics'), L('टॉपिक लिखें या सूची पेस्ट करें, और स्टडी प्लान बनाएँ।', 'Type them or paste a list, and get a study plan.')],
+    mySubjects
+      ? ['/my-subjects', L('अपना सिलेबस जोड़ें', 'Add your syllabus'), L('फ़ोटो लें या टॉपिक लिखें, और स्टडी प्लान पाएँ।', 'Take a photo or type the topics, and get a study plan.')]
+      : ['/study-plan', L('अपने टॉपिक जोड़ें', 'Add your own topics'), L('टॉपिक लिखें या सूची पेस्ट करें, और स्टडी प्लान बनाएँ।', 'Type them or paste a list, and get a study plan.')],
     ...(placement ? [['/self-learning/start?test=1', L('गणित का प्लेसमेंट टेस्ट दें (वैकल्पिक)', 'Take a Maths placement test (optional)'), L('15 मिनट में पता चलेगा कि कहाँ से शुरू करें।', '15 minutes to find where to begin.')] as [string, string, string]] : []),
   ];
   return (

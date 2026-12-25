@@ -24,6 +24,7 @@ export function StudyPlanSetup({
   initialGoals,
   initialTopics,
   accessStatus,
+  mySubjects,
   locale,
   onChanged,
   onPaywall,
@@ -31,6 +32,7 @@ export function StudyPlanSetup({
   initialGoals: StudyGoals | null;
   initialTopics: CustomTopicView[];
   accessStatus: StudyPlanAccessStatus | null;
+  mySubjects: boolean;
   locale: 'hi' | 'en';
   onChanged: () => void;
   onPaywall: () => void;
@@ -265,6 +267,11 @@ export function StudyPlanSetup({
           </p>
         ) : null}
 
+        {mySubjects ? (
+          <Link href={`/${locale}/my-subjects`} className="mb-3 inline-flex min-h-[44px] items-center text-xs font-bold text-orange-600 hover:underline">
+            {L('सिलेबस की फ़ोटो से जोड़ें, या विषय के हिसाब से देखें', 'Add from a photo of your syllabus, or see them by subject')} →
+          </Link>
+        ) : null}
         {pasting ? (
           <div className="mb-4 rounded-xl border border-dashed border-line p-3">
             <input className={inputCls} placeholder={L('मॉड्यूल नाम (वैकल्पिक), जैसे: इतिहास', 'Module name (optional), e.g. History')} value={pasteModule} onChange={(e) => setPasteModule(e.target.value)} />
@@ -309,7 +316,7 @@ export function StudyPlanSetup({
 
         {topics.length === 0 ? (
           <p className="max-w-md text-xs leading-relaxed text-muted">
-            {L(
+            {mySubjects ? L('अपने सिलेबस के टॉपिक जोड़ें। वे आपके स्टडी प्लान में अपने आप आ जाएँगे।', 'Add topics from your own syllabus. They go into your study plan by themselves.') : L(
               'अपने सिलेबस से विषय जोड़ें — एक-एक करके, या एक ही मॉड्यूल नाम के तहत एक साथ पूरी सूची पेस्ट करें। हर विषय आपकी Study Plan में कोर्स के पाठों के साथ अपने आप शामिल हो जाता है, जहाँ आप उसे पूरा या रीशेड्यूल कर सकते हैं। पहले 3 विषय मुफ़्त हैं; उसके बाद सक्रिय सदस्यता योजना चाहिए।',
               "Add topics from your own syllabus — one at a time, or paste a whole list at once under the same module name. Each topic is automatically woven into your Study Plan alongside any course lessons, where you can mark it done or reschedule it. The first 3 topics are free; beyond that an active subscription plan is needed.",
             )}

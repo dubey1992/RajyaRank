@@ -3,6 +3,10 @@
     <!-- Runtime-requested on Android 13+ (see fcm_service.dart) — without the
          manifest entry the runtime prompt never appears at all. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Saying a topic instead of typing it (speech_input.dart). Asked for only
+         when the student presses the microphone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="RajyaRank"
         android:name="${applicationName}"
@@ -46,6 +50,9 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>

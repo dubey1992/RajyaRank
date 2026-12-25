@@ -12,6 +12,13 @@ export interface FeatureGuide {
  *  its href. `Record<ExploreHref, FeatureGuide>` (not Partial) means a new
  *  card added to GROUPS with no matching entry here fails the build. */
 export const FEATURE_GUIDES: Record<ExploreHref, FeatureGuide> = {
+  '/my-subjects': {
+    summary: { hi: 'आपका अपना सिलेबस, विषय और अध्याय के हिसाब से।', en: 'Your own syllabus, sorted by subject and chapter.' },
+    whatYouCanDo: { hi: ['टॉपिक लिखकर या सूची पेस्ट करके जोड़ें।', 'सिलेबस, विषय-सूची या होमवर्क की फ़ोटो से टॉपिक निकलवाएँ।', 'जहाँ RajyaRank पर पाठ है, वहाँ सीधे खोलें।'], en: ['Type topics or paste a list.', 'Get topics from a photo of a syllabus, contents page or homework.', 'Open the RajyaRank lesson where there is one.'] },
+    firstSteps: { hi: ['"लिखें" या "फ़ोटो" दबाएँ।', 'सूची जाँचकर सेव करें।', 'स्टडी प्लान में आज के टॉपिक देखें।'], en: ['Press "Type" or "Photo".', 'Check the list and save it.', 'See today’s topics in your study plan.'] },
+    goodToKnow: { hi: 'फ़ोटो RajyaRank AI ट्यूटर पढ़ता है, इसलिए 18 साल से कम उम्र में माता-पिता की सहमति चाहिए। लिखने के लिए नहीं।', en: 'RajyaRank AI Tutor reads photos, so under 18 a parent agrees first. Typing doesn’t need that.' },
+    related: ['/study-plan', '/my-quizzes'],
+  },
   '/study-plan': {
     summary: {
       hi: 'कोई भी परीक्षा चुनें और आपके विषयों से बनी एक दिन-प्रतिदिन पढ़ाई की योजना पाएँ।',
@@ -114,7 +121,7 @@ export const FEATURE_GUIDES: Record<ExploreHref, FeatureGuide> = {
     firstSteps: { hi: ['कोई कोर्स खोलें और पहला पाठ शुरू करें।'], en: ['Open a course and start the first lesson.'] },
   },
   '/tutor': {
-    summary: { hi: 'AI ट्यूटर से पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', en: 'Ask the AI tutor any study question and get an answer right away.' },
+    summary: { hi: 'RajyaRank AI ट्यूटर से पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', en: 'Ask RajyaRank AI Tutor any study question and get an answer right away.' },
     whatYouCanDo: { hi: ['कोई टॉपिक आसान भाषा में समझें।', 'पूछें कि आगे क्या दोहराना है।', 'हिंदी, हिंग्लिश या अंग्रेज़ी में जवाब पाएँ।'], en: ['Get a topic explained in simple words.', 'Ask what to revise next.', 'Get answers in Hindi, Hinglish or English.'] },
     firstSteps: { hi: ['जवाब की भाषा चुनें।', 'अपना सवाल लिखें और "भेजें" दबाएँ।'], en: ['Choose the answer language.', 'Type your question and press "Send".'] },
     goodToKnow: { hi: 'हर दिन सवालों की एक सीमा है, और समय वाले टेस्ट के दौरान ट्यूटर बंद रहता है। AI से गलती हो सकती है, इसलिए ज़रूरी तथ्य जाँच लें।', en: 'There is a daily question limit, and the tutor is off during a timed test. AI can make mistakes, so check important facts.' },

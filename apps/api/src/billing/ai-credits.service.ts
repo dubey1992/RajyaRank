@@ -124,7 +124,7 @@ export class AiCreditsService {
    *  own active batch membership resolves immediately) rather than needing
    *  the create-pending-then-annotate-after idiom the staff-assistant path
    *  uses once its tool call's target student becomes known. */
-  async debitOneForStudentTurn(orgId: string, studentId: string, chatId: string): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
+  async debitOneForStudentTurn(orgId: string, studentId: string, chatId: string | null): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
     const ledger = await this.getOrCreateLedger(orgId);
     if (ledger.assistantPaused) return { ok: false, reason: 'paused' };
     const updated = await this.prisma.orgAiCreditLedger.updateMany({

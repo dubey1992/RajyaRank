@@ -18,7 +18,7 @@ export default async function BatchTutorInsightsPage({ params }: { params: { loc
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const me = await getMeOrRedirect(locale);
-  const title = L('एआई ट्यूटर उपयोग (साप्ताहिक)', 'AI tutor use (weekly)');
+  const title = L('RajyaRank AI ट्यूटर उपयोग (साप्ताहिक)', 'RajyaRank AI Tutor use (weekly)');
 
   if (!can(me, 'attendance.view')) {
     return (

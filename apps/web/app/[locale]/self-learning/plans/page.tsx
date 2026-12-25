@@ -39,7 +39,7 @@ export default async function SelfLearningPlansPage({ params }: { params: { loca
         <div className="mb-6 text-center">
           <h1 className="text-xl font-bold text-navy-950">{L('सेल्फ-लर्निंग प्लान', 'Self-learning plans')}</h1>
           <p className="mt-1 text-sm text-muted">
-            {L('हर प्लान में पाठ खुले रहते हैं — फ़र्क़ सिर्फ़ रोज़ाना AI ट्यूटर से पूछे जा सकने वाले सवालों की संख्या में है।', 'Lessons stay open on every plan — the only difference is how many questions you can ask the AI tutor each day.')}
+            {L('हर प्लान में पाठ खुले रहते हैं — फ़र्क़ सिर्फ़ रोज़ाना RajyaRank AI ट्यूटर से पूछे जा सकने वाले सवालों की संख्या में है।', 'Lessons stay open on every plan — the only difference is how many questions you can ask RajyaRank AI Tutor each day.')}
           </p>
         </div>
         <WaitingForParent me={me} locale={locale} />

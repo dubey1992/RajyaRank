@@ -113,7 +113,7 @@ test('school: Nursery and Class 12 can be picked, and the class can be changed l
   await pick(page, 'Continue');
   await expect(page.getByText('Class 12 · ICSE')).toBeVisible();
   // The tutor waits for a parent; the student's own topics don't.
-  await page.getByRole('link', { name: /Learn with the AI tutor/ }).click();
+  await page.getByRole('link', { name: /Learn with RajyaRank AI Tutor/ }).click();
   await expect(page.getByRole('heading', { name: 'Ask your parent to confirm' })).toBeVisible();
   await page.goto('/en/study-plan');
   await expect(page.getByText('Class 12 · ICSE')).toBeVisible();
@@ -149,8 +149,8 @@ test('exam: a listed exam, or one typed in', async ({ page }) => {
   await dob(page, ADULT);
   await pick(page, 'Continue');
   await expect(page.getByText('SBI PO')).toBeVisible();
-  await page.getByRole('link', { name: /Learn with the AI tutor/ }).click();
-  await expect(page.getByRole('heading', { name: 'AI Tutor' })).toBeVisible();
+  await page.getByRole('link', { name: /Learn with RajyaRank AI Tutor/ }).click();
+  await expect(page.getByRole('heading', { name: 'RajyaRank AI Tutor' })).toBeVisible();
 });
 
 test('doubt: one question, then the tutor', async ({ page }) => {
@@ -158,7 +158,7 @@ test('doubt: one question, then the tutor', async ({ page }) => {
   await pick(page, 'Just ask a doubt');
   await dob(page, ADULT);
   await pick(page, 'Open the tutor');
-  await expect(page.getByRole('heading', { name: 'AI Tutor' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'RajyaRank AI Tutor' })).toBeVisible();
 });
 
 for (const path of ['Study my school subjects', 'Prepare for an exam', 'Just ask a doubt', null]) {
@@ -187,7 +187,7 @@ test('with the switch off, the old start screen is back', async ({ page }) => {
     await page.goto('/en/start');
     await page.waitForURL(/self-learning\/start/);
     await page.goto('/en/tutor');
-    await expect(page.getByRole('heading', { name: 'AI Tutor' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'RajyaRank AI Tutor' })).toBeVisible();
   } finally {
     await setSwitch('simple_start', true);
   }

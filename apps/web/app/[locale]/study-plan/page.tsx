@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { StudyPlanWeekView } from '@/components/StudyPlanWeekView';
 import type { CustomTopicView, StudyGoals, StudyPlanAccessStatus, StudyPlanDay } from '@rajyarank/contracts';
@@ -39,6 +39,7 @@ export default async function StudyPlanPage({ params }: { params: { locale: stri
           initialGoals={goals}
           initialTopics={topics ?? []}
           initialAccessStatus={accessStatus}
+          mySubjects={!isPaused(me, 'my_subjects')}
           locale={locale}
         />
       ) : (

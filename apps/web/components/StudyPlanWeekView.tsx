@@ -28,12 +28,14 @@ export function StudyPlanWeekView({
   initialGoals,
   initialTopics,
   initialAccessStatus,
+  mySubjects,
   locale,
 }: {
   initial: StudyPlanDay[];
   initialGoals: StudyGoals | null;
   initialTopics: CustomTopicView[];
   initialAccessStatus: StudyPlanAccessStatus | null;
+  mySubjects: boolean;
   locale: 'hi' | 'en';
 }) {
   const hi = locale === 'hi';
@@ -125,6 +127,7 @@ export function StudyPlanWeekView({
         initialGoals={initialGoals}
         initialTopics={initialTopics}
         accessStatus={accessStatus}
+        mySubjects={mySubjects}
         locale={locale}
         onChanged={() => void refetchWeek()}
         onPaywall={() => setShowPaywall(true)}

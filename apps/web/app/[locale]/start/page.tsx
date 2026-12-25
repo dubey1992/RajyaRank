@@ -37,6 +37,7 @@ export default async function StartPage({ params, searchParams }: { params: { lo
         initial={saved}
         placementOpen={!isPaused(me, 'self_learning')}
         tutorOpen={!isPaused(me, 'student_tutor')}
+        mySubjects={!isPaused(me, 'my_subjects')}
         hasInstitute={Boolean(me.orgId)}
       />
     </StudentShell>

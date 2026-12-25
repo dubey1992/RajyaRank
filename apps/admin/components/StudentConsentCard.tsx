@@ -70,7 +70,7 @@ export function StudentConsentCard({ studentId, locale }: { studentId: string; l
       <ConfirmDialog
         open={withdrawing}
         title={L('सहमति वापस लें?', 'Withdraw consent?')}
-        message={L('यह तभी करें जब अभिभावक ने कहा हो। AI ट्यूटर इस छात्र के लिए तुरंत रुक जाएगा, और अभिभावक के दोबारा सहमत होने तक रुका रहेगा।', 'Do this when a parent asks. The AI tutor stops for this student at once, until a parent agrees again.')}
+        message={L('यह तभी करें जब अभिभावक ने कहा हो। RajyaRank AI ट्यूटर इस छात्र के लिए तुरंत रुक जाएगा, और अभिभावक के दोबारा सहमत होने तक रुका रहेगा।', 'Do this when a parent asks. RajyaRank AI Tutor stops for this student at once, until a parent agrees again.')}
         confirmLabel={L('सहमति वापस लें', 'Withdraw consent')}
         cancelLabel={L('रद्द करें', 'Cancel')}
         tone="danger"

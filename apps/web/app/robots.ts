@@ -33,6 +33,7 @@ export default function robots(): MetadataRoute.Robots {
           '/*/wishlist',
           '/*/revision',
           '/*/study-plan',
+          '/*/my-subjects',
           '/*/support',
           // /pyq and /exam-notices (SEO-03): these actually gate on login
           // and redirect signed-out visitors (and Googlebot) to /login —

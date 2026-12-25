@@ -5,6 +5,8 @@ import { AgentQuotaService } from './agent-quota.service';
 import { TutorAvailabilityController } from './tutor-availability.controller';
 import { TutorOpsController } from './tutor-ops.controller';
 import { TutorOpsService } from './tutor-ops.service';
+import { SyllabusPhotoController } from './syllabus-photo.controller';
+import { SyllabusPhotoService } from './syllabus-photo.service';
 import { ToolRegistryService } from './tools/tool-registry.service';
 import { StudentModule } from '../student/student.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
@@ -27,7 +29,7 @@ import { BatchesModule } from '../batches/batches.module';
 // @Global() modules already — no explicit import needed for those.
 @Module({
   imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule],
-  controllers: [AgentController, TutorOpsController, TutorAvailabilityController],
-  providers: [AgentService, AgentQuotaService, TutorOpsService, ToolRegistryService],
+  controllers: [AgentController, TutorOpsController, TutorAvailabilityController, SyllabusPhotoController],
+  providers: [AgentService, AgentQuotaService, TutorOpsService, ToolRegistryService, SyllabusPhotoService],
 })
 export class AgentModule {}

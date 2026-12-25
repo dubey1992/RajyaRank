@@ -225,4 +225,6 @@ export async function middleware(req: NextRequest) {
 // HTML page; sitemap.xml/robots.txt are deliberately left excluded — those
 // are crawl-control files Google fetches independently per-host by
 // protocol, not content that should be redirect-consolidated.
-export const config = { matcher: ['/((?!_next|.*\\..*).*)', '/(en|hi)/feed.xml'] };
+// opengraph-image is the picture shown for a shared link. It has no language and
+// no dot, so without this it was sent to /en/opengraph-image, a 404.
+export const config = { matcher: ['/((?!_next|opengraph-image$|.*\\..*).*)', '/(en|hi)/feed.xml'] };

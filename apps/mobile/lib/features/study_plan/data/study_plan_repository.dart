@@ -25,6 +25,23 @@ final customTopicsProvider = FutureProvider.autoDispose<List<CustomTopicView>>((
       .toList();
 });
 
+typedef TopicFeatures = ({bool mySubjects, bool voice});
+
+/// What this student can use on the topics screen. Both are off on any error
+/// or an older API, which leaves the screen as it was before My subjects.
+final topicFeaturesProvider = FutureProvider.autoDispose<TopicFeatures>((ref) async {
+  try {
+    final dio = ref.watch(apiClientProvider).dio;
+    // Refused while My subjects is off.
+    await dio.get('/student/my-subjects');
+    final me = await dio.get('/auth/me');
+    final paused = (me.data['data'] as Map<String, dynamic>)['pausedFeatures'];
+    return (mySubjects: true, voice: paused is List && !paused.contains('voice_typing'));
+  } catch (_) {
+    return (mySubjects: false, voice: false);
+  }
+});
+
 final studyPlanAccessStatusProvider = FutureProvider.autoDispose<StudyPlanAccessStatus>((
   ref,
 ) async {
@@ -82,6 +99,27 @@ class StudyPlanRepository {
         .cast<Map<String, dynamic>>()
         .map(CustomTopicView.fromJson)
         .toList();
+  }
+
+  /// My subjects: no topic limit, and topics already in the list are skipped.
+  Future<({int added, int skipped})> addMyTopics({
+    required List<String> names,
+    String? subject,
+    String? chapter,
+    required bool spoken,
+  }) async {
+    final api = _ref.read(apiClientProvider);
+    final response = await api.dio.post(
+      '/student/my-subjects/topics',
+      data: {
+        'source': spoken ? 'VOICE' : 'TYPED',
+        'topics': [
+          for (final name in names) {'name': name, 'subject': ?subject, 'chapter': ?chapter},
+        ],
+      },
+    );
+    final data = response.data['data'] as Map<String, dynamic>;
+    return (added: (data['added'] as num).toInt(), skipped: (data['skipped'] as num).toInt());
   }
 
   Future<void> deleteCustomTopic(String id) async {

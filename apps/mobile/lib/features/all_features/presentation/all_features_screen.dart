@@ -75,7 +75,7 @@ class AllFeaturesScreen extends ConsumerWidget {
         tr('Get help'),
         [
           if (!paused.contains('student_tutor'))
-            _Feature('🤖', tr('Tutor'), tr('Ask the AI tutor a question, in Hindi or English.'), onTap: () => context.push('/tutor')),
+            _Feature('🤖', tr('Tutor'), tr('Ask RajyaRank AI Tutor a question, in Hindi or English.'), onTap: () => context.push('/tutor')),
           _Feature('❓', tr('My Doubts'), tr('Ask a question and get it answered.'), onTap: () => context.push('/doubts')),
           _Feature('🎧', tr('Help & Support'), tr('FAQs and contact options.'), onTap: () => context.push('/support')),
         ],

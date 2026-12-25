@@ -101,9 +101,10 @@ export function StudentShellClient({
 
   const learn: NavItem[] = ([
     { href: '/dashboard', label: L('डैशबोर्ड', 'Dashboard'), icon: 'home' },
-    { href: '/tutor', label: L('AI ट्यूटर', 'AI Tutor'), icon: 'chat', feature: 'student_tutor' },
+    { href: '/tutor', label: L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor'), icon: 'chat', feature: 'student_tutor' },
     { href: '/live-classes', label: L('लाइव क्लासेस', 'Live Classes'), icon: 'video' },
     { href: '/my-batch', label: L('मेरा बैच', 'My Batch'), icon: 'users' },
+    { href: '/my-subjects', label: L('मेरे विषय', 'My subjects'), icon: 'book', feature: 'my_subjects' },
     { href: '/study-plan', label: L('स्टडी प्लान', 'Study Plan'), icon: 'clipboard' },
     // Same gap as the two below: Phase 10 shipped this whole flow with no
     // nav entry anywhere, caught by the same live-browser walkthrough — a

@@ -11,7 +11,7 @@ export function BatchAttendanceSummary({ batchId, locale }: { batchId: string; l
     { href: `/${locale}/admin/attendance/today?batchId=${batchId}`, label: L('आज की उपस्थिति', "Today's attendance") },
     { href: `/${locale}/admin/batches/${batchId}/attendance/register`, label: L('उपस्थिति रजिस्टर', 'Attendance register') },
     { href: `/${locale}/admin/batches/${batchId}/attendance/report`, label: L('उपस्थिति रिपोर्ट', 'Attendance report') },
-    { href: `/${locale}/admin/batches/${batchId}/tutor-insights`, label: L('एआई ट्यूटर उपयोग (साप्ताहिक)', 'AI tutor use (weekly)') },
+    { href: `/${locale}/admin/batches/${batchId}/tutor-insights`, label: L('RajyaRank AI ट्यूटर उपयोग (साप्ताहिक)', 'RajyaRank AI Tutor use (weekly)') },
   ];
   return (
     <div className="grid gap-2">

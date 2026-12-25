@@ -73,6 +73,7 @@ class CustomTopicView {
     required this.id,
     required this.name,
     required this.moduleName,
+    this.subject,
     required this.noteText,
     required this.resourceUrl,
     required this.resourceLabel,
@@ -86,6 +87,7 @@ class CustomTopicView {
       id: json['id'] as String,
       name: json['name'] as String? ?? '',
       moduleName: json['moduleName'] as String?,
+      subject: json['subject'] as String?,
       noteText: json['noteText'] as String?,
       resourceUrl: json['resourceUrl'] as String?,
       resourceLabel: json['resourceLabel'] as String?,
@@ -98,6 +100,7 @@ class CustomTopicView {
   final String id;
   final String name;
   final String? moduleName;
+  final String? subject;
   final String? noteText;
   final String? resourceUrl;
   final String? resourceLabel;

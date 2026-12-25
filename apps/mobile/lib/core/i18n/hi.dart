@@ -147,8 +147,8 @@ const hindi = <String, String>{
       'बाद में खरीदने के लिए सहेजे गए कोर्स।',
   'Get help': 'मदद लें',
   'Tutor': 'ट्यूटर',
-  'Ask the AI tutor a question, in Hindi or English.':
-      'AI ट्यूटर से हिंदी या अंग्रेज़ी में प्रश्न पूछें।',
+  'Ask RajyaRank AI Tutor a question, in Hindi or English.':
+      'RajyaRank AI ट्यूटर से हिंदी या अंग्रेज़ी में प्रश्न पूछें।',
   'My Doubts': 'मेरे डाउट',
   'Ask a question and get it answered.': 'प्रश्न पूछें और उत्तर पाएँ।',
   'Help & Support': 'मदद और सहायता',
@@ -725,6 +725,25 @@ const hindi = <String, String>{
   'Topic name': 'टॉपिक का नाम',
   'No custom topics yet': 'अभी आपका कोई टॉपिक नहीं',
   'Add topics from your own syllabus — one at a time, or paste a whole list at once under the same module name. Each topic is automatically woven into your day-by-day Study Plan alongside any course lessons, where you can mark it done or reschedule it like any other task. The first 3 topics are free; beyond that an active subscription plan is needed.': 'अपने सिलेबस से टॉपिक जोड़ें: एक-एक करके, या एक मॉड्यूल के नाम से पूरी सूची पेस्ट करें। हर टॉपिक कोर्स के पाठों के साथ आपके स्टडी प्लान में अपने आप जुड़ जाता है, जहाँ आप उसे पूरा कर सकते हैं या उसकी तारीख बदल सकते हैं। पहले 3 टॉपिक मुफ़्त हैं। उसके बाद सक्रिय सब्सक्रिप्शन प्लान चाहिए।',
+  'Subject (optional)': 'विषय (वैकल्पिक)',
+  'Say a topic': 'टॉपिक बोलें',
+  'Listening… press to stop': 'सुन रहे हैं… रोकने के लिए दबाएँ',
+  'Your phone may send the sound to its maker, such as Google, to turn it into text. RajyaRank never gets the sound.':
+      'आपका फ़ोन आवाज़ को लिखने के लिए अपनी कंपनी (जैसे Google) को भेज सकता है। RajyaRank आपकी आवाज़ नहीं लेता।',
+  'Voice typing isn\'t available. Allow the microphone for RajyaRank in your phone settings, or type the topic.':
+      'बोलकर लिखना उपलब्ध नहीं है। फ़ोन की सेटिंग में RajyaRank को माइक की अनुमति दें, या टॉपिक लिखें।',
+  'Nothing was heard. Press the button and speak again.':
+      'कुछ सुनाई नहीं दिया। फिर से दबाकर बोलें।',
+  'Your voice couldn\'t be turned into text. Try again, or type the topic.':
+      'आवाज़ को लिखा नहीं जा सका। फिर कोशिश करें, या टॉपिक लिखें।',
+  'Enter at least one topic.': 'कम से कम एक टॉपिक लिखें।',
+  'A topic is too long. Put one topic on each line.':
+      'एक टॉपिक बहुत लंबा है। हर लाइन में एक टॉपिक लिखें।',
+  'Add up to 200 topics at a time.': 'एक बार में 200 टॉपिक तक जोड़ें।',
+  '{0} added.': '{0} जुड़ गए।',
+  '{0} already in your list.': '{0} पहले से थे।',
+  'Add topics from your own syllabus. They go into your study plan by themselves.':
+      'अपने सिलेबस के टॉपिक जोड़ें। वे आपके स्टडी प्लान में अपने आप आ जाएँगे।',
   'Scheduled': 'तय है',
   'Not yet scheduled': 'अभी तय नहीं',
   'My topics': 'मेरे टॉपिक',
@@ -853,7 +872,7 @@ const hindi = <String, String>{
   'Coupon not valid for this course.': 'कूपन इस कोर्स पर लागू नहीं है।',
   'Coupons are not available for subscription plans.':
       'सब्सक्रिप्शन प्लान पर कूपन लागू नहीं होते।',
-  'The AI assistant is not available yet.': 'AI ट्यूटर अभी उपलब्ध नहीं है।',
+  'The AI assistant is not available yet.': 'RajyaRank AI ट्यूटर अभी उपलब्ध नहीं है।',
   'The coach is off while a timed test is running.':
       'टेस्ट चलने के दौरान ट्यूटर बंद रहता है।',
 };
