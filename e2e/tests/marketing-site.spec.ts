@@ -138,12 +138,12 @@ test('the pages say Live only when RajyaRank AI Tutor is on', async ({ page, req
   await expect(page.locator('#plans th', { hasText: 'planned, may change' })).toHaveCount(1);
 });
 
-test('the header stays the same while the page scrolls, and Blog and FAQ are in the footer', async ({ page }) => {
+test('the header stays the same while the page scrolls, and Pricing, Blog and FAQ are in the footer', async ({ page }) => {
   for (const path of ['', '/courses']) {
     await page.goto(`/en${path}`);
     const header = page.locator('header').first();
-    for (const name of ['RajyaRank AI Tutor', 'Courses', 'Exams', 'Current Affairs', 'Pricing', 'Student Login', 'Staff Login']) await expect(header.getByRole('link', { name, exact: true })).toBeVisible();
-    for (const name of ['Blog', 'FAQ']) {
+    for (const name of ['RajyaRank AI Tutor', 'Courses', 'Exams', 'Current Affairs', 'Student Login', 'Staff Login']) await expect(header.getByRole('link', { name, exact: true })).toBeVisible();
+    for (const name of ['Pricing', 'Blog', 'FAQ']) {
       await expect(header.getByRole('link', { name })).toHaveCount(0);
       await expect(page.locator('footer').getByRole('link', { name, exact: true })).toHaveCount(1);
     }
