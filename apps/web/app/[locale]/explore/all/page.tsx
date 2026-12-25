@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { offFeatures } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
@@ -29,7 +30,7 @@ export default async function ExploreAllPage({ params }: { params: { locale: str
           {L('← वापस', '← Back')}
         </Link>
       </div>
-      <ExploreAllBrowser groups={visibleGroups(me.pausedFeatures)} locale={locale} />
+      <ExploreAllBrowser groups={visibleGroups(offFeatures(me))} locale={locale} />
     </StudentShell>
   );
 }

@@ -49,3 +49,24 @@ describe('AgentQuotaService.consume — AT-03 Plus/Pro daily cap', () => {
     await redis.onModuleDestroy();
   });
 });
+
+describe('AgentQuotaService — giving a question back (OL-06)', () => {
+  it('frees one question at the cap, and never invents one for a day that has gone', async () => {
+    const { quota, redis } = buildQuota();
+    const userId = `back-${Date.now()}`;
+    const now = new Date();
+    for (let i = 0; i < 5; i++) await quota.consume(userId);
+    await quota.giveBack(userId, now);
+    expect(await quota.usedToday(userId)).toBe(4);
+    await expect(quota.consume(userId)).resolves.toBe(true);
+
+    const fresh = `fresh-${Date.now()}`;
+    await quota.giveBack(fresh, now);
+    expect(await quota.usedToday(fresh)).toBe(0);
+
+    await quota.consumeOrgStudentDaily('org-1', userId, 10);
+    await quota.giveBackOrgStudentDaily('org-1', userId, now);
+    expect(await quota.orgUsedToday('org-1', userId)).toBe(0);
+    await redis.onModuleDestroy();
+  });
+});

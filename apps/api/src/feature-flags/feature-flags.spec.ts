@@ -1,4 +1,4 @@
-import { FEATURE_KEYS, FEATURES, featureBucket, isFeatureOn, updateFeatureFlagSchema } from '@rajyarank/contracts';
+import { FEATURE_KEYS, FEATURES, featureBucket, isFeatureOn, offFeatures, updateFeatureFlagSchema } from '@rajyarank/contracts';
 import { FeatureFlagsService, FLAG_CACHE_MS } from './feature-flags.service';
 import { FeatureGuard } from './feature.guard';
 
@@ -129,5 +129,15 @@ describe('FeatureFlagsService', () => {
     const guard = (key?: string) => new FeatureGuard({ getAllAndOverride: () => key } as never, service);
     await expect(guard().canActivate(ctx)).resolves.toBe(true);
     await expect(guard('self_learning').canActivate(ctx)).rejects.toMatchObject({ code: 'FEATURE_PAUSED' });
+  });
+});
+
+describe('offFeatures: what the websites hide', () => {
+  it('hides a paused feature, and one the running API does not have yet', () => {
+    expect(offFeatures({ pausedFeatures: ['student_tutor'], knownFeatures: FEATURE_KEYS.filter((k) => k !== 'ai_activity_log') })).toEqual(['student_tutor', 'ai_activity_log']);
+  });
+  it('hides only paused features with an API from before the list', () => {
+    expect(offFeatures({ pausedFeatures: ['student_tutor'] })).toEqual(['student_tutor']);
+    expect(offFeatures(null)).toEqual([]);
   });
 });

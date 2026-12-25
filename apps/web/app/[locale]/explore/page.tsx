@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { offFeatures } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
@@ -29,7 +30,7 @@ export default async function ExplorePage({ params }: { params: { locale: string
           {L('सभी देखें →', 'View all →')}
         </Link>
       </div>
-      <ExploreGrid groups={visibleGroups(me.pausedFeatures)} locale={locale} />
+      <ExploreGrid groups={visibleGroups(offFeatures(me))} locale={locale} />
     </StudentShell>
   );
 }

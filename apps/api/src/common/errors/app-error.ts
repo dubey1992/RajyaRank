@@ -93,6 +93,10 @@ export class AppError extends HttpException {
   static featurePaused(message = 'This feature is paused. Please try again later.') {
     return new AppError('FEATURE_PAUSED', HttpStatus.CONFLICT, message);
   }
+  /** Tutor problems are 409 for the same reason as featurePaused. */
+  static tutor(code: 'TUTOR_BUSY' | 'TUTOR_OFF' | 'TUTOR_RESTING', message: string) {
+    return new AppError(code, HttpStatus.CONFLICT, message);
+  }
   static parentConsentRequired(hi = false) {
     return new AppError(
       'PARENT_CONSENT_REQUIRED',
