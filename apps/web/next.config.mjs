@@ -19,6 +19,9 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+  // Turns off /_next/image, which has known remote code execution holes
+  // (GHSA-2xp9-vwfh-vxw4, GHSA-2464-fhr4-w9xw). Pictures are sent as they are.
+  images: { unoptimized: true },
   // pnpm hoists/symlinks packages into the workspace root's node_modules;
   // without this, Next's standalone-output file tracer roots itself at
   // apps/web and misses those symlinked deps (e.g. `next` itself is absent
