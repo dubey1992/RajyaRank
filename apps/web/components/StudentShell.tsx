@@ -7,5 +7,18 @@ import { StudentShellClient } from './StudentShellClient';
  *  without each page having to pass the list. */
 export async function StudentShell(props: Omit<ComponentProps<typeof StudentShellClient>, 'paused'>) {
   const me = await getMe(cookies().toString());
-  return <StudentShellClient {...props} paused={me?.pausedFeatures ?? []} />;
+  // Only reaches a page while suspended_student_access is on.
+  const notice = me?.orgSuspended && !me.orgId ? (
+    <p role="status" className="mb-5 rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-navy-900">
+      {props.locale === 'hi'
+        ? 'आपके संस्थान का खाता अभी रुका हुआ है, इसलिए उसके कोर्स, टेस्ट और क्रेडिट यहाँ नहीं दिख रहे। आपकी अपनी पढ़ाई पहले की तरह चलती रहेगी।'
+        : 'Your institute’s account is paused, so its courses, tests and credits are hidden. Your own learning carries on as usual.'}
+    </p>
+  ) : null;
+  return (
+    <StudentShellClient {...props} paused={me?.pausedFeatures ?? []}>
+      {notice}
+      {props.children}
+    </StudentShellClient>
+  );
 }

@@ -919,6 +919,10 @@ model StudentProfile {
   // StudyPlanService.generate() branches on, so there's exactly one place
   // that decides which track a student is on.
   learningGoal      LearningGoal?  @map("learning_goal")
+  /// A parent's email this child signs in with (OL-01). Set only at sign-up,
+  /// after a code proved it; never copy ParentConsent.parentEmail here, which
+  /// can hold an address nobody has confirmed.
+  signInEmail       String?        @map("sign_in_email")
   createdAt         DateTime       @default(now()) @map("created_at")
   updatedAt         DateTime       @updatedAt @map("updated_at")
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -927,6 +931,7 @@ model StudentProfile {
   parentConsent     ParentConsent?
   instituteConsents InstituteParentConsent[]
 
+  @@index([signInEmail])
   @@map("student_profiles")
 }
 

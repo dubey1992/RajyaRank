@@ -9,7 +9,8 @@ import { makeT } from '@/lib/t';
 import { serverFieldErrors, validate } from '@/lib/form';
 import { getReferralCode } from '@/lib/referral';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
-import { studentLoginSchema, type StaffLoginResult } from '@rajyarank/contracts';
+import { studentLoginSchema, type SignInMethods, type StaffLoginResult } from '@rajyarank/contracts';
+import { StudentWaysIn } from './StudentWaysIn';
 
 type Step = 'phone' | 'otp';
 type Tab = 'student' | 'staff';
@@ -32,7 +33,9 @@ const SHOW_STUDENT_PHONE_LOGIN = false;
 // native password manager (the form already carries the right autoComplete hints).
 const REMEMBER_EMAIL_KEY = 'rr_staff_remember_email';
 
-export default function LoginClient() {
+/** `methods` is null while "More ways to sign in" is off or the API is older
+ *  than this page; the student tab is then the same as before OL-01. */
+export default function LoginClient({ methods }: { methods: SignInMethods | null }) {
   const params = useParams<{ locale: string }>();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
@@ -302,6 +305,56 @@ export default function LoginClient() {
     { h: L('सर्वर-साइड सुरक्षा', 'Server-side protection'), p: L('बैकएंड हर सुरक्षित कार्रवाई की जाँच करता है, भले ही API सीधे कॉल की जाए।', 'The backend verifies every protected action, even when an API is called directly.') },
   ];
 
+  const passwordForm = (
+    <form noValidate onSubmit={(e) => { e.preventDefault(); void submitStudentLogin(); }}>
+      <Field
+        label={L('ईमेल', 'Email')}
+        name="studentEmail"
+        type="email"
+        autoComplete="username"
+        value={studentEmail}
+        error={errors.email}
+        onChange={(e) => setStudentEmail(e.target.value)}
+        placeholder="you@example.com"
+      />
+      <Field
+        label={t('auth.password')}
+        name="studentPassword"
+        type="password"
+        autoComplete="current-password"
+        value={studentPassword}
+        error={errors.password}
+        onChange={(e) => setStudentPassword(e.target.value)}
+        placeholder="••••••••"
+      />
+      <div className="mb-4 flex items-center justify-between gap-3 text-sm">
+        <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-navy-900">
+          <input
+            type="checkbox"
+            checked={studentRemember}
+            onChange={(e) => setStudentRemember(e.target.checked)}
+            className="h-4 w-4 rounded border-line accent-orange-500"
+          />
+          {L('मुझे याद रखें', 'Remember me')}
+        </label>
+        <a href={`/${locale}/forgot-password`} className="font-bold text-orange-600 hover:underline">
+          {L('पासवर्ड भूल गए?', 'Forgot password?')}
+        </a>
+      </div>
+      <Button type="submit" loading={busy} className="w-full">{t('auth.signInSecurely')}</Button>
+      <div className={`mt-4 flex items-center text-sm ${SHOW_STUDENT_PHONE_LOGIN ? 'justify-between' : 'justify-end'}`}>
+        {SHOW_STUDENT_PHONE_LOGIN ? (
+          <button type="button" onClick={() => switchStudentMode('phone')} className="font-extrabold text-orange-600 hover:underline">
+            {L('मोबाइल नंबर का उपयोग करें', 'Use phone number instead')}
+          </button>
+        ) : null}
+        <a href={`/${locale}/signup${nextPath ? `?next=${encodeURIComponent(nextPath)}` : ''}`} className="font-bold text-navy-900 hover:underline">
+          {L('नया खाता बनाएँ', 'Create an account')}
+        </a>
+      </div>
+    </form>
+  );
+
   return (
     <div
       className="flex min-h-screen flex-col"
@@ -373,14 +426,16 @@ export default function LoginClient() {
             <div className="mb-4">
               <Alert tone="error">
                 {oauthError === 'google_unavailable'
-                  ? L('Google साइन-इन अभी उपलब्ध नहीं है। कृपया OTP से लॉगिन करें।', 'Google sign-in is not available right now. Please log in with OTP.')
-                  : L('Google साइन-इन विफल रहा। कृपया पुनः प्रयास करें।', 'Google sign-in failed. Please try again.')}
+                  ? L('Google साइन-इन अभी उपलब्ध नहीं है। नीचे दिए किसी और तरीके से साइन इन करें।', 'Google sign-in is not available right now. Use another way below.')
+                  : L('Google साइन-इन नहीं हो पाया। फिर कोशिश करें, या नीचे से दूसरा तरीका चुनें।', 'Google sign-in didn’t work. Try again, or use another way below.')}
               </Alert>
             </div>
           ) : null}
 
           {tab === 'student' ? (
-            studentMode === 'phone' ? (
+            methods?.emailCode ? (
+              <StudentWaysIn hi={hi} locale={locale} methods={methods} start={searchParams.get('way') === 'child' ? 'child' : 'email'} password={passwordForm} onSignedIn={goAfterLogin} />
+            ) : studentMode === 'phone' ? (
               step === 'phone' ? (
                 <form noValidate onSubmit={(e) => { e.preventDefault(); void requestOtp(); }}>
                   <Field
@@ -464,54 +519,7 @@ export default function LoginClient() {
                 </form>
               )
             ) : (
-              /* Student email + password mode */
-              <form noValidate onSubmit={(e) => { e.preventDefault(); void submitStudentLogin(); }}>
-                <Field
-                  label={L('ईमेल', 'Email')}
-                  name="studentEmail"
-                  type="email"
-                  autoComplete="username"
-                  value={studentEmail}
-                  error={errors.email}
-                  onChange={(e) => setStudentEmail(e.target.value)}
-                  placeholder="you@example.com"
-                />
-                <Field
-                  label={t('auth.password')}
-                  name="studentPassword"
-                  type="password"
-                  autoComplete="current-password"
-                  value={studentPassword}
-                  error={errors.password}
-                  onChange={(e) => setStudentPassword(e.target.value)}
-                  placeholder="••••••••"
-                />
-                <div className="mb-4 flex items-center justify-between gap-3 text-sm">
-                  <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-navy-900">
-                    <input
-                      type="checkbox"
-                      checked={studentRemember}
-                      onChange={(e) => setStudentRemember(e.target.checked)}
-                      className="h-4 w-4 rounded border-line accent-orange-500"
-                    />
-                    {L('मुझे याद रखें', 'Remember me')}
-                  </label>
-                  <a href={`/${locale}/forgot-password`} className="font-bold text-orange-600 hover:underline">
-                    {L('पासवर्ड भूल गए?', 'Forgot password?')}
-                  </a>
-                </div>
-                <Button type="submit" loading={busy} className="w-full">{t('auth.signInSecurely')}</Button>
-                <div className={`mt-4 flex items-center text-sm ${SHOW_STUDENT_PHONE_LOGIN ? 'justify-between' : 'justify-end'}`}>
-                  {SHOW_STUDENT_PHONE_LOGIN ? (
-                    <button type="button" onClick={() => switchStudentMode('phone')} className="font-extrabold text-orange-600 hover:underline">
-                      {L('मोबाइल नंबर का उपयोग करें', 'Use phone number instead')}
-                    </button>
-                  ) : null}
-                  <a href={`/${locale}/signup${nextPath ? `?next=${encodeURIComponent(nextPath)}` : ''}`} className="font-bold text-navy-900 hover:underline">
-                    {L('नया खाता बनाएँ', 'Create an account')}
-                  </a>
-                </div>
-              </form>
+              passwordForm
             )
           ) : !mfaToken && !mfaSetup ? (
             /* Staff tab — email + password; the API issues the shared staff session. */

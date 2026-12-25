@@ -26,6 +26,7 @@ import { institutionJoinedEmail } from '../notifications/email-templates/engagem
 import { StudyPlanService } from './study-plan.service';
 import { MistakeRetestService } from '../student-tests/mistake-retest.service';
 import { AppError } from '../common/errors/app-error';
+import { visibleCourse, visibleLesson } from '../common/suspended-org.util';
 import { assertCanAddStudent } from '../common/assert-student-seat.util';
 
 // Minimum share of a lesson's staff-estimated length a student must have
@@ -265,10 +266,10 @@ export class StudentService {
       .sort((a, b) => b.lastAccessedAt.getTime() - a.lastAccessedAt.getTime())
       .slice(0, 4);
     const continueLessons = await this.prisma.lessonVersion.findMany({
-      where: { lesson: { id: { in: continueWatching.map((c) => c.lessonId) } }, status: { not: 'DRAFT' } },
+      where: { lesson: { id: { in: continueWatching.map((c) => c.lessonId) }, ...visibleLesson(p) }, status: { not: 'DRAFT' } },
       include: { lesson: true },
     });
-    const continueOut = continueWatching.map((c) => {
+    const continueOut = continueWatching.filter((c) => !p.suspendedOrgId || continueLessons.some((v) => v.lessonId === c.lessonId)).map((c) => {
       const lv = continueLessons.find((v) => v.lessonId === c.lessonId);
       return { lessonId: c.lessonId, titleHi: lv?.titleHi ?? '', titleEn: lv?.titleEn ?? '', percentComplete: c.percentComplete };
     });
@@ -353,7 +354,7 @@ export class StudentService {
     const courseIds = [...new Set(ents.map((e) => e.courseId).filter((c): c is string => !!c))];
     if (!courseIds.length) return [];
 
-    const courses = await this.prisma.course.findMany({ where: { id: { in: courseIds }, deletedAt: null }, orderBy: { sequence: 'asc' } });
+    const courses = await this.prisma.course.findMany({ where: { id: { in: courseIds }, deletedAt: null, ...visibleCourse(p) }, orderBy: { sequence: 'asc' } });
     const lessons = await this.prisma.lesson.findMany({
       where: { deletedAt: null, currentVersion: { status: 'PUBLISHED' }, topic: { chapter: { subject: { courseId: { in: courseIds } } } } },
       select: { id: true, topic: { select: { chapter: { select: { subject: { select: { courseId: true } } } } } } },
@@ -464,7 +465,7 @@ export class StudentService {
    *  student's per-lesson progress and access flags. */
   async courseCurriculum(p: Principal, courseId: string): Promise<StudentCourseDetail> {
     const userId = this.studentId(p);
-    const course = await this.prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
+    const course = await this.prisma.course.findFirst({ where: { id: courseId, deletedAt: null, ...visibleCourse(p) } });
     if (!course) throw AppError.notFound('Course not found.');
     // A PRIVATE/UNLISTED institute-owned course's curriculum outline
     // (subject/chapter/topic/lesson titles, structure, estimated minutes)
@@ -559,7 +560,7 @@ export class StudentService {
 
   async lessonDetail(p: Principal, lessonId: string) {
     const userId = this.studentId(p);
-    const lesson = await this.loadPublishedLesson(lessonId);
+    const lesson = await this.loadPublishedLesson(p, lessonId);
     const progress = await this.prisma.lessonProgress.findUnique({
       where: { studentId_lessonId: { studentId: userId, lessonId } },
     });
@@ -584,7 +585,7 @@ export class StudentService {
   async playbackToken(p: Principal, lessonId: string): Promise<PlaybackTokenResponse> {
     const userId = this.studentId(p);
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const lesson = await this.loadPublishedLesson(lessonId);
+    const lesson = await this.loadPublishedLesson(p, lessonId);
     if (!lesson.freePreview && !(await this.hasAccess(userId, lessonId))) {
       throw AppError.entitlementRequired();
     }
@@ -626,7 +627,7 @@ export class StudentService {
 
   async updateProgress(p: Principal, lessonId: string, dto: ProgressUpdate) {
     const userId = this.studentId(p);
-    const lesson = await this.loadPublishedLesson(lessonId);
+    const lesson = await this.loadPublishedLesson(p, lessonId);
     // Completion is sticky: a lesson stays COMPLETED once reached, even if a
     // later call (a periodic time-tracking heartbeat that only carries
     // videoPositionSeconds, or a replayed <video> onPlay) doesn't itself
@@ -687,12 +688,12 @@ export class StudentService {
     const userId = this.studentId(p);
     const [bookmarks, inProgress, dueRetests] = await Promise.all([
       this.prisma.bookmark.findMany({
-        where: { studentId: userId },
+        where: { studentId: userId, lesson: visibleLesson(p) },
         include: { lesson: { include: { currentVersion: true } } },
         take: 50,
       }),
       this.prisma.lessonProgress.findMany({
-        where: { studentId: userId, status: 'IN_PROGRESS' },
+        where: { studentId: userId, status: 'IN_PROGRESS', lesson: visibleLesson(p) },
         include: { lesson: { include: { currentVersion: true } } },
         take: 50,
       }),
@@ -823,9 +824,9 @@ export class StudentService {
     }
   }
 
-  private async loadPublishedLesson(lessonId: string) {
+  private async loadPublishedLesson(p: Principal, lessonId: string) {
     const lesson = await this.prisma.lesson.findFirst({
-      where: { id: lessonId, deletedAt: null },
+      where: { id: lessonId, deletedAt: null, ...visibleLesson(p) },
       include: { currentVersion: true },
     });
     if (!lesson || !lesson.currentVersion || lesson.currentVersion.status !== 'PUBLISHED') {

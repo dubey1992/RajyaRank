@@ -347,6 +347,7 @@ export class StudentTestsService {
     const attempt = await this.prisma.attempt.findFirst({ where: { id: attemptId, studentId } });
     if (!attempt) throw AppError.notFound('Attempt not found.');
     const tv = await this.loadFullVersion(attempt.testVersionId);
+    if (p.suspendedOrgId && tv.test.orgId === p.suspendedOrgId) throw AppError.notFound('Attempt not found.');
     const released = this.isReleased(tv.resultRelease, tv.availableTo, attempt.status);
 
     // subject-wise analysis

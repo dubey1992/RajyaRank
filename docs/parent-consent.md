@@ -10,6 +10,8 @@ A student is under 18 if the date of birth given at self-learning sign-up says s
 
 The phone number is **not proven**. Never send it anything about the child. Rows with an empty `verifiedBy` are older and were proven by SMS.
 
+A child who signs up with a parent's email gives consent in the same step: see [sign-in.md](sign-in.md).
+
 ## When an institute already has consent
 
 An Academic Head can record that the institute holds a parent's consent. This needs the **Institutes record parent consent** switch (`institute_parent_consent`), which starts off and can be limited to chosen institutes.

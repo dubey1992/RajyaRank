@@ -759,9 +759,7 @@ export class AttendanceService {
    *  real membership (not just "is a student") so one student can't read
    *  another's batch by guessing a batchId. */
   async myAttendance(principal: Principal, batchId: string): Promise<StudentBatchAttendanceView> {
-    const studentId = this.batches.studentId(principal);
-    const membership = await this.prisma.batchMembership.findUnique({ where: { batchId_studentId: { batchId, studentId } } });
-    if (!membership || membership.status === 'REMOVED') throw AppError.notFound('Batch not found.');
+    const studentId = await this.batches.assertMyBatch(principal, batchId);
 
     const windowStart = new Date();
     windowStart.setDate(windowStart.getDate() - STUDENT_ATTENDANCE_WINDOW_DAYS);
@@ -810,9 +808,7 @@ export class AttendanceService {
    *  as myAttendance() so a student can't read another batch's notes by
    *  guessing a batchId. */
   async myClassNotes(principal: Principal, batchId: string): Promise<ClassNoteView[]> {
-    const studentId = this.batches.studentId(principal);
-    const membership = await this.prisma.batchMembership.findUnique({ where: { batchId_studentId: { batchId, studentId } } });
-    if (!membership || membership.status === 'REMOVED') throw AppError.notFound('Batch not found.');
+    await this.batches.assertMyBatch(principal, batchId);
 
     const sessions = await this.prisma.batchSession.findMany({
       where: {
@@ -848,9 +844,7 @@ export class AttendanceService {
   /** Presigned download for a class note's attached file — gated by the same
    *  real-membership check as myClassNotes(), not just "is a student." */
   async downloadClassNoteFile(principal: Principal, batchId: string, sessionId: string): Promise<{ url: string; expiresInSeconds: number }> {
-    const studentId = this.batches.studentId(principal);
-    const membership = await this.prisma.batchMembership.findUnique({ where: { batchId_studentId: { batchId, studentId } } });
-    if (!membership || membership.status === 'REMOVED') throw AppError.notFound('Batch not found.');
+    await this.batches.assertMyBatch(principal, batchId);
 
     const session = await this.prisma.batchSession.findFirst({ where: { id: sessionId, batchId } });
     if (!session || !session.noteFileId) throw AppError.notFound('No file attached to this class.');

@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import type { SignInMethods } from '@rajyarank/contracts';
+import { apiFetchServer } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 import LoginClient from './LoginClient';
 
@@ -28,6 +30,8 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   };
 }
 
-export default function LoginPage() {
-  return <LoginClient />;
+export default async function LoginPage() {
+  // Without an answer the page still offers email and password.
+  const methods = await apiFetchServer<SignInMethods>('/auth/student/methods', '').catch(() => null);
+  return <LoginClient methods={methods} />;
 }

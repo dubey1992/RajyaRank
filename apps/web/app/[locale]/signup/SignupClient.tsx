@@ -10,7 +10,7 @@ import { getReferralCode } from '@/lib/referral';
 
 type Step = 'email' | 'verify';
 
-export default function SignupClient() {
+export default function SignupClient({ moreWays }: { moreWays: boolean }) {
   const params = useParams<{ locale: string }>();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
@@ -132,6 +132,11 @@ export default function SignupClient() {
         </form>
       )}
 
+      {moreWays ? (
+        <p className="mt-6 text-center text-sm">
+          <a href={`/${locale}/login?way=child`} className="font-extrabold text-navy-900 hover:underline">{L('अपना ईमेल नहीं है? माता-पिता के ईमेल से खाता बनाएँ', 'No email of your own? Sign up with a parent’s')}</a>
+        </p>
+      ) : null}
       <p className="mt-6 text-center text-sm text-muted">
         {L('पहले से खाता है?', 'Already have an account?')}{' '}
         <a href={`/${locale}/login${nextPath ? `?next=${encodeURIComponent(nextPath)}` : ''}`} className="font-extrabold text-orange-600 hover:underline">{L('साइन इन करें', 'Sign in')}</a>

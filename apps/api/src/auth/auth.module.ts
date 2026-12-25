@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { StudentSignInService } from './student-sign-in.service';
 import { OtpService } from './otp.service';
 import { MfaService } from './mfa.service';
 import { SessionService } from './session.service';
@@ -11,7 +12,7 @@ import { TokenService } from './token.service';
 @Module({
   imports: [JwtModule.register({})],
   controllers: [AuthController],
-  providers: [AuthService, OtpService, MfaService, SessionService, TrustedDeviceService, TokenService],
+  providers: [AuthService, StudentSignInService, OtpService, MfaService, SessionService, TrustedDeviceService, TokenService],
   exports: [AuthService, OtpService, MfaService, SessionService, TrustedDeviceService, TokenService],
 })
 export class AuthModule {}

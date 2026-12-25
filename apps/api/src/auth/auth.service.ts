@@ -1,9 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import * as argon2 from 'argon2';
-import { Prisma } from '@prisma/client';
+import { Prisma, type User } from '@prisma/client';
 import { ROLE_HOME_ROUTE, type RoleKey } from '@rajyarank/auth';
-import type { MeResponse, StaffLoginResult } from '@rajyarank/contracts';
+import { isIndianPhone, type MeResponse, type StaffLoginResult } from '@rajyarank/contracts';
 import { ENV } from '../config/config.module';
 import type { ApiEnv } from '@rajyarank/config/env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -34,6 +34,8 @@ const ROLE_PRIORITY: RoleKey[] = [
   'STUDENT',
 ];
 
+const FOREIGN_SMS_PER_DAY = 200;
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -52,6 +54,16 @@ export class AuthService {
 
   // ── Student ────────────────────────────────────────────────────────────────
   async studentOtpRequest(phone: string, ip?: string): Promise<{ expiresInSeconds: number }> {
+    if (!isIndianPhone(phone)) {
+      if (!(await this.features.isOn('sign_in_options'))) {
+        const message = 'Please enter a valid 10-digit mobile number';
+        throw new AppError('VALIDATION_FAILED', HttpStatus.UNPROCESSABLE_ENTITY, 'Validation failed.', [{ path: 'phone', message }]);
+      }
+      // SMS abroad costs much more, and fraudsters are paid per message. Past
+      // the daily limit the screen offers an email code instead.
+      const day = new Date().toISOString().slice(0, 10);
+      if (!(await this.redis.allow(`otp:abroad:${day}`, FOREIGN_SMS_PER_DAY, 86_400))) throw AppError.otpTooManyAttempts();
+    }
     await this.otp.request(phone, 'SMS', 'STUDENT_LOGIN', ip);
     return { expiresInSeconds: this.env.OTP_TTL };
   }
@@ -77,6 +89,36 @@ export class AuthService {
     await this.prisma.orgMembershipEvent.create({ data: { userId, orgId, action: 'JOINED', method: 'ACCESS_CODE' } });
   }
 
+  /** A new student account, joined to the institute whose link they used. */
+  async createStudent(
+    data: Pick<Prisma.UserUncheckedCreateInput, 'email' | 'emailVerified' | 'phone' | 'phoneVerified' | 'displayName' | 'locale' | 'identities'>,
+    referralCode?: string,
+    profile: Prisma.StudentProfileUncheckedCreateWithoutUserInput = {},
+  ): Promise<User> {
+    const studentRole = await this.prisma.role.findUniqueOrThrow({ where: { key: 'STUDENT' } });
+    const referredByOrgId = await this.resolveReferralOrgId(referralCode);
+    const user = await this.prisma.user.create({
+      data: {
+        ...data,
+        kind: 'STUDENT',
+        status: 'ACTIVE',
+        referredByOrgId,
+        orgId: referredByOrgId,
+        studentProfile: { create: profile },
+        roles: { create: { roleId: studentRole.id } },
+      },
+    });
+    await this.recordReferralJoin(user.id, referredByOrgId);
+    return user;
+  }
+
+  async signInStudent(userId: string, res: Response, ip?: string, userAgent?: string, action = 'auth.login') {
+    const tokens = await this.issue(res, userId, 'STUDENT', 'AAL1', ip, userAgent);
+    await this.prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+    await this.audit.record({ actorUserId: userId, action, result: 'SUCCESS', ip, userAgent });
+    return { homeRoute: ROLE_HOME_ROUTE.STUDENT, ...tokens };
+  }
+
   async studentOtpVerify(
     phone: string,
     code: string,
@@ -89,24 +131,8 @@ export class AuthService {
 
     let user = await this.prisma.user.findFirst({ where: { kind: 'STUDENT', phone } });
     if (!user) {
-      const studentRole = await this.prisma.role.findUniqueOrThrow({ where: { key: 'STUDENT' } });
-      const referredByOrgId = await this.resolveReferralOrgId(referralCode);
       try {
-        user = await this.prisma.user.create({
-          data: {
-            kind: 'STUDENT',
-            status: 'ACTIVE',
-            phone,
-            phoneVerified: true,
-            displayName: null,
-            referredByOrgId,
-            orgId: referredByOrgId,
-            identities: { create: { provider: 'PHONE', providerUid: phone } },
-            studentProfile: { create: {} },
-            roles: { create: { roleId: studentRole.id } },
-          },
-        });
-        await this.recordReferralJoin(user.id, referredByOrgId);
+        user = await this.createStudent({ phone, phoneVerified: true, identities: { create: { provider: 'PHONE', providerUid: phone } } }, referralCode);
       } catch (err) {
         // Two near-simultaneous first-time verifies for the same new phone can
         // both pass the findFirst check above; the loser hits the @@unique
@@ -118,6 +144,9 @@ export class AuthService {
           throw err;
         }
       }
+    } else if (user.status === 'SUSPENDED' || user.status === 'DISABLED') {
+      // This used to switch a blocked account back on.
+      throw AppError.accountDisabled();
     } else if (!user.phoneVerified || user.status !== 'ACTIVE') {
       user = await this.prisma.user.update({
         where: { id: user.id },
@@ -125,10 +154,7 @@ export class AuthService {
       });
     }
 
-    const tokens = await this.issue(res, user.id, 'STUDENT', 'AAL1', ip, userAgent);
-    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    await this.audit.record({ actorUserId: user.id, action: 'auth.login', result: 'SUCCESS', ip, userAgent });
-    return { homeRoute: ROLE_HOME_ROUTE.STUDENT, ...tokens };
+    return this.signInStudent(user.id, res, ip, userAgent);
   }
 
   // ── Student email + password (signup verifies the email first, same trust
@@ -235,7 +261,7 @@ export class AuthService {
       throw destLocked ? AppError.accountLocked() : AppError.invalidCredentials();
     }
     if (user.status === 'DISABLED' || user.status === 'SUSPENDED') throw AppError.accountDisabled();
-    if (user.orgId && user.org?.status === 'SUSPENDED') throw AppError.institutionSuspended();
+    if (user.orgId && user.org?.status === 'SUSPENDED' && !(await this.features.isOn('suspended_student_access'))) throw AppError.institutionSuspended();
     if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) throw AppError.accountLocked();
 
     const ok = await argon2.verify(user.passwordHash, password);
@@ -585,6 +611,8 @@ export class AuthService {
     assurance: 'AAL1' | 'AAL2',
     orgSubscriptionActive: boolean | null,
     orgSuspended: boolean,
+    /** A student kept apart from their suspended institute. */
+    detached = false,
   ): Promise<MeResponse> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     // Cheap, one indexed lookup, only for org-scoped staff — /auth/me is a
@@ -621,14 +649,14 @@ export class AuthService {
       permissionCodes,
       assurance,
       homeRoute: this.homeRouteFor(principalRoleKeys as RoleKey[]),
-      orgId: user.orgId,
+      orgId: detached ? null : user.orgId,
       orgSubscriptionActive,
       orgTrialDaysLeft,
       orgTrialExpired,
       orgSuspended,
       isMinor,
       parentConsentNeeded: isMinor && (await this.features.isOn('tutor_parent_consent')) && (await lacksParentConsent(this.prisma, user.id)),
-      pausedFeatures: await this.features.pausedFor({ userId: user.id, orgId: user.orgId, kind: user.kind }),
+      pausedFeatures: await this.features.pausedFor({ userId: user.id, orgId: detached ? null : user.orgId, kind: user.kind }),
     };
   }
 
@@ -819,6 +847,9 @@ export class AuthService {
       include: { user: true },
     });
     let user = identity?.user ?? (await this.prisma.user.findFirst({ where: { kind: 'STUDENT', email } }));
+    if (user && (user.deletedAt || user.status === 'SUSPENDED' || user.status === 'DISABLED')) throw AppError.accountDisabled();
+    // Without this, a Google account in someone else's name could open theirs.
+    if (user && !identity && !info.email_verified) throw AppError.invalidCredentials();
 
     if (!user) {
       const studentRole = await this.prisma.role.findUniqueOrThrow({ where: { key: 'STUDENT' } });

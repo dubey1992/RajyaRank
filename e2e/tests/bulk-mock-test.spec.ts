@@ -153,6 +153,9 @@ async function loginStaff(page: Page, email: string) {
 
 async function loginStudentByEmail(page: Page, email: string) {
   await page.goto(`${WEB}/en/login`);
+  // With "More ways to sign in" on, the password form is behind a tab.
+  const passwordTab = page.getByRole('button', { name: 'Password', exact: true });
+  if (await passwordTab.isVisible()) await passwordTab.click();
   await page.getByPlaceholder('you@example.com').fill(email);
   await page.getByPlaceholder('••••••••').fill(STUDENT_PASSWORD);
   await page.getByRole('button', { name: /Sign in securely/ }).click();

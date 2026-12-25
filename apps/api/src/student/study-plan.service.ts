@@ -13,6 +13,7 @@ import type {
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
+import { visibleLesson } from '../common/suspended-org.util';
 import { EntitlementService } from '../payments/entitlement.service';
 
 const DEFAULT_HORIZON_DAYS = 14;
@@ -99,7 +100,7 @@ export class StudyPlanService {
   async today(p: Principal): Promise<StudyPlanDay> {
     const studentId = this.studentId(p);
     const plan = await this.activeOrGenerate(studentId);
-    return this.dayView(plan.id, startOfDay(new Date()));
+    return this.dayView(plan.id, startOfDay(new Date()), p);
   }
 
   async week(p: Principal): Promise<StudyPlanDay[]> {
@@ -107,7 +108,7 @@ export class StudyPlanService {
     const plan = await this.activeOrGenerate(studentId);
     const today = startOfDay(new Date());
     const days: StudyPlanDay[] = [];
-    for (let i = 0; i < 7; i++) days.push(await this.dayView(plan.id, addDays(today, i)));
+    for (let i = 0; i < 7; i++) days.push(await this.dayView(plan.id, addDays(today, i), p));
     return days;
   }
 
@@ -128,7 +129,7 @@ export class StudyPlanService {
     if (status === 'DONE' && item.kind === 'WEAK_TOPIC_DRILL' && item.topicId) {
       await this.prisma.learningPathTopic.updateMany({ where: { studentId, topicId: item.topicId }, data: { status: 'COMPLETED' } });
     }
-    const day = await this.dayView(item.planId, item.scheduledFor);
+    const day = await this.dayView(item.planId, item.scheduledFor, p);
     const view = day.items.find((i) => i.id === itemId);
     if (!view) throw AppError.notFound('Plan item not found.');
     return view;
@@ -164,7 +165,7 @@ export class StudyPlanService {
       await tx.planItem.update({ where: { id: item.id }, data: { status: 'RESCHEDULED' } });
       return next;
     });
-    const day = await this.dayView(item.planId, scheduledFor);
+    const day = await this.dayView(item.planId, scheduledFor, p);
     const view = day.items.find((i) => i.id === created.id);
     if (!view) throw AppError.notFound('Plan item not found.');
     return view;
@@ -562,7 +563,11 @@ export class StudyPlanService {
    *  goal, and their plan must still include what they paid for — otherwise
    *  regenerate() "succeeds" but silently returns an empty plan. */
   async generate(studentId: string, opts?: { horizonDays?: number }): Promise<{ id: string }> {
-    const profile = await this.prisma.studentProfile.findUnique({ where: { userId: studentId } });
+    const profile = await this.prisma.studentProfile.findUnique({
+      where: { userId: studentId },
+      include: { user: { select: { orgId: true, org: { select: { status: true } } } } },
+    });
+    const suspendedOrgId = profile?.user.org?.status === 'SUSPENDED' ? (profile.user.orgId ?? undefined) : undefined;
     const dailyMinutesGoal = profile?.dailyStudyMinutes ?? 120;
     const targetExamId = profile?.targetExamId ?? null;
     const targetDate = profile?.targetDate ?? null;
@@ -596,6 +601,7 @@ export class StudyPlanService {
             where: {
               deletedAt: null,
               currentVersion: { status: 'PUBLISHED' },
+              AND: visibleLesson({ suspendedOrgId }),
               ...(allAccess ? {} : { topic: { chapter: { subject: { course: { examId: { in: [...examIds] } } } } } }),
             },
             orderBy: { sequence: 'asc' },
@@ -730,11 +736,16 @@ export class StudyPlanService {
     return { id: planId };
   }
 
-  private async dayView(planId: string, date: Date): Promise<StudyPlanDay> {
-    const items = await this.prisma.planItem.findMany({
+  private async dayView(planId: string, date: Date, p: Principal): Promise<StudyPlanDay> {
+    const allItems = await this.prisma.planItem.findMany({
       where: { planId, scheduledFor: date },
       orderBy: { sequence: 'asc' },
     });
+    // A plan made before the student's institute was suspended still holds its lessons.
+    const hidden = p.suspendedOrgId
+      ? await this.prisma.lesson.findMany({ where: { id: { in: allItems.flatMap((i) => i.lessonId ?? []) }, NOT: visibleLesson(p) }, select: { id: true } })
+      : [];
+    const items = allItems.filter((i) => !hidden.some((l) => l.id === i.lessonId));
     const lessonIds = items.map((i) => i.lessonId).filter((id): id is string => !!id);
     const topicIds = items.map((i) => i.topicId).filter((id): id is string => !!id);
     const conceptIds = items.map((i) => i.conceptId).filter((id): id is string => !!id);
