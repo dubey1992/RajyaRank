@@ -7,6 +7,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { FeaturePaused } from '@/components/FeaturePaused';
+import { AskBirthDate } from '@/components/AskBirthDate';
 import { ParentConsentGate } from '@/components/ParentConsentGate';
 import { TutorOff, type TutorHelp } from '@/components/TutorOff';
 import { TutorChat } from '@/components/TutorChat';
@@ -34,7 +35,7 @@ export default async function TutorPage({ params, searchParams }: { params: { lo
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('AI ट्यूटर', 'AI Tutor')} hasInstitute={Boolean(me.orgId)}>
-      {off && help ? <TutorOff locale={locale} reason={off} {...help} /> : paused ? <FeaturePaused locale={locale} title={L('AI ट्यूटर', 'The AI tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : me.parentConsentNeeded ? <ParentConsentGate locale={locale} /> : (
+      {off && help ? <TutorOff locale={locale} reason={off} {...help} /> : paused ? <FeaturePaused locale={locale} title={L('AI ट्यूटर', 'The AI tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? <AskBirthDate locale={locale} /> : me.parentConsentNeeded ? <ParentConsentGate locale={locale} /> : (
       <div className="mx-auto max-w-3xl">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('AI ट्यूटर', 'AI Tutor')}</h1>
         <p className="mb-4 mt-1 text-sm text-muted">{L('अपनी पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', 'Ask any question about your studies and get an answer right away.')}</p>

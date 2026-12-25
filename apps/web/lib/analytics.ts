@@ -11,6 +11,13 @@ export function trackingAllowed(): boolean {
   return typeof document !== 'undefined' && !document.querySelector('[data-no-tracking]');
 }
 
+/** For a date typed as YYYY-MM-DD. The server decides for itself. */
+export function isUnder18(dateOfBirth: string): boolean {
+  const adultOn = new Date(dateOfBirth);
+  adultOn.setFullYear(adultOn.getFullYear() + 18);
+  return adultOn > new Date();
+}
+
 /** Stops scripts this page already loaded, for someone who has just told us
  *  they are under 18. Later page loads never load them. */
 export function stopTracking() {

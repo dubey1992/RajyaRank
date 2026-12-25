@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect, notFound } from 'next/navigation';
+import { studyLabel } from '@rajyarank/contracts';
 import type { CustomTopicView, DashboardResponse, LiveClassView, MistakeDnaView, PersonalQuizView, ReadinessView, StudentPaperView, StudyGoals, StudyPlanDay, WeakTopic } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
@@ -32,6 +33,7 @@ export default async function DashboardPage({ params }: { params: { locale: stri
   if (!me) redirect(`/${locale}/login`);
   const data = await apiFetchServer<DashboardResponse>('/student/dashboard', cookie);
   if (!data) notFound();
+  if (!data.onboarded && !isPaused(me, 'simple_start')) redirect(`/${locale}/start`);
   // The goal-picker at self-learning/start is now the universal first stop
   // for new students — it forwards to /onboarding itself for the
   // "Government job exams" goal (see start-form.tsx).
@@ -53,7 +55,7 @@ export default async function DashboardPage({ params }: { params: { locale: stri
     apiFetchServer<PersonalQuizView[]>('/student/my-quizzes', cookie),
     apiFetchServer<StudentPaperView[]>('/student/my-papers', cookie),
   ]);
-  const hasGoal = !!(goals?.targetExamId || goals?.customExamName);
+  const hasGoal = !!(goals?.targetExamId || goals?.customExamName || goals?.classLevel);
   const hasTopic = (customTopics?.length ?? 0) > 0;
   const hasCompletedTask = studyWeek.some((d) => d.items.some((i) => i.status === 'DONE'));
   const hasQuiz = (quizzes?.length ?? 0) > 0;
@@ -66,7 +68,9 @@ export default async function DashboardPage({ params }: { params: { locale: stri
 
   const name = data.greetingName ?? L('विद्यार्थी', 'Student');
   const initials = initialsOf(data.greetingName);
-  const targetLabel = data.targetExam ? (hi ? data.targetExam.nameHi : data.targetExam.nameEn) : L('लक्ष्य परीक्षा सेट करें', 'Set a target exam');
+  const examName = data.targetExam ? (hi ? data.targetExam.nameHi : data.targetExam.nameEn) : goals?.customExamName;
+  const study = studyLabel(goals, hi);
+  const targetLabel = examName ?? study ?? L('लक्ष्य परीक्षा सेट करें', 'Set a target exam');
 
   const resumeLesson = data.continueWatching[0]?.lessonId ?? data.todayPlan[0]?.lessonId;
   const goalPct = data.weeklyGoal.targetMinutes > 0 ? Math.min(100, Math.round((data.weeklyGoal.doneMinutes / data.weeklyGoal.targetMinutes) * 100)) : 0;
@@ -132,7 +136,7 @@ export default async function DashboardPage({ params }: { params: { locale: stri
           <article className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-navy-950 to-navy-800 p-6 text-white">
             <span aria-hidden className="pointer-events-none absolute -right-28 -top-24 h-72 w-72 rounded-full border-[50px] border-white/[0.035]" />
             <div className="relative">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#c3d7e3]">📅 {L('लक्ष्य परीक्षा', 'Target exam')}: {targetLabel}</div>
+              <div className="flex items-center gap-2 text-xs font-bold text-[#c3d7e3]">📅 {!examName && study ? L('कक्षा', 'Class') : L('लक्ष्य परीक्षा', 'Target exam')}: {targetLabel}</div>
               <h2 className="mt-3 max-w-xl text-[28px] font-black leading-[1.13] tracking-tight">{L('आपकी तैयारी सही दिशा में है। गति बनाए रखें।', 'Your preparation is on track. Keep the momentum going.')}</h2>
               <p className="mt-2 max-w-xl text-[12.5px] text-[#c8d9e4]">{L('साप्ताहिक लक्ष्य से आगे रहने के लिए आज की योजना पूरी करें।', "Complete today's plan to stay ahead of your weekly target.")}</p>
               <div className="mt-6 flex flex-wrap items-end justify-between gap-4">

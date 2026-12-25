@@ -1,6 +1,6 @@
 # Parent consent for students under 18
 
-A student is under 18 if the date of birth given at self-learning sign-up says so (`StudentProfile.isMinor`). Exam students aren't asked for a date of birth, so the rule doesn't reach them.
+A student is under 18 if the date of birth they gave says so (`StudentProfile.isMinor`). Exam students are asked for one only when the [start screen](start-screen.md) is on; without one, the rule doesn't reach them.
 
 ## How it works
 

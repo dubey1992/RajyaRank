@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button, Field } from '@rajyarank/ui';
+import { studyLabel } from '@rajyarank/contracts';
 import type { CustomTopicView, StudyGoals, StudyPlanAccessStatus } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { trackEvent } from '@/lib/analytics';
@@ -43,7 +44,8 @@ export function StudyPlanSetup({
   // ever the page-load snapshot and must never be read again after a save,
   // or the summary view below renders stale/blank text.
   const [savedGoals, setSavedGoals] = useState(initialGoals);
-  const hasGoal = !!(savedGoals?.targetExamId || savedGoals?.customExamName);
+  const study = studyLabel(savedGoals, hi);
+  const hasGoal = !!(savedGoals?.targetExamId || savedGoals?.customExamName || study);
   const [editingGoal, setEditingGoal] = useState(!hasGoal);
   const [exams, setExams] = useState<Exam[]>([]);
   const [examMode, setExamMode] = useState<'catalog' | 'custom'>(initialGoals?.customExamName ? 'custom' : 'catalog');
@@ -181,7 +183,7 @@ export function StudyPlanSetup({
     ? savedGoals.customExamName
     : savedGoals?.targetExamNameEn
       ? (hi ? savedGoals.targetExamNameHi : savedGoals.targetExamNameEn)
-      : null;
+      : study;
 
   return (
     <div className="mb-6 grid gap-4">
@@ -192,7 +194,7 @@ export function StudyPlanSetup({
               <div className="text-[10px] font-black uppercase text-muted">{L('आपका लक्ष्य', 'Your goal')}</div>
               <div className="mt-0.5 text-sm font-extrabold text-ink">{goalSummary}</div>
               <div className="mt-0.5 text-[11px] text-muted">
-                {savedGoals?.dailyStudyMinutes} {L('मिनट/दिन', 'min/day')}
+                {savedGoals?.dailyStudyMinutes ?? 120} {L('मिनट/दिन', 'min/day')}
                 {savedGoals?.targetDate ? ` · ${L('लक्ष्य तिथि', 'target')} ${new Date(savedGoals.targetDate).toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' })}` : ''}
               </div>
             </div>

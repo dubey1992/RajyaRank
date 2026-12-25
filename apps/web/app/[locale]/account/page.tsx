@@ -12,6 +12,7 @@ import { StudyGoalsForm } from '@/components/StudyGoalsForm';
 import { JoinInstitutionForm } from '@/components/JoinInstitutionForm';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { formatDate } from '@rajyarank/ui';
+import { studyLabel } from '@rajyarank/contracts';
 import { DeleteAccountSection } from '@/components/DeleteAccountSection';
 import { PaymentMethodsManager } from '@/components/PaymentMethodsManager';
 import type { EntitlementView, ProfileResponse, StudyGoals, SavedPaymentMethodView, MyStudentSubscriptionView, TutorStatusView } from '@rajyarank/contracts';
@@ -107,6 +108,16 @@ export default async function AccountPage({ params }: { params: { locale: string
             <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('संस्थान सदस्यता', 'Institution membership')}</h2>
             <JoinInstitutionForm locale={locale} institution={profile?.institution ?? null} />
           </section>
+
+          {isPaused(me, 'simple_start') ? null : (
+            <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
+              <h2 className="mb-1 text-base font-black tracking-tight text-navy-950">{L('कक्षा और जन्मतिथि', 'Class and date of birth')}</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted">{studyLabel(goals, hi) ?? L('अभी कोई कक्षा नहीं चुनी।', 'No class chosen yet.')}</p>
+                <Link href={`/${locale}/start?edit=school`} className="rounded-lg border border-line px-3 py-2 text-xs font-black text-navy-900">{L('बदलें', 'Change')}</Link>
+              </div>
+            </section>
+          )}
 
           <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
             <h2 className="mb-1 text-base font-black tracking-tight text-navy-950">{L('अध्ययन लक्ष्य', 'Study goals')}</h2>

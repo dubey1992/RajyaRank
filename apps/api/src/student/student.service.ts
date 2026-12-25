@@ -121,6 +121,9 @@ export class StudentService {
       category: profile?.category ?? null,
       dailyStudyMinutes: profile?.dailyStudyMinutes ?? null,
       targetDate: profile?.targetDate ? profile.targetDate.toISOString() : null,
+      classLevel: profile?.classLevel ?? null,
+      board: profile?.board ?? null,
+      collegeCourse: profile?.collegeCourse ?? null,
     };
   }
 

@@ -621,10 +621,9 @@ export class AuthService {
     // sensitive Principal/policy-engine contract untouched.
     let orgTrialDaysLeft: number | null = null;
     let orgTrialExpired = false;
-    const isMinor =
-      user.kind === 'STUDENT'
-        ? ((await this.prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { isMinor: true } }))?.isMinor ?? false)
-        : false;
+    const student =
+      user.kind === 'STUDENT' ? await this.prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { isMinor: true, dateOfBirth: true } }) : null;
+    const isMinor = student?.isMinor ?? false;
     if (user.orgId) {
       const sub = await this.prisma.organizationSubscription.findUnique({
         where: { orgId: user.orgId },
@@ -640,6 +639,7 @@ export class AuthService {
       // now lapsed" without cross-checking the plan.
       orgTrialExpired = sub?.status === 'EXPIRED';
     }
+    const pausedFeatures = await this.features.pausedFor({ userId: user.id, orgId: detached ? null : user.orgId, kind: user.kind });
     return {
       userId: user.id,
       kind: user.kind,
@@ -656,8 +656,9 @@ export class AuthService {
       orgSuspended,
       isMinor,
       parentConsentNeeded: isMinor && (await this.features.isOn('tutor_parent_consent')) && (await lacksParentConsent(this.prisma, user.id)),
+      ageUnknown: !!student && !isMinor && !student.dateOfBirth && !pausedFeatures.includes('simple_start'),
       knownFeatures: [...FEATURE_KEYS],
-      pausedFeatures: await this.features.pausedFor({ userId: user.id, orgId: detached ? null : user.orgId, kind: user.kind }),
+      pausedFeatures,
     };
   }
 

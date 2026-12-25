@@ -20,6 +20,7 @@ export const FEATURE_KEYS = [
   'sign_in_options',
   'phone_codes',
   'suspended_student_access',
+  'simple_start',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -156,6 +157,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: 'संस्थान निलंबित होने पर उसके छात्र साइन-इन नहीं कर पाएँगे। स्टाफ़ हर हाल में बाहर रहता है।',
     descEn: 'When an institute is suspended, its students can’t sign in. Its staff are always kept out.',
     defaultOn: false, orgs: false, percent: false,
+  },
+  simple_start: {
+    nameHi: 'आसान शुरुआत और सभी कक्षाएँ', nameEn: 'Simple start, every class open',
+    descHi: 'नए छात्रों को पुराना शुरुआती पेज दिखेगा, जहाँ केवल तैयार कक्षाएँ चुनी जा सकती हैं। जिन छात्रों ने जन्मतिथि नहीं दी, उनसे ट्यूटर से पहले नहीं पूछी जाएगी।',
+    descEn: 'New students see the old start page, where only ready classes can be picked. Students who gave no date of birth aren’t asked for it before the tutor.',
+    defaultOn: false, orgs: true, percent: true,
   },
 };
 

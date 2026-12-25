@@ -164,6 +164,9 @@ export const meResponseSchema = z.object({
   /** True when this student must get a parent's consent before using the
    *  tutor. Optional: the website is deployed before the API. */
   parentConsentNeeded: z.boolean().optional(),
+  /** True for a student who hasn't given a date of birth, while `simple_start`
+   *  is on. Not known to be an adult, so no ads or behaviour tracking. */
+  ageUnknown: z.boolean().optional(),
   /** Features switched off for this person. Listed as "off" rather than "on"
    *  so a client that has never heard of a key keeps showing the feature. */
   pausedFeatures: z.array(z.string()),

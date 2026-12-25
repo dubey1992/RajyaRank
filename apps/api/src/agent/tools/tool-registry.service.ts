@@ -347,7 +347,7 @@ export class ToolRegistryService {
           const studentId = this.studentId(principal);
           const profile = await this.prisma.studentProfile.findUnique({
             where: { userId: studentId },
-            select: { fullName: true, qualification: true, dailyStudyMinutes: true, targetDate: true, preferredSubjects: true, targetExamId: true, customExamName: true },
+            select: { fullName: true, qualification: true, dailyStudyMinutes: true, targetDate: true, preferredSubjects: true, targetExamId: true, customExamName: true, classLevel: true, board: true, collegeCourse: true },
           });
           return { allowed: true, result: profile };
         }

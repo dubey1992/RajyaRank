@@ -902,12 +902,12 @@ model StudentProfile {
   preferredSubjects String[]       @map("preferred_subjects")
   onboardedAt       DateTime?      @map("onboarded_at")
   // Self-learning (Phase 9+) / DPDP Act child-data constraints. dateOfBirth is
-  // optional because every pre-existing job-exam student (necessarily an
-  // adult) has none and never will be asked for one retroactively — isMinor
+  // optional because students who skipped it, or joined before OL-02, have
+  // none; the website asks them before the AI tutor opens. isMinor
   // is a separately stored, explicitly-set flag (not derived on read) so a
   // birthday crossing 18 mid-subscription doesn't silently change behaviour;
-  // it is set once at signup/onboarding time from dateOfBirth and never
-  // recomputed. true gates: Meta Pixel/Conversions API (see MetaPixel.tsx,
+  // it is set whenever dateOfBirth is saved and not recomputed later.
+  // true gates: Meta Pixel/Conversions API (see MetaPixel.tsx,
   // meta-conversions-api call sites), ads/behavioural tracking, and the
   // agent's least-data redaction (see apps/api/src/agent/redaction.ts) — and
   // requires a verified ParentConsent row before the account is usable.
@@ -923,6 +923,12 @@ model StudentProfile {
   /// after a code proved it; never copy ParentConsent.parentEmail here, which
   /// can hold an address nobody has confirmed.
   signInEmail       String?        @map("sign_in_email")
+  /// NURSERY, LKG, UKG, 1 to 12 or COLLEGE (OL-02). What the student studies,
+  /// whether or not RajyaRank has a course for it (that is Course.classLevel).
+  classLevel        String?        @map("class_level")
+  /// CBSE, ICSE, STATE or OTHER. Null means not told; treat it as CBSE.
+  board             String?
+  collegeCourse     String?        @map("college_course")
   createdAt         DateTime       @default(now()) @map("created_at")
   updatedAt         DateTime       @updatedAt @map("updated_at")
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
