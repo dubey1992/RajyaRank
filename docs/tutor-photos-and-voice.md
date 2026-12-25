@@ -24,7 +24,7 @@ The tutor first writes out the question it read, then gives hints. It is told to
 
 **Deleting.** The student can delete a photo in the chat, or under "Photos I sent". The file and its record both go; the words of the question stay. The API deletes photos older than 30 days (`TUTOR_PHOTO_DAYS`) every hour, whatever the switches say. If a file can't be deleted, it is tried again an hour later and an error is logged.
 
-This needs `s3:DeleteObject` on `tutor-photos/*` for the API's task role. An S3 lifecycle rule that expires `tutor-photos/` after 31 days is a good second guard.
+The buckets need lifecycle rules for `tutor-photos/`, set in production on 25 December 2026. The main bucket keeps old versions of files, and the backup bucket in Singapore ignores deletions, so without the rules a deleted photo would stay in both. Main bucket: expire after 31 days, old versions after 1 day. Backup bucket: 1 day for both. Setting lifecycle rules replaces all of a bucket's rules, so keep these when adding others. The privacy page (section 9) makes these promises to students; change both together.
 
 **Limits and cost.** 40 photos a day for each student (`TUTOR_PHOTOS_PER_DAY`). A photo question counts as one tutor question. A photo is about 2,500 tokens, so on the everyday model it adds well under ₹1. This is an estimate, not a measured cost.
 
