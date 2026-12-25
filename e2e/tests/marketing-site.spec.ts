@@ -163,6 +163,7 @@ test('the header stays the same while the page scrolls, and Blog and FAQ are in 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   }
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/en');
   await page.locator('header').getByRole('link', { name: 'Staff Login' }).click();
   await expect(page).toHaveURL(/login\?tab=staff/);
 });
