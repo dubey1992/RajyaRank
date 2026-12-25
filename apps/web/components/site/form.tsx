@@ -1,6 +1,6 @@
 'use client';
 import type { InputHTMLAttributes, ReactNode } from 'react';
-import { DEMO_DIAL_CODES } from '@rajyarank/contracts';
+import { PHONE_COUNTRIES, phoneCountry, typedPhone } from '@rajyarank/contracts';
 
 /** Form controls of the demo form and the home page band. */
 const BOX = 'h-[50px] w-full min-w-0 rounded-xl border bg-white px-3 text-base text-site-ink';
@@ -20,15 +20,16 @@ export function TextField({ id, label, error, ...input }: { id: string; label: s
   );
 }
 
-export function PhoneField({ id, dial, phone, onDial, onPhone, error, hi }: { id: string; dial: string; phone: string; onDial: (v: string) => void; onPhone: (v: string) => void; error?: string; hi: boolean }) {
+/** Takes digits only, and no more than the chosen country uses. */
+export function PhoneField({ id, dial, phone, onChange, error, hi }: { id: string; dial: string; phone: string; onChange: (v: { dial?: string; phone?: string }) => void; error?: string; hi: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold">{hi ? 'मोबाइल नंबर' : 'Mobile number'}</label>
       <div className="flex gap-2">
-        <select aria-label={hi ? 'देश कोड' : 'Country code'} autoComplete="tel-country-code" value={dial} onChange={(e) => onDial(e.target.value)} className={`${BOX} !w-[88px] flex-none !px-2 border-site-field`}>
-          {DEMO_DIAL_CODES.map((c) => <option key={c.code} value={c.dial} label={`+${c.dial}`}>{`+${c.dial} ${hi ? c.nameHi : c.nameEn}`}</option>)}
+        <select aria-label={hi ? 'देश कोड' : 'Country code'} autoComplete="tel-country-code" value={dial} onChange={(e) => onChange({ dial: e.target.value })} className={`${BOX} !w-[88px] flex-none !px-2 border-site-field`}>
+          {PHONE_COUNTRIES.map((c) => <option key={c.code} value={c.dial} label={`+${c.dial}`}>{`+${c.dial} ${hi ? c.nameHi : c.nameEn}`}</option>)}
         </select>
-        <input id={id} name="phone" type="tel" inputMode="tel" autoComplete="tel-national" value={phone} onChange={(e) => onPhone(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} className={`${BOX} ${edge(error)}`} />
+        <input id={id} name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder={phoneCountry(dial)?.example} value={phone} onChange={(e) => onChange(typedPhone(dial, e.target.value))} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} className={`${BOX} ${edge(error)}`} />
       </div>
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </div>

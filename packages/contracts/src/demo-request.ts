@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PHONE_COUNTRIES } from './phone';
+import { phoneError, type PhoneError } from './phone';
 
 /** Choices on the demo form. Values are what is saved; labels are [Hindi,
  *  English] and shared by the form, the admin portal and the staff email. */
@@ -95,27 +95,8 @@ export interface DemoStepOne {
   city: string;
   studentRange: string;
 }
-export type DemoFieldError = 'required' | 'tooLong' | 'phoneDigits' | 'phoneInvalid' | 'emailInvalid';
+export type DemoFieldError = PhoneError | 'tooLong' | 'emailInvalid';
 export type DemoFormErrors<K extends string> = Partial<Record<K, DemoFieldError>>;
-
-/** Digits as typed, without spaces, a repeated country code or a leading 0. */
-export function demoPhoneDigits(dial: string, raw: string): string {
-  let digits = raw.replace(/\D/g, '');
-  if (raw.trim().startsWith('+') && digits.startsWith(dial)) digits = digits.slice(dial.length);
-  else if (dial === '91' && digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
-  return digits.replace(/^0+/, '');
-}
-
-/** Indian numbers are checked exactly; other countries by length only. */
-export function demoPhoneError(dial: string, raw: string): DemoFieldError | null {
-  const digits = demoPhoneDigits(dial, raw);
-  if (!digits) return raw.trim() ? 'phoneInvalid' : 'required';
-  if (dial === '91') {
-    if (digits.length !== 10) return 'phoneDigits';
-    return /^[6-9]\d{9}$/.test(digits) ? null : 'phoneInvalid';
-  }
-  return digits.length >= 6 && dial.length + digits.length <= 15 ? null : 'phoneInvalid';
-}
 
 const textError = (value: string, max: number): DemoFieldError | null => (!value.trim() ? 'required' : value.trim().length > max ? 'tooLong' : null);
 
@@ -123,7 +104,7 @@ export function checkDemoQuick(v: Pick<DemoStepOne, 'contactName' | 'institution
   return dropEmpty({
     contactName: textError(v.contactName, 120),
     institutionName: textError(v.institutionName, 160),
-    phone: demoPhoneError(v.dial, v.phone),
+    phone: phoneError(v.dial, v.phone),
   });
 }
 export function checkDemoStepOne(v: DemoStepOne): DemoFormErrors<'contactName' | 'institutionName' | 'phone' | 'city' | 'studentRange'> {
@@ -135,9 +116,6 @@ export function checkDemoEmail(email: string): DemoFieldError | null {
 function dropEmpty<K extends string>(errors: Record<K, DemoFieldError | null>): DemoFormErrors<K> {
   return Object.fromEntries(Object.entries(errors).filter(([, e]) => e)) as DemoFormErrors<K>;
 }
-
-/** Country codes offered on the form, India first. */
-export const DEMO_DIAL_CODES = PHONE_COUNTRIES.map(({ code, dial, nameHi, nameEn }) => ({ code, dial, nameHi, nameEn }));
 
 export interface DemoRequestView {
   id: string;

@@ -1,7 +1,8 @@
-import type { DemoFieldError, DemoRequestReceipt, SubmitDemoRequest } from '@rajyarank/contracts';
+import { localPhoneDigits, phoneCountry, type DemoFieldError, type DemoRequestReceipt, type SubmitDemoRequest } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { trackEvent } from '@/lib/analytics';
 import { getStoredAttribution } from '@/lib/attribution';
+import { phoneErrorText } from '@/lib/phone-text';
 
 /** What a visitor has typed so far. Kept in this tab only (sessionStorage),
  *  so a name or number never goes in a link, and gone once they finish. */
@@ -35,6 +36,12 @@ export function keepDraft(draft: DemoDraft | null) {
   }
 }
 
+/** The draft's number in full, such as "+971501234567". */
+export function draftPhone({ dial, phone }: Pick<DemoDraft, 'dial' | 'phone'>): string {
+  const country = phoneCountry(dial);
+  return country ? `+${dial}${localPhoneDigits(country, phone)}` : phone;
+}
+
 type Lead = Omit<SubmitDemoRequest, 'audience' | 'hp'>;
 
 /** Adds to the lead this tab already saved, or saves a new one. The full lead
@@ -57,14 +64,13 @@ export async function saveLead(lead: Lead, token: string | undefined, source: st
   return receipt.updateToken;
 }
 
-export function demoFieldMessage(error: DemoFieldError | undefined, digits: number, hi: boolean): string | undefined {
+export function demoFieldMessage(error: DemoFieldError | undefined, form: Pick<DemoDraft, 'dial' | 'phone'>, hi: boolean): string | undefined {
   if (!error) return undefined;
+  if (error === 'phoneDigits' || error === 'phoneInvalid') return phoneErrorText(error, form.dial, form.phone, hi);
   const L = (h: string, e: string) => (hi ? h : e);
   return {
     required: L('कृपया इसे भरें।', 'Please fill this in.'),
     tooLong: L('कृपया इसे छोटा करें।', 'Please make this shorter.'),
-    phoneDigits: L(`पूरे 10 अंक लिखें। इसमें ${digits} हैं।`, `Enter all 10 digits. This one has ${digits}.`),
-    phoneInvalid: L('यह मोबाइल नंबर सही नहीं लगता। कृपया जाँचें।', 'This doesn’t look like a mobile number. Please check it.'),
     emailInvalid: L('यह ईमेल सही नहीं लगता। कृपया जाँचें।', 'This doesn’t look like an email address. Please check it.'),
   }[error];
 }

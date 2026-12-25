@@ -3,8 +3,7 @@ import {
   checkDemoEmail,
   checkDemoQuick,
   checkDemoStepOne,
-  demoPhoneDigits,
-  demoPhoneError,
+  phoneError,
   submitDemoRequestSchema,
   updateDemoRequestSchema,
   type DemoStepOne,
@@ -36,11 +35,15 @@ describe('demo form checks', () => {
     ['91', 'abc', 'phoneInvalid'],
     ['977', '9841234567', null],
     ['971', '501234567', null],
-    ['971', '50123', 'phoneInvalid'],
-    ['977', '1234567890123', 'phoneInvalid'],
-  ])('+%s %s gives %s', (dial, phone, error) => expect(demoPhoneError(dial, phone)).toBe(error));
-
-  it('keeps only the digits after the country code', () => expect(demoPhoneDigits('91', '+91 98765 43210')).toBe('9876543210'));
+    ['971', '050 123 4567', null],
+    ['971', '50123', 'phoneDigits'],
+    ['971', '9876543210', 'phoneDigits'],
+    ['971', '401234567', 'phoneInvalid'],
+    ['974', '33123456', null],
+    ['60', '123456789', null],
+    ['60', '1123456789', null],
+    ['977', '1234567890123', 'phoneDigits'],
+  ])('+%s %s gives %s', (dial, phone, error) => expect(phoneError(dial, phone)).toBe(error));
 
   it('checks an email only when one is given', () => {
     expect(checkDemoEmail('')).toBeNull();

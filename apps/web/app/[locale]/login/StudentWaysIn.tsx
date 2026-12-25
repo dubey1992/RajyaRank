@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Field } from '@rajyarank/ui';
-import { displayPhone, normalisePhone, PHONE_COUNTRIES, type EmailCodeResult, type SignInMethods } from '@rajyarank/contracts';
+import { displayPhone, normalisePhone, PHONE_COUNTRIES, typedPhone, type EmailCodeResult, type SignInMethods } from '@rajyarank/contracts';
 import { apiFetch, API_BASE, type ApiError } from '@/lib/api';
 import { getReferralCode } from '@/lib/referral';
 
@@ -56,6 +56,17 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
     const typed = phone.trim();
     return normalisePhone(typed.startsWith('+') || !c ? `+${typed.replace(/^\+/, '')}` : `+${c.dial}${typed}`);
   };
+
+  /** Digits only, as many as the country uses. "Other country" keeps its +. */
+  function typePhone(raw: string) {
+    const c = PHONE_COUNTRIES.find((x) => x.code === country);
+    const next = typedPhone(c?.dial ?? '', raw);
+    const known = PHONE_COUNTRIES.find((x) => x.dial === next.dial);
+    if (known && (c || raw.trim().startsWith('+'))) {
+      setCountry(known.code);
+      setPhone(next.phone);
+    } else setPhone(`${raw.trim().startsWith('+') ? '+' : ''}${next.phone}`);
+  }
 
   function go(next: WayIn) {
     setWay(next);
@@ -195,7 +206,8 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
           type="tel"
           autoComplete={way === 'child' ? 'off' : country === 'IN' ? 'tel-national' : 'tel'}
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          inputMode={country === 'OTHER' ? 'tel' : 'numeric'}
+          onChange={(e) => typePhone(e.target.value)}
           placeholder={PHONE_COUNTRIES.find((c) => c.code === country)?.example ?? '+49 1512 3456789'}
           aria-invalid={errors.phone ? true : undefined}
           aria-describedby={errors.phone ? 'phone-error' : undefined}

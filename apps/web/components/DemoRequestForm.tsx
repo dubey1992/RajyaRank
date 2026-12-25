@@ -7,7 +7,6 @@ import {
   DEMO_STUDENT_RANGES,
   checkDemoEmail,
   checkDemoStepOne,
-  demoPhoneDigits,
   type DemoCallTime,
   type DemoFieldError,
   type DemoInterest,
@@ -15,7 +14,7 @@ import {
 } from '@rajyarank/contracts';
 import { trackEvent } from '@/lib/analytics';
 import type { ApiError } from '@/lib/api';
-import { EMPTY_DRAFT, demoFieldMessage, demoSaveMessage, keepDraft, readDraft, saveLead } from '@/lib/demo-lead';
+import { EMPTY_DRAFT, demoFieldMessage, demoSaveMessage, draftPhone, keepDraft, readDraft, saveLead } from '@/lib/demo-lead';
 import { CheckRow, ChoiceChips, Honeypot, PhoneField, TextField, focusFirstError } from './site/form';
 import { BTN_INK, BTN_OUTLINE, H1, Icon, TEXT_LINK, WRAP } from './site/ui';
 
@@ -47,7 +46,6 @@ export function DemoRequestForm({ locale, facts }: { locale: 'hi' | 'en'; facts:
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const digits = demoPhoneDigits(form.dial, form.phone);
   const institute = mode === 'institute';
 
   useEffect(() => {
@@ -60,12 +58,12 @@ export function DemoRequestForm({ locale, facts }: { locale: 'hi' | 'en'; facts:
   }, [step]);
 
   const set = (part: Partial<typeof form>) => setForm((f) => ({ ...f, ...part }));
-  const message = (field: keyof Errors) => demoFieldMessage(errors[field], digits.length, hi);
+  const message = (field: keyof Errors) => demoFieldMessage(errors[field], form, hi);
 
   const stepOne = () => ({
     contactName: form.contactName.trim(),
     institutionName: form.institutionName.trim(),
-    phone: `+${form.dial}${digits}`,
+    phone: draftPhone(form),
     city: form.city.trim(),
     studentRange: form.studentRange as DemoStudentRange,
     email: email.trim() || undefined,
@@ -189,7 +187,7 @@ export function DemoRequestForm({ locale, facts }: { locale: 'hi' | 'en'; facts:
                 <TextField id="demo-name" name="name" label={L('आपका नाम', 'Your name')} autoComplete="name" value={form.contactName} onChange={(e) => set({ contactName: e.target.value })} error={message('contactName')} />
                 <TextField id="demo-institute" name="institute" label={L('कोचिंग या संस्थान का नाम', 'Coaching or institute name')} autoComplete="organization" value={form.institutionName} onChange={(e) => set({ institutionName: e.target.value })} error={message('institutionName')} />
               </div>
-              <PhoneField id="demo-phone" hi={hi} dial={form.dial} phone={form.phone} onDial={(dial) => set({ dial })} onPhone={(phone) => set({ phone })} error={message('phone')} />
+              <PhoneField id="demo-phone" hi={hi} dial={form.dial} phone={form.phone} onChange={set} error={message('phone')} />
               {askEmailFirst ? <TextField id="demo-email-first" name="email" type="email" label={L('ईमेल', 'Email')} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={message('email')} /> : null}
               <TextField id="demo-city" name="city" label={L('शहर', 'City')} autoComplete="address-level2" value={form.city} onChange={(e) => set({ city: e.target.value })} error={message('city')} />
               <ChoiceChips name="demo-students" legend={L('कितने छात्र हैं?', 'How many students?')} options={DEMO_STUDENT_RANGES} value={form.studentRange} onChange={(studentRange) => set({ studentRange })} error={message('studentRange')} hi={hi} />
@@ -225,7 +223,7 @@ export function DemoRequestForm({ locale, facts }: { locale: 'hi' | 'en'; facts:
             <div className="flex flex-col gap-4">
               <h2 ref={heading} tabIndex={-1} className="text-[26px] font-bold leading-tight outline-none">{L(`धन्यवाद, ${form.contactName.trim()}। आपका डेमो अनुरोध मिल गया है।`, `Thanks, ${form.contactName.trim()}. Your demo request is in.`)}</h2>
               <p className="text-base leading-[1.6] text-site-body">
-                {L(`समय तय करने के लिए हम आपको +${form.dial} ${digits} पर कॉल करेंगे।`, `We’ll call you on +${form.dial} ${digits} to fix a time.`)}
+                {L(`समय तय करने के लिए हम आपको +${form.dial} ${form.phone} पर कॉल करेंगे।`, `We’ll call you on +${form.dial} ${form.phone} to fix a time.`)}
               </p>
               <div>
                 <h3 className="font-bold">{L('आगे क्या होगा', 'What happens next')}</h3>

@@ -14,12 +14,12 @@ const SIZES = { mobile: { width: 390, height: 844 }, desktop: { width: 1440, hei
 const WORDS = {
   en: {
     name: 'Your name', institute: 'Coaching or institute name', bandInstitute: 'Institute name', phone: 'Mobile number', city: 'City', range: '50 to 200', next: 'Continue',
-    nine: 'Enter all 10 digits. This one has 9.', time: 'Tomorrow', interest: 'RajyaRank AI Tutor for my students', email: /^Email/, whatsapp: /WhatsApp too/, book: 'Book my demo', skip: 'Skip, just call me',
+    nine: 'Numbers for India (+91) have 10 digits. This one has 9.', uae: 'Numbers for UAE (+971) have 9 digits. This one has 8.', code: 'Country code', time: 'Tomorrow', interest: 'RajyaRank AI Tutor for my students', email: /^Email/, whatsapp: /WhatsApp too/, book: 'Book my demo', skip: 'Skip, just call me',
     done: /Thanks, Asha/, student: /student or parent/, signUp: 'Sign up free', known: /We have your number/,
   },
   hi: {
     name: 'आपका नाम', institute: 'कोचिंग या संस्थान का नाम', bandInstitute: 'संस्थान का नाम', phone: 'मोबाइल नंबर', city: 'शहर', range: '50 से 200', next: 'आगे बढ़ें',
-    nine: 'पूरे 10 अंक लिखें। इसमें 9 हैं।', time: 'कल', interest: 'मेरे छात्रों के लिए RajyaRank AI ट्यूटर', email: /^ईमेल/, whatsapp: /WhatsApp पर भी/, book: 'मेरा डेमो बुक करें', skip: 'छोड़ें, बस कॉल करें',
+    nine: 'भारत (+91) के नंबर में 10 अंक होते हैं। इसमें 9 हैं।', uae: 'यूएई (+971) के नंबर में 9 अंक होते हैं। इसमें 8 हैं।', code: 'देश कोड', time: 'कल', interest: 'मेरे छात्रों के लिए RajyaRank AI ट्यूटर', email: /^ईमेल/, whatsapp: /WhatsApp पर भी/, book: 'मेरा डेमो बुक करें', skip: 'छोड़ें, बस कॉल करें',
     done: /धन्यवाद, Asha/, student: /छात्र या अभिभावक/, signUp: 'मुफ़्त साइन अप करें', known: /आपका नंबर मिल गया/,
   },
 } as const;
@@ -63,6 +63,14 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         await page.getByRole('radio', { name: w.range }).check();
         await next.click();
         await expect(page.locator('#demo-phone-error')).toHaveText(w.nine);
+        await page.getByLabel(w.code).selectOption('971');
+        await page.getByLabel(w.phone).fill('50123456');
+        await next.click();
+        await expect(page.locator('#demo-phone-error')).toHaveText(w.uae);
+        await page.getByLabel(w.phone).fill('');
+        await page.getByLabel(w.phone).pressSequentially('50a12-345678');
+        await expect(page.getByLabel(w.phone)).toHaveValue('501234567');
+        await page.getByLabel(w.code).selectOption('91');
         await page.getByLabel(w.phone).fill('98765 43210');
         await next.click();
 
