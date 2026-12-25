@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { phoneSchema } from './common';
+import { worldPhoneSchema } from './phone';
 
 // ── Parent consent for a minor's own account (Phase 9, India DPDP Act) ──
 
 export const requestParentConsentSchema = z.object({
-  parentPhone: phoneSchema,
+  parentPhone: worldPhoneSchema,
   parentName: z.string().trim().min(1).max(120).optional(),
   // The consent code goes here (SS-01), and later the weekly summary.
   parentEmail: z.string().trim().toLowerCase().email('Please enter a valid email address').max(200),

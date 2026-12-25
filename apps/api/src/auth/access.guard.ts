@@ -10,6 +10,7 @@ import { AuthorizationService } from '../authz/authorization.service';
 import { ENV } from '../config/config.module';
 import { accessTokenFrom } from './access-token';
 import { AppError } from '../common/errors/app-error';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 
 /**
  * Global authentication guard. Verifies the access token (cookie or bearer),
@@ -23,6 +24,7 @@ export class AccessGuard implements CanActivate {
     private readonly tokens: TokenService,
     private readonly authz: AuthorizationService,
     @Inject(ENV) private readonly env: ApiEnv,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -46,7 +48,7 @@ export class AccessGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    const principal = await this.authz.resolvePrincipal(claims.sub, claims.assurance);
+    let principal = await this.authz.resolvePrincipal(claims.sub, claims.assurance);
     if (!principal || principal.status !== 'ACTIVE') throw new UnauthorizedException();
 
     // A suspended institution detaches every one of its members — staff AND
@@ -60,8 +62,14 @@ export class AccessGuard implements CanActivate {
       ctx.getHandler(),
       ctx.getClass(),
     ]);
-    if (principal.orgId && principal.orgActive === false && !allowSuspendedOrg) {
-      throw AppError.institutionSuspended();
+    if (principal.orgId && principal.orgActive === false) {
+      // With the switch on, a student carries on as if they had no institute
+      // (OL-01). Staff are always kept out.
+      if (principal.kind === 'STUDENT' && (await this.features.isOn('suspended_student_access'))) {
+        principal = { ...principal, orgId: undefined, orgActive: undefined, orgSubscriptionActive: undefined, suspendedOrgId: principal.orgId };
+      } else if (!allowSuspendedOrg) {
+        throw AppError.institutionSuspended();
+      }
     }
 
     req.auth = claims;

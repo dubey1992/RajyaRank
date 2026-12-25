@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { emailSchema, localeSchema, passwordSchema, phoneSchema } from './common';
+import { worldPhoneSchema } from './phone';
 
 // ── Student OTP ─────────────────────────────────────────────────────────────
-export const studentOtpRequestSchema = z.object({ phone: phoneSchema });
+export const studentOtpRequestSchema = z.object({ phone: worldPhoneSchema });
 export type StudentOtpRequest = z.infer<typeof studentOtpRequestSchema>;
 
 export const studentOtpVerifySchema = z.object({
-  phone: phoneSchema,
+  phone: worldPhoneSchema,
   code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
   // First-touch institute referral attribution — an Organization.accessCode,
   // only ever applied when this verify call actually creates a new account
@@ -15,6 +16,50 @@ export const studentOtpVerifySchema = z.object({
   referralCode: z.string().max(40).optional(),
 });
 export type StudentOtpVerify = z.infer<typeof studentOtpVerifySchema>;
+
+// ── Every way in (OL-01) ────────────────────────────────────────────────────
+/** What the sign-in screen may offer. All false while the switch is off, and
+ *  the screen then stays as it was. */
+export interface SignInMethods {
+  emailCode: boolean;
+  phone: boolean;
+  google: boolean;
+  /** Phone codes aren't arriving, so don't lead with them. */
+  smsDown: boolean;
+}
+
+const signInEmail = z.string().trim().toLowerCase().min(1, 'Please enter your email address').max(200).email('Please enter a valid email address');
+const sixDigits = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code');
+
+export const emailCodeRequestSchema = z.object({ email: signInEmail, locale: localeSchema.default('en') });
+export type EmailCodeRequest = z.infer<typeof emailCodeRequestSchema>;
+
+export const emailCodeVerifySchema = z.object({ email: signInEmail, code: sixDigits, locale: localeSchema.default('en'), referralCode: z.string().max(40).optional() });
+export type EmailCodeVerify = z.infer<typeof emailCodeVerifySchema>;
+
+/** A child with no email signs up with a parent's. */
+export const childSignUpRequestSchema = z.object({
+  childName: z.string().trim().min(1, 'Please enter the child’s name').max(120),
+  dateOfBirth: z
+    .string()
+    .date('Please enter the date of birth')
+    .refine((d) => new Date(d) < new Date() && new Date(d) > new Date('1920-01-01'), 'Enter a real date of birth.'),
+  parentEmail: signInEmail,
+  parentPhone: worldPhoneSchema,
+  locale: localeSchema.default('en'),
+});
+export type ChildSignUpRequest = z.infer<typeof childSignUpRequestSchema>;
+
+export const childSignUpVerifySchema = childSignUpRequestSchema.extend({ code: sixDigits, referralCode: z.string().max(40).optional() });
+export type ChildSignUpVerify = z.infer<typeof childSignUpVerifySchema>;
+
+export const chooseAccountSchema = z.object({ pickToken: z.string().min(20).max(100), userId: z.string().min(1).max(80) });
+export type ChooseAccount = z.infer<typeof chooseAccountSchema>;
+
+/** One email can open several accounts: a parent's children share it. */
+export type EmailCodeResult =
+  | { status: 'SIGNED_IN'; homeRoute: string; accessToken: string; refreshToken: string; expiresIn: number }
+  | { status: 'CHOOSE'; pickToken: string; accounts: { id: string; name: string | null }[] };
 
 // ── Student email + password (signup, login, password reset) ────────────────
 export const studentSignupRequestSchema = z.object({ email: emailSchema });
@@ -107,7 +152,9 @@ export const meResponseSchema = z.object({
    *  distinct from orgSubscriptionActive (billing) and orgTrialExpired
    *  (trial lapse). Every other route is blocked for this member while
    *  true (see AccessGuard); /auth/me itself stays reachable via
-   *  @AllowSuspendedOrg specifically so the Shell can explain why. */
+   *  @AllowSuspendedOrg specifically so the Shell can explain why.
+   *  A student keeps their own learning when `suspended_student_access` is
+   *  on; orgId is then null, as for a student with no institute. */
   orgSuspended: z.boolean(),
   /** True for a verified-minor student (StudentProfile.isMinor); always
    *  false for STAFF. Drives client-side ad/analytics-pixel suppression —

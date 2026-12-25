@@ -72,7 +72,8 @@ import { CsrfGuard } from './authz/csrf.guard';
     LoggerModule.forRoot({
       pinoHttp: {
         level: process.env.LOG_LEVEL ?? 'info',
-        redact: ['req.headers.authorization', 'req.headers.cookie'],
+        // The reply to a sign-in carries the session itself.
+        redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
         customProps: (req) => ({ requestId: (req as { correlationId?: string }).correlationId }),
       },
     }),

@@ -17,6 +17,9 @@ export const FEATURE_KEYS = [
   'tutor_off_help',
   'tutor_spend_guard',
   'tutor_health_check',
+  'sign_in_options',
+  'phone_codes',
+  'suspended_student_access',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -133,6 +136,25 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'ट्यूटर की नियमित जाँच', nameEn: 'Tutor health check',
     descHi: 'हर 15 मिनट की जाँच रुकेगी, और ट्यूटर बंद होने पर ईमेल नहीं आएगा।',
     descEn: 'Stops the test question sent every 15 minutes, so no email is sent when the tutor stops working.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // No limits on these: nobody has an institute or an id before signing in.
+  sign_in_options: {
+    nameHi: 'साइन-इन के सभी तरीके', nameEn: 'More ways to sign in',
+    descHi: 'वेबसाइट पर सिर्फ़ ईमेल और पासवर्ड से साइन-इन दिखेगा। ईमेल कोड, दूसरे देशों के नंबर और अभिभावक के ईमेल से बच्चे का खाता बंद रहेंगे। अभिभावक के ईमेल से बने खाते साइन-इन नहीं कर पाएँगे।',
+    descEn: 'The website shows only email and password. Email codes, numbers from other countries and child accounts on a parent’s email stop. Children who signed up with a parent’s email can’t sign in.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  phone_codes: {
+    nameHi: 'फ़ोन कोड पहुँच रहे हैं', nameEn: 'Phone codes are arriving',
+    descHi: 'SMS न पहुँच रहे हों तो इसे बंद करें। साइन-इन पेज बताएगा कि फ़ोन कोड देर से आ सकते हैं और ईमेल कोड पहले दिखाएगा। "साइन-इन के सभी तरीके" चालू होना चाहिए।',
+    descEn: 'Turn off when SMS isn’t arriving. The sign-in page warns that phone codes may not come and puts email codes first. Needs “More ways to sign in”.',
+    defaultOn: true, orgs: false, percent: false,
+  },
+  suspended_student_access: {
+    nameHi: 'निलंबित संस्थान के छात्र पढ़ सकें', nameEn: 'Students of suspended institutes can learn',
+    descHi: 'संस्थान निलंबित होने पर उसके छात्र साइन-इन नहीं कर पाएँगे। स्टाफ़ हर हाल में बाहर रहता है।',
+    descEn: 'When an institute is suspended, its students can’t sign in. Its staff are always kept out.',
     defaultOn: false, orgs: false, percent: false,
   },
 };

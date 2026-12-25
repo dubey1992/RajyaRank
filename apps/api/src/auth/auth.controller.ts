@@ -14,6 +14,11 @@ import {
   studentOtpRequestSchema,
   studentOtpVerifySchema,
   studentPasswordForgotSchema,
+  emailCodeRequestSchema,
+  emailCodeVerifySchema,
+  childSignUpRequestSchema,
+  childSignUpVerifySchema,
+  chooseAccountSchema,
   studentPasswordResetSchema,
   studentSignupRequestSchema,
   studentSignupVerifySchema,
@@ -25,6 +30,11 @@ import {
   type UpdateProfile,
   type RequestPhoneChange,
   type ConfirmPhoneChange,
+  type EmailCodeRequest,
+  type EmailCodeVerify,
+  type ChildSignUpRequest,
+  type ChildSignUpVerify,
+  type ChooseAccount,
 } from '@rajyarank/contracts';
 import { ENV } from '../config/config.module';
 import { Public } from '../common/decorators/public.decorator';
@@ -32,6 +42,7 @@ import { AllowSuspendedOrg } from '../common/decorators/allow-suspended-org.deco
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AuthService } from './auth.service';
+import { StudentSignInService } from './student-sign-in.service';
 import { SessionService } from './session.service';
 import { TrustedDeviceService } from './trusted-device.service';
 import { MfaService } from './mfa.service';
@@ -43,6 +54,7 @@ import type { AccessClaims } from './token.service';
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly signIn: StudentSignInService,
     private readonly sessions: SessionService,
     private readonly trustedDevices: TrustedDeviceService,
     private readonly mfa: MfaService,
@@ -85,6 +97,48 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     return this.auth.studentOtpVerify(body.phone, body.code, res, req.ip, req.header('user-agent') ?? undefined, body.referralCode);
+  }
+
+  // ── Student email code, and a child on a parent's email (OL-01) ──
+  @Public()
+  @Get('student/methods')
+  methods() {
+    return this.signIn.methods();
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('student/email-code/request')
+  async emailCodeRequest(@Body(new ZodValidationPipe(emailCodeRequestSchema)) body: EmailCodeRequest, @Req() req: Request) {
+    return { requested: true, ...(await this.signIn.requestEmailCode(body.email, body.locale, req.ip)) };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('student/email-code/verify')
+  emailCodeVerify(@Body(new ZodValidationPipe(emailCodeVerifySchema)) body: EmailCodeVerify, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.signIn.verifyEmailCode(body, { res, ip: req.ip, userAgent: req.header('user-agent') });
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('student/email-code/choose')
+  chooseAccount(@Body(new ZodValidationPipe(chooseAccountSchema)) body: ChooseAccount, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.signIn.chooseAccount(body.pickToken, body.userId, { res, ip: req.ip, userAgent: req.header('user-agent') });
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('student/child/request')
+  async childRequest(@Body(new ZodValidationPipe(childSignUpRequestSchema)) body: ChildSignUpRequest, @Req() req: Request) {
+    return { requested: true, ...(await this.signIn.requestChildSignUp(body, req.ip)) };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('student/child/verify')
+  childVerify(@Body(new ZodValidationPipe(childSignUpVerifySchema)) body: ChildSignUpVerify, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.signIn.verifyChildSignUp(body, { res, ip: req.ip, userAgent: req.header('user-agent') });
   }
 
   // ── Student email + password ──
@@ -318,7 +372,8 @@ export class AuthController {
       [...principal.permissionCodes],
       req.auth?.assurance ?? 'AAL1',
       principal.orgId ? (principal.orgSubscriptionActive ?? false) : null,
-      principal.orgId ? principal.orgActive === false : false,
+      principal.suspendedOrgId ? true : principal.orgId ? principal.orgActive === false : false,
+      !!principal.suspendedOrgId,
     );
   }
 

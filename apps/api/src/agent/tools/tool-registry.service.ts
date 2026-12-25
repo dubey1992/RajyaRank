@@ -17,6 +17,7 @@ import { MistakeRetestService } from '../../student-tests/mistake-retest.service
 import type { FeatureKey } from '@rajyarank/contracts';
 import { FeatureFlagsService } from '../../feature-flags/feature-flags.service';
 import { AppError } from '../../common/errors/app-error';
+import { visibleLesson } from '../../common/suspended-org.util';
 import { qualificationSchema, type CreateQuestion, type CreateDoubt, type CreateTicket, type PersonalQuizQuestionInput, type UpdateGoals } from '@rajyarank/contracts';
 
 export type AgentChatKind = 'STUDENT_TUTOR' | 'STAFF_ASSISTANT';
@@ -362,6 +363,7 @@ export class ToolRegistryService {
           const candidates = await this.prisma.lessonVersion.findMany({
             where: {
               status: 'PUBLISHED',
+              lesson: visibleLesson(principal),
               OR: words.flatMap((w) => [
                 { titleEn: { contains: w, mode: 'insensitive' as const } },
                 { titleHi: { contains: w } },
@@ -421,7 +423,7 @@ export class ToolRegistryService {
           );
 
           const links = await this.prisma.lessonConcept.findMany({
-            where: { conceptId: { in: conceptIds } },
+            where: { conceptId: { in: conceptIds }, lesson: visibleLesson(principal) },
             select: { conceptId: true, lesson: { select: { id: true, freePreview: true, currentVersion: { select: { titleHi: true, titleEn: true, status: true } } } } },
           });
           const lessonsByConcept = new Map<string, typeof links>();

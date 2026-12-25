@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
+import { visibleCourse } from '../common/suspended-org.util';
 
 @Injectable()
 export class WishlistService {
@@ -42,7 +43,7 @@ export class WishlistService {
     if (courseIds.length === 0) return [];
 
     const rows = await this.prisma.course.findMany({
-      where: { id: { in: courseIds }, deletedAt: null, status: 'ACTIVE', visibility: 'PUBLIC' },
+      where: { id: { in: courseIds }, deletedAt: null, status: 'ACTIVE', visibility: 'PUBLIC', ...visibleCourse(p) },
       orderBy: { sequence: 'asc' },
       select: {
         id: true, code: true, titleHi: true, titleEn: true, stateId: true, examId: true, orgId: true,

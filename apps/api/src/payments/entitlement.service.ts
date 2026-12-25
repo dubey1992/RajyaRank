@@ -148,11 +148,17 @@ export class EntitlementService {
    *  scoped to this exact exam. Every existing call site benefits from this
    *  automatically; nothing else needed to change. */
   async hasCourseAccess(userId: string, courseId: string): Promise<boolean> {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      select: { examId: true, organization: { select: { status: true, members: { where: { id: userId }, select: { id: true } } } } },
+    });
+    if (!course) return false;
+    // A suspended institute's own students can sign in for their own learning
+    // (OL-01), but its courses and live classes stay closed to them.
+    if (course.organization?.status === 'SUSPENDED' && course.organization.members.length) return false;
+
     const direct = await this.prisma.entitlement.findFirst({ where: { userId, courseId, ...this.activeWhere() } });
     if (direct) return true;
-
-    const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { examId: true } });
-    if (!course) return false;
     return this.hasSubscriptionAccess(userId, course.examId);
   }
 

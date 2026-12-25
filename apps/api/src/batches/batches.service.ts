@@ -32,6 +32,7 @@ import { AuditService } from '../audit/audit.service';
 import { NotificationService } from '../notifications/notification.service';
 import { announcementEmail } from '../notifications/email-templates/engagement';
 import { AppError } from '../common/errors/app-error';
+import { visibleCourse } from '../common/suspended-org.util';
 
 interface Scope {
   orgId?: string;
@@ -1098,8 +1099,17 @@ export class BatchesService {
     const memberships = await this.prisma.batchMembership.findMany({ where: { studentId, status: 'ACTIVE' }, select: { batchId: true } });
     const batchIds = memberships.map((m) => m.batchId);
     if (!batchIds.length) return [];
-    const rows = await this.prisma.batch.findMany({ where: { id: { in: batchIds }, deletedAt: null }, include: BatchesService.BATCH_INCLUDE });
+    const rows = await this.prisma.batch.findMany({ where: { id: { in: batchIds }, deletedAt: null, course: visibleCourse(principal) }, include: BatchesService.BATCH_INCLUDE });
     const counts = await this.membershipCounts(batchIds);
     return rows.map((r) => this.toBatchView(r, counts.get(r.id)!));
+  }
+
+  /** A student may open only a batch they belong to, and not one of their own
+   *  suspended institute's. */
+  async assertMyBatch(principal: Principal, batchId: string): Promise<string> {
+    const studentId = this.studentId(principal);
+    const membership = await this.prisma.batchMembership.findFirst({ where: { batchId, studentId, status: { not: 'REMOVED' }, batch: { course: visibleCourse(principal) } } });
+    if (!membership) throw AppError.notFound('Batch not found.');
+    return studentId;
   }
 }

@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import type { SignInMethods } from '@rajyarank/contracts';
+import { apiFetchServer } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 import SignupClient from './SignupClient';
 
@@ -28,6 +30,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   };
 }
 
-export default function SignupPage() {
-  return <SignupClient />;
+export default async function SignupPage() {
+  const methods = await apiFetchServer<SignInMethods>('/auth/student/methods', '').catch(() => null);
+  return <SignupClient moreWays={!!methods?.emailCode} />;
 }

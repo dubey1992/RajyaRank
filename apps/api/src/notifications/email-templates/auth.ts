@@ -13,13 +13,14 @@ export function otpCodeEmail(locale: EmailLocale, code: string, ttlMinutes: numb
 }
 
 /** Goes to an address nobody has proved yet, so it never names the child. */
-export function parentConsentEmail(locale: EmailLocale, code: string, ttlMinutes: number) {
+export function parentConsentEmail(locale: EmailLocale, code: string, ttlMinutes: number, opts: { signIn?: boolean } = {}) {
   const heading = L(locale, 'आपके बच्चे को आपकी सहमति चाहिए', 'Your child needs your consent');
   const subject = L(locale, 'RajyaRank: अभिभावक की सहमति का कोड', 'RajyaRank: parent consent code');
   const points = [
     L(locale, 'RajyaRank आपके बच्चे की उम्र, कक्षा और पढ़ाई की प्रगति सहेजेगा।', 'RajyaRank will store your child’s age, class and study progress.'),
     L(locale, 'आपका बच्चा AI ट्यूटर से पढ़ाई के सवाल पूछ सकेगा। AI से गलती हो सकती है, इसलिए ज़रूरी बातें जाँच लें।', 'Your child can ask an AI tutor study questions. AI can make mistakes, so check anything important.'),
     L(locale, 'हम हर हफ़्ते पढ़ाई का सारांश इस ईमेल पर भेज सकते हैं।', 'We may send a weekly study summary to this email.'),
+    ...(opts.signIn ? [L(locale, 'आपके बच्चे का खाता इसी ईमेल से खुलेगा। हर बार साइन इन का कोड यहीं आएगा।', 'Your child’s account will use this email. Each sign-in code comes here.')] : []),
   ];
   const bodyHtml = `
     <p style="margin:0 0 12px;">${L(locale, '18 साल से कम उम्र के एक छात्र ने आपको अपना अभिभावक बताया है। यह कोड देने का मतलब है कि आप सहमत हैं:', 'A student under 18 named you as their parent or guardian. By sharing this code with them, you agree that:')}</p>

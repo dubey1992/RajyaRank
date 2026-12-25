@@ -18,6 +18,7 @@
 import Redis from 'ioredis';
 import nodemailer from 'nodemailer';
 import { PrismaClient, RiskLevel, MistakeType, AttendanceStatus } from '@prisma/client';
+import { SMS_DOWN_KEY, SMS_DOWN_SECONDS, smsRecipient } from './sms.js';
 
 // The worker is a separate process; it reads only the few vars it needs
 // directly from the environment (no cross-package source coupling).
@@ -39,6 +40,7 @@ const env = {
   SALES_SMTP_USER: process.env.SALES_SMTP_USER ?? '',
   SALES_SMTP_PASS: process.env.SALES_SMTP_PASS ?? '',
   SALES_EMAIL_FROM: process.env.SALES_EMAIL_FROM ?? 'RajyaRank <rajyarank@gmail.com>',
+  APP_ENV: process.env.APP_ENV ?? (process.env.NODE_ENV === 'production' ? 'production' : 'local'),
   SMS_PROVIDER: process.env.SMS_PROVIDER ?? 'log',
   SMS_API_KEY: process.env.SMS_API_KEY ?? '',
   MSG91_TEMPLATE_ID: process.env.MSG91_TEMPLATE_ID ?? '',
@@ -127,6 +129,7 @@ async function deliver(queue: string, payload: string): Promise<void> {
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       console.error(`[worker] ${queue} attempt ${attempt}/${MAX_ATTEMPTS} failed: ${reason}`);
+      if (queue === SMS_QUEUE) await redis.set(SMS_DOWN_KEY, '1', 'EX', SMS_DOWN_SECONDS).catch(() => undefined);
       if (attempt === MAX_ATTEMPTS) {
         await deadLetter(queue, payload, reason);
         return;
@@ -205,7 +208,7 @@ async function handleEmail(raw: string) {
 // dead-letters them; a direct sweep caller should catch per-recipient so one
 // bad number doesn't abort the whole sweep.
 async function sendSmsDirect(phone: string, text: string): Promise<void> {
-  const mobile = `91${phone.replace(/\D/g, '').slice(-10)}`;
+  const mobile = smsRecipient(phone);
   if (env.SMS_PROVIDER === 'msg91' && env.SMS_API_KEY && env.MSG91_TEMPLATE_ID) {
     const res = await fetch('https://control.msg91.com/api/v5/flow/', {
       method: 'POST',
@@ -217,7 +220,14 @@ async function sendSmsDirect(phone: string, text: string): Promise<void> {
       }),
     });
     if (!res.ok) throw new Error(`MSG91 send failed: HTTP ${res.status}`);
+    await redis.del(SMS_DOWN_KEY);
     console.log(`[worker] sms sent via MSG91 → ••••${mobile.slice(-4)}`);
+    return;
+  }
+  if (env.APP_ENV !== 'local') {
+    // Nothing was sent, so say so, and never write a sign-in code to the logs.
+    await redis.set(SMS_DOWN_KEY, '1', 'EX', SMS_DOWN_SECONDS);
+    console.error(`[worker] sms not sent (no gateway set up) → ••••${mobile.slice(-4)}`);
     return;
   }
   console.log(`[worker] sms (log) → ••••${mobile.slice(-4)}: ${text}`);

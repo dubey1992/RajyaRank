@@ -46,6 +46,10 @@ export interface Principal {
    *  suspended institution detaches its staff AND its students alike.
    *  Undefined for org-less principals, who are never subject to this. */
   orgActive?: boolean;
+  /** Set instead of orgId for a student whose institution is suspended but who
+   *  may still use their own learning (see AccessGuard). Everything then treats
+   *  them as having no institution; content of this one must stay hidden. */
+  suspendedOrgId?: string;
 }
 
 /** The resource an action targets (optional for global endpoints). */
