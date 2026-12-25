@@ -17,7 +17,8 @@ export const dynamic = 'force-dynamic';
  *  (reachable even with a lapsed subscription, since pausing the assistant
  *  from here is exactly the kind of thing an institute in that state still
  *  needs to be able to do). */
-export default async function AiCreditsPage({ params }: { params: { locale: string } }) {
+export default async function AiCreditsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -29,7 +30,7 @@ export default async function AiCreditsPage({ params }: { params: { locale: stri
       </Shell>
     );
   }
-  const cookieHeader = cookies().toString();
+  const cookieHeader = (await cookies()).toString();
   const [balance, usage, topUpPacks, purchases] = await Promise.all([
     apiFetchServer<AiCreditsBalanceView>('/academic/ai-credits', cookieHeader),
     apiFetchServer<AiCreditsUsageView>('/academic/ai-credits/usage', cookieHeader),

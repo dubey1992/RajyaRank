@@ -28,13 +28,12 @@ const STATUS_TONE: Record<string, string> = {
   REFUNDED: 'bg-orange-100 text-warning',
 };
 
-export default async function PaymentsPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string };
-  searchParams: { org?: string };
+export default async function PaymentsPage(props: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ org?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -49,7 +48,7 @@ export default async function PaymentsPage({
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const org = searchParams.org ?? '';
   const [orgs, orders] = await Promise.all([
     apiFetchServer<OrganizationView[]>('/admin/organizations', cookie).then((r) => r ?? []),

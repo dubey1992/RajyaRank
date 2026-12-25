@@ -23,11 +23,12 @@ export const dynamic = 'force-dynamic';
 
 interface OrderView { id: string; status: string; amountMinor: number; product: string; productHi?: string; createdAt: string }
 
-export default async function AccountPage({ params }: { params: { locale: string } }) {
+export default async function AccountPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);

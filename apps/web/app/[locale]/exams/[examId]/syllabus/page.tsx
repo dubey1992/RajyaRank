@@ -17,7 +17,8 @@ export const dynamic = 'force-dynamic';
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
-export async function generateMetadata({ params }: { params: { locale: string; examId: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ locale: string; examId: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const exams = await apiFetchServer<ExamRef[]>('/exams', '');
@@ -83,12 +84,13 @@ function flattenForItemList(nodes: PublicSyllabusNode[], hi: boolean): { name: s
   return out;
 }
 
-export default async function ExamSyllabusPage({ params }: { params: { locale: string; examId: string } }) {
+export default async function ExamSyllabusPage(props: { params: Promise<{ locale: string; examId: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const nm = (o: { nameHi: string; nameEn: string }) => (hi ? o.nameHi : o.nameEn);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const [me, exams, syllabus] = await Promise.all([
     getMe(cookie),
@@ -99,7 +101,7 @@ export default async function ExamSyllabusPage({ params }: { params: { locale: s
   if (!exam) notFound();
   // The API always answers for a real exam unless the pages are paused. The
   // middleware normally catches that first, with a 503.
-  if (!syllabus) return <FeaturePausedPage params={params} />;
+  if (!syllabus) return <FeaturePausedPage params={props.params} />;
   const isStudent = !!me && me.kind === 'STUDENT';
 
   const breadcrumbJsonLd = {

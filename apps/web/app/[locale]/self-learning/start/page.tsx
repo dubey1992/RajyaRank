@@ -10,11 +10,13 @@ import SelfLearningStartForm from './start-form';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SelfLearningStartPage({ params, searchParams }: { params: { locale: string }; searchParams: { test?: string } }) {
+export default async function SelfLearningStartPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ test?: string }> }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/self-learning/start`)}`);

@@ -10,7 +10,8 @@ import type { BatchView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function BatchesPage({ params }: { params: { locale: string } }) {
+export default async function BatchesPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -24,7 +25,7 @@ export default async function BatchesPage({ params }: { params: { locale: string
     );
   }
 
-  const batches = (await apiFetchServer<BatchView[]>('/admin/batches', cookies().toString())) ?? [];
+  const batches = (await apiFetchServer<BatchView[]>('/admin/batches', (await cookies()).toString())) ?? [];
 
   return (
     <Shell me={me} locale={locale} title={title}>

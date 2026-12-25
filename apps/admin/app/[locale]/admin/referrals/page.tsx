@@ -17,7 +17,8 @@ interface ReferralStats {
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
-export default async function ReferralsPage({ params }: { params: { locale: string } }) {
+export default async function ReferralsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -32,7 +33,7 @@ export default async function ReferralsPage({ params }: { params: { locale: stri
     );
   }
 
-  const stats = await apiFetchServer<ReferralStats>('/academic/organization/referrals', cookies().toString());
+  const stats = await apiFetchServer<ReferralStats>('/academic/organization/referrals', (await cookies()).toString());
   const link = stats?.accessCode ? `${SITE}/${locale}?ref=${stats.accessCode}` : null;
   const shareText = hi
     ? `RajyaRank पर मुफ़्त क्विज़ और तैयारी सामग्री देखें: ${link}`

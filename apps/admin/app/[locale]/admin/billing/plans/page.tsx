@@ -26,7 +26,8 @@ import type {
 
 export const dynamic = 'force-dynamic';
 
-export default async function ManagePlansPage({ params }: { params: { locale: string } }) {
+export default async function ManagePlansPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -42,7 +43,7 @@ export default async function ManagePlansPage({ params }: { params: { locale: st
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [plans, subscriptions, invoices, orgs, studentPlans, exams, aiCreditPacks, aiCreditTransactions, planSettings] = await Promise.all([
     apiFetchServer<SubscriptionPlanView[]>('/admin/billing/plans', cookie),
     apiFetchServer<OrganizationSubscriptionView[]>('/admin/billing/subscriptions', cookie),

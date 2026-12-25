@@ -9,7 +9,8 @@ import type { SelfLearningReadinessView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SelfLearningReadinessPage({ params }: { params: { locale: string } }) {
+export default async function SelfLearningReadinessPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -24,7 +25,7 @@ export default async function SelfLearningReadinessPage({ params }: { params: { 
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const classes = (await apiFetchServer<SelfLearningReadinessView[]>('/admin/self-learning/readiness', cookie)) ?? [];
 
   return (

@@ -25,7 +25,8 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 /** Students + their payment ledger + at-risk radar, merged into one page for
  *  anyone who'd otherwise see all three as separate nav entries (see
  *  showsMergedStudents in Shell.tsx). */
-export default async function ManageStudentsPage({ params }: { params: { locale: string } }) {
+export default async function ManageStudentsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -49,7 +50,7 @@ export default async function ManageStudentsPage({ params }: { params: { locale:
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [students, orders, atRisk, referralStats] = await Promise.all([
     canStudents ? apiFetchServer<StudentListItem[]>('/admin/students', cookie) : Promise.resolve(null),
     canPayments ? apiFetchServer<AcademicOrderView[]>('/academic/orders', cookie) : Promise.resolve(null),

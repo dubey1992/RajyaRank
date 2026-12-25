@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic';
 
 interface Ref { id: string; code: string; nameHi: string; nameEn: string }
 
-export default async function CourseStudioPage({ params }: { params: { locale: string; id: string } }) {
+export default async function CourseStudioPage(props: { params: Promise<{ locale: string; id: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -28,7 +29,7 @@ export default async function CourseStudioPage({ params }: { params: { locale: s
   // Needed so the (correctly non-editable) State/Exam step can still show
   // the course's current values instead of just an unhelpful "can't be
   // changed" sentence with no way to actually see what they're set to.
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [states, exams] = await Promise.all([
     apiFetchServer<Ref[]>('/states', cookie),
     apiFetchServer<Ref[]>('/exams?school=1', cookie),

@@ -20,11 +20,12 @@ function initialsOf(name: string | null): string {
 }
 const fmtHm = (min: number) => `${Math.floor(min / 60)}h ${min % 60}m`;
 
-export default async function DashboardPage({ params }: { params: { locale: string } }) {
+export default async function DashboardPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   // A real identity check first — /student/dashboard failing afterward is
   // never a reason to bounce an authenticated student to the login screen

@@ -32,11 +32,12 @@ function rupees(minor: number) {
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminDashboard({ params }: { params: { locale: string } }) {
+export default async function AdminDashboard(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const isSuper = me.roleKeys.includes('SUPER_ADMIN');
   // Org-scoped, permission-driven (not a role-name literal) — matches each
   // endpoint's own gate exactly, so a Permission Matrix edit is reflected here

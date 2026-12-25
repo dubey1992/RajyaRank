@@ -7,7 +7,7 @@ import { StudentShellClient } from './StudentShellClient';
 /** Adds the features paused for this student, so every page's menu hides them
  *  without each page having to pass the list. */
 export async function StudentShell(props: Omit<ComponentProps<typeof StudentShellClient>, 'paused'>) {
-  const me = await getMe(cookies().toString());
+  const me = await getMe((await cookies()).toString());
   // Only reaches a page while suspended_student_access is on.
   const notice = me?.orgSuspended && !me.orgId ? (
     <p role="status" className="mb-5 rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-navy-900">

@@ -11,7 +11,8 @@ import type { StaffDetail } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function StaffAssignmentsPage({ params }: { params: { locale: string; id: string } }) {
+export default async function StaffAssignmentsPage(props: { params: Promise<{ locale: string; id: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -25,7 +26,7 @@ export default async function StaffAssignmentsPage({ params }: { params: { local
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const staff = await apiFetchServer<StaffDetail>(`/admin/staff/${params.id}`, cookie);
   const states = (await apiFetchServer<CatalogRef[]>('/states', cookie)) ?? [];
   const exams = (await apiFetchServer<CatalogRef[]>('/exams?school=1', cookie)) ?? [];

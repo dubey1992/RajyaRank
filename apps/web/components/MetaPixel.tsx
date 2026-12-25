@@ -10,9 +10,9 @@ const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
  *  this entirely — "no ads or tracking on children's accounts" (approved
  *  Phase 9-13 plan) applies to this client-side beacon too, not just the
  *  server-side Conversions API fan-out in payments.service.ts. */
-export function MetaPixel({ isMinor = false }: { isMinor?: boolean }) {
+export async function MetaPixel({ isMinor = false }: { isMinor?: boolean }) {
   if (process.env.NODE_ENV !== 'production' || !PIXEL_ID || isMinor) return null;
-  const nonce = headers().get('x-nonce') ?? undefined;
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <>
       <Script id="meta-pixel-init" strategy="afterInteractive" nonce={nonce}>

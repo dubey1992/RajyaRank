@@ -11,7 +11,8 @@ import type { ContentProductView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const title = hi ? 'अध्ययन सामग्री अलग से खरीदें' : 'Buy individual study content';
@@ -34,11 +35,12 @@ const KIND_LABEL: Record<ContentProductView['kind'], { hi: string; en: string; i
   BUNDLE: { hi: 'पैक', en: 'Pack', icon: '🔁' },
 };
 
-export default async function ContentPage({ params }: { params: { locale: string } }) {
+export default async function ContentPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const [me, products] = await Promise.all([getMe(cookie), apiFetchServer<ContentProductView[]>('/content-products', '')]);
   const heading = L('अध्ययन सामग्री अलग से खरीदें', 'Buy individual study content');

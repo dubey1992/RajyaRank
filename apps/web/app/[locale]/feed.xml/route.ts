@@ -9,7 +9,8 @@ function escapeXml(s: string) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-export async function GET(_req: Request, { params }: { params: { locale: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const posts = (await apiFetchServer<BlogPostSummary[]>('/blog', '')) ?? [];

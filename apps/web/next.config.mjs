@@ -26,7 +26,7 @@ const nextConfig = {
   // without this, Next's standalone-output file tracer roots itself at
   // apps/web and misses those symlinked deps (e.g. `next` itself is absent
   // from the traced output on Amplify's monorepo builds).
-  experimental: { outputFileTracingRoot: path.join(__dirname, '../../') },
+  outputFileTracingRoot: path.join(__dirname, '../../'),
   transpilePackages: ['@rajyarank/ui', '@rajyarank/i18n', '@rajyarank/contracts'],
   async headers() {
     const noindex = [{ key: 'X-Robots-Tag', value: 'noindex' }];

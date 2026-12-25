@@ -12,7 +12,8 @@ import type { TicketView, ContactMessageView, DemoRequestView } from '@rajyarank
 
 export const dynamic = 'force-dynamic';
 
-export default async function SupportPage({ params }: { params: { locale: string } }) {
+export default async function SupportPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
 
@@ -39,7 +40,7 @@ export default async function SupportPage({ params }: { params: { locale: string
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [tickets, contactMessages, demoRequests] = await Promise.all([
     apiFetchServer<TicketView[]>('/staff/support-tickets', cookie),
     isInternalStaff ? apiFetchServer<ContactMessageView[]>('/staff/contact-messages', cookie) : Promise.resolve(null),

@@ -14,7 +14,8 @@ import type { TestimonialView, FaqView, StudyContentTeaserView, MarketingBannerV
 
 export const dynamic = 'force-dynamic';
 
-export default async function MarketingPage({ params }: { params: { locale: string } }) {
+export default async function MarketingPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -28,7 +29,7 @@ export default async function MarketingPage({ params }: { params: { locale: stri
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [banner, testimonials, faqs, teasers] = await Promise.all([
     apiFetchServer<MarketingBannerView | null>('/admin/marketing/banner', cookie),
     apiFetchServer<TestimonialView[]>('/admin/marketing/testimonials', cookie),

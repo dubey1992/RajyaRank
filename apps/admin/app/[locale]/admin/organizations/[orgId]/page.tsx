@@ -42,11 +42,10 @@ const ORDER_STATUS_TONE: Record<string, string> = {
   REFUNDED_PARTIAL: 'bg-orange-100 text-warning',
 };
 
-export default async function OrganizationDetailPage({
-  params,
-}: {
-  params: { locale: string; orgId: string };
+export default async function OrganizationDetailPage(props: {
+  params: Promise<{ locale: string; orgId: string }>;
 }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -61,7 +60,7 @@ export default async function OrganizationDetailPage({
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [detail, earnings, orders] = await Promise.all([
     apiFetchServer<OrganizationDetailView>(`/admin/organizations/${params.orgId}/detail`, cookie),
     apiFetchServer<InstitutionEarningsView>(`/admin/settlements/institutions/${params.orgId}/earnings`, cookie),

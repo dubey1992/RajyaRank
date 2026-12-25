@@ -24,7 +24,8 @@ interface CurrentAffair {
   orgName: string | null;
 }
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const title = hi ? 'रोज़ाना करेंट अफेयर्स: BPSC, JPSC, SSC के लिए (फ्री)' : 'Daily Current Affairs for BPSC, JPSC & SSC (Free)';
@@ -41,11 +42,12 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   };
 }
 
-export default async function CurrentAffairsPage({ params }: { params: { locale: string } }) {
+export default async function CurrentAffairsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const [me, items] = await Promise.all([
     getMe(cookie),

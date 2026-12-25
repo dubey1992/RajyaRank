@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic';
  *  page, usable comfortably at phone width — per the user's own Phase-0
  *  decision, this is deliberately NOT a native Flutter screen. A teacher
  *  marking roll call from their phone in a classroom is the primary user. */
-export default async function MarkAttendancePage({ params }: { params: { locale: string; sessionId: string } }) {
+export default async function MarkAttendancePage(props: { params: Promise<{ locale: string; sessionId: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -30,7 +31,7 @@ export default async function MarkAttendancePage({ params }: { params: { locale:
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const detail = await apiFetchServer<{ session: BatchSessionView; roster: AttendanceRecordRow[] }>(`/admin/attendance/sessions/${params.sessionId}`, cookie);
 
   if (!detail) {

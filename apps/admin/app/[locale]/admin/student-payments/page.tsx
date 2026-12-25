@@ -9,7 +9,8 @@ import type { AcademicOrderView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function StudentPaymentsPage({ params }: { params: { locale: string } }) {
+export default async function StudentPaymentsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -26,7 +27,7 @@ export default async function StudentPaymentsPage({ params }: { params: { locale
     );
   }
 
-  const orders = await apiFetchServer<AcademicOrderView[]>('/academic/orders', cookies().toString());
+  const orders = await apiFetchServer<AcademicOrderView[]>('/academic/orders', (await cookies()).toString());
 
   if (!orders) {
     return (

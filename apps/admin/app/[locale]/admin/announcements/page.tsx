@@ -10,7 +10,8 @@ import type { AnnouncementView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AnnouncementsPage({ params }: { params: { locale: string } }) {
+export default async function AnnouncementsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -24,7 +25,7 @@ export default async function AnnouncementsPage({ params }: { params: { locale: 
     );
   }
 
-  const announcements = await apiFetchServer<AnnouncementView[]>('/admin/announcements', cookies().toString());
+  const announcements = await apiFetchServer<AnnouncementView[]>('/admin/announcements', (await cookies()).toString());
 
   return (
     <Shell me={me} locale={locale} title={title}>

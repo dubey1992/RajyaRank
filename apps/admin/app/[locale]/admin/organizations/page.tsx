@@ -12,7 +12,8 @@ import type { OrganizationView, SettlementSummaryView, LinkedAccountView, Transf
 
 export const dynamic = 'force-dynamic';
 
-export default async function OrganizationsPage({ params }: { params: { locale: string } }) {
+export default async function OrganizationsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -26,7 +27,7 @@ export default async function OrganizationsPage({ params }: { params: { locale: 
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [orgs, summary, accounts, transfers] = await Promise.all([
     apiFetchServer<OrganizationView[]>('/admin/organizations', cookie),
     apiFetchServer<SettlementSummaryView>('/admin/settlements/summary', cookie),

@@ -25,13 +25,12 @@ type Outline = CourseOutlineView;
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
-export async function generateMetadata({
-  params,
-  searchParams,
-}: {
-  params: { locale: string; courseId: string };
-  searchParams: { previewToken?: string };
+export async function generateMetadata(props: {
+  params: Promise<{ locale: string; courseId: string }>;
+  searchParams: Promise<{ previewToken?: string }>;
 }): Promise<Metadata> {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const course = searchParams.previewToken
@@ -63,17 +62,16 @@ export async function generateMetadata({
   };
 }
 
-export default async function CourseDetailPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string; courseId: string };
-  searchParams: { previewToken?: string };
+export default async function CourseDetailPage(props: {
+  params: Promise<{ locale: string; courseId: string }>;
+  searchParams: Promise<{ previewToken?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   // A valid preview token (minted from the Course Studio's Review step)
   // bypasses the ACTIVE+PUBLIC gate `outline()` enforces, so an Academic Head

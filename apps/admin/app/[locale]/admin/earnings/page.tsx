@@ -10,13 +10,12 @@ import type { InstitutionEarningsView, KycSubmissionView } from '@rajyarank/cont
 
 export const dynamic = 'force-dynamic';
 
-export default async function EarningsPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string };
-  searchParams: { kycRequired?: string };
+export default async function EarningsPage(props: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ kycRequired?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   // Both gates skipped: this IS the KYC destination (skipKycGate), and a Head
@@ -40,7 +39,7 @@ export default async function EarningsPage({
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [earnings, kyc] = await Promise.all([
     apiFetchServer<InstitutionEarningsView>('/academic/settlements/earnings', cookie),
     apiFetchServer<KycSubmissionView | null>('/academic/settlements/kyc', cookie),

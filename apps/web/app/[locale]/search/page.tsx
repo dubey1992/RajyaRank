@@ -14,22 +14,22 @@ interface ExamR { id: string; code: string; nameHi: string; nameEn: string; stat
 interface CourseR { id: string; code: string; titleHi: string; titleEn: string; examId: string }
 interface Results { exams: ExamR[]; courses: CourseR[] }
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const hi = resolveLocale(params.locale) === 'hi';
   return { title: hi ? 'खोज' : 'Search', robots: { index: false } };
 }
 
-export default async function SearchPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string };
-  searchParams: { q?: string };
+export default async function SearchPage(props: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ q?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const q = (searchParams.q ?? '').toString();
 
   const me = await getMe(cookie);

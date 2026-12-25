@@ -22,7 +22,8 @@ interface Ref {
 /** Exam/state catalogue + official notices, merged into one page for anyone
  *  who'd otherwise see both as separate nav entries (see showsMergedExams in
  *  Shell.tsx). */
-export default async function ManageExamsPage({ params }: { params: { locale: string } }) {
+export default async function ManageExamsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -40,7 +41,7 @@ export default async function ManageExamsPage({ params }: { params: { locale: st
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [exams, states, examBodies, notices, noticeExams] = await Promise.all([
     canExams ? apiFetchServer<ExamRow[]>('/admin/catalogue/exams', cookie) : Promise.resolve(null),
     canExams ? apiFetchServer<Ref[]>('/states', cookie) : Promise.resolve(null),

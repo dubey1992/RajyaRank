@@ -18,7 +18,8 @@ export const dynamic = 'force-dynamic';
 /** Question bank + mock tests, merged into one page for anyone who'd
  *  otherwise see both as separate nav entries (see showsMergedTests in
  *  Shell.tsx). */
-export default async function ManageTestsPage({ params }: { params: { locale: string } }) {
+export default async function ManageTestsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -35,7 +36,7 @@ export default async function ManageTestsPage({ params }: { params: { locale: st
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [questions, tests, pyqPapers] = await Promise.all([
     canQuestions ? apiFetchServer<QuestionItem[]>('/staff/questions', cookie) : Promise.resolve(null),
     canTests ? apiFetchServer<TestListItem[]>('/staff/tests', cookie) : Promise.resolve(null),

@@ -75,7 +75,8 @@ type IconName = keyof typeof ICONS;
 
 /** What search results show for the home page. Only what is live today: school
  *  classes and RajyaRank AI Tutor sit behind switches, so they are not claimed. */
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const title = hi ? 'RajyaRank: सरकारी परीक्षा की तैयारी, हिंदी और अंग्रेज़ी में' : 'RajyaRank: Government exam prep in Hindi and English';
@@ -91,12 +92,13 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   };
 }
 
-export default async function LandingPage({ params }: { params: { locale: string } }) {
+export default async function LandingPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [me, facts, courseList, products, institutes, states, examList, testimonials, faqRows, contentProducts, platformStats, androidRelease, banner, posts] = await Promise.all([
     getMe(cookie),
     getSiteFacts(),

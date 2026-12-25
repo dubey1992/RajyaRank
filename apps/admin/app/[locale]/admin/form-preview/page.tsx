@@ -29,7 +29,8 @@ const MOCK_TICKET: TicketView = {
   ],
 };
 
-export default function FormPreviewPage({ params }: { params: { locale: string } }) {
+export default async function FormPreviewPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   if (process.env.APP_ENV === 'production' || process.env.NODE_ENV === 'production') notFound();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';

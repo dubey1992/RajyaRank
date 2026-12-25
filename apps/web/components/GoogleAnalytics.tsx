@@ -9,9 +9,9 @@ const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
  *  middleware.ts's per-request CSP (script-src uses 'strict-dynamic', no
  *  'unsafe-inline'), so both the loader and the inline config script need it
  *  to be allowed to execute. */
-export function GoogleAnalytics() {
+export async function GoogleAnalytics() {
   if (process.env.NODE_ENV !== 'production' || !GA_ID) return null;
-  const nonce = headers().get('x-nonce') ?? undefined;
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <>
       <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" nonce={nonce} />

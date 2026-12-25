@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
  *  percentile — computed against every attempt on this test platform-wide,
  *  matching exactly what each student sees on their own result page (see
  *  TestRosterRow's doc comment in packages/contracts/src/reports.ts). */
-export default async function TestRosterPage({ params }: { params: { locale: string; testVersionId: string } }) {
+export default async function TestRosterPage(props: { params: Promise<{ locale: string; testVersionId: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -28,7 +29,7 @@ export default async function TestRosterPage({ params }: { params: { locale: str
     );
   }
 
-  const rows = await apiFetchServer<TestRosterRow[]>(`/admin/analytics/test-roster/${params.testVersionId}`, cookies().toString());
+  const rows = await apiFetchServer<TestRosterRow[]>(`/admin/analytics/test-roster/${params.testVersionId}`, (await cookies()).toString());
 
   return (
     <Shell me={me} locale={locale} title={rows?.[0]?.testTitleEn ?? title}>

@@ -10,7 +10,8 @@ import { CreateContentWizard } from '@/components/CreateContentWizard';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MyContentPage({ params }: { params: { locale: string } }) {
+export default async function MyContentPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -23,7 +24,7 @@ export default async function MyContentPage({ params }: { params: { locale: stri
     );
   }
 
-  const items = (await apiFetchServer<KanbanItem[]>('/staff/content/mine', cookies().toString())) ?? [];
+  const items = (await apiFetchServer<KanbanItem[]>('/staff/content/mine', (await cookies()).toString())) ?? [];
 
   return (
     <Shell me={me} locale={locale} title={hi ? 'मेरा कंटेंट' : 'My Content'}>

@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
  *  30 days. Org-scoped (the backend throws for a caller with no orgId, e.g.
  *  Super Admin), so the nav entry itself is hidden unless `me.orgId` is set
  *  — see lib/nav.tsx. */
-export default async function TeacherActivityReportPage({ params }: { params: { locale: string } }) {
+export default async function TeacherActivityReportPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -28,7 +29,7 @@ export default async function TeacherActivityReportPage({ params }: { params: { 
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const rows = (await apiFetchServer<TeacherActivitySummaryRow[]>('/admin/attendance/teachers/summary', cookie)) ?? [];
 
   return (

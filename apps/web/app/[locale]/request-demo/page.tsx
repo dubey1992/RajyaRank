@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const title = hi ? 'संस्थान के लिए मुफ़्त डेमो बुक करें' : 'Book a free demo for your institute';
@@ -33,7 +34,8 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   };
 }
 
-export default async function RequestDemoPage({ params }: { params: { locale: string } }) {
+export default async function RequestDemoPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const facts = await getSiteFacts();
   const starter = starterOf(facts);

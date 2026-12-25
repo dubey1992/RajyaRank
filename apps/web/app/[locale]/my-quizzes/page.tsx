@@ -9,11 +9,13 @@ import type { CustomTopicView, PersonalQuizView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MyQuizzesPage({ params, searchParams }: { params: { locale: string }; searchParams: { topic?: string } }) {
+export default async function MyQuizzesPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ topic?: string }> }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/my-quizzes`)}`);

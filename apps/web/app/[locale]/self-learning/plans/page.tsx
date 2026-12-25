@@ -16,11 +16,13 @@ import SelfLearningPlansClient from './plans-client';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SelfLearningPlansPage({ params, searchParams }: { params: { locale: string }; searchParams: { plan?: string; months?: string; paid?: string } }) {
+export default async function SelfLearningPlansPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ plan?: string; months?: string; paid?: string }> }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   const picked = searchParams.plan ? `?${new URLSearchParams({ plan: searchParams.plan, months: searchParams.months ?? '1' })}` : '';

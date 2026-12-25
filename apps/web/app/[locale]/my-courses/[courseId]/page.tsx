@@ -11,11 +11,12 @@ import { CourseProgressCard } from '@/components/CourseProgressCard';
 
 export const dynamic = 'force-dynamic';
 
-export default async function EnrolledCoursePage({ params }: { params: { locale: string; courseId: string } }) {
+export default async function EnrolledCoursePage(props: { params: Promise<{ locale: string; courseId: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);

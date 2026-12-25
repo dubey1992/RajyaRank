@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
  *  Payments page; approving/rejecting across every institute is a
  *  platform-oversight action, so this screen (and its institute filter)
  *  lives only here, not duplicated into each Head's own panel. */
-export default async function RefundsPage({ params }: { params: { locale: string } }) {
+export default async function RefundsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -28,7 +29,7 @@ export default async function RefundsPage({ params }: { params: { locale: string
     );
   }
 
-  const pending = (await apiFetchServer<PendingRefundView[]>('/admin/refunds/pending', cookies().toString())) ?? [];
+  const pending = (await apiFetchServer<PendingRefundView[]>('/admin/refunds/pending', (await cookies()).toString())) ?? [];
 
   return (
     <Shell me={me} locale={locale} title={title}>

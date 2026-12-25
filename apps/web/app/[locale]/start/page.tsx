@@ -10,16 +10,19 @@ import { StartClient, type StartStep } from './StartClient';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   return { title: resolveLocale(params.locale) === 'hi' ? 'शुरू करें' : 'Get started', robots: { index: false } };
 }
 
 /** The first screen after sign-up (OL-02). `?for=school` opens the class, or
  *  what to do next once a class is saved. `?edit=school|exam` changes an answer. */
-export default async function StartPage({ params, searchParams }: { params: { locale: string }; searchParams: { for?: string; edit?: string } }) {
+export default async function StartPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ for?: string; edit?: string }> }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/start`)}`);
   if (isPaused(me, 'simple_start')) redirect(`/${locale}/dashboard`);

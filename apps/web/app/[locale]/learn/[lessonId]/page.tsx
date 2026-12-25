@@ -20,11 +20,12 @@ interface LessonDetail {
   bookmarked: boolean;
 }
 
-export default async function LearnPage({ params }: { params: { locale: string; lessonId: string } }) {
+export default async function LearnPage(props: { params: Promise<{ locale: string; lessonId: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);

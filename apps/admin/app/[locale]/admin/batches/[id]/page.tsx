@@ -26,7 +26,8 @@ const STATUS_TONE: Record<BatchView['status'], string> = {
   ARCHIVED: 'bg-line text-muted',
 };
 
-export default async function BatchDetailPage({ params }: { params: { locale: string; id: string } }) {
+export default async function BatchDetailPage(props: { params: Promise<{ locale: string; id: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -40,7 +41,7 @@ export default async function BatchDetailPage({ params }: { params: { locale: st
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const batch = await apiFetchServer<BatchView & { schedules: BatchScheduleView[] }>(`/admin/batches/${params.id}`, cookie);
   if (!batch) notFound();
   const states = (await apiFetchServer<CatalogRef[]>('/states', cookie)) ?? [];

@@ -5,7 +5,7 @@ const globals = require('globals');
 
 // See apps/web/eslint.config.js for why this doesn't use eslint-config-next.
 module.exports = tseslint.config(
-  { ignores: ['.next/**', 'node_modules/**', 'eslint.config.js'] },
+  { ignores: ['.next/**', 'node_modules/**', 'eslint.config.js', 'next-env.d.ts'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

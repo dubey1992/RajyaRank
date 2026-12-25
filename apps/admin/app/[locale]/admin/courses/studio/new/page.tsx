@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic';
 
 interface Ref { id: string; code: string; nameHi: string; nameEn: string }
 
-export default async function NewCourseStudioPage({ params }: { params: { locale: string } }) {
+export default async function NewCourseStudioPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -25,7 +26,7 @@ export default async function NewCourseStudioPage({ params }: { params: { locale
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [states, exams] = await Promise.all([
     apiFetchServer<Ref[]>('/states', cookie),
     apiFetchServer<Ref[]>('/exams?school=1', cookie),

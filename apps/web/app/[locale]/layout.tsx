@@ -35,7 +35,8 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
   preload: false,
 });
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   // Pan-India positioning, not Bihar/Jharkhand-only — this is the exact text
@@ -78,13 +79,12 @@ export const viewport: Viewport = {
   themeColor: '#0b2f4f',
 };
 
-export default async function LocaleLayout({
-  children,
-  params,
-}: {
+export default async function LocaleLayout(props: {
   children: ReactNode;
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }) {
+  const params = await props.params;
+  const { children } = props;
   const locale = resolveLocale(params.locale);
   const t = getT(locale);
   // Only a logged-in student session can ever be a minor — skip the extra
@@ -92,11 +92,11 @@ export default async function LocaleLayout({
   // so this stays free for the vast majority of page views. See
   // MetaPixel.tsx's own comment on why this must be suppressed, not just
   // the server-side Conversions API call.
-  const studentCookie = cookies().get('rr_at');
-  const me = studentCookie ? await getMe(cookies().toString()) : null;
+  const studentCookie = (await cookies()).get('rr_at');
+  const me = studentCookie ? await getMe((await cookies()).toString()) : null;
   const isMinor = Boolean(me?.isMinor || me?.ageUnknown);
   // The parent's payment page (SS-02) holds a secret link and is about a child.
-  const isPayPage = /^\/(hi|en)\/pay\/?$/.test(headers().get('x-pathname') ?? '');
+  const isPayPage = /^\/(hi|en)\/pay\/?$/.test((await headers()).get('x-pathname') ?? '');
   const noTracking = isMinor || isPayPage;
   // translate="no": the platform is genuinely bilingual, never machine-translated.
   return (

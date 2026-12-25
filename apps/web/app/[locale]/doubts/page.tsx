@@ -19,11 +19,12 @@ const STATUS_TONE: Record<string, string> = {
   CLOSED: 'bg-[#eef2f4] text-muted',
 };
 
-export default async function DoubtsPage({ params }: { params: { locale: string } }) {
+export default async function DoubtsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);

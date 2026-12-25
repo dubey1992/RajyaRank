@@ -115,7 +115,10 @@ test('student submits a support ticket, staff replies, student replies back', as
   const staffTicketPanel = staffPage.locator('div.rounded-lg', { hasText: ticketSubject });
   await expect(staffTicketPanel).toBeVisible({ timeout: 10_000 });
   await staffTicketPanel.getByPlaceholder('Reply…').fill('Thanks for reporting — looking into it now.');
+  // Wait for the save: the typed text is on the page before the reply is.
+  const saved = staffPage.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/replies') && r.ok());
   await staffTicketPanel.getByRole('button', { name: 'Send reply' }).click();
+  await saved;
   await expect(staffTicketPanel.getByText('Thanks for reporting')).toBeVisible({ timeout: 10_000 });
 
   // ── 3) Student sees the staff reply and replies back ──

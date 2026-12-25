@@ -17,7 +17,8 @@ export const dynamic = 'force-dynamic';
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const title = hi ? 'मूल्य निर्धारण' : 'Pricing';
@@ -40,11 +41,12 @@ function isLive(e: EntitlementView): boolean {
   return e.status === 'ACTIVE' && (!e.endsAt || new Date(e.endsAt) > new Date());
 }
 
-export default async function PricingPage({ params }: { params: { locale: string } }) {
+export default async function PricingPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const t = getT(locale);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [me, products, facts] = await Promise.all([
     getMe(cookie),
     apiFetchServer<ProductView[]>('/products', cookie),

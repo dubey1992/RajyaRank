@@ -10,7 +10,8 @@ import type { StudentListItem } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function StudentsPage({ params }: { params: { locale: string } }) {
+export default async function StudentsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -24,7 +25,7 @@ export default async function StudentsPage({ params }: { params: { locale: strin
     );
   }
 
-  const students = (await apiFetchServer<StudentListItem[]>('/admin/students', cookies().toString())) ?? [];
+  const students = (await apiFetchServer<StudentListItem[]>('/admin/students', (await cookies()).toString())) ?? [];
 
   return (
     <Shell me={me} locale={locale} title={title}>

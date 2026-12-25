@@ -10,7 +10,8 @@ import type { MobileAppReleaseView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MobileReleasesPage({ params }: { params: { locale: string } }) {
+export default async function MobileReleasesPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -24,7 +25,7 @@ export default async function MobileReleasesPage({ params }: { params: { locale:
     );
   }
 
-  const releases = await apiFetchServer<MobileAppReleaseView[]>('/admin/mobile-releases', cookies().toString());
+  const releases = await apiFetchServer<MobileAppReleaseView[]>('/admin/mobile-releases', (await cookies()).toString());
 
   return (
     <Shell me={me} locale={locale} title={title}>

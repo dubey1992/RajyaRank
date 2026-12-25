@@ -25,7 +25,8 @@ export const dynamic = 'force-dynamic';
  *  the institution leaderboard; Academic Head sees their own org with the
  *  student leaderboard — identical branch to PerformanceDashboard on the
  *  dashboard page, just as a standalone page for a focused look. */
-export default async function ReportsPage({ params }: { params: { locale: string } }) {
+export default async function ReportsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -40,7 +41,7 @@ export default async function ReportsPage({ params }: { params: { locale: string
   }
 
   const isSuper = me.roleKeys.includes('SUPER_ADMIN');
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [overview, trend, bySubject, institutionLeaderboard, studentLeaderboard, liveClassEngagement] = await Promise.all([
     apiFetchServer<PerformanceOverview>('/admin/analytics/performance-overview', cookie),
     apiFetchServer<PerformanceTrendPoint[]>('/admin/analytics/performance-trend', cookie),

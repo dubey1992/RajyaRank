@@ -5,11 +5,11 @@ import { resolveLocale } from '@/lib/i18n';
 
 // Deliberately does not use Shell (which requires an authenticated `me`) —
 // a broken/stale link can 404 before or without a session existing.
-export default function NotFound() {
+export default async function NotFound() {
   // See apps/web/app/[locale]/not-found.tsx's comment — not-found.tsx gets
   // no route params, so the real locale comes from middleware's x-pathname
   // header instead of an unconditional default.
-  const pathname = headers().get('x-pathname') ?? '';
+  const pathname = (await headers()).get('x-pathname') ?? '';
   const locale = resolveLocale(pathname.split('/')[1]);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);

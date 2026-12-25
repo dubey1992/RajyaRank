@@ -21,7 +21,8 @@ async function getPost(slug: string) {
   return apiFetchServer<BlogPostView>(`/blog/${slug}`, '');
 }
 
-export async function generateMetadata({ params }: { params: { locale: string; slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ locale: string; slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const post = await getPost(params.slug);
@@ -53,7 +54,8 @@ export async function generateMetadata({ params }: { params: { locale: string; s
   };
 }
 
-export default async function BlogPostPage({ params }: { params: { locale: string; slug: string } }) {
+export default async function BlogPostPage(props: { params: Promise<{ locale: string; slug: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -62,7 +64,7 @@ export default async function BlogPostPage({ params }: { params: { locale: strin
   if (!post) notFound();
 
   const [me, allPosts] = await Promise.all([
-    getMe(cookies().toString()),
+    getMe((await cookies()).toString()),
     apiFetchServer<BlogPostSummary[]>('/blog', ''),
   ]);
   // The same category first, then the newest, so every post gets links to it.

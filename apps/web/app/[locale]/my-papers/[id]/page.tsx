@@ -9,11 +9,12 @@ import type { StudentPaperView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MyPaperDetailPage({ params }: { params: { locale: string; id: string } }) {
+export default async function MyPaperDetailPage(props: { params: Promise<{ locale: string; id: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/my-papers/${params.id}`)}`);

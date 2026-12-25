@@ -7,7 +7,8 @@ import { RatingsModerationManager } from '@/components/RatingsModerationManager'
 
 export const dynamic = 'force-dynamic';
 
-export default async function RatingsPage({ params }: { params: { locale: string } }) {
+export default async function RatingsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
