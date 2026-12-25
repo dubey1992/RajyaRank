@@ -57,15 +57,13 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
     return normalisePhone(typed.startsWith('+') || !c ? `+${typed.replace(/^\+/, '')}` : `+${c.dial}${typed}`);
   };
 
-  /** Digits only, as many as the country uses. "Other country" keeps its +. */
+  /** Digits only, as many as the country uses. A code not on the list keeps its +. */
   function typePhone(raw: string) {
     const c = PHONE_COUNTRIES.find((x) => x.code === country);
     const next = typedPhone(c?.dial ?? '', raw);
     const known = PHONE_COUNTRIES.find((x) => x.dial === next.dial);
-    if (known && (c || raw.trim().startsWith('+'))) {
-      setCountry(known.code);
-      setPhone(next.phone);
-    } else setPhone(`${raw.trim().startsWith('+') ? '+' : ''}${next.phone}`);
+    if (known) setCountry(known.code);
+    setPhone(next.phone);
   }
 
   function go(next: WayIn) {

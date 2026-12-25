@@ -71,6 +71,11 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         await page.getByLabel(w.phone).pressSequentially('50a12-345678');
         await expect(page.getByLabel(w.phone)).toHaveValue('501234567');
         await page.getByLabel(w.code).selectOption('91');
+        await page.getByLabel(w.phone).fill('');
+        await page.getByLabel(w.phone).pressSequentially('+971 50 123 4567');
+        await expect(page.getByLabel(w.code)).toHaveValue('971');
+        await expect(page.getByLabel(w.phone)).toHaveValue('501234567');
+        await page.getByLabel(w.code).selectOption('91');
         await page.getByLabel(w.phone).fill('98765 43210');
         await next.click();
 

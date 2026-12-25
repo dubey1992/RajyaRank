@@ -38,10 +38,15 @@ export function localPhoneDigits(country: PhoneCountry, raw: string): string {
 
 /** What a phone field keeps of what was typed, pasted or filled in: digits, and
  *  no more than the country uses. A full number with another country's code
- *  moves the field to that country. */
+ *  moves the field to that country. Until the code is complete its "+" stays,
+ *  or "+971…" typed key by key would turn into an Indian number. */
 export function typedPhone(dial: string, raw: string): { dial: string; phone: string } {
   const all = raw.replace(/\D/g, '').replace(/^0+/, '');
-  const country = (isFullNumber(raw) && PHONE_COUNTRIES.find((c) => all.startsWith(c.dial) && all.length > c.dial.length)) || phoneCountry(dial);
+  const full = isFullNumber(raw);
+  const named = full ? PHONE_COUNTRIES.find((c) => all.startsWith(c.dial) && all.length > c.dial.length) : undefined;
+  if (full && !named) return { dial, phone: `+${all.slice(0, 15)}` };
+  if (raw.trim() === '0') return { dial, phone: '0' }; // may become "00"
+  const country = named ?? phoneCountry(dial);
   if (!country) return { dial, phone: all.slice(0, 15) };
   return { dial: country.dial, phone: localPhoneDigits(country, raw).slice(0, country.digits[1]) };
 }
@@ -52,6 +57,8 @@ export function phoneError(dial: string, raw: string): PhoneError | null {
   if (!country) return 'phoneInvalid';
   const digits = localPhoneDigits(country, raw);
   if (!digits) return raw.trim() ? 'phoneInvalid' : 'required';
+  // A code we don't list, or one not finished, is no number for this country.
+  if (isFullNumber(raw) && !raw.replace(/\D/g, '').replace(/^0+/, '').startsWith(dial)) return 'phoneInvalid';
   if (digits.length < country.digits[0] || digits.length > country.digits[1]) return 'phoneDigits';
   return country.mobile.test(digits) ? null : 'phoneInvalid';
 }
