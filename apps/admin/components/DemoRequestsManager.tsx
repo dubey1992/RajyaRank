@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Button } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
-import { demoRequestReplySchema, type DemoRequestReplyView, type DemoRequestView } from '@rajyarank/contracts';
+import { DEMO_CALL_TIMES, DEMO_INTERESTS, DEMO_STUDENT_RANGES, demoLabel, demoRequestReplySchema, type DemoRequestReplyView, type DemoRequestView } from '@rajyarank/contracts';
 import { validate } from '@/lib/form';
 import { formatLeadSource } from '@/lib/leadSource';
 
@@ -75,20 +75,40 @@ export function DemoRequestsManager({ initial, locale }: { initial: DemoRequestV
             <div>
               <strong className="text-navy-900">{r.institutionName}</strong>
               <span className="ml-2 text-xs text-muted">
-                {r.contactName}{r.role ? `, ${r.role}` : ''} · {r.email} · {r.phone}
+                {r.contactName}{r.role ? `, ${r.role}` : ''}{r.email ? ` · ${r.email}` : ''} · <a href={`tel:${r.phone.replace(/[^+\d]/g, '')}`} className="font-bold text-navy-900 underline">{r.phone}</a>
               </span>
-              {r.city || r.studentCount ? (
+              {r.city || r.studentCount || r.studentRange ? (
                 <div className="mt-0.5 text-xs font-bold text-orange-600">
-                  {[r.city, r.studentCount ? L(`~${r.studentCount} छात्र`, `~${r.studentCount} students`) : null].filter(Boolean).join(' · ')}
+                  {[
+                    r.city,
+                    r.studentRange ? L(`${demoLabel(DEMO_STUDENT_RANGES, r.studentRange, true)} छात्र`, `${demoLabel(DEMO_STUDENT_RANGES, r.studentRange, false)} students`) : null,
+                    r.studentCount ? L(`~${r.studentCount} छात्र`, `~${r.studentCount} students`) : null,
+                  ].filter(Boolean).join(' · ')}
                 </div>
               ) : null}
+              <ul className="mt-1 grid gap-0.5 text-xs text-ink">
+                {r.audience === 'STUDENT' ? <li>{L('छात्र या अभिभावक', 'Student or parent')}</li> : null}
+                {r.preferredCallTime ? <li>{L('कॉल का समय', 'Best time to call')}: <b>{demoLabel(DEMO_CALL_TIMES, r.preferredCallTime, hi)}</b></li> : null}
+                {r.interests.length ? <li>{L('देखना चाहते हैं', 'Wants to see')}: <b>{r.interests.map((i) => demoLabel(DEMO_INTERESTS, i, hi)).join(', ')}</b></li> : null}
+                <li>
+                  WhatsApp:{' '}
+                  {r.whatsappOptIn ? (
+                    <a href={`https://wa.me/${r.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="font-bold text-teal-600 underline">{L('हाँ, संदेश भेजें', 'Yes, send a message')}</a>
+                  ) : (
+                    <b>{L('अनुमति नहीं दी', 'Not agreed to')}</b>
+                  )}
+                </li>
+                {r.email ? null : <li className="font-bold text-warning">{L('ईमेल नहीं दिया, इसलिए फ़ोन करें।', 'No email given, so call them.')}</li>}
+              </ul>
             </div>
             <div className="flex items-center gap-2">
               <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${STATUS_STYLE[r.status]}`}>{statusLabel(r.status)}</span>
               <button
                 type="button"
+                disabled={!r.email}
+                title={r.email ? undefined : L('ईमेल नहीं दिया', 'No email given')}
                 onClick={() => setReplyOpenId(replyOpenId === r.id ? null : r.id)}
-                className="rounded-md border border-line px-2 py-1 text-xs font-bold hover:bg-surface-soft"
+                className="rounded-md border border-line px-2 py-1 text-xs font-bold hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {replyOpenId === r.id ? L('बंद करें', 'Close') : L('उत्तर दें', 'Reply')}
               </button>
@@ -141,7 +161,7 @@ export function DemoRequestsManager({ initial, locale }: { initial: DemoRequestV
             </div>
           ) : null}
 
-          {replyOpenId === r.id ? (
+          {replyOpenId === r.id && r.email ? (
             <DemoRequestReplyForm
               requestId={r.id}
               toEmail={r.email}

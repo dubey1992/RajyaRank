@@ -4,6 +4,8 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
+import { adminFaqs, faqJsonLd, siteFaqs } from '@/lib/marketing-faq';
+import { getSiteFacts } from '@/lib/site';
 import type { FaqView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -31,32 +33,22 @@ export default async function FaqPage({ params }: { params: { locale: string } }
   const L = (h: string, e: string) => (hi ? h : e);
   const cookie = cookies().toString();
 
-  const [me, faqRows] = await Promise.all([
+  const [me, facts, faqRows] = await Promise.all([
     getMe(cookie),
+    getSiteFacts(),
     apiFetchServer<FaqView[]>('/faqs', ''),
   ]);
-  const faqs = faqRows ?? [];
+  const faqs = [...adminFaqs(faqRows, hi), ...siteFaqs(facts, hi)];
 
   // Must mirror what's actually visible on this page (Google's structured-data
   // guidelines require an exact match) — this page renders every faq, unlike
-  // the homepage's 5-item preview, which carries its own separate FAQPage block.
-  const jsonLd =
-    faqs.length > 0
-      ? {
-          '@context': 'https://schema.org',
-          '@type': 'FAQPage',
-          mainEntity: faqs.map((f) => ({
-            '@type': 'Question',
-            name: hi ? f.questionHi : f.questionEn,
-            acceptedAnswer: { '@type': 'Answer', text: hi ? f.answerHi : f.answerEn },
-          })),
-        }
-      : null;
+  // the homepage's shorter list, which carries its own separate FAQPage block.
+  const jsonLd = faqJsonLd(faqs);
 
   return (
     <>
       <PublicHeader locale={locale} me={me} />
-      {jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} /> : null}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <main id="main" className="mx-auto max-w-3xl px-4 py-10 md:py-14">
         <div className="mb-9 text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-teal-500/40 bg-teal-100 px-3 py-1.5 text-[13px] font-extrabold text-teal-600">
@@ -69,21 +61,17 @@ export default async function FaqPage({ params }: { params: { locale: string } }
             {L('कोर्स, भुगतान, टेस्ट और अकाउंट से जुड़े हर सवाल का जवाब यहाँ है।', 'Every answer about courses, payments, tests and your account, in one place.')}
           </p>
         </div>
-        {faqs.length === 0 ? (
-          <p className="text-center text-sm text-muted">{L('अभी कोई प्रश्न उपलब्ध नहीं है।', 'No questions available yet.')}</p>
-        ) : (
-          <div className="grid gap-3">
-            {faqs.map((f) => (
-              <details key={f.id} className="group rounded-md border border-line bg-white">
-                <summary className="flex cursor-pointer items-center justify-between gap-3 px-5 py-4 font-extrabold text-navy-900 [&::-webkit-details-marker]:hidden">
-                  <span>{hi ? f.questionHi : f.questionEn}</span>
-                  <span className="text-xl text-orange-500 transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <p className="px-5 pb-4 text-sm text-muted">{hi ? f.answerHi : f.answerEn}</p>
-              </details>
-            ))}
-          </div>
-        )}
+        <div className="grid gap-3">
+          {faqs.map((f) => (
+            <details key={f.id} className="group rounded-md border border-line bg-white">
+              <summary className="flex cursor-pointer items-center justify-between gap-3 px-5 py-4 font-extrabold text-navy-900 [&::-webkit-details-marker]:hidden">
+                <span>{f.q}</span>
+                <span className="text-xl text-orange-500 transition-transform group-open:rotate-45">+</span>
+              </summary>
+              <p className="px-5 pb-4 text-sm text-muted">{f.a}</p>
+            </details>
+          ))}
+        </div>
       </main>
     </>
   );

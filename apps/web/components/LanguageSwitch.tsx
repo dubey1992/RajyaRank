@@ -2,7 +2,8 @@
 import { usePathname } from 'next/navigation';
 
 /** Explicit language switch — sets NEXT_LOCALE and (if logged in) persists via API. */
-export function LanguageSwitch({ locale }: { locale: 'hi' | 'en' }) {
+export function LanguageSwitch({ locale, tone = 'light' }: { locale: 'hi' | 'en'; /** 'ink' suits the public website's navy header. */ tone?: 'light' | 'ink' }) {
+  const ink = tone === 'ink';
   const pathname = usePathname();
 
   function switchTo(next: 'hi' | 'en') {
@@ -22,14 +23,15 @@ export function LanguageSwitch({ locale }: { locale: 'hi' | 'en' }) {
   }
 
   return (
-    <div role="group" aria-label="Language" className="inline-flex gap-1 rounded-md border border-line p-1">
+    <div role="group" aria-label="Language" className={ink ? 'inline-flex rounded-full border border-site-edge' : 'inline-flex gap-1 rounded-md border border-line p-1'}>
       {(['en', 'hi'] as const).map((l) => (
         <button
           key={l}
           type="button"
           aria-pressed={locale === l}
           onClick={() => switchTo(l)}
-          className={`rounded px-2 py-1 text-xs font-extrabold ${locale === l ? 'bg-navy-900 text-white' : 'text-muted'}`}
+          lang={l}
+          className={ink ? `h-[42px] min-w-[42px] rounded-full px-2.5 text-[13px] font-bold ${locale === l ? 'bg-white text-site-ink' : 'text-white hover:bg-site-raised'}` : `rounded px-2 py-1 text-xs font-extrabold ${locale === l ? 'bg-navy-900 text-white' : 'text-muted'}`}
         >
           {l === 'en' ? 'EN' : 'हिं'}
         </button>
