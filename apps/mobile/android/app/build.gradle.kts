@@ -14,9 +14,8 @@ plugins {
 // genuine, and losing it means the app can never be updated on Play Store
 // again under the same listing). The path is overridable via
 // RAJYARANK_KEYSTORE_PROPERTIES for CI, so a build machine without the file
-// at the default path can still be pointed at one. Missing entirely (e.g. a
-// fresh dev machine, or CI with no signing secret configured) falls back to
-// debug signing below rather than failing the build.
+// at the default path can still be pointed at one. Without it, debug builds
+// work as usual and a release build stops (see the check at the end).
 val keystorePropsPath = System.getenv("RAJYARANK_KEYSTORE_PROPERTIES")
     ?: """C:\Users\abhis\RajyaRank-release-keys\key.properties"""
 val keystoreProps = Properties()
@@ -64,11 +63,7 @@ android {
 
     buildTypes {
         release {
-            // Real key when available (see the keystorePropsFile block above);
-            // debug-signed fallback otherwise so a build never hard-fails just
-            // because this machine doesn't have the release key — it just won't
-            // be a Play-Store-installable artifact until it does.
-            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else null
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -84,4 +79,16 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// A release signed with the debug key could never update the real app, and
+// anyone can make that key. Stop instead of building one.
+gradle.taskGraph.whenReady {
+    val release = allTasks.any { it.project == project && it.name in setOf("assembleRelease", "bundleRelease", "packageRelease") }
+    if (release && !hasReleaseSigning) {
+        throw GradleException(
+            "No release signing key: $keystorePropsPath does not exist. Put key.properties there, " +
+                "or set RAJYARANK_KEYSTORE_PROPERTIES to its path. Use a debug build for testing.",
+        )
+    }
 }
