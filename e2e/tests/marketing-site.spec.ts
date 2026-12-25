@@ -193,15 +193,11 @@ test('the header stays the same while the page scrolls, and Pricing, Blog and FA
   }
 });
 
-test('the header has one Log in button, and Book a demo only from 768px and not on the demo pages', async ({ page }) => {
+test('the header has one Log in button and no Book a demo link', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   for (const [locale, demo, login] of [['en', 'Book a demo', 'Log in'], ['hi', 'डेमो बुक करें', 'लॉगिन']]) {
-    await page.goto(`/${locale}`);
     const header = page.locator('header').first();
-    expect((await header.getByRole('link', { name: demo }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await header.getByRole('link', { name: demo }).click();
-    await expect(page).toHaveURL(new RegExp(`/${locale}/request-demo$`));
-    for (const path of ['request-demo', 'request-demo/ai-pricing']) {
+    for (const path of ['', 'ai-tutor', 'request-demo', 'request-demo/ai-pricing']) {
       await page.goto(`/${locale}/${path}`);
       await expect(header.getByRole('link', { name: login, exact: true })).toBeVisible();
       await expect(header.getByRole('link', { name: demo })).toHaveCount(0);
