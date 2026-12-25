@@ -29,7 +29,7 @@ Someone who skipped, or joined earlier, has no date of birth. When `tutor_parent
 
 ## Known limits
 
-- A syllabus can't be photographed yet. That comes with OL-03 and OL-04.
+- A syllabus can be photographed only while the switch **My subjects** is on. See [my-subjects.md](my-subjects.md).
 - The Android app keeps its old first page and doesn't ask for a date of birth.
-- Students can add 3 topics of their own free, as before.
+- Students can add 3 topics of their own free while **My subjects** is off.
 - After a placement test, the study plan shows the test's topics and not the student's own. Starting one also replaces an exam goal.

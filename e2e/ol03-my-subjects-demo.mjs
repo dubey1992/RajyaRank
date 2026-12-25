@@ -5,8 +5,8 @@ import { chromium, request } from '@playwright/test';
 import fs from 'node:fs';
 import http from 'node:http';
 
-const API = 'http://localhost:4000/api/v1';
-const WEB = 'http://localhost:3000';
+const API = `${process.env.API_URL ?? 'http://localhost:4000'}/api/v1`;
+const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
 const SHOTS = 'C:/Users/abhis/.rajyarank-devsvc/ol03-shots';
 fs.mkdirSync(SHOTS, { recursive: true });
 let failures = 0;
@@ -30,7 +30,7 @@ const claude = http.createServer((req, res) => {
 }).listen(4556, '127.0.0.1');
 const boss = await request.newContext();
 await call(boss, 'POST', '/auth/staff/login', { workEmail: 'super-admin@rajyarank.dev', password: 'RajyaRank@Dev1' });
-const KEYS = ['my_subjects', 'voice_typing', 'simple_start'];
+const KEYS = ['my_subjects', 'voice_typing', 'simple_start', 'sign_in_options'];
 const before = (await call(boss, 'GET', '/admin/feature-flags')).filter((f) => KEYS.includes(f.key));
 const set = (key, enabled) => call(boss, 'PUT', `/admin/feature-flags/${key}`, { enabled });
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -52,7 +52,7 @@ try {
     const email = `ol03-demo-${Date.now()}@example.com`;
     await call(ctx.request, 'POST', '/auth/student/email-code/request', { email, locale });
     await call(ctx.request, 'POST', '/auth/student/email-code/verify', { email, code: '555555', locale });
-    await call(ctx.request, 'POST', '/student/start', { goal: 'SCHOOL', classLevel: 1, board: 'CBSE', dateOfBirth: '1990-05-04' });
+    await call(ctx.request, 'POST', '/student/start', { path: 'school', classLevel: '1', board: 'CBSE', dateOfBirth: '1990-05-04' });
 
     await go('start');
     await shot('1-whats-next');

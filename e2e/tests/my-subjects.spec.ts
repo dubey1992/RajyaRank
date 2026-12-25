@@ -11,7 +11,7 @@ import { expect, request, test, type APIRequestContext, type BrowserContext, typ
 const { PrismaClient } = require(path.resolve(__dirname, '../../apps/api/node_modules/@prisma/client'));
 const prisma = new (PrismaClient as new () => any)();
 const API = process.env.API_URL ?? 'http://localhost:4000';
-const KEYS = ['my_subjects', 'voice_typing', 'simple_start', 'tutor_parent_consent'];
+const KEYS = ['my_subjects', 'voice_typing', 'simple_start', 'tutor_parent_consent', 'sign_in_options'];
 const FOUND = [
   { subject: 'Maths', chapter: 'Numbers', topic: 'Counting to 100' },
   { subject: 'Maths', chapter: 'Numbers', topic: 'Adding' },
@@ -152,7 +152,7 @@ test('a child waits for a parent before a photo, but not to type', async ({ page
 
 test('say a topic: it lands in the box, and is saved only with Add', async ({ page }) => {
   await page.addInitScript(() => {
-    (window as any).webkitSpeechRecognition = class {
+    (window as any).SpeechRecognition = (window as any).webkitSpeechRecognition = class {
       onresult: any; onend: any; onerror: any;
       start() {
         const blocked = (window as any).micBlocked;
