@@ -9,7 +9,8 @@ import type { MeResponse } from '@rajyarank/contracts';
 /** Shared header for every public page, so the links and the look can't drift
  *  between pages. It stays at the top, unchanged, while the page scrolls. There
  *  is no menu button: on narrower screens the links get their own row, which
- *  scrolls sideways. Pricing, Blog and FAQ are in the footer. Signed-out
+ *  scrolls sideways; on wide ones the links are spread evenly. The header is as
+ *  wide as the page content (`wrap` in site/ui). Pricing, Blog and FAQ are in the footer. Signed-out
  *  visitors get one Log in button (staff switch tabs on the login page). The
  *  hero, the demo section and the footer offer the demo.
  *
@@ -32,17 +33,17 @@ export function PublicHeader({ locale, me = null }: { locale: Locale; me?: MeRes
 
   return (
     <header className={`${SITE_CLASS} sticky top-0 z-50 border-b border-site-line bg-site-ink text-white`}>
-      <div className="rr-on-ink mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-2 px-4 sm:gap-x-3 md:px-5 min-[1320px]:flex-nowrap">
+      <div className="rr-on-ink mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-2 px-5 sm:gap-x-3 md:px-6 min-[1200px]:flex-nowrap min-[1200px]:gap-x-0">
         <Link href={`/${locale}`} aria-label="RajyaRank" className="my-3 flex min-h-[44px] flex-none items-center gap-2.5 rounded-lg">
           <span className="flex rounded-[11px] ring-1 ring-white/25" aria-hidden="true"><LogoMark size={36} /></span>
           <span className="hidden font-display text-[21px] font-extrabold min-[480px]:inline">RajyaRank</span>
         </Link>
 
         <nav
-          className="order-last -mx-4 w-[calc(100%+32px)] overflow-x-auto border-t border-site-line px-4 text-[14.5px] font-medium [scrollbar-width:none] md:-mx-5 md:w-[calc(100%+40px)] md:px-5 min-[1320px]:order-none min-[1320px]:mx-0 min-[1320px]:w-auto min-[1320px]:flex-1 min-[1320px]:overflow-visible min-[1320px]:border-0 min-[1320px]:px-0 [&::-webkit-scrollbar]:hidden"
+          className="order-last -mx-5 w-[calc(100%+40px)] overflow-x-auto border-t border-site-line px-5 text-[14.5px] font-medium [scrollbar-width:none] md:-mx-6 md:w-[calc(100%+48px)] md:px-6 min-[1200px]:order-none min-[1200px]:mx-0 min-[1200px]:w-auto min-[1200px]:flex-1 min-[1200px]:overflow-visible min-[1200px]:border-0 min-[1200px]:px-0 [&::-webkit-scrollbar]:hidden"
           aria-label={L('मुख्य', 'Primary')}
         >
-          <ul className="mx-auto flex w-max gap-5 min-[1440px]:gap-7">
+          <ul className="mx-auto flex w-max gap-5 min-[1200px]:w-full min-[1200px]:justify-evenly min-[1200px]:gap-0">
             {links.map((item) => (
               <li key={item.href}>
                 <Link href={item.href} prefetch={false} className="flex min-h-[44px] items-center whitespace-nowrap text-site-soft hover:text-white hover:underline hover:underline-offset-4">{item.label}</Link>
