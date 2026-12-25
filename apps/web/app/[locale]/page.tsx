@@ -257,7 +257,7 @@ export default async function LandingPage({ params }: { params: { locale: string
     <div className={`${SITE_CLASS} bg-white text-site-ink`}>
       <AnnouncementBanner banner={banner ?? null} locale={locale} />
       <PublicHeader locale={locale} me={me} />
-      <main id="main" className="[&_section]:scroll-mt-[114px] min-[1200px]:[&_section]:scroll-mt-[68px]">
+      <main id="main" className="[&_section]:scroll-mt-[114px] min-[1320px]:[&_section]:scroll-mt-[68px]">
         {jsonLd.map((d) => <script key={d['@type']} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(d).replace(/</g, '\\u003c') }} />)}
 
         <section className="rr-on-ink overflow-hidden bg-site-ink text-white">
@@ -271,9 +271,9 @@ export default async function LandingPage({ params }: { params: { locale: string
               </span>
               <h1 className={`${H1} lg:text-[68px] lg:[&:lang(hi)]:text-[54px]`}>
                 {hi ? (
-                  <>किसी भी परीक्षा या कक्षा की तैयारी, अपने <span className="text-site-saffron">RajyaRank AI ट्यूटर</span> के साथ</>
+                  <>किसी भी परीक्षा या कक्षा की तैयारी, <span className="text-site-saffron">RajyaRank AI ट्यूटर</span> के साथ</>
                 ) : (
-                  <>Prepare for any exam or class, with your own <span className="text-site-saffron">RajyaRank AI Tutor</span></>
+                  <>Prepare for any exam or class, with <span className="text-site-saffron">RajyaRank AI Tutor</span></>
                 )}
               </h1>
               <p className="max-w-[560px] text-[17px] leading-[1.55] text-site-soft md:text-[19px]">
@@ -305,7 +305,7 @@ export default async function LandingPage({ params }: { params: { locale: string
           </div>
         </section>
 
-        {stats.length > 1 ? (
+        {stats.length >= 3 ? (
           <section aria-label={L('आँकड़े', 'In numbers')}>
             <dl className={`${WRAP} grid grid-cols-2 gap-6 py-12 md:flex md:flex-wrap md:gap-x-14 md:py-14`}>
               {stats.map((s) => (
@@ -324,7 +324,7 @@ export default async function LandingPage({ params }: { params: { locale: string
               {facts.schoolClasses
                 ? L('सरकारी नौकरी के अभ्यर्थी और नर्सरी से कक्षा 12 तक के छात्र दैनिक प्लान और मॉक टेस्ट से सीखते हैं।', 'Government job aspirants and school students from Nursery to Class 12 learn with the daily plan and mock tests.')
                 : L('सरकारी नौकरी के अभ्यर्थी दैनिक प्लान और मॉक टेस्ट से सीखते हैं। नर्सरी से कक्षा 12 तक की स्कूली पढ़ाई जल्द शुरू होगी।', 'Government job aspirants learn with the daily plan and mock tests. School classes from Nursery to Class 12 are starting soon.')}{' '}
-              {facts.tutorLive ? L('साथ में RajyaRank AI ट्यूटर भी है।', 'RajyaRank AI Tutor is there to help too.') : L('RajyaRank AI ट्यूटर भी जल्द जुड़ेगा।', 'RajyaRank AI Tutor joins them soon.')}{' '}
+              {facts.tutorLive ? L('साथ में RajyaRank AI ट्यूटर भी है।', 'RajyaRank AI Tutor is there to help too.') : L('RajyaRank AI ट्यूटर भी आने वाला है।', 'RajyaRank AI Tutor is on its way too.')}{' '}
               {facts.parentConfirms && facts.parentPays ? L('18 से कम उम्र के बच्चों के लिए अभिभावक पुष्टि करते हैं और भुगतान भी वही करते हैं।', 'Parents confirm for children under 18, and pay for their plans.') : null}
             </PathCard>
             <PathCard tone="ink" icon="building" kicker={L('कोचिंग और संस्थानों के लिए', 'For coaching and institutes')} title={L('बैच, टेस्ट और हर छात्र के लिए RajyaRank AI ट्यूटर', 'Run batches, tests and RajyaRank AI Tutor for every student')} href={`/${locale}/request-demo`} cta={L('मुफ़्त डेमो बुक करें', 'Book a free demo')}>

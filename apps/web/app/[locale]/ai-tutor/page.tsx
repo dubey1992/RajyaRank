@@ -104,7 +104,7 @@ export default async function AiTutorPage({ params }: { params: { locale: string
   return (
     <div className={`${SITE_CLASS} bg-white text-site-ink`}>
       <PublicHeader locale={locale} me={me} />
-      <main id="main" className="[&_section]:scroll-mt-[114px] min-[1200px]:[&_section]:scroll-mt-[68px]">
+      <main id="main" className="[&_section]:scroll-mt-[114px] min-[1320px]:[&_section]:scroll-mt-[68px]">
         {jsonLd.map((d) => <script key={d['@type']} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(d) }} />)}
 
         <section className="rr-on-ink bg-site-ink text-white">

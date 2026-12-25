@@ -49,6 +49,7 @@ export default async function RequestDemoPage({ params }: { params: { locale: st
             trial: facts.institute?.trial ?? null,
             starterPrice: starter ? rupees(starter.priceMonthlyMinor) : null,
             tutorLive: facts.tutorLive,
+            staffAssistantLive: facts.staffAssistantLive,
             parentConfirms: facts.parentConfirms,
           }}
         />
