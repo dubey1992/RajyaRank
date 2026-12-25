@@ -36,7 +36,7 @@ export default async function TestAttemptPage(props: { params: Promise<{ locale:
         </Link>
       </header>
       <main id="main" className="mx-auto max-w-[1180px] px-4 py-6 sm:px-7">
-        <TestRunner testVersionId={params.testVersionId} locale={locale} />
+        <TestRunner testVersionId={params.testVersionId} locale={locale} wasPaid={me.planAccess?.state === 'ENDED'} />
       </main>
     </div>
   );

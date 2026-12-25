@@ -10,6 +10,7 @@ import { FeaturePaused } from '@/components/FeaturePaused';
 import { AskBirthDate } from '@/components/AskBirthDate';
 import { ParentConsentGate } from '@/components/ParentConsentGate';
 import { TutorOff, type TutorHelp } from '@/components/TutorOff';
+import { PlanPaused } from '@/components/PlanPaused';
 import { TopicSession } from '@/components/TopicSession';
 import { topicHref, type TopicRef } from '@/lib/topic-session';
 import SelfLearningSessionClient from './session-client';
@@ -34,7 +35,8 @@ export default async function SelfLearningSessionPage(props: { params: Promise<{
   const sessions = !isPaused(me, 'topic_sessions') && !isPaused(me, 'self_learning');
   const { own, topic: rrTopic, skip } = searchParams;
   const topic: TopicRef | null = !sessions ? null : own ? { customTopicId: own } : rrTopic ? { topicId: rrTopic } : null;
-  if (sessions && !topic) {
+  const ended = me.planAccess?.paused && !isPaused(me, 'self_learning');
+  if (sessions && !topic && !ended) {
     const today = await apiFetchServer<StudyPlanDay>('/student/study-plan/today', cookie);
     const refs = (today?.items ?? []).flatMap((it): TopicRef[] => {
       if (it.status !== 'PENDING') return [];
@@ -51,7 +53,7 @@ export default async function SelfLearningSessionPage(props: { params: Promise<{
   const waitsForParent = Boolean(me.parentConsentNeeded || (me.ageUnknown && !isPaused(me, 'tutor_parent_consent')));
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सेशन', 'Session')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सेशन', 'Session')} hasInstitute={Boolean(me.orgId)} planNotice={!ended}>
       <Breadcrumbs
         items={[
           { label: L('डैशबोर्ड', 'Dashboard'), href: `/${locale}/dashboard` },
@@ -59,7 +61,9 @@ export default async function SelfLearningSessionPage(props: { params: Promise<{
           { label: L('सेशन', 'Session') },
         ]}
       />
-      {topic && !waitsForParent && (off || !isPaused(me, 'student_tutor')) ? (
+      {ended ? (
+        <PlanPaused locale={locale} wasPaid={me.planAccess?.state === 'ENDED'} tutor />
+      ) : topic && !waitsForParent && (off || !isPaused(me, 'student_tutor')) ? (
         <TopicSession key={own ?? rrTopic} locale={locale} topic={topic} off={off ?? null} help={offHelp} readAloud={!isPaused(me, 'tutor_read_aloud')} />
       ) : off && help ? (
         <TutorOff locale={locale} reason={off} {...help} />

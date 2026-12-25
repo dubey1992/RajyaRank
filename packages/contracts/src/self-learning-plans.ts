@@ -105,6 +105,31 @@ export interface StudentSubscriptionPlanView {
   sequence: number;
 }
 
+/** Where a student without an institute stands ("one student plan"). Null while
+ *  the switch is off and for institute students.
+ *  GRACE: the plan ended and is in its 3 extra days. */
+export interface PlanAccessView {
+  state: 'FREE' | 'FREE_ENDED' | 'ACTIVE' | 'GRACE' | 'ENDED';
+  /** Lessons, tests and the tutor wait for a plan. */
+  paused: boolean;
+  /** When this state ends or, once paused, when it ended. Null when there is
+   *  no such day. */
+  endsAt: string | null;
+  /** Autopay or a next plan already paid for will carry on. */
+  renews: boolean;
+  /** Free days still running. A plan bought now is counted from their end. */
+  freeUntil: string | null;
+}
+
+/** Opens Razorpay's autopay approval for the plan the student already has. */
+export interface AutopayCheckout {
+  providerId: string;
+  razorpayKeyId: string;
+  razorpayCustomerId: string | null;
+  amountMinor: number;
+  firstChargeAt: string;
+}
+
 export const subscribeStudentPlanSchema = z.object({
   planId: z.string().uuid(),
   billingCycle: billingCycleSchema,
@@ -149,6 +174,8 @@ export interface MyStudentSubscriptionView {
   subject: string | null;
   /** The end date has passed; the plan stays open until this one. */
   graceEndsAt: string | null;
+  /** Autopay can be turned on now: what it takes, how often and from when. */
+  autopayOffer?: { amountMinor: number; months: 1 | 12; firstChargeAt: string } | null;
   /** Paid for, and starts when this plan ends. */
   next: { planNameHi: string; planNameEn: string; months: number; startsAt: string } | null;
 }

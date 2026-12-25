@@ -27,9 +27,10 @@ export interface EmailJob {
    *  existing transactional sender; 'sales' is the rajyarank@gmail.com
    *  mailbox used for demo-request replies (see apps/worker's mailers map). */
   sender?: 'default' | 'sales';
-  /** Lets the worker write the delivery outcome (SENT/FAILED) back onto a
-   *  specific row once the job finishes, instead of the usual fire-and-forget. */
-  track?: { demoRequestReplyId: string };
+  /** Lets the worker write the delivery outcome (SENT/FAILED) back once the
+   *  job finishes, instead of the usual fire-and-forget: onto the reply's row,
+   *  or as an audit row for a student plan reminder. */
+  track?: { demoRequestReplyId: string } | { planReminder: { userId: string; kind: string } };
 }
 
 /**

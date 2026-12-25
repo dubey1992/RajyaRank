@@ -48,6 +48,9 @@ async function student(name: string, profile: object = {}) {
   const cookie = cookiesOf(await request(app.getHttpServer()).post('/api/v1/auth/student/email-code/verify').send({ email, code: '555555', locale: 'en' }));
   const { id, userId } = await prisma.studentProfile.findFirstOrThrow({ where: { user: { email } } });
   await prisma.studentProfile.update({ where: { userId }, data: { onboardedAt: new Date(), dateOfBirth: new Date('1999-04-02'), ...profile } });
+  // Free days are tested in student-plan-reminders. Here they are over.
+  const over = { startsAt: new Date(Date.now() - 40 * DAY), endsAt: new Date(Date.now() - 10 * DAY) };
+  await prisma.studentFreeDays.upsert({ where: { userId }, update: over, create: { userId, ...over } });
   return { userId, cookie, profileId: id };
 }
 type Student = Awaited<ReturnType<typeof student>>;

@@ -143,7 +143,7 @@ export default async function PricingPage(props: { params: Promise<{ locale: str
           <section className="mb-12">
             <h2 className="mb-1 text-xl font-extrabold text-navy-950">{hi ? 'छात्र प्लान' : 'Student plans'}</h2>
             <p className="mb-4 text-sm text-muted">{hi ? 'स्कूल और परीक्षा, दोनों के लिए एक ही सूची।' : 'One list for school and exams.'}</p>
-            <PlanShop plans={facts.plans} exams={exams} mine={mine} locale={locale} loggedIn={loggedIn} isMinor={me?.isMinor} />
+            <PlanShop plans={facts.plans} exams={exams} mine={mine} access={me?.planAccess} locale={locale} loggedIn={loggedIn} isMinor={me?.isMinor} />
           </section>
         ) : null}
         {allProducts.length === 0 ? sellsPlans ? null : (

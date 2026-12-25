@@ -10,6 +10,7 @@ import { FeaturePaused } from '@/components/FeaturePaused';
 import { AskBirthDate } from '@/components/AskBirthDate';
 import { ParentConsentGate } from '@/components/ParentConsentGate';
 import { TutorOff, type TutorHelp } from '@/components/TutorOff';
+import { PlanPaused } from '@/components/PlanPaused';
 import { TutorChat } from '@/components/TutorChat';
 
 export const dynamic = 'force-dynamic';
@@ -40,8 +41,8 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
   const unsaved = plans && !off ? await apiFetchServer<SyllabusDraftView>('/student/syllabus-drafts/latest', cookie) : null;
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} hasInstitute={Boolean(me.orgId)}>
-      {off && help ? <TutorOff locale={locale} reason={off} {...help} /> : paused ? <FeaturePaused locale={locale} title={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? <AskBirthDate locale={locale} /> : me.parentConsentNeeded ? <ParentConsentGate locale={locale} /> : (
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} hasInstitute={Boolean(me.orgId)} planNotice={!me.planAccess?.paused}>
+      {off && help ? <TutorOff locale={locale} reason={off} {...help} /> : paused ? <FeaturePaused locale={locale} title={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : me.planAccess?.paused ? <PlanPaused locale={locale} wasPaid={me.planAccess.state === 'ENDED'} tutor /> : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? <AskBirthDate locale={locale} /> : me.parentConsentNeeded ? <ParentConsentGate locale={locale} /> : (
       <div className="mx-auto max-w-3xl">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')}</h1>
         <p className="mb-4 mt-1 text-sm text-muted">{L('अपनी पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', 'Ask any question about your studies and get an answer right away.')}</p>

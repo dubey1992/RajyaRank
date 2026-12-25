@@ -65,6 +65,7 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
       hasActivePlan={hasActivePlan}
       activeEntitlementEndsAt={activeEntitlementEndsAt}
       hasInstitute={Boolean(me.orgId)}
+      planNotice={false}
     >
       <div className="mb-6">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('प्रोफ़ाइल व सेटिंग्स', 'Profile & Settings')}</h1>
@@ -133,7 +134,7 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
               <Link href={`/${locale}/${oneList ? 'self-learning/plans' : 'pricing'}`} className={`rounded-lg px-3 py-2 text-xs font-black ${plan || oldPlans.length ? 'border border-line text-navy-900' : 'bg-orange-500 text-white'}`}>{L('प्लान देखें', 'See plans')}</Link>
             </div>
             {/* "No plan yet" only when there really is none of any kind. */}
-            {myPlan && (plan || !oldPlans.length) ? <MyPlan mine={myPlan} locale={locale} /> : oldPlans.length ? null : <MyPlan mine={null} locale={locale} />}
+            {myPlan && (plan || !oldPlans.length) ? <MyPlan mine={myPlan} access={me.planAccess} locale={locale} /> : oldPlans.length ? null : <MyPlan mine={null} access={me.planAccess} locale={locale} />}
             {oldPlans.map((e) => (
               <p key={e.id} className="mt-2 text-sm text-ink">
                 <strong>{hi ? e.productTitleHi : e.productTitleEn}</strong>
@@ -165,6 +166,8 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
             <h2 className="mb-1 text-base font-black tracking-tight text-navy-950">{L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')}</h2>
             {isPaused(me, 'student_tutor') ? (
               <p className="text-sm text-muted">{L('RajyaRank AI ट्यूटर अभी रुका हुआ है।', 'RajyaRank AI Tutor is paused right now.')}</p>
+            ) : me.planAccess?.paused ? (
+              <p className="text-sm text-muted">{L('ट्यूटर रुका हुआ है। आगे पूछने के लिए ऊपर से प्लान चुनें।', 'The tutor is paused. Choose a plan above to carry on.')}</p>
             ) : tutorStatus ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted">
@@ -176,7 +179,7 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
                       )}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <Link href={`/${locale}/pricing`} className="rounded-lg border border-line px-3 py-2 text-xs font-black text-navy-900">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link>
+                  <Link href={`/${locale}/${oneList ? 'self-learning/plans' : 'pricing'}`} className="rounded-lg border border-line px-3 py-2 text-xs font-black text-navy-900">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link>
                   <Link href={`/${locale}/tutor`} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white">{L('ट्यूटर खोलें', 'Open tutor')}</Link>
                 </div>
               </div>

@@ -13,6 +13,7 @@ import { ToolRegistryService } from './tools/tool-registry.service';
 import { AgentQuotaService, DAILY_CHECKS, DEFAULT_DAILY_STUDENT_MESSAGES } from './agent-quota.service';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AiCreditsService } from '../billing/ai-credits.service';
+import { assertPlanOpen } from '../billing/student-plan-access';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { TutorOpsService } from './tutor-ops.service';
 import { claudeFailure, createClaudeClient, describeClaudeError, LONG_TIMEOUT_MS, searchesIn, TURN_DEADLINE_MS } from './claude-client';
@@ -207,10 +208,15 @@ export class AgentService {
     throw AppError.parentConsentRequired(await this.wantsHindi(principal, message));
   }
 
+  private async assertPlan(principal: Principal, message = ''): Promise<void> {
+    await assertPlanOpen(this.prisma, this.features, principal.userId, /[\u0900-\u097F]/.test(message) || undefined);
+  }
+
   /** Throws if the student can't use the tutor now, before anything of theirs
    *  is stored. */
   async assertCanAsk(principal: Principal): Promise<void> {
     await this.assertParentConsent(principal, '');
+    await this.assertPlan(principal);
     await this.features.assertOn('student_tutor', principal);
     if (!this.client) throw AppError.tutor('TUTOR_OFF', STUDENT_MESSAGES.notSetUp[(await this.wantsHindi(principal, '')) ? 'hi' : 'en']);
   }
@@ -220,7 +226,10 @@ export class AgentService {
 
     // Before anything is saved: without consent we don't store a child's
     // message. A message about self-harm skips this and gets the help reply.
-    if (kind === 'STUDENT_TUTOR' && !isCrisisMessage(input.message)) await this.assertParentConsent(principal, input.message);
+    if (kind === 'STUDENT_TUTOR' && !isCrisisMessage(input.message)) {
+      await this.assertParentConsent(principal, input.message);
+      await this.assertPlan(principal, input.message);
+    }
 
     // Never in the way of the self-harm reply below.
     const photoId = kind === 'STUDENT_TUTOR' && !isCrisisMessage(input.message) ? input.photoId : undefined;
@@ -418,6 +427,7 @@ export class AgentService {
    *  institute's credit log. */
   async runStudentTurn<T>(principal: Principal, work: (client: Anthropic) => Promise<T>, topicId: string | null = null): Promise<T> {
     await this.assertParentConsent(principal, '');
+    await this.assertPlan(principal);
     await this.features.assertOn('student_tutor', principal);
     const { client } = this;
     const hi = await this.wantsHindi(principal, '');

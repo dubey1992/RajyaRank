@@ -811,6 +811,8 @@ model User {
   planPurchases           StudentPlanPurchase[]
   studentSubscription     StudentSubscription?
   studentPlanCheckouts    StudentPlanCheckout[]
+  studentFreeDays         StudentFreeDays?
+  planReminders           StudentPlanReminder[]
   parentPaymentLinks      ParentPaymentLink[]
   mistakeRetests          MistakeRetest[]
 
@@ -3215,6 +3217,37 @@ model StudentSubscription {
   @@map("student_subscriptions")
 }
 
+/// A student's free days ("one student plan"). Made at sign-up, or when the
+/// switch first goes on for students already here. Changing the setting later
+/// doesn't move a date a student has been told.
+model StudentFreeDays {
+  userId    String    @id @map("user_id")
+  startsAt  DateTime  @map("starts_at")
+  endsAt    DateTime  @map("ends_at")
+  /// Set while the switch is off, so those days aren't used up.
+  heldAt    DateTime? @map("held_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([endsAt])
+  @@map("student_free_days")
+}
+
+/// One reminder about one end date. The unique key is what stops a second one.
+model StudentPlanReminder {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  kind      String // FREE_3 | FREE_1 | FREE_0 | FREE_ENDED | PLAN_7 | PLAN_3 | PLAN_1 | GRACE | PAUSED
+  endsAt    DateTime @map("ends_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, endsAt])
+  @@map("student_plan_reminders")
+}
+
 /// One attempt to buy a self-learning plan. It touches StudentSubscription
 /// only when Razorpay confirms (startedAt), so a closed payment window never
 /// gives a paid plan or replaces the one the student already has.
@@ -3228,6 +3261,9 @@ model StudentPlanCheckout {
   checkoutUrl            String?        @map("checkout_url")
   /// Set for a plan with a free trial: when the first charge is due.
   trialEndsAt            DateTime?      @map("trial_ends_at")
+  /// Set when autopay is turned on for a plan already paid for: the day that
+  /// time ends, when autopay takes over.
+  firstChargeAt          DateTime?      @map("first_charge_at")
   startedAt              DateTime?      @map("started_at")
   /// Set when a parent opened it from a payment link (SS-02).
   parentLinkId           String?        @map("parent_link_id")

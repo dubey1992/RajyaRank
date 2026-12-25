@@ -28,6 +28,7 @@ import { institutionJoinedEmail } from '../notifications/email-templates/engagem
 import { StudyPlanService } from './study-plan.service';
 import { MistakeRetestService } from '../student-tests/mistake-retest.service';
 import { AppError } from '../common/errors/app-error';
+import { assertPlanOpen, planEnded } from '../billing/student-plan-access';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { visibleCourse, visibleLesson } from '../common/suspended-org.util';
 import { assertCanAddStudent } from '../common/assert-student-seat.util';
@@ -523,6 +524,7 @@ export class StudentService {
       throw AppError.notFound('Course not found.');
     }
     const accessAll = await this.entitlements.hasCourseAccess(userId, courseId);
+    const previews = accessAll || !(await planEnded(this.prisma, this.features, userId));
 
     const subjects = await this.prisma.subject.findMany({
       where: { courseId, deletedAt: null },
@@ -577,7 +579,7 @@ export class StudentService {
               freePreview: l.freePreview,
               estimatedMinutes: l.currentVersion?.estimatedMinutes ?? null,
               status,
-              accessible: l.freePreview || accessAll,
+              accessible: accessAll || (l.freePreview && previews),
             };
           }),
         ),
@@ -608,7 +610,10 @@ export class StudentService {
     const bookmarked = await this.prisma.bookmark.findUnique({
       where: { studentId_lessonId: { studentId: userId, lessonId } },
     });
-    const accessible = lesson.freePreview || (await this.hasAccess(userId, lessonId));
+    // What they bought stays open after their free days or plan end.
+    const own = await this.hasAccess(userId, lessonId);
+    const ended = !own && (await planEnded(this.prisma, this.features, userId));
+    const accessible = own || (lesson.freePreview && !ended);
     return {
       lessonId,
       lessonType: lesson.lessonType,
@@ -616,6 +621,7 @@ export class StudentService {
       title: { hi: lesson.currentVersion?.titleHi, en: lesson.currentVersion?.titleEn },
       summary: { hi: lesson.currentVersion?.summaryHi, en: lesson.currentVersion?.summaryEn },
       accessible,
+      planEnded: ended,
       progress: progress
         ? { status: progress.status, percentComplete: progress.percentComplete, videoPositionSeconds: progress.videoPositionSeconds }
         : null,
@@ -627,8 +633,9 @@ export class StudentService {
     const userId = this.studentId(p);
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const lesson = await this.loadPublishedLesson(p, lessonId);
-    if (!lesson.freePreview && !(await this.hasAccess(userId, lessonId))) {
-      throw AppError.entitlementRequired();
+    if (!(await this.hasAccess(userId, lessonId))) {
+      await assertPlanOpen(this.prisma, this.features, userId);
+      if (!lesson.freePreview) throw AppError.entitlementRequired();
     }
 
     // Which role to look for is NOT decided by lesson.lessonType — that field

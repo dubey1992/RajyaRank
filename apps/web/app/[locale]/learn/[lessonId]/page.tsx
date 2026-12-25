@@ -5,6 +5,7 @@ import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
+import { PlanPaused } from '@/components/PlanPaused';
 import { LessonPlayer } from './player';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,8 @@ interface LessonDetail {
   title: { hi?: string; en?: string };
   summary: { hi?: string; en?: string };
   accessible: boolean;
+  /** It opens with a plan, and the student's has ended. */
+  planEnded?: boolean;
   progress: { status: string; percentComplete: number; videoPositionSeconds: number } | null;
   bookmarked: boolean;
 }
@@ -41,7 +44,7 @@ export default async function LearnPage(props: { params: Promise<{ locale: strin
   const summary = (hi ? lesson.summary?.hi : lesson.summary?.en) ?? '';
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('पाठ', 'Lesson')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('पाठ', 'Lesson')} hasInstitute={Boolean(me.orgId)} planNotice={!lesson.planEnded}>
       {/* Breadcrumb */}
       <nav className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-muted">
         <Link href={`/${locale}/dashboard`} className="font-bold text-orange-600">{L('डैशबोर्ड', 'Dashboard')}</Link>
@@ -58,7 +61,7 @@ export default async function LearnPage(props: { params: Promise<{ locale: strin
         ) : null}
       </div>
 
-      <LessonPlayer
+      {lesson.planEnded ? <PlanPaused locale={locale} heading="h2" wasPaid={me.planAccess?.state === 'ENDED'} /> : <LessonPlayer
         lessonId={lesson.lessonId}
         lessonType={lesson.lessonType}
         accessible={lesson.accessible}
@@ -68,7 +71,7 @@ export default async function LearnPage(props: { params: Promise<{ locale: strin
         initialProgress={lesson.progress?.percentComplete ?? 0}
         initialVideoPositionSeconds={lesson.progress?.videoPositionSeconds ?? 0}
         initialBookmarked={lesson.bookmarked}
-      />
+      />}
     </StudentShell>
   );
 }

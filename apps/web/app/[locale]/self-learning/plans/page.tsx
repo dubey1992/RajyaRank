@@ -35,23 +35,26 @@ export default async function SelfLearningPlansPage(props: { params: Promise<{ l
 
   if (!isPaused(me, 'one_student_plan')) {
     const paused = isPaused(me, 'self_learning');
+    const access = me.planAccess;
+    // With only Pro or Plus there is no plan card here; the account page has it.
+    const card = mine || (access && access.state !== 'ACTIVE');
     const exams = paused ? [] : await getPlanExams();
     return (
-      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('प्लान', 'Plans')} hasInstitute={Boolean(me.orgId)}>
+      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('प्लान', 'Plans')} hasInstitute={Boolean(me.orgId)} planNotice={false}>
         <Breadcrumbs items={[{ label: L('डैशबोर्ड', 'Dashboard'), href: `/${locale}/dashboard` }, { label: L('प्लान', 'Plans') }]} />
         <h1 className="mb-1 text-2xl font-black text-navy-950">{L('प्लान', 'Plans')}</h1>
         <p className="mb-5 text-sm text-muted">{L('स्कूल और परीक्षा, दोनों के लिए एक ही सूची। जो कीमत दिखती है, वही पूरा भुगतान है।', 'One list for school and exams. The price you see is all you pay.')}</p>
         {searchParams.paid && mine ? <div className="mb-5"><Alert tone="success">{L('भुगतान हो गया। धन्यवाद।', 'Payment received. Thank you.')}</Alert></div> : null}
         <WaitingForParent me={me} locale={locale} />
-        {mine ? (
+        {card ? (
           <section className="mb-6 rounded-xl border border-line bg-white p-5">
             <h2 className="mb-2 text-xs font-extrabold text-muted">{L('मेरा प्लान', 'My plan')}</h2>
-            <MyPlan mine={mine} locale={locale} />
+            <MyPlan mine={mine} access={access} locale={locale} />
           </section>
         ) : null}
         {paused
           ? <FeaturePaused locale={locale} title={L('प्लान खरीदना', 'Buying a plan')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
-          : <PlanShop plans={plans ?? []} exams={exams} mine={mine} locale={locale} loggedIn isMinor={me.isMinor} start={searchParams} />}
+          : <PlanShop plans={plans ?? []} exams={exams} mine={mine} access={access} locale={locale} loggedIn isMinor={me.isMinor} start={searchParams} />}
       </StudentShell>
     );
   }
