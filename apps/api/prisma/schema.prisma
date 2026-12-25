@@ -808,6 +808,7 @@ model User {
   agentChats              AgentChat[]
   placementAttempts       PlacementAttempt[]
   learningPathTopics      LearningPathTopic[]
+  planPurchases           StudentPlanPurchase[]
   studentSubscription     StudentSubscription?
   studentPlanCheckouts    StudentPlanCheckout[]
   parentPaymentLinks      ParentPaymentLink[]
@@ -883,18 +884,18 @@ model UserIdentity {
 }
 
 model StudentProfile {
-  id                String         @id @default(uuid())
-  userId            String         @unique @map("user_id")
-  fullName          String?        @map("full_name")
-  stateId           String?        @map("state_id")
-  targetExamId      String?        @map("target_exam_id")
+  id                String                   @id @default(uuid())
+  userId            String                   @unique @map("user_id")
+  fullName          String?                  @map("full_name")
+  stateId           String?                  @map("state_id")
+  targetExamId      String?                  @map("target_exam_id")
   // Free-text exam name for a student preparing for something not in the
   // admin-curated Exam catalog (e.g. a state-specific or newly-announced
   // exam) — mutually exclusive with targetExamId in practice (see
   // onboardingSchema's refine), but both columns stay independently nullable
   // rather than a single polymorphic field, matching targetExamId's own
   // plain-nullable-column style elsewhere on this model.
-  customExamName    String?        @map("custom_exam_name")
+  customExamName    String?                  @map("custom_exam_name")
   qualification     String?
   // Self-reported reservation category (e.g. General/OBC/SC/ST/EWS) — only
   // used as one more input to the "Am I eligible?" rule-based job check
@@ -902,10 +903,10 @@ model StudentProfile {
   // category set itself isn't RajyaRank's to define. Null means "not told
   // us" and is surfaced to the student as "can't tell" rather than guessed.
   category          String?
-  dailyStudyMinutes Int?           @map("daily_study_minutes")
-  targetDate        DateTime?      @map("target_date")
-  preferredSubjects String[]       @map("preferred_subjects")
-  onboardedAt       DateTime?      @map("onboarded_at")
+  dailyStudyMinutes Int?                     @map("daily_study_minutes")
+  targetDate        DateTime?                @map("target_date")
+  preferredSubjects String[]                 @map("preferred_subjects")
+  onboardedAt       DateTime?                @map("onboarded_at")
   // Self-learning (Phase 9+) / DPDP Act child-data constraints. dateOfBirth is
   // optional because students who skipped it, or joined before OL-02, have
   // none; the website asks them before the AI tutor opens. isMinor
@@ -916,29 +917,29 @@ model StudentProfile {
   // meta-conversions-api call sites), ads/behavioural tracking, and the
   // agent's least-data redaction (see apps/api/src/agent/redaction.ts) — and
   // requires a verified ParentConsent row before the account is usable.
-  dateOfBirth       DateTime?      @map("date_of_birth")
-  isMinor           Boolean        @default(false) @map("is_minor")
+  dateOfBirth       DateTime?                @map("date_of_birth")
+  isMinor           Boolean                  @default(false) @map("is_minor")
   // Self-learning (Phase 10) — null for every existing (job-exam) student and
   // treated as EXAM_PREP by app code; set explicitly at self-learning
   // onboarding time. This, not classLevel/strand presence, is what
   // StudyPlanService.generate() branches on, so there's exactly one place
   // that decides which track a student is on.
-  learningGoal      LearningGoal?  @map("learning_goal")
+  learningGoal      LearningGoal?            @map("learning_goal")
   /// A parent's email this child signs in with (OL-01). Set only at sign-up,
   /// after a code proved it; never copy ParentConsent.parentEmail here, which
   /// can hold an address nobody has confirmed.
-  signInEmail       String?        @map("sign_in_email")
+  signInEmail       String?                  @map("sign_in_email")
   /// NURSERY, LKG, UKG, 1 to 12 or COLLEGE (OL-02). What the student studies,
   /// whether or not RajyaRank has a course for it (that is Course.classLevel).
-  classLevel        String?        @map("class_level")
+  classLevel        String?                  @map("class_level")
   /// CBSE, ICSE, STATE or OTHER. Null means not told; treat it as CBSE.
   board             String?
-  collegeCourse     String?        @map("college_course")
-  createdAt         DateTime       @default(now()) @map("created_at")
-  updatedAt         DateTime       @updatedAt @map("updated_at")
-  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  state             State?         @relation(fields: [stateId], references: [id])
-  targetExam        Exam?          @relation(fields: [targetExamId], references: [id])
+  collegeCourse     String?                  @map("college_course")
+  createdAt         DateTime                 @default(now()) @map("created_at")
+  updatedAt         DateTime                 @updatedAt @map("updated_at")
+  user              User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  state             State?                   @relation(fields: [stateId], references: [id])
+  targetExam        Exam?                    @relation(fields: [targetExamId], references: [id])
   parentConsent     ParentConsent?
   instituteConsents InstituteParentConsent[]
 
@@ -1569,7 +1570,7 @@ model MistakeRetest {
   resolvedAt      DateTime?          @map("resolved_at")
   createdAt       DateTime           @default(now()) @map("created_at")
 
-  student       User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student       User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
   attemptAnswer AttemptAnswer? @relation(fields: [attemptAnswerId], references: [id], onDelete: Cascade)
   topicSession  TopicSession?  @relation(fields: [topicSessionId], references: [id], onDelete: Cascade)
 
@@ -1591,6 +1592,9 @@ enum ProductKind {
   // level (same as SUBSCRIPTION's Plus/Pro); the purchasing staff user's own
   // orgId decides which org's ledger gets credited on payment confirmation.
   AI_CREDIT_PACK
+  // Holds the order for a student plan (StudentPlanPurchase). Never listed or
+  // sold as a product of its own.
+  STUDENT_PLAN
 }
 
 /// PUBLIC = anyone; INSTITUTE = only students whose orgId matches the course's
@@ -1776,11 +1780,12 @@ model Order {
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product  Product   @relation(fields: [productId], references: [id])
-  coupon   Coupon?   @relation(fields: [couponId], references: [id])
-  payments Payment[]
-  transfer Transfer?
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product      Product              @relation(fields: [productId], references: [id])
+  coupon       Coupon?              @relation(fields: [couponId], references: [id])
+  payments     Payment[]
+  transfer     Transfer?
+  planPurchase StudentPlanPurchase?
 
   @@index([userId, status])
   @@map("orders")
@@ -2155,35 +2160,35 @@ enum DemoRequestReplyStatus {
 // (institution-specific fields below, no category picker). Same public,
 // anonymous, honeypot-guarded submission pattern as ContactMessage.
 model DemoRequest {
-  id              String             @id @default(uuid())
-  institutionName String             @map("institution_name")
-  contactName     String             @map("contact_name")
-  email           String?
-  phone           String
-  role            String?
-  city            String?
-  studentCount    Int?               @map("student_count")
+  id                String             @id @default(uuid())
+  institutionName   String             @map("institution_name")
+  contactName       String             @map("contact_name")
+  email             String?
+  phone             String
+  role              String?
+  city              String?
+  studentCount      Int?               @map("student_count")
   // Codes from packages/contracts/src/demo-request.ts.
   audience          String?
-  studentRange      String?          @map("student_range")
-  preferredCallTime String?          @map("preferred_call_time")
-  interests         String[]         @default([])
-  whatsappOptIn     Boolean          @default(false) @map("whatsapp_opt_in")
-  message         String?
-  status          DemoRequestStatus  @default(NEW)
-  resolvedBy      String?            @map("resolved_by")
-  resolvedAt      DateTime?          @map("resolved_at")
-  lastRepliedAt   DateTime?          @map("last_replied_at")
-  createdAt       DateTime           @default(now()) @map("created_at")
-  updatedAt       DateTime           @updatedAt @map("updated_at")
+  studentRange      String?            @map("student_range")
+  preferredCallTime String?            @map("preferred_call_time")
+  interests         String[]           @default([])
+  whatsappOptIn     Boolean            @default(false) @map("whatsapp_opt_in")
+  message           String?
+  status            DemoRequestStatus  @default(NEW)
+  resolvedBy        String?            @map("resolved_by")
+  resolvedAt        DateTime?          @map("resolved_at")
+  lastRepliedAt     DateTime?          @map("last_replied_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
   // See ContactMessage's identical fields for why these exist and how
   // they're captured — same attribution helper, same first-touch model.
-  utmSource       String?            @map("utm_source")
-  utmMedium       String?            @map("utm_medium")
-  utmCampaign     String?            @map("utm_campaign")
-  referrerHost    String?            @map("referrer_host")
-  landingPath     String?            @map("landing_path")
-  replies         DemoRequestReply[]
+  utmSource         String?            @map("utm_source")
+  utmMedium         String?            @map("utm_medium")
+  utmCampaign       String?            @map("utm_campaign")
+  referrerHost      String?            @map("referrer_host")
+  landingPath       String?            @map("landing_path")
+  replies           DemoRequestReply[]
 
   @@index([status, createdAt])
   @@map("demo_requests")
@@ -2755,23 +2760,25 @@ model ExamBody {
 }
 
 model Exam {
-  id                String              @id @default(uuid())
-  code              String
-  nameEn            String              @map("name_en")
-  nameHi            String              @map("name_hi")
-  examBodyId        String              @map("exam_body_id")
-  stateId           String?             @map("state_id")
-  createdAt         DateTime            @default(now()) @map("created_at")
-  examBody          ExamBody            @relation(fields: [examBodyId], references: [id])
-  state             State?              @relation(fields: [stateId], references: [id])
-  assigns           StaffAssignment[]
-  students          StudentProfile[]
-  courses           Course[]
-  tests             Test[]
-  concepts          Concept[]
-  notices           OfficialNotice[]
-  pyqPapers         PreviousYearPaper[]
-  placementAttempts PlacementAttempt[]
+  id                   String                @id @default(uuid())
+  code                 String
+  nameEn               String                @map("name_en")
+  nameHi               String                @map("name_hi")
+  examBodyId           String                @map("exam_body_id")
+  stateId              String?               @map("state_id")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  examBody             ExamBody              @relation(fields: [examBodyId], references: [id])
+  state                State?                @relation(fields: [stateId], references: [id])
+  assigns              StaffAssignment[]
+  students             StudentProfile[]
+  courses              Course[]
+  tests                Test[]
+  concepts             Concept[]
+  notices              OfficialNotice[]
+  pyqPapers            PreviousYearPaper[]
+  placementAttempts    PlacementAttempt[]
+  studentSubscriptions StudentSubscription[]
+  planPurchases        StudentPlanPurchase[]
 
   // Official exam-body calendar (Phase 4 Notification-to-Action) — written
   // ONLY by OfficialNotice.publish(), never a separate manual edit form, so
@@ -3139,27 +3146,39 @@ model InstitutionInvoice {
 //    Subscriptions-backed plan. ──
 
 model StudentSubscriptionPlan {
-  id                    String   @id @default(uuid())
-  code                  String   @unique // FREE | SUBJECT | CLASS | FAMILY | EARLY_YEARS
-  nameHi                String   @map("name_hi")
-  nameEn                String   @map("name_en")
-  priceMonthlyMinor     Int      @map("price_monthly_minor")
-  priceAnnualMinor      Int?     @map("price_annual_minor")
+  id                    String         @id @default(uuid())
+  code                  String         @unique // FREE | SUBJECT | CLASS | FAMILY | EARLY_YEARS
+  nameHi                String         @map("name_hi")
+  nameEn                String         @map("name_en")
+  priceMonthlyMinor     Int            @map("price_monthly_minor")
+  priceQuarterlyMinor   Int?           @map("price_quarterly_minor") // null = not sold for 3 months
+  priceAnnualMinor      Int?           @map("price_annual_minor")
+  examAccess            PlanExamAccess @default(NONE) @map("exam_access")
+  freeDays              Int?           @map("free_days") // FREE plan only: how long a new student can use it
   // Null = unlimited tutor questions/day. See AgentQuotaService.consume's
   // call site in AgentService.chat.
-  dailyTutorQuestionCap Int?     @map("daily_tutor_question_cap")
-  trialDays             Int?     @map("trial_days") // 7 for the Class plan today
-  maxChildren           Int?     @map("max_children") // set only on the Family plan
-  active                Boolean  @default(true)
-  sequence              Int      @default(0)
-  createdAt             DateTime @default(now()) @map("created_at")
-  updatedAt             DateTime @updatedAt @map("updated_at")
+  dailyTutorQuestionCap Int?           @map("daily_tutor_question_cap")
+  trialDays             Int?           @map("trial_days") // 7 for the Class plan today
+  maxChildren           Int?           @map("max_children") // set only on the Family plan
+  active                Boolean        @default(true)
+  sequence              Int            @default(0)
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
 
   subscriptions StudentSubscription[]
   checkouts     StudentPlanCheckout[]
   parentLinks   ParentPaymentLink[]
+  purchases     StudentPlanPurchase[]
 
   @@map("student_subscription_plans")
+}
+
+/// Which RajyaRank exam courses and tests a student plan opens. Courses sold
+/// by institutes are never included.
+enum PlanExamAccess {
+  NONE
+  ONE_EXAM
+  ALL_EXAMS
 }
 
 model StudentSubscription {
@@ -3178,12 +3197,21 @@ model StudentSubscription {
   currentPeriodStart     DateTime?          @map("current_period_start")
   currentPeriodEnd       DateTime?          @map("current_period_end")
   trialEndsAt            DateTime?          @map("trial_ends_at")
+  /// 1, 3 or 12. Null for a plan bought before "one student plan".
+  months                 Int?
+  /// What was bought, kept here so a later change to the plan's settings
+  /// never takes anything from someone who has paid.
+  examAccess             PlanExamAccess     @default(NONE) @map("exam_access")
+  examId                 String?            @map("exam_id")
+  subject                String?
   createdAt              DateTime           @default(now()) @map("created_at")
   updatedAt              DateTime           @updatedAt @map("updated_at")
 
   user User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan StudentSubscriptionPlan @relation(fields: [planId], references: [id])
+  exam Exam?                   @relation(fields: [examId], references: [id], onDelete: SetNull)
 
+  @@index([currentPeriodEnd])
   @@map("student_subscriptions")
 }
 
@@ -3191,19 +3219,24 @@ model StudentSubscription {
 /// only when Razorpay confirms (startedAt), so a closed payment window never
 /// gives a paid plan or replaces the one the student already has.
 model StudentPlanCheckout {
-  id                     String       @id @default(uuid())
-  userId                 String       @map("user_id")
-  planId                 String       @map("plan_id")
-  billingCycle           BillingCycle @map("billing_cycle")
-  razorpaySubscriptionId String       @unique @map("razorpay_subscription_id")
+  id                     String         @id @default(uuid())
+  userId                 String         @map("user_id")
+  planId                 String         @map("plan_id")
+  billingCycle           BillingCycle   @map("billing_cycle")
+  razorpaySubscriptionId String         @unique @map("razorpay_subscription_id")
   /// Razorpay's hosted payment page.
-  checkoutUrl            String?      @map("checkout_url")
+  checkoutUrl            String?        @map("checkout_url")
   /// Set for a plan with a free trial: when the first charge is due.
-  trialEndsAt            DateTime?    @map("trial_ends_at")
-  startedAt              DateTime?    @map("started_at")
+  trialEndsAt            DateTime?      @map("trial_ends_at")
+  startedAt              DateTime?      @map("started_at")
   /// Set when a parent opened it from a payment link (SS-02).
-  parentLinkId           String?      @map("parent_link_id")
-  createdAt              DateTime     @default(now()) @map("created_at")
+  parentLinkId           String?        @map("parent_link_id")
+  /// Set for "one student plan" autopay: what will start once it is paid.
+  months                 Int?
+  examAccess             PlanExamAccess @default(NONE) @map("exam_access")
+  examId                 String?        @map("exam_id")
+  subject                String?
+  createdAt              DateTime       @default(now()) @map("created_at")
 
   user       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan       StudentSubscriptionPlan @relation(fields: [planId], references: [id])
@@ -3212,6 +3245,39 @@ model StudentPlanCheckout {
   @@index([userId, createdAt])
   @@index([parentLinkId])
   @@map("student_plan_checkouts")
+}
+
+/// One payment for 1, 3 or 12 months of a student plan. It starts at once,
+/// adds to the same plan, or waits for a different plan to end.
+model StudentPlanPurchase {
+  id           String         @id @default(uuid())
+  orderId      String         @unique @map("order_id")
+  userId       String         @map("user_id")
+  planId       String         @map("plan_id")
+  months       Int
+  examAccess   PlanExamAccess @map("exam_access")
+  examId       String?        @map("exam_id")
+  subject      String?
+  /// Set when a parent paid from a payment link (SS-02).
+  parentLinkId String?        @map("parent_link_id")
+  /// Paid, and waiting for the student's current plan to end.
+  queuedAt     DateTime?      @map("queued_at")
+  /// Became the student's plan, for these dates.
+  appliedAt    DateTime?      @map("applied_at")
+  startsAt     DateTime?      @map("starts_at")
+  endsAt       DateTime?      @map("ends_at")
+  refundedAt   DateTime?      @map("refunded_at")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  order      Order                   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan       StudentSubscriptionPlan @relation(fields: [planId], references: [id])
+  exam       Exam?                   @relation(fields: [examId], references: [id], onDelete: SetNull)
+  parentLink ParentPaymentLink?      @relation(fields: [parentLinkId], references: [id], onDelete: SetNull)
+
+  @@index([userId, queuedAt])
+  @@index([parentLinkId])
+  @@map("student_plan_purchases")
 }
 
 /// A payment link emailed to the parent of a student under 18 (SS-02), for one
@@ -3227,6 +3293,10 @@ model ParentPaymentLink {
   accessCode   String?       @map("access_code")
   planId       String?       @map("plan_id")
   billingCycle BillingCycle? @map("billing_cycle")
+  /// 1, 3 or 12 for a plan paid once.
+  months       Int?
+  examId       String?       @map("exam_id")
+  subject      String?
   /// The price when the child asked. The parent is shown the current one.
   amountMinor  Int           @map("amount_minor")
   currency     String        @default("INR")
@@ -3239,6 +3309,7 @@ model ParentPaymentLink {
   product   Product?                 @relation(fields: [productId], references: [id], onDelete: Cascade)
   plan      StudentSubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: Cascade)
   checkouts StudentPlanCheckout[]
+  purchases StudentPlanPurchase[]
 
   @@index([userId, createdAt])
   @@map("parent_payment_links")
@@ -3680,13 +3751,13 @@ model AgentChat {
 }
 
 model AgentChatMessage {
-  id        String           @id @default(uuid())
-  chatId    String           @map("chat_id")
-  role      AgentMessageRole
-  bodyText  String           @map("body_text")
-  createdAt DateTime         @default(now()) @map("created_at")
+  id           String           @id @default(uuid())
+  chatId       String           @map("chat_id")
+  role         AgentMessageRole
+  bodyText     String           @map("body_text")
+  createdAt    DateTime         @default(now()) @map("created_at")
   // A photo the student asked about (OL-04). Emptied when the photo is deleted.
-  photoAssetId String? @map("photo_asset_id")
+  photoAssetId String?          @map("photo_asset_id")
 
   chat     AgentChat       @relation(fields: [chatId], references: [id], onDelete: Cascade)
   photo    MediaAsset?     @relation(fields: [photoAssetId], references: [id], onDelete: SetNull)

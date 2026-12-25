@@ -11,6 +11,8 @@ import { ChangePhoneForm } from '@/components/ChangePhoneForm';
 import { StudyGoalsForm } from '@/components/StudyGoalsForm';
 import { JoinInstitutionForm } from '@/components/JoinInstitutionForm';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
+import { MyPlan } from '@/components/MyPlan';
+import { planIsOpen } from '@/lib/plans';
 import { formatDate } from '@rajyarank/ui';
 import { studyLabel } from '@rajyarank/contracts';
 import { DeleteAccountSection } from '@/components/DeleteAccountSection';
@@ -19,7 +21,7 @@ import type { EntitlementView, ProfileResponse, StudyGoals, SavedPaymentMethodVi
 
 export const dynamic = 'force-dynamic';
 
-interface OrderView { id: string; status: string; amountMinor: number; product: string; createdAt: string }
+interface OrderView { id: string; status: string; amountMinor: number; product: string; productHi?: string; createdAt: string }
 
 export default async function AccountPage({ params }: { params: { locale: string } }) {
   const locale = resolveLocale(params.locale);
@@ -30,7 +32,7 @@ export default async function AccountPage({ params }: { params: { locale: string
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);
 
-  const [entitlements, orders, profile, goals, paymentMethods, selfLearningPlan, tutorStatus] = await Promise.all([
+  const [entitlements, orders, profile, goals, paymentMethods, myPlan, tutorStatus] = await Promise.all([
     apiFetchServer<EntitlementView[]>('/student/entitlements', cookie),
     apiFetchServer<OrderView[]>('/student/orders', cookie),
     apiFetchServer<ProfileResponse>('/auth/me/profile', cookie),
@@ -39,21 +41,19 @@ export default async function AccountPage({ params }: { params: { locale: string
     apiFetchServer<MyStudentSubscriptionView | null>('/self-learning/plans/mine', cookie),
     apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie),
   ]);
-  // For the small profile-card badge: most recent entitlement regardless of
-  // whether it's still live — its own status label ("EXPIRED" etc.) already
-  // shows honestly, so this is informative rather than misleading.
-  const mostRecentEntitlement = (entitlements ?? []).find((e) => e.status === 'ACTIVE') ?? (entitlements ?? [])[0];
-
   // For the "My plan" sidebar card: status ACTIVE alone isn't enough — nothing
   // flips it to EXPIRED when endsAt passes, so a lapsed row can still read
   // ACTIVE. Same live-check as the pricing page and the backend's own guards.
   const isLive = (e: EntitlementView) => e.status === 'ACTIVE' && (!e.endsAt || new Date(e.endsAt) > new Date());
   const liveEntitlements = (entitlements ?? []).filter(isLive);
-  const hasActivePlan = liveEntitlements.length > 0;
-  const activeEntitlementEndsAt = liveEntitlements.reduce<string | null>((latest, e) => {
-    if (!e.endsAt) return latest;
-    return !latest || e.endsAt > latest ? e.endsAt : latest;
-  }, null);
+  const oneList = !isPaused(me, 'one_student_plan');
+  // Pro and Plus are plans; everything else is something the student bought.
+  const oldPlans = liveEntitlements.filter((e) => e.productKind === 'SUBSCRIPTION');
+  const bought = (entitlements ?? []).filter((e) => e.productKind !== 'SUBSCRIPTION');
+  const plan = planIsOpen(myPlan) ? myPlan : null;
+  const boughtPlan = plan?.months ? plan : null;
+  const hasActivePlan = liveEntitlements.length > 0 || Boolean(boughtPlan);
+  const activeEntitlementEndsAt = [...liveEntitlements.map((e) => e.endsAt), boughtPlan?.currentPeriodEnd ?? null].reduce<string | null>((latest, end) => (end && (!latest || end > latest) ? end : latest), null);
 
   return (
     <StudentShell
@@ -83,12 +83,6 @@ export default async function AccountPage({ params }: { params: { locale: string
             </div>
           ) : null}
           <span className="mt-3 block"><span className="inline-flex rounded-full bg-teal-100 px-2.5 py-1 text-[9px] font-black text-teal-600">{L('सत्यापित विद्यार्थी', 'VERIFIED STUDENT')}</span></span>
-          {mostRecentEntitlement ? (
-            <div className="mt-4 rounded-xl bg-surface-soft p-3 text-left text-[10.5px]">
-              <div className="flex items-center justify-between"><span className="text-muted">{L('प्लान', 'Plan')}</span><strong className={mostRecentEntitlement.status === 'ACTIVE' ? 'text-success' : 'text-ink'}>{mostRecentEntitlement.status}</strong></div>
-              {mostRecentEntitlement.endsAt ? <div className="mt-1 flex items-center justify-between"><span className="text-muted">{L('वैध तक', 'Valid till')}</span><strong>{formatDate(mostRecentEntitlement.endsAt)}</strong></div> : null}
-            </div>
-          ) : null}
         </aside>
 
         {/* Right column */}
@@ -133,53 +127,38 @@ export default async function AccountPage({ params }: { params: { locale: string
           ) : null}
 
           <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-            <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('मेरी सदस्यताएँ', 'My entitlements')}</h2>
-            {(entitlements ?? []).length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-muted">{L('अभी कोई सक्रिय सदस्यता नहीं।', 'No active entitlements yet.')}</p>
-                <Link href={`/${locale}/pricing`} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white">{L('प्लान देखें', 'Browse plans')}</Link>
-              </div>
-            ) : (
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h2 className="text-base font-black tracking-tight text-navy-950">{L('मेरा प्लान', 'My plan')}</h2>
+              <Link href={`/${locale}/${oneList ? 'self-learning/plans' : 'pricing'}`} className={`rounded-lg px-3 py-2 text-xs font-black ${plan || oldPlans.length ? 'border border-line text-navy-900' : 'bg-orange-500 text-white'}`}>{L('प्लान देखें', 'See plans')}</Link>
+            </div>
+            {/* "No plan yet" only when there really is none of any kind. */}
+            {myPlan && (plan || !oldPlans.length) ? <MyPlan mine={myPlan} locale={locale} /> : oldPlans.length ? null : <MyPlan mine={null} locale={locale} />}
+            {oldPlans.map((e) => (
+              <p key={e.id} className="mt-2 text-sm text-ink">
+                <strong>{hi ? e.productTitleHi : e.productTitleEn}</strong>
+                {e.endsAt ? L(`, ${formatDate(e.endsAt)} तक। अपने आप नहीं बढ़ेगा।`, `, until ${formatDate(e.endsAt)}. Doesn’t renew.`) : null}
+              </p>
+            ))}
+            {oneList || isPaused(me, 'self_learning') ? null : (
+              <Link href={`/${locale}/self-learning/plans`} className="mt-3 inline-block text-xs font-extrabold text-teal-600 hover:underline">{L('रोज़ के ज़्यादा ट्यूटर सवालों के प्लान', 'Plans with more tutor questions a day')}</Link>
+            )}
+          </section>
+
+          {bought.length ? (
+          <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
+              <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('मेरे खरीदे कोर्स और आइटम', 'Courses and items I bought')}</h2>
               <ul className="grid gap-2 text-sm">
-                {(entitlements ?? []).map((e) => (
-                  <li key={e.id} className="flex items-center justify-between rounded-xl border border-line bg-white p-3">
-                    <span className="text-[12px]">
-                      {e.productKind === 'SUBSCRIPTION' ? (
-                        <>
-                          <strong>{L('सक्रिय प्लान: ', 'Active plan: ')}</strong>
-                          {hi ? e.productTitleHi : e.productTitleEn}
-                        </>
-                      ) : (
-                        `${hi ? e.productTitleHi : e.productTitleEn} · ${e.accessType}`
-                      )}
-                    </span>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${e.status === 'ACTIVE' ? 'bg-teal-100 text-success' : 'bg-line text-ink'}`}>
-                      {e.status}{e.endsAt ? ` · ${L('तक', 'till')} ${formatDate(e.endsAt)}` : ''}
+                {bought.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white p-3">
+                    <span className="text-[13px] font-bold">{hi ? e.productTitleHi : e.productTitleEn}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${isLive(e) ? 'bg-teal-100 text-success' : 'bg-line text-ink'}`}>
+                      {isLive(e) ? (e.endsAt ? L(`${formatDate(e.endsAt)} तक`, `Until ${formatDate(e.endsAt)}`) : L('चालू', 'Active')) : L('खत्म', 'Ended')}
                     </span>
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
-
-          <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-            <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('सेल्फ-लर्निंग प्लान', 'Self-learning plan')}</h2>
-            {selfLearningPlan && (selfLearningPlan.status === 'ACTIVE' || selfLearningPlan.status === 'TRIALING') ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-[12px]">
-                  <strong>{hi ? selfLearningPlan.planNameHi : selfLearningPlan.planNameEn}</strong>
-                  {selfLearningPlan.status === 'TRIALING' ? ` · ${L('ट्रायल', 'trial')}` : ''}
-                  {selfLearningPlan.currentPeriodEnd ? ` · ${L('तक', 'till')} ${formatDate(selfLearningPlan.currentPeriodEnd)}` : ''}
-                </span>
-                <Link href={`/${locale}/self-learning/plans`} className="rounded-lg border border-line px-3 py-2 text-xs font-black text-navy-900">{L('प्रबंधित करें', 'Manage')}</Link>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-muted">{L('अभी कोई सेल्फ-लर्निंग प्लान नहीं।', 'No self-learning plan yet.')}</p>
-                {isPaused(me, 'self_learning') ? null : <Link href={`/${locale}/self-learning/plans`} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white">{L('प्लान देखें', 'Browse plans')}</Link>}
-              </div>
-            )}
-          </section>
+            </section>
+          ) : null}
 
           <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
             <h2 className="mb-1 text-base font-black tracking-tight text-navy-950">{L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')}</h2>
@@ -215,7 +194,7 @@ export default async function AccountPage({ params }: { params: { locale: string
               <ul className="grid gap-2 text-sm">
                 {orders.map((o) => (
                   <li key={o.id} className="flex items-center justify-between rounded-xl border border-line bg-white p-3">
-                    <span className="text-[12px]">{o.product} · ₹{(o.amountMinor / 100).toLocaleString('en-IN')}</span>
+                    <span className="text-[12px]">{(hi && o.productHi) || o.product} · ₹{(o.amountMinor / 100).toLocaleString('en-IN')}</span>
                     <span className="text-[11px] text-muted">{o.status} · {formatDate(o.createdAt)}</span>
                   </li>
                 ))}

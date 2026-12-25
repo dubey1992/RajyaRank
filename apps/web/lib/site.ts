@@ -1,5 +1,7 @@
-import type { InstitutePricingView, PlatformStatsView, StudentSubscriptionPlanView, TutorAvailabilityView } from '@rajyarank/contracts';
+import type { InstitutePricingView, PlanExamChoice, PlatformStatsView, StudentSubscriptionPlanView, TutorAvailabilityView } from '@rajyarank/contracts';
 import { apiFetchServer } from '@/lib/api';
+
+export { rupees } from '@/lib/plans';
 
 /** What the public website says about prices, the trial and RajyaRank AI
  *  Tutor. A missing answer hides its line; it never becomes a guess. */
@@ -18,9 +20,15 @@ export interface SiteFacts {
   batchConsent: boolean;
   /** Sign-up offers Nursery to Class 12, not only exams. */
   schoolClasses: boolean;
+  /** Pro and Plus are inside the student plans, paid once (one student plan). */
+  onePlanList: boolean;
+  selfLearning: boolean;
   plans: StudentSubscriptionPlanView[];
   institute: InstitutePricingView | null;
 }
+
+/** Exams a one-exam plan can be bought for. */
+export const getPlanExams = async (): Promise<PlanExamChoice[]> => (await ask<PlanExamChoice[]>('/self-learning/plans/exams')) ?? [];
 
 const ask = <T>(path: string) => apiFetchServer<T>(path, '').catch(() => null);
 
@@ -43,12 +51,14 @@ export async function getSiteFacts(): Promise<SiteFacts> {
     parentPays: on('parent_pays'),
     batchConsent: on('institute_parent_consent'),
     schoolClasses: on('simple_start'),
+    // An older API doesn't know the switch or what a plan includes.
+    onePlanList: on('one_student_plan') && !!plans?.every((p) => p.examAccess),
+    selfLearning: on('self_learning'),
     plans: (plans ?? []).filter((p) => p.active),
     institute,
   };
 }
 
-export const rupees = (minor: number) => `₹${(minor / 100).toLocaleString('en-IN')}`;
 export const count = (n: number) => n.toLocaleString('en-IN');
 
 export const planOf = (facts: SiteFacts, code: string) => facts.plans.find((p) => p.code === code);

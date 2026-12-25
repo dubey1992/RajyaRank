@@ -2,6 +2,8 @@
 
 How a student's own plan (Free, Subject, Class, Family, Early years) starts, changes and ends.
 
+This is about plans that renew by themselves. For plans paid once, see [student-plans.md](student-plans.md).
+
 ## Rules
 
 - **A paid plan starts only when Razorpay confirms it.** Pressing "Subscribe" opens a checkout, saved in `student_plan_checkouts`. It gives nothing until it is paid, and the plan the student already has keeps running.

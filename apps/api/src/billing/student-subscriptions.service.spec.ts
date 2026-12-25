@@ -14,6 +14,7 @@ function buildService(overrides: {
 }) {
   const prisma = {
     studentSubscription: { findUnique: jest.fn().mockResolvedValue(overrides.sub === undefined ? null : overrides.sub) },
+    studentPlanPurchase: { findFirst: async () => null },
     entitlement: { findFirst: jest.fn().mockResolvedValue(overrides.hasPlusOrPro ? { id: 'ent-1' } : null) },
   };
   const audit = { record: jest.fn() };

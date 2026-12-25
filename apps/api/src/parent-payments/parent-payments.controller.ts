@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Principal } from '@rajyarank/auth';
-import { askParentToPaySchema, confirmParentPaymentSchema, parentPaymentTokenSchema, type AskParentToPay, type ConfirmParentPayment } from '@rajyarank/contracts';
+import { askParentToPaySchema, confirmParentPaymentSchema, parentCheckoutSchema, parentPaymentTokenSchema, type AskParentToPay, type ConfirmParentPayment, type ParentCheckout } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -37,8 +37,8 @@ export class ParentPaymentsController {
   }
 
   @Post('checkout')
-  checkout(@Body(new ZodValidationPipe(parentPaymentTokenSchema)) body: { token: string }) {
-    return this.service.checkout(body.token);
+  checkout(@Body(new ZodValidationPipe(parentCheckoutSchema)) body: ParentCheckout) {
+    return this.service.checkout(body.token, body.months);
   }
 
   @Post('confirm')

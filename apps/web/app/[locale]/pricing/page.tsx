@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { resolveLocale, getT } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe } from '@/lib/student';
+import { getMe, isPaused } from '@/lib/student';
+import { getPlanExams, getSiteFacts } from '@/lib/site';
 import { WaitingForParent } from '@/components/WaitingForParent';
+import { PlanShop } from '@/components/PlanShop';
 import { BuyButton } from '@/components/BuyButton';
 import { PublicHeader } from '@/components/PublicHeader';
 import { SiteFooter } from '@/components/site/ui';
-import type { ProductView, EntitlementView } from '@rajyarank/contracts';
+import type { EntitlementView, MyStudentSubscriptionView, ProductView } from '@rajyarank/contracts';
 import { formatDate } from '@rajyarank/ui';
 
 export const dynamic = 'force-dynamic';
@@ -43,13 +45,20 @@ export default async function PricingPage({ params }: { params: { locale: string
   const hi = locale === 'hi';
   const t = getT(locale);
   const cookie = cookies().toString();
-  const [me, products] = await Promise.all([
+  const [me, products, facts] = await Promise.all([
     getMe(cookie),
     apiFetchServer<ProductView[]>('/products', cookie),
+    getSiteFacts(),
   ]);
   const loggedIn = !!me && me.kind === 'STUDENT';
   const entitlements = loggedIn ? ((await apiFetchServer<EntitlementView[]>('/student/entitlements', cookie)) ?? []) : [];
   const activeByProductId = new Map(entitlements.filter(isLive).map((e) => [e.productId, e]));
+
+  // Signed-out answers can be a minute old; a student's own list is current.
+  const sellsPlans = (me && facts.plans.every((p) => p.examAccess) ? !isPaused(me, 'one_student_plan') : facts.onePlanList) && facts.selfLearning && facts.plans.length > 0;
+  const [exams, mine] = sellsPlans
+    ? await Promise.all([getPlanExams(), loggedIn ? apiFetchServer<MyStudentSubscriptionView | null>('/self-learning/plans/mine', cookie) : null])
+    : [[], null];
 
   const allProducts = products ?? [];
   const plans = allProducts.filter((p) => p.kind === 'SUBSCRIPTION');
@@ -128,7 +137,14 @@ export default async function PricingPage({ params }: { params: { locale: string
         </div>
 
         <WaitingForParent me={me} locale={locale} />
-        {allProducts.length === 0 ? (
+        {sellsPlans ? (
+          <section className="mb-12">
+            <h2 className="mb-1 text-xl font-extrabold text-navy-950">{hi ? 'छात्र प्लान' : 'Student plans'}</h2>
+            <p className="mb-4 text-sm text-muted">{hi ? 'स्कूल और परीक्षा, दोनों के लिए एक ही सूची।' : 'One list for school and exams.'}</p>
+            <PlanShop plans={facts.plans} exams={exams} mine={mine} locale={locale} loggedIn={loggedIn} isMinor={me?.isMinor} />
+          </section>
+        ) : null}
+        {allProducts.length === 0 ? sellsPlans ? null : (
           <p className="text-center text-sm text-muted">{hi ? 'अभी कोई प्लान उपलब्ध नहीं है।' : 'No plans available yet.'}</p>
         ) : (
           <div className="grid gap-12">

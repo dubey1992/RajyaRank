@@ -10,14 +10,12 @@ import type { MeResponse } from '@rajyarank/contracts';
  *  between pages. It stays at the top, unchanged, while the page scrolls. There
  *  is no menu button: on narrower screens the links get their own row, which
  *  scrolls sideways. Pricing, Blog and FAQ are in the footer. Signed-out
- *  visitors get one Log in button (staff switch tabs on the login page) and,
- *  from 768px up, a quiet Book a demo link; below that, the hero, the demo
- *  section and the footer offer the demo.
+ *  visitors get one Log in button (staff switch tabs on the login page). The
+ *  hero, the demo section and the footer offer the demo.
  *
  *  `me` is a prop, not fetched here: pass it wherever the page already has it.
- *  Without it the signed-out header is shown. `hideDemoLink` is for the demo
- *  pages themselves. */
-export function PublicHeader({ locale, me = null, hideDemoLink = false }: { locale: Locale; me?: MeResponse | null; hideDemoLink?: boolean }) {
+ *  Without it the signed-out header is shown. */
+export function PublicHeader({ locale, me = null }: { locale: Locale; me?: MeResponse | null }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const isStudent = me?.kind === 'STUDENT';
@@ -61,15 +59,7 @@ export function PublicHeader({ locale, me = null, hideDemoLink = false }: { loca
               {L('डैशबोर्ड', 'Dashboard')}
             </Link>
           ) : (
-            <>
-              {hideDemoLink ? null : (
-                <Link href={`/${locale}/request-demo`} prefetch={false} className="hidden min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-site-saffron hover:text-site-saffron-soft hover:underline hover:underline-offset-4 md:inline-flex">
-                  {L('डेमो बुक करें', 'Book a demo')}
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                </Link>
-              )}
-              <Link href={`/${locale}/login`} prefetch={false} className={`${pill} border border-site-edge text-white hover:bg-site-raised`}>{L('लॉगिन', 'Log in')}</Link>
-            </>
+            <Link href={`/${locale}/login`} prefetch={false} className={`${pill} border border-site-edge text-white hover:bg-site-raised`}>{L('लॉगिन', 'Log in')}</Link>
           )}
         </div>
       </div>

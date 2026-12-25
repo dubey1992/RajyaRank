@@ -120,12 +120,12 @@ export default function SelfLearningPlansClient({
 
       {error ? <Alert tone="error">{error}</Alert> : null}
 
-      <div className="grid gap-3">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))]">
         {plans.map((p) => {
           const isCurrent = Boolean(mine?.planId === p.id && isActiveOrTrialing);
           const monthly = rupees(p.priceMonthlyMinor);
           return (
-            <Card key={p.id} className={isCurrent ? 'border-teal-500/50 ring-1 ring-teal-500/20' : undefined}>
+            <Card key={p.id} className={`flex flex-col ${isCurrent ? 'border-teal-500/50 ring-1 ring-teal-500/20' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-base font-bold text-navy-950">{hi ? p.nameHi : p.nameEn}</h2>
                 {isCurrent ? (
@@ -143,7 +143,7 @@ export default function SelfLearningPlansClient({
                 <span className="text-xl font-black text-navy-950">{monthly ?? L('नि:शुल्क', 'Free')}</span>
                 {monthly ? <span className="pb-0.5 text-[11px] text-muted">/{L('माह', 'mo')}</span> : null}
               </div>
-              <div className="mt-3 grid gap-2">
+              <div className="mt-auto grid gap-2 pt-3">
                 <Button
                   type="button"
                   variant={monthly ? 'secondary' : 'primary'}
@@ -162,7 +162,7 @@ export default function SelfLearningPlansClient({
                     onClick={() => void subscribe(p.id, 'ANNUAL')}
                     className="w-full"
                   >
-                    {L('वार्षिक लें', 'Subscribe annually')} · {rupees(p.priceAnnualMinor)}
+                    <span className="-mx-3 whitespace-nowrap text-[13px]">{L('वार्षिक लें', 'Subscribe annually')} · {rupees(p.priceAnnualMinor)}</span>
                   </Button>
                 ) : null}
                 {askParent?.planId === p.id ? <AskParentToPay key={askParent.billingCycle} item={askParent} locale={locale} /> : null}
@@ -173,7 +173,7 @@ export default function SelfLearningPlansClient({
       </div>
 
       {mine && isActiveOrTrialing && mine.planCode !== 'FREE' ? (
-        <Button type="button" variant="secondary" loading={cancelBusy} onClick={() => setConfirmCancel(true)} className="w-full">
+        <Button type="button" variant="secondary" loading={cancelBusy} onClick={() => setConfirmCancel(true)} className="w-full sm:w-fit">
           {L('प्लान रद्द करें', 'Cancel plan')}
         </Button>
       ) : null}

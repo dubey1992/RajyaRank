@@ -1,3 +1,4 @@
+import { planIncludes } from '@/lib/plans';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -45,7 +46,7 @@ import { apiFetchServer } from '@/lib/api';
 import { toFilterableCourses, type CourseListItem } from '@/lib/courses';
 import { resolveLocale } from '@/lib/i18n';
 import { adminFaqs, faqJsonLd, siteFaqs } from '@/lib/marketing-faq';
-import { count, getSiteFacts, planOf, rupees, shownStats, starterOf } from '@/lib/site';
+import { count, getPlanExams, getSiteFacts, planOf, rupees, shownStats, starterOf } from '@/lib/site';
 import { SITE_CLASS } from '@/lib/site-fonts';
 import { getMe } from '@/lib/student';
 
@@ -181,6 +182,7 @@ export default async function LandingPage({ params }: { params: { locale: string
     [L('अभिभावक की सहमति', 'Parent consent built in'), L('पूरे बैच की सहमति एक साथ दर्ज करें।', 'Record consent for a whole batch at once.'), facts.batchConsent ? null : 'starting'],
   ];
 
+  const planExams = facts.onePlanList ? await getPlanExams() : [];
   const freeCap = freePlan?.dailyTutorQuestionCap;
   const prices: { dark?: boolean; who: string; tag: string; name: string; price: string; unit?: string; body: string; href: string; cta: string }[] = [
     {
@@ -203,15 +205,16 @@ export default async function LandingPage({ params }: { params: { locale: string
       ? [{
           dark: true,
           who: L('छात्र', 'Students'),
-          tag: classPlan.trialDays ? L(`${classPlan.trialDays} दिन मुफ़्त`, `${classPlan.trialDays}-day free trial`) : L('मासिक', 'Monthly'),
+          tag: facts.onePlanList ? L('एक बार भुगतान', 'Pay once') : classPlan.trialDays ? L(`${classPlan.trialDays} दिन मुफ़्त`, `${classPlan.trialDays}-day free trial`) : L('मासिक', 'Monthly'),
           name: L('कक्षा या परीक्षा', 'Class or Exam'),
           price: rupees(classPlan.priceMonthlyMinor),
-          unit: L('/माह', '/month'),
+          unit: facts.onePlanList ? L(' / 1 महीना', ' / 1 month') : L('/माह', '/month'),
           body: [
-            L('हर दिन ज़्यादा RajyaRank AI ट्यूटर प्रश्न।', 'More RajyaRank AI Tutor questions every day.'),
+            facts.onePlanList ? L('टैक्स सहित। जब तक आप ऑटोपे चालू न करें, अपने आप नहीं बढ़ता।', 'Taxes included. Doesn’t renew unless you turn on autopay.') : '',
+            ...(facts.onePlanList ? planIncludes(classPlan, planExams.length > 0, hi).map((x) => `${x}${hi ? '।' : '.'}`) : [L('हर दिन ज़्यादा RajyaRank AI ट्यूटर प्रश्न।', 'More RajyaRank AI Tutor questions every day.')]),
             facts.parentPays ? L('18 से कम उम्र के लिए अभिभावक भुगतान करते हैं।', 'Parents pay for under-18s.') : '',
           ].join(' ').trim(),
-          href: `/${locale}/ai-tutor#plans`,
+          href: facts.onePlanList ? `/${locale}/pricing` : `/${locale}/ai-tutor#plans`,
           cta: L('सभी छात्र प्लान देखें', 'See all student plans'),
         }]
       : []),

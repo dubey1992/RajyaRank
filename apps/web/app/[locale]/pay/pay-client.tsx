@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Alert, Button, formatDate } from '@rajyarank/ui';
-import type { ParentPaymentCheckout, ParentPaymentView } from '@rajyarank/contracts';
+import type { ParentPaymentCheckout, ParentPaymentView, PlanMonths } from '@rajyarank/contracts';
+import { monthsLabel, planIncludes, rupees } from '@/lib/plans';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { loadRazorpay, type RazorpayResult } from '@/lib/razorpay';
 
@@ -28,6 +29,7 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
   const [screen, setScreen] = useState<Screen>('loading');
   const [token, setToken] = useState('');
   const [view, setView] = useState<OpenView | null>(null);
+  const [months, setMonths] = useState<PlanMonths | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +37,10 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
     setScreen('loading');
     try {
       const v = await post<ParentPaymentView>('view', { token: t });
-      if (v.open) setView(v);
+      if (v.open) {
+        setView(v);
+        setMonths(v.plan?.months ?? null);
+      }
       setScreen(v.open ? 'open' : 'expired');
     } catch (e) {
       // A cut-off link is refused as badly formed; anything else may be the network.
@@ -74,7 +79,7 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
     setBusy(true);
     setError(null);
     try {
-      const checkout = await post<ParentPaymentCheckout>('checkout', { token });
+      const checkout = await post<ParentPaymentCheckout>('checkout', { token, ...(months ? { months } : {}) });
       if (!checkout.razorpayKeyId || !(await loadRazorpay()) || !window.Razorpay) {
         setError(L('भुगतान विंडो नहीं खुली। थोड़ी देर बाद फिर कोशिश करें।', 'The payment window didn’t open. Try again in a moment.'));
         return;
@@ -120,7 +125,8 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
   }
 
   const child = view.childFirstName ?? L('आपका बच्चा', 'Your child');
-  const title = hi ? view.titleHi : view.titleEn;
+  // A plan's title from the server names the length the child asked for.
+  const title = view.plan ? (hi ? view.titleHi : view.titleEn).replace(/, \d+ \S+$/, '') : hi ? view.titleHi : view.titleEn;
   if (screen === 'paid') {
     return (
       <div className={`${card} text-center`}>
@@ -131,7 +137,7 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
     );
   }
 
-  const price = `₹${(view.amountMinor / 100).toLocaleString('en-IN')}`;
+  const price = rupees(view.plan?.options.find((o) => o.months === months)?.amountMinor ?? view.amountMinor);
   const every = view.billingCycle === 'ANNUAL' ? L('हर साल', 'every year') : L('हर महीने', 'every month');
   return (
     <div className={card}>
@@ -139,8 +145,23 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
       <p className="mt-2 text-sm text-muted">{L('18 साल से कम उम्र के छात्र RajyaRank पर खुद भुगतान नहीं कर सकते।', 'Students under 18 can’t pay by themselves on RajyaRank.')}</p>
       <div className="my-5 flex items-end justify-between gap-4 border-y border-line py-4">
         <p className="min-w-0 break-words text-base font-extrabold text-navy-950">{title}</p>
-        <p className="shrink-0 text-right"><span className="text-2xl font-black text-navy-950">{price}</span>{view.billingCycle ? <span className="block text-xs text-muted">{every}</span> : null}</p>
+        <p className="shrink-0 text-right">{view.plan ? null : <span className="text-2xl font-black text-navy-950">{price}</span>}{view.billingCycle ? <span className="block text-xs text-muted">{every}</span> : null}</p>
       </div>
+      {view.plan ? (
+        <>
+          <fieldset className="mb-5 grid gap-2">
+            <legend className="mb-2 text-sm font-extrabold text-navy-950">{L('कितने समय के लिए', 'For how long')}</legend>
+            {view.plan.options.map((o) => (
+              <label key={o.months} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${months === o.months ? 'border-teal-600 bg-teal-100' : 'border-line'}`}>
+                <input type="radio" name="months" checked={months === o.months} onChange={() => setMonths(o.months)} className="accent-teal-600" />
+                <span className="flex-1 font-bold">{monthsLabel(o.months, hi)}</span>
+                <span className="font-black text-navy-950">{rupees(o.amountMinor)}</span>
+              </label>
+            ))}
+          </fieldset>
+          <p className="mb-2 text-sm font-extrabold text-navy-950">{L('कुल भुगतान, टैक्स सहित: ', 'Total you pay, taxes included: ')}{price}</p>
+        </>
+      ) : null}
       <ul className="mb-5 list-disc space-y-1.5 pl-5 text-sm text-ink">
         {view.billingCycle ? (
           <>
@@ -151,6 +172,7 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
         ) : (
           <>
             <li>{L('यह एक बार का भुगतान है। यह अपने आप दोबारा नहीं कटेगा।', 'This is a one-time payment. It won’t renew by itself.')}</li>
+            {view.plan ? planIncludes(view.plan, view.plan.hasExams, hi).map((x) => <li key={x}>{x}</li>) : null}
             {view.validityDays ? <li>{L(`यह ${view.validityDays} दिन चलेगा।`, `It lasts for ${view.validityDays} days.`)}</li> : null}
             <li>{L('कोई सवाल हो तो हमें लिखें: ', 'Questions? Write to us from the ')}{contact}{L('।', '.')}</li>
           </>

@@ -14,6 +14,8 @@ A student counts as under 18 as described in [parent-consent.md](parent-consent.
 4. The parent opens `/pay`, sees the child's first name, the item, the price and the renewal terms, and pays through Razorpay. They don't need an account.
 5. The item starts when Razorpay's signature or webhook is verified, exactly as for any other purchase.
 
+With `one_student_plan` on, the parent also sees what the plan includes and can choose 1, 3 or 12 months. See [student-plans.md](student-plans.md).
+
 ## The link
 
 - It works once, for 7 days. A used, old, replaced or unknown link says "This link has expired".

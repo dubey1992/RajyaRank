@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import type { AttemptResult, MistakeType, SaveAnswer, StartAttemptResponse, StudentTestListItem } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
+import { opensExam } from '../billing/student-plan.util';
 import { EntitlementService } from '../payments/entitlement.service';
 import { AppError } from '../common/errors/app-error';
 import { isResponseCorrect } from '../question-bank/answer-shape';
@@ -58,7 +59,7 @@ export class StudentTestsService {
     const tests = await this.prisma.testVersion.findMany({
       where: { status: 'PUBLISHED', test: this.orgScopeFilter(p) },
       include: {
-        test: { select: { titleHi: true, titleEn: true, type: true, examId: true, courseId: true, freeDemo: true } },
+        test: { select: { titleHi: true, titleEn: true, type: true, examId: true, courseId: true, orgId: true, freeDemo: true } },
         sections: { select: { _count: { select: { questions: true } } } },
       },
       orderBy: { publishedAt: 'desc' },
@@ -98,12 +99,14 @@ export class StudentTestsService {
     const plusExamIds = new Set(
       activeEntitlements.filter((e) => e.product.kind === 'SUBSCRIPTION' && e.product.examId !== null).map((e) => e.product.examId as string),
     );
-    const isAccessible = (test: { id: string; courseId: string | null; examId: string; freeDemo: boolean }) =>
+    const plan = await this.entitlements.planExams(studentId);
+    const isAccessible = (test: { id: string; courseId: string | null; examId: string; orgId: string | null; freeDemo: boolean }) =>
       test.freeDemo ||
       directTestIds.has(test.id) ||
       (test.courseId !== null && directCourseIds.has(test.courseId)) ||
       hasProSubscription ||
-      plusExamIds.has(test.examId);
+      plusExamIds.has(test.examId) ||
+      (test.orgId === null && opensExam(plan, test.examId));
 
     return tests.map((tv) => ({
       testVersionId: tv.id,
@@ -113,7 +116,7 @@ export class StudentTestsService {
       durationMinutes: tv.durationMinutes,
       questionCount: tv.sections.reduce((n, s) => n + s._count.questions, 0),
       completedAttemptId: completedByVersion.get(tv.id) ?? null,
-      accessible: isAccessible({ id: tv.testId, courseId: tv.test.courseId, examId: tv.test.examId, freeDemo: tv.test.freeDemo }),
+      accessible: isAccessible({ id: tv.testId, courseId: tv.test.courseId, examId: tv.test.examId, orgId: tv.test.orgId, freeDemo: tv.test.freeDemo }),
     }));
   }
 
@@ -134,7 +137,7 @@ export class StudentTestsService {
       const hasAccess =
         (await this.entitlements.hasTestAccess(studentId, tv.testId)) ||
         (tv.test.courseId !== null && (await this.entitlements.hasCourseAccess(studentId, tv.test.courseId))) ||
-        (await this.entitlements.hasExamAccess(studentId, tv.test.examId));
+        (await this.entitlements.hasExamAccess(studentId, tv.test.examId, tv.test.orgId));
       if (!hasAccess) throw AppError.entitlementRequired();
     }
 

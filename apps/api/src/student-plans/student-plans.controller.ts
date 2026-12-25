@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { upsertStudentPlanSchema, type UpsertStudentPlan } from '@rajyarank/contracts';
+import { updateStudentPlanSettingsSchema, upsertStudentPlanSchema, type UpdateStudentPlanSettings, type UpsertStudentPlan } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -20,6 +20,24 @@ export class StudentPlansController {
   @RequirePermission('payment.manage')
   list() {
     return this.plans.list();
+  }
+
+  /** The plans students buy (Free, Subject, Class and so on): names, prices and
+   *  what each one opens. */
+  @Get('settings')
+  @RequirePermission('payment.manage')
+  settings() {
+    return this.plans.settings();
+  }
+
+  @Patch('settings/:id')
+  @RequirePermission('payment.manage')
+  updateSettings(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateStudentPlanSettingsSchema)) body: UpdateStudentPlanSettings,
+  ) {
+    return this.plans.updateSettings(principal, id, body);
   }
 
   @Post()

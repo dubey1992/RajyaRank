@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import type {
@@ -17,6 +18,7 @@ import type {
 import { PrismaService } from '../prisma/prisma.service';
 import { AppError } from '../common/errors/app-error';
 import { visibleLesson } from '../common/suspended-org.util';
+import type { PlanExams } from '../billing/student-plan.util';
 import { EntitlementService } from '../payments/entitlement.service';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { layOutPlan, type PlanSlot, type PlanTest, type PlanUnit } from './built-plan';
@@ -80,8 +82,8 @@ export class StudyPlanService {
    *  bought one course is still gated here same as anyone else; this feature
    *  is sold separately from any single course. */
   private async hasActiveSubscription(studentId: string): Promise<boolean> {
-    const { allAccess } = await this.entitlements.accessibleExamIds(studentId);
-    return allAccess;
+    const { allAccess, plan } = await this.entitlements.accessibleExamIds(studentId);
+    return allAccess || plan.all;
   }
 
   /** With `my_subjects` on, a student's own topics are free and unlimited. */
@@ -652,18 +654,20 @@ export class StudyPlanService {
       return { id: plan.id };
     }
 
-    const { allAccess, examIds: entitledExamIds } = await this.entitlements.accessibleExamIds(studentId);
+    const { allAccess, examIds: entitledExamIds, plan: planExams } = await this.entitlements.accessibleExamIds(studentId);
     const examIds = new Set(entitledExamIds);
     if (targetExamId) examIds.add(targetExamId);
 
     const [lessons, weakTopics, topMistake] = await Promise.all([
-      allAccess || examIds.size
+      allAccess || examIds.size || planExams.all || planExams.examIds.length
         ? this.prisma.lesson.findMany({
             where: {
               deletedAt: null,
               currentVersion: { status: 'PUBLISHED' },
               AND: visibleLesson({ suspendedOrgId }),
-              ...(allAccess ? {} : { topic: { chapter: { subject: { course: { examId: { in: [...examIds] } } } } } }),
+              // With a plan for every exam, a chosen target exam still decides
+              // what goes in; without one, every RajyaRank exam course does.
+              ...(allAccess ? {} : { topic: { chapter: { subject: { course: { OR: [{ examId: { in: [...examIds] } }, ...ownCourses(planExams, Boolean(targetExamId))] } } } } }),
             },
             orderBy: { sequence: 'asc' },
             include: { currentVersion: { select: { estimatedMinutes: true } } },
@@ -821,9 +825,9 @@ export class StudyPlanService {
     const orgId = profile?.user.orgId ?? undefined;
     const viewer = { orgId, suspendedOrgId: profile?.user.org?.status === 'SUSPENDED' ? orgId : undefined };
     const selfLearner = profile?.learningGoal === 'SELF_LEARNING';
-    const { allAccess, examIds: entitled } = await this.entitlements.accessibleExamIds(studentId);
-    const examIds = [...new Set([...entitled, ...(profile?.targetExamId && !selfLearner ? [profile.targetExamId] : [])])];
-    const paid = allAccess ? {} : { examId: { in: entitled } };
+    const { allAccess, examIds: entitled, plan } = await this.entitlements.accessibleExamIds(studentId);
+    const examIds = [...new Set([...entitled, ...plan.examIds, ...(profile?.targetExamId && !selfLearner ? [profile.targetExamId] : [])])];
+    const paid: Prisma.CourseWhereInput = allAccess ? {} : { OR: [{ examId: { in: entitled } }, ...ownCourses(plan)] };
 
     const [own, doneItems, path, lessons, completed, tests] = await Promise.all([
       this.prisma.customTopic.findMany({ where: { studentId, deletedAt: null }, orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }] }),
@@ -845,7 +849,7 @@ export class StudyPlanService {
         take: 300,
       }),
       this.prisma.lessonProgress.findMany({ where: { studentId, status: 'COMPLETED' }, select: { lessonId: true } }),
-      this.openTests(studentId, examIds, allAccess ? null : entitled, viewer.suspendedOrgId ? undefined : orgId),
+      this.openTests(studentId, examIds, allAccess ? null : { examIds: entitled, plan }, viewer.suspendedOrgId ? undefined : orgId),
     ]);
     const finished = new Set(completed.map((c) => c.lessonId));
     const left = lessons.filter((l) => !finished.has(l.id));
@@ -871,14 +875,14 @@ export class StudyPlanService {
   }
 
   /** Published tests for these exams that the student can start and hasn't tried. */
-  private async openTests(studentId: string, examIds: string[], entitled: string[] | null, orgId: string | undefined): Promise<PlanTest[]> {
+  private async openTests(studentId: string, examIds: string[], entitled: { examIds: string[]; plan: PlanExams } | null, orgId: string | undefined): Promise<PlanTest[]> {
     if (!examIds.length) return [];
     const now = new Date();
     const tests = await this.prisma.test.findMany({
       where: {
         deletedAt: null,
         examId: { in: examIds },
-        AND: [{ OR: [{ orgId: null }, ...(orgId ? [{ orgId }] : [])] }, entitled ? { OR: [{ freeDemo: true }, { examId: { in: entitled } }] } : {}],
+        AND: [{ OR: [{ orgId: null }, ...(orgId ? [{ orgId }] : [])] }, entitled ? { OR: [{ freeDemo: true }, { examId: { in: entitled.examIds } }, ...(entitled.plan.all ? [{ orgId: null }] : [{ orgId: null, examId: { in: entitled.plan.examIds } }])] } : {}],
         currentVersion: { status: 'PUBLISHED', AND: [{ OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] }, { OR: [{ availableTo: null }, { availableTo: { gt: now } }] }] },
       },
       orderBy: { createdAt: 'asc' },
@@ -1061,4 +1065,10 @@ export class StudyPlanService {
       }),
     };
   }
+}
+
+/** RajyaRank's own courses a student plan opens, for a course filter. */
+function ownCourses(plan: PlanExams, targetChosen = false): Prisma.CourseWhereInput[] {
+  if (plan.all) return targetChosen ? [] : [{ orgId: null, classLevel: null }];
+  return plan.examIds.length ? [{ orgId: null, examId: { in: plan.examIds } }] : [];
 }

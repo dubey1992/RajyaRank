@@ -1,0 +1,28 @@
+import { planSubjectName, type MyStudentSubscriptionView, type StudentSubscriptionPlanView } from '@rajyarank/contracts';
+
+export const rupees = (minor: number) => `₹${(minor / 100).toLocaleString('en-IN')}`;
+
+/** Hindi before a word like "के लिए" always takes "महीने". */
+export const monthsLabel = (months: number, hi: boolean, beforeWord = false) => (hi ? `${months} ${months === 1 && !beforeWord ? 'महीना' : 'महीने'}` : `${months} ${months === 1 ? 'month' : 'months'}`);
+
+/** What a plan card lists. Exam courses are left out while there are none. */
+export function planIncludes(p: Pick<StudentSubscriptionPlanView, 'code' | 'priceMonthlyMinor' | 'examAccess' | 'dailyTutorQuestionCap'>, hasExams: boolean, hi: boolean): string[] {
+  const L = (h: string, e: string) => (hi ? h : e);
+  const cap = p.dailyTutorQuestionCap;
+  return [
+    ...(p.priceMonthlyMinor === 0 ? [L('सेल्फ़-लर्निंग, स्टडी प्लान और मेरे विषय', 'Self-learning, study plan and My subjects'), L('मुफ़्त प्रीव्यू और डेमो टेस्ट', 'Free previews and demo tests')] : []),
+    ...(p.code === 'EARLY_YEARS' ? [L('नर्सरी से UKG, अभिभावक के साथ', 'Nursery to UKG, with a parent')] : []),
+    ...(p.examAccess === 'ONE_EXAM' ? [hasExams ? L('स्कूल का एक विषय, या एक परीक्षा के सभी RajyaRank कोर्स और मॉक टेस्ट', 'One school subject, or one exam’s RajyaRank courses and mock tests') : L('स्कूल का एक विषय', 'One school subject')] : []),
+    ...(p.examAccess === 'ALL_EXAMS' ? [L('पूरी कक्षा, सभी विषय', 'A whole class, every subject'), ...(hasExams ? [L('सभी परीक्षाओं के RajyaRank कोर्स और मॉक टेस्ट', 'All exams’ RajyaRank courses and mock tests')] : [])] : []),
+    cap == null ? L('RajyaRank AI ट्यूटर से जितने चाहें सवाल', 'Unlimited RajyaRank AI Tutor questions') : L(`रोज़ ${cap} RajyaRank AI ट्यूटर सवाल`, `${cap} RajyaRank AI Tutor questions a day`),
+  ];
+}
+
+export const planIsOpen = (m: MyStudentSubscriptionView | null): boolean =>
+  Boolean(m && (m.status === 'ACTIVE' || m.status === 'TRIALING' || (m.months && m.status === 'PAST_DUE')) && (!m.currentPeriodEnd || new Date(m.graceEndsAt ?? m.currentPeriodEnd) > new Date()));
+
+/** "Subject (Maths)" */
+export function myPlanName(m: MyStudentSubscriptionView, hi: boolean): string {
+  const choice = (hi ? m.examNameHi : m.examNameEn) ?? planSubjectName(m.subject, hi);
+  return `${hi ? m.planNameHi : m.planNameEn}${choice ? ` (${choice})` : ''}`;
+}
