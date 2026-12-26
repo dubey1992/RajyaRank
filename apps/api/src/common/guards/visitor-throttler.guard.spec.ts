@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Throttle, ThrottlerModule } from '@nestjs/throttler';
 import { TokenService } from '../../auth/token.service';
 import { ENV } from '../../config/config.module';
+import { PublicPage } from '../decorators/public-page.decorator';
 import { VisitorThrottlerGuard } from './visitor-throttler.guard';
 
 const env = { JWT_ACCESS_SECRET: 'x'.repeat(40), ACCESS_TOKEN_TTL: 600, WEB_PUBLIC_URL: 'https://web.test' };
@@ -12,6 +13,8 @@ const env = { JWT_ACCESS_SECRET: 'x'.repeat(40), ACCESS_TOKEN_TTL: 600, WEB_PUBL
 @Controller()
 class ProbeController {
   @Get('open') open() { return 'ok'; }
+  @PublicPage()
+  @Get('page') page() { return 'ok'; }
   @Throttle({ default: { limit: 2, ttl: 60_000 } })
   @Post('login') login() { return 'ok'; }
 }
@@ -68,6 +71,19 @@ describe('VisitorThrottlerGuard', () => {
   it('made-up tokens do not get a fresh counter', async () => {
     await hit(3, '1.1.1.1');
     expect(await hit(1, '1.1.1.1', 'open', { authorization: 'Bearer made-up' })).toEqual([429]);
+  });
+
+  it('an address gets ten times as much on a public page, and still has a limit', async () => {
+    const codes = await hit(31, '1.1.1.1', 'page');
+    expect(codes.slice(0, 30).every((c) => c === 200)).toBe(true);
+    expect(codes[30]).toBe(429);
+    // Other routes are not affected, and a made-up token gains nothing.
+    expect(await hit(4, '1.1.1.1')).toEqual([200, 200, 200, 429]);
+    expect(await hit(1, '1.1.1.1', 'page', { authorization: 'Bearer made-up' })).toEqual([429]);
+  });
+
+  it('a signed-in person keeps the usual limit on a public page', async () => {
+    expect(await hit(4, '1.1.1.1', 'page', { authorization: `Bearer ${token('a')}` })).toEqual([200, 200, 200, 429]);
   });
 
   it('login-type routes count by address even with a valid session', async () => {

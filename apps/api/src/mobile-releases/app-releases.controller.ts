@@ -1,6 +1,7 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { mobileAppPlatformSchema } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { AppError } from '../common/errors/app-error';
 import { MobileReleasesService } from './mobile-releases.service';
 
@@ -11,6 +12,7 @@ import { MobileReleasesService } from './mobile-releases.service';
 export class AppReleasesController {
   constructor(private readonly releases: MobileReleasesService) {}
 
+  @PublicPage()
   @Get(':platform/latest')
   @Public()
   async latest(@Param('platform') platform: string) {

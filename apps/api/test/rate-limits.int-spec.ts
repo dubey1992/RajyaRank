@@ -30,6 +30,23 @@ it('counts sign-in tries on both servers together, and says when to try again', 
   expect(Number(last.headers['retry-after'])).toBeGreaterThan(0);
 });
 
+/** How many of `n` anonymous requests, spread over both servers, were refused. */
+async function refused(n: number, path: (i: number) => string) {
+  const codes: number[] = [];
+  for (let i = 0; i < n; i++) codes.push((await request(servers[i % 2]!.getHttpServer()).get(`/api/v1/${path(i)}`)).status);
+  return codes.filter((c) => c === 429).length;
+}
+
+it('lets a search engine open 300 public pages in a minute', async () => {
+  expect(await refused(300, (i) => `exams/00000000-0000-4000-8000-${String(i).padStart(12, '0')}/syllabus`)).toBe(0);
+  expect(await refused(300, () => 'auth/me')).toBe(0);
+}, 60_000);
+
+it('keeps the usual limit on searches and on links that carry a token', async () => {
+  expect(await refused(130, (i) => `search?q=word${i}`)).toBe(10);
+  expect(await refused(130, (i) => `staff/invitations/guess-${i}`)).toBe(10);
+}, 60_000);
+
 it('never limits the load balancer’s health check', async () => {
   for (let i = 0; i < 130; i++) if ((await request(servers[0]!.getHttpServer()).get('/healthz')).status !== 200) throw new Error(`Refused at ${i}`);
 });

@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import type { Principal } from '@rajyarank/auth';
 import { createOrderSchema, previewCouponSchema, verifyPaymentSchema, type CreateOrder, type PreviewCoupon, type VerifyPayment } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AppError } from '../common/errors/app-error';
@@ -33,6 +34,7 @@ export class PaymentsController {
   ) {}
 
   @Public()
+  @PublicPage()
   @Get('products')
   products() {
     return this.payments.listProducts();

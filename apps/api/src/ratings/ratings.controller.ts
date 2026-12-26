@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Patch } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import { moderateRatingSchema, submitRatingSchema, type ModerateRating, type SubmitRating } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -12,6 +13,7 @@ export class RatingsController {
   constructor(private readonly ratings: RatingsService) {}
 
   @Public()
+  @PublicPage()
   @Get('courses/:id/ratings')
   forCourse(@Param('id') courseId: string) {
     return this.ratings.forCourse(courseId);

@@ -2,6 +2,7 @@ import { Body, Controller, Get, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import { subscribeStudentPlanSchema, confirmStudentPlanPaymentSchema, type SubscribeStudentPlan, type ConfirmStudentPlanPayment } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequireFeature } from '../feature-flags/feature.guard';
@@ -20,6 +21,7 @@ export class SelfLearningPlansController {
   constructor(private readonly plans: StudentSubscriptionsService) {}
 
   @Public()
+  @PublicPage()
   @Get()
   list() {
     return this.plans.listPlans();

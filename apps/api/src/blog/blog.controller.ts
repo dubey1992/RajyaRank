@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestj
 import type { Principal } from '@rajyarank/auth';
 import { editSchema, upsertBlogPostSchema, type UpsertBlogPost } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -13,12 +14,14 @@ export class BlogController {
   constructor(private readonly blog: BlogService) {}
 
   @Public()
+  @PublicPage()
   @Get('blog')
   list(@Query('category') category?: string) {
     return this.blog.publicList(category);
   }
 
   @Public()
+  @PublicPage()
   @Get('blog/:slug')
   bySlug(@Param('slug') slug: string) {
     return this.blog.publicBySlug(slug);

@@ -1,6 +1,7 @@
 import { Controller, Get, Header } from '@nestjs/common';
 import type { TutorAvailabilityView } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AgentService } from './agent.service';
 
@@ -14,6 +15,7 @@ export class TutorAvailabilityController {
   ) {}
 
   @Public()
+  @PublicPage()
   @Get('tutor-availability')
   @Header('Cache-Control', 'public, max-age=60')
   async availability(): Promise<TutorAvailabilityView> {

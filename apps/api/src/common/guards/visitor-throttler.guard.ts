@@ -1,14 +1,17 @@
 import { ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { InjectThrottlerOptions, InjectThrottlerStorage, ThrottlerGuard, type ThrottlerModuleOptions, type ThrottlerStorage } from '@nestjs/throttler';
+import { InjectThrottlerOptions, InjectThrottlerStorage, ThrottlerGuard, type ThrottlerModuleOptions, type ThrottlerRequest, type ThrottlerStorage } from '@nestjs/throttler';
 import type { Request } from 'express';
 import type { ApiEnv } from '@rajyarank/config/env';
 import { accessTokenFrom } from '../../auth/access-token';
 import { TokenService } from '../../auth/token.service';
 import { ENV } from '../../config/config.module';
+import { PUBLIC_PAGE_KEY } from '../decorators/public-page.decorator';
 
 /** Metadata key @Throttle({ default: { limit } }) writes. */
 const ROUTE_LIMIT_KEY = 'THROTTLER:LIMITdefault';
+/** How many times the usual limit an address gets on a @PublicPage() route. */
+export const PUBLIC_PAGE_TIMES = 10;
 
 /**
  * Counts requests per visitor. Signed-in people are counted by account: the
@@ -19,6 +22,10 @@ const ROUTE_LIMIT_KEY = 'THROTTLER:LIMITdefault';
  * Routes with their own @Throttle (login, codes, contact forms) always count
  * by IP, so holding a valid session never buys extra guesses there. An
  * unverifiable token also falls back to IP; made-up tokens get no new counter.
+ *
+ * Pages for visitors who aren't signed in all reach the API from the website's
+ * few addresses, so an address gets more on @PublicPage() routes. A person who
+ * is signed in keeps the usual limit there.
  */
 @Injectable()
 export class VisitorThrottlerGuard extends ThrottlerGuard {
@@ -30,6 +37,15 @@ export class VisitorThrottlerGuard extends ThrottlerGuard {
     @Inject(ENV) private readonly env: ApiEnv,
   ) {
     super(options, storage, reflector);
+  }
+
+  protected override async handleRequest(props: ThrottlerRequest): Promise<boolean> {
+    const publicPage = this.reflector.get<boolean>(PUBLIC_PAGE_KEY, props.context.getHandler());
+    if (publicPage) {
+      const { req } = this.getRequestResponse(props.context);
+      if ((await this.getTracker(req as Request, props.context)).startsWith('ip:')) props = { ...props, limit: props.limit * PUBLIC_PAGE_TIMES };
+    }
+    return super.handleRequest(props);
   }
 
   protected override async getTracker(req: Request, ctx?: ExecutionContext): Promise<string> {

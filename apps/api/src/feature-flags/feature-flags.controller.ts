@@ -3,6 +3,7 @@ import type { Principal } from '@rajyarank/auth';
 import { featureKeySchema, updateFeatureFlagSchema, type FeatureKey, type UpdateFeatureFlag } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
 import { FeatureFlagsService } from './feature-flags.service';
@@ -14,6 +15,7 @@ export class FeatureFlagsController {
   /** What is paused for a signed-out visitor. Signed-in people get their own
    *  list in /auth/me. */
   @Public()
+  @PublicPage()
   @Get('features')
   async paused() {
     return { paused: await this.features.pausedFor() };

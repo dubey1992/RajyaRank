@@ -16,6 +16,7 @@ import {
   type CourseOutlineView,
 } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -38,18 +39,21 @@ export class CatalogueController {
   ) {}
 
   @Public()
+  @PublicPage()
   @Get('states')
   states() {
     return this.prisma.state.findMany({ orderBy: { code: 'asc' } });
   }
 
   @Public()
+  @PublicPage()
   @Get('exam-bodies')
   examBodies() {
     return this.prisma.examBody.findMany({ orderBy: { code: 'asc' } });
   }
 
   @Public()
+  @PublicPage()
   @Get('exams')
   /** `?school=1` adds the school classes, for staff screens that manage them. */
   exams(@Query('school') school?: string) {
@@ -58,6 +62,7 @@ export class CatalogueController {
 
   /** Public syllabus page (AT-01) — SEO surface, no auth, no per-student data. */
   @Public()
+  @PublicPage()
   @Get('exams/:examId/syllabus')
   @RequireFeature('public_syllabus')
   syllabus(@Param('examId') examId: string) {
@@ -68,6 +73,7 @@ export class CatalogueController {
    *  /exams/:id/syllabus once there's real content there. `?dates=1` adds the
    *  day each syllabus last changed, for the sitemap. */
   @Public()
+  @PublicPage()
   @Get('syllabus-exam-ids')
   async syllabusExamIds(@Query('dates') dates?: string) {
     if (!(await this.features.isOn('public_syllabus'))) return [];
@@ -77,6 +83,7 @@ export class CatalogueController {
 
   /** Public free resource (§8.5): published current affairs, newest first. */
   @Public()
+  @PublicPage()
   @Get('current-affairs')
   async currentAffairs() {
     const rows = await this.prisma.currentAffair.findMany({
@@ -102,6 +109,7 @@ export class CatalogueController {
    *  live. Must stay registered before current-affairs/:id below, or Nest
    *  would match "sitemap-ids" as an :id value instead. */
   @Public()
+  @PublicPage()
   @Get('current-affairs/sitemap-ids')
   async currentAffairSitemapIds() {
     const rows = await this.prisma.currentAffair.findMany({
@@ -116,6 +124,7 @@ export class CatalogueController {
    *  Returns null (not a 404) on any non-published/missing id — same
    *  convention as courses/:id/outline — so the page can call notFound(). */
   @Public()
+  @PublicPage()
   @Get('current-affairs/:id')
   async currentAffair(@Param('id') id: string) {
     const row = await this.prisma.currentAffair.findFirst({
@@ -183,6 +192,7 @@ export class CatalogueController {
 
   /** Publicly discoverable courses (active + public only). */
   @Public()
+  @PublicPage()
   @Get('courses')
   async courses() {
     const [rejectedOrgIds, suspendedOrgIds, demoOrgIds] = await Promise.all([this.rejectedKycOrgIds(), this.suspendedOrgIds(), this.demoOrgIds()]);
@@ -217,6 +227,7 @@ export class CatalogueController {
    *  course, and how many public vs. institute-priced products they sell.
    *  No PII — name and counts only. */
   @Public()
+  @PublicPage()
   @Get('institutes')
   async institutes(): Promise<PartnerInstituteView[]> {
     const rejectedOrgIds = await this.rejectedKycOrgIds();
@@ -253,6 +264,7 @@ export class CatalogueController {
    *  counter, since no visitor-tracking infra exists in this codebase; see
    *  PlatformStatsView's doc comment for the reasoning. */
   @Public()
+  @PublicPage()
   @Get('platform-stats')
   async platformStats(): Promise<PlatformStatsView> {
     const [rejectedOrgIds, suspendedOrgIds, demoOrgIds] = await Promise.all([this.rejectedKycOrgIds(), this.suspendedOrgIds(), this.demoOrgIds()]);
@@ -323,6 +335,7 @@ export class CatalogueController {
    *  learning-design fields — this is what a prospective (pre-purchase)
    *  student sees, so only ever surfaces PUBLISHED lesson content. */
   @Public()
+  @PublicPage()
   @Get('courses/:id/outline')
   async outline(@Param('id') id: string): Promise<CourseOutlineView | null> {
     const course = await this.prisma.course.findFirst({

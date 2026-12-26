@@ -5,6 +5,7 @@ import { CurrentPrincipal } from '../common/decorators/current-principal.decorat
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { ContentProductsService } from './content-products.service';
 
 /** Per-lesson/per-test "sell individually" pricing, and curated Content
@@ -86,6 +87,7 @@ export class ContentProductsAdminController {
 export class ContentProductsPublicController {
   constructor(private readonly contentProducts: ContentProductsService) {}
 
+  @PublicPage()
   @Get()
   @Public()
   list() {
