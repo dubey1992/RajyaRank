@@ -137,8 +137,9 @@ export class StudentPlanPurchasesService {
       const now = new Date();
       await tx.studentPlanPurchase.update({ where: { id: p.id }, data: { refundedAt: now } });
       const sub = await tx.studentSubscription.findUnique({ where: { userId } });
-      const partOfPlan = p.appliedAt && p.startsAt && p.endsAt && sub?.currentPeriodStart && sub.currentPeriodEnd && sub.planId === p.planId
-        && sub.currentPeriodStart <= p.startsAt && sub.currentPeriodEnd >= p.endsAt;
+      // A later plan has a later start. The plan itself and its end date can differ:
+      // staff may have changed them, or another refund may have shortened it.
+      const partOfPlan = p.appliedAt && p.startsAt && p.endsAt && sub?.currentPeriodStart && sub.currentPeriodEnd && sub.currentPeriodStart <= p.startsAt;
       if (!partOfPlan) return true;
       const free = await tx.studentFreeDays.findUnique({ where: { userId } });
       const end = new Date(sub.currentPeriodEnd!.getTime() - (p.endsAt!.getTime() - p.startsAt!.getTime()));
