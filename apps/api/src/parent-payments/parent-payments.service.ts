@@ -16,7 +16,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { NotifierService } from '../notifications/notifier.service';
 import { PaymentsService, parentLinkKey } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { parentMustPay } from '../student/parent-consent.util';
+import { firstNameOf, parentMustPay } from '../student/parent-consent.util';
 
 const DAY_MS = 86_400_000;
 const LINK_DAYS = 7;
@@ -40,11 +40,6 @@ type Consent = NonNullable<Link['user']['studentProfile']>['parentConsent'];
 /** The address a parent proved is theirs. Nothing is sent to any other. */
 function provenEmail(consent: Consent | undefined): string | null {
   return consent?.verifiedBy === 'EMAIL' && consent.otpVerifiedAt && !consent.revokedAt ? consent.parentEmail : null;
-}
-
-/** The child typed this name and it goes in an email, so letters only. */
-export function firstNameOf(displayName: string | null): string | null {
-  return displayName?.trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{M}]/gu, '').slice(0, 20) || null;
 }
 
 /**

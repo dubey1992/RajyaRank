@@ -22,6 +22,7 @@ import { studentPlanAccess } from '../billing/student-plan-access';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AppError } from '../common/errors/app-error';
 import { lacksParentConsent } from '../student/parent-consent.util';
+import { PROGRESS_SELECT, parentSees } from '../student/parent-progress.util';
 
 /** Priority order used to pick the landing route for multi-role staff. */
 const ROLE_PRIORITY: RoleKey[] = [
@@ -618,8 +619,10 @@ export class AuthService {
     let orgTrialDaysLeft: number | null = null;
     let orgTrialExpired = false;
     const student =
-      user.kind === 'STUDENT' ? await this.prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { isMinor: true, dateOfBirth: true } }) : null;
+      user.kind === 'STUDENT' ? await this.prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { isMinor: true, dateOfBirth: true, ...PROGRESS_SELECT, parentConsent: { select: { verifiedBy: true, otpVerifiedAt: true, revokedAt: true } } } }) : null;
     const isMinor = student?.isMinor ?? false;
+    const agreed = student?.parentConsent;
+    const parentCanLook = agreed?.verifiedBy === 'EMAIL' && !!agreed.otpVerifiedAt && !agreed.revokedAt;
     if (user.orgId) {
       const sub = await this.prisma.organizationSubscription.findUnique({
         where: { orgId: user.orgId },
@@ -656,6 +659,7 @@ export class AuthService {
       knownFeatures: [...FEATURE_KEYS],
       pausedFeatures,
       studentMenu: user.kind === 'STUDENT' ? studentMenu({ orgId: detached ? null : user.orgId }) : undefined,
+      parentSees: isMinor && parentCanLook && !pausedFeatures.includes('parent_link') ? parentSees(student!) : undefined,
       planAccess: await studentPlanAccess(this.prisma, this.features, user.id),
     };
   }

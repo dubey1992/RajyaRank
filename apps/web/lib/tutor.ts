@@ -17,6 +17,8 @@ const LANG_STEER: Record<TutorLang, string> = {
 };
 
 export const steerMessage = (message: string, lang: TutorLang) => `${message}${LANG_STEER[lang]}`;
+/** What the student typed. The app adds the same words, so one rule fits both. */
+export const withoutSteer = (sent: string) => Object.values(LANG_STEER).reduce((text, steer) => (steer && text.endsWith(steer) ? text.slice(0, -steer.length) : text), sent);
 
 /** Sent when a photo has no words with it. */
 export const photoQuestion = (locale: 'hi' | 'en') => (locale === 'hi' ? 'इस फ़ोटो में मेरी मदद करें।' : 'Help me with this photo.');

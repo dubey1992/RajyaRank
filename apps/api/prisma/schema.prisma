@@ -67,6 +67,8 @@ enum OtpPurpose {
   // PARENT's phone, not the student's own — same OtpChallenge mechanism,
   // just a different purpose + destination.
   PARENT_CONSENT
+  /// Opens the parent's view of progress (OL-08).
+  PARENT_PROGRESS
 }
 
 enum MfaType {
@@ -944,6 +946,7 @@ model StudentProfile {
   state             State?                   @relation(fields: [stateId], references: [id])
   targetExam        Exam?                    @relation(fields: [targetExamId], references: [id])
   parentConsent     ParentConsent?
+  parentLinks       ParentConsentLink[]
   instituteConsents InstituteParentConsent[]
 
   @@index([signInEmail])
@@ -3741,7 +3744,8 @@ model ParentConsent {
   id            String    @id @default(uuid())
   studentId     String    @unique @map("student_id")
   parentName    String?   @map("parent_name")
-  parentPhone   String    @map("parent_phone")
+  /// Never proven, and not asked for since OL-08.
+  parentPhone   String?   @map("parent_phone")
   // The consent code goes here since SS-01. Null only on older rows.
   parentEmail   String?   @map("parent_email")
   otpSentAt     DateTime? @map("otp_sent_at")
@@ -3754,7 +3758,29 @@ model ParentConsent {
 
   student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
+  @@index([parentEmail])
   @@map("parent_consents")
+}
+
+/// A link where a parent agrees from their own phone (OL-08). Every link of a
+/// student closes once a parent agrees, or when consent is withdrawn.
+model ParentConsentLink {
+  id          String   @id @default(uuid())
+  /// SHA-256 of the token.
+  tokenHash   String   @unique @map("token_hash")
+  studentId   String   @map("student_id")
+  /// The child shared it themselves. False: it was in the email with the code,
+  /// to an address nobody has proved, so the page doesn't name the child.
+  shared      Boolean
+  /// Where this link's latest code went.
+  parentEmail String?  @map("parent_email")
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, createdAt])
+  @@map("parent_consent_links")
 }
 
 /// An institute's statement that it holds a parent's consent for its student

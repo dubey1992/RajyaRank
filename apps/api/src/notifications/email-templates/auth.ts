@@ -13,7 +13,7 @@ export function otpCodeEmail(locale: EmailLocale, code: string, ttlMinutes: numb
 }
 
 /** Goes to an address nobody has proved yet, so it never names the child. */
-export function parentConsentEmail(locale: EmailLocale, code: string, ttlMinutes: number, opts: { signIn?: boolean } = {}) {
+export function parentConsentEmail(locale: EmailLocale, code: string, ttlMinutes: number, opts: { signIn?: boolean; /** A page where the parent can agree themselves. */ url?: string; /** They are on that page now. */ onPage?: boolean } = {}) {
   const heading = L(locale, 'आपके बच्चे को आपकी सहमति चाहिए', 'Your child needs your consent');
   const subject = L(locale, 'RajyaRank: अभिभावक की सहमति का कोड', 'RajyaRank: parent consent code');
   const points = [
@@ -23,14 +23,47 @@ export function parentConsentEmail(locale: EmailLocale, code: string, ttlMinutes
     ...(opts.signIn ? [L(locale, 'आपके बच्चे का खाता इसी ईमेल से खुलेगा। हर बार साइन इन का कोड यहीं आएगा।', 'Your child’s account will use this email. Each sign-in code comes here.')] : []),
   ];
   const bodyHtml = `
-    <p style="margin:0 0 12px;">${L(locale, '18 साल से कम उम्र के एक छात्र ने आपको अपना अभिभावक बताया है। यह कोड देने का मतलब है कि आप सहमत हैं:', 'A student under 18 named you as their parent or guardian. By sharing this code with them, you agree that:')}</p>
+    <p style="margin:0 0 12px;">${
+      opts.onPage
+        ? L(locale, 'यह कोड उस पेज पर भरें जो आपने खोला है। इसका मतलब है कि आप सहमत हैं:', 'Enter this code on the page you opened. By doing so, you agree that:')
+        : opts.url
+          ? L(locale, '18 साल से कम उम्र के एक छात्र ने आपको अपना अभिभावक बताया है। नीचे का पेज खोलकर यह कोड भरें, या कोड बच्चे को दें। इसका मतलब है कि आप सहमत हैं:', 'A student under 18 named you as their parent or guardian. Open the page below and enter this code, or give them the code. By doing either, you agree that:')
+          : L(locale, '18 साल से कम उम्र के एक छात्र ने आपको अपना अभिभावक बताया है। यह कोड देने का मतलब है कि आप सहमत हैं:', 'A student under 18 named you as their parent or guardian. By sharing this code with them, you agree that:')
+    }</p>
     <ul style="margin:0 0 16px;padding-left:20px;">${points.map((p) => `<li style="margin:0 0 6px;">${p}</li>`).join('')}</ul>
     <p style="margin:0 0 16px;text-align:center;"><span style="display:inline-block;padding:12px 20px;font-size:26px;font-weight:900;letter-spacing:6px;color:#0B2F4F;background:#F4F6F8;border-radius:8px;">${code}</span></p>
     <p style="margin:0 0 12px;color:#64748B;">${L(locale, `यह कोड ${ttlMinutes} मिनट में समाप्त हो जाएगा।`, `This code expires in ${ttlMinutes} minutes.`)}</p>
     <p style="margin:0;color:#64748B;">${L(locale, 'अगर आप इस छात्र को नहीं जानते या सहमत नहीं हैं, तो कोड किसी को न दें। सहमति वापस लेने के लिए rajyarank.com के संपर्क पेज से हमें लिखें।', 'If you don’t know this student or don’t agree, don’t share the code. To withdraw consent later, write to us from the Contact page on rajyarank.com.')}</p>
   `;
-  const html = renderEmailLayout({ locale, heading, bodyHtml, preheader: heading });
+  const cta = opts.url ? { label: L(locale, 'पेज खोलें', 'Open the page'), href: opts.url } : undefined;
+  const html = renderEmailLayout({ locale, heading, bodyHtml, cta, preheader: heading });
   return { subject, html };
+}
+
+/** After a parent agrees: what they can see, and how to change their mind. */
+export function parentAgreedEmail(locale: EmailLocale, progressUrl: string, chats: boolean) {
+  const heading = L(locale, 'आपने सहमति दे दी है', 'You’ve given your consent');
+  const subject = L(locale, 'RajyaRank: आपकी सहमति दर्ज हो गई', 'RajyaRank: your consent is saved');
+  const sees = chats
+    ? L(locale, 'आप कभी भी देख सकते हैं कि आपके बच्चे ने कौन से टॉपिक पढ़े, कितना समय लगाया, कितने सवाल पूछे, और ट्यूटर से क्या बात की।', 'You can see your child’s topics, time spent, number of questions and chats with the tutor whenever you like.')
+    : L(locale, 'आप कभी भी देख सकते हैं कि आपके बच्चे ने कौन से टॉपिक पढ़े, कितना समय लगाया और कितने सवाल पूछे। ट्यूटर से उनकी बातचीत नहीं दिखेगी।', 'You can see your child’s topics, time spent and number of questions whenever you like. You won’t see their chats with the tutor.');
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">${L(locale, 'धन्यवाद। आपका बच्चा अब RajyaRank AI ट्यूटर इस्तेमाल कर सकता है।', 'Thank you. Your child can now use RajyaRank AI Tutor.')}</p>
+    <p style="margin:0 0 12px;">${sees} ${L(locale, 'हर बार हम इसी ईमेल पर एक कोड भेजेंगे।', 'Each time, we’ll send a code to this email.')}</p>
+    <p style="margin:0;color:#64748B;">${L(locale, 'सहमति वापस लेने के लिए, या यह आपने नहीं किया हो तो, rajyarank.com के संपर्क पेज से हमें लिखें।', 'To withdraw consent, or if this wasn’t you, write to us from the Contact page on rajyarank.com.')}</p>
+  `;
+  return { subject, html: renderEmailLayout({ locale, heading, bodyHtml, cta: { label: L(locale, 'प्रगति देखें', 'See progress'), href: progressUrl }, preheader: heading }) };
+}
+
+export function parentProgressCodeEmail(locale: EmailLocale, code: string, ttlMinutes: number) {
+  const heading = L(locale, 'अपने बच्चे की प्रगति देखें', 'See your child’s progress');
+  const subject = L(locale, 'RajyaRank: प्रगति देखने का कोड', 'RajyaRank: your code to see progress');
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${L(locale, 'यह कोड उस पेज पर भरें जो आपने खोला है:', 'Enter this code on the page you opened:')}</p>
+    <p style="margin:0 0 16px;text-align:center;"><span style="display:inline-block;padding:12px 20px;font-size:26px;font-weight:900;letter-spacing:6px;color:#0B2F4F;background:#F4F6F8;border-radius:8px;">${code}</span></p>
+    <p style="margin:0;color:#64748B;">${L(locale, `यह कोड ${ttlMinutes} मिनट चलेगा। इसे किसी को न दें। अगर आपने यह नहीं माँगा, तो इस ईमेल को अनदेखा करें।`, `It works for ${ttlMinutes} minutes. Don’t share it. If you didn’t ask for it, ignore this email.`)}</p>
+  `;
+  return { subject, html: renderEmailLayout({ locale, heading, bodyHtml, preheader: heading }) };
 }
 
 export function studentAccountStatusChangedEmail(locale: EmailLocale, status: 'SUSPENDED' | 'ACTIVE') {

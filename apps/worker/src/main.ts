@@ -1223,7 +1223,7 @@ async function sweepParentWeeklySummary() {
     try {
       // Consent given by email doesn't prove the phone, and the text names the
       // child, so it only goes to phones proven by an older SMS code.
-      if (consent.verifiedBy !== 'EMAIL') {
+      if (consent.verifiedBy !== 'EMAIL' && consent.parentPhone) {
         if (await countSms(redis)) await sendSmsDirect(consent.parentPhone, smsText);
         else console.warn("[worker] parent-summary SMS not sent: today's limit is nearly used up");
       }

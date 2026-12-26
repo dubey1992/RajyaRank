@@ -4,6 +4,11 @@ import type { PrismaService } from '../prisma/prisma.service';
 import type { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AppError } from '../common/errors/app-error';
 
+/** The child typed this name and it goes in an email, so letters only. */
+export function firstNameOf(displayName: string | null): string | null {
+  return displayName?.trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{M}]/gu, '').slice(0, 20) || null;
+}
+
 export function isUnder18(dateOfBirth: Date): boolean {
   return (Date.now() - dateOfBirth.getTime()) / (365.25 * 24 * 60 * 60 * 1000) < 18;
 }

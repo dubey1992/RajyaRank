@@ -95,9 +95,9 @@ export default async function LocaleLayout(props: {
   const studentCookie = (await cookies()).get('rr_at');
   const me = studentCookie ? await getMe((await cookies()).toString()) : null;
   const isMinor = Boolean(me?.isMinor || me?.ageUnknown);
-  // The parent's payment page (SS-02) holds a secret link and is about a child.
-  const isPayPage = /^\/(hi|en)\/pay\/?$/.test((await headers()).get('x-pathname') ?? '');
-  const noTracking = isMinor || isPayPage;
+  // The parent's pages (SS-02, OL-08) hold a secret link or are about a child.
+  const isParentPage = /^\/(hi|en)\/(pay|parent-consent|parent-progress)\/?$/.test((await headers()).get('x-pathname') ?? '');
+  const noTracking = isMinor || isParentPage;
   // translate="no": the platform is genuinely bilingual, never machine-translated.
   return (
     <html lang={locale} translate="no" className={`${poppins.variable} ${notoSansDevanagari.variable}`}>
@@ -110,11 +110,11 @@ export default async function LocaleLayout(props: {
           {t('common.appName')}
         </a>
         {children}
-        {isPayPage ? null : <WhatsAppButton locale={locale} />}
+        {isParentPage ? null : <WhatsAppButton locale={locale} />}
         <RegisterSW />
         {noTracking ? null : <GoogleAnalytics />}
         <MetaPixel isMinor={noTracking} />
-        {isPayPage ? null : <AttributionCapture />}
+        {isParentPage ? null : <AttributionCapture />}
       </body>
     </html>
   );

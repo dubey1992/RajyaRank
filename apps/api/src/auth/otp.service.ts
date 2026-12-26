@@ -9,7 +9,7 @@ import { numericOtp, safeEqualHex, sha256 } from '../common/crypto.util';
 import { AppError } from '../common/errors/app-error';
 import { SmsLimitsService } from './sms-limits.service';
 
-type Purpose = 'STUDENT_LOGIN' | 'STAFF_LOGIN' | 'EMAIL_VERIFY' | 'PASSWORD_RESET' | 'STEP_UP' | 'PHONE_CHANGE' | 'PARENT_CONSENT';
+type Purpose = 'STUDENT_LOGIN' | 'STAFF_LOGIN' | 'EMAIL_VERIFY' | 'PASSWORD_RESET' | 'STEP_UP' | 'PHONE_CHANGE' | 'PARENT_CONSENT' | 'PARENT_PROGRESS';
 
 @Injectable()
 export class OtpService {

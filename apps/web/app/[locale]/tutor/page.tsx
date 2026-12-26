@@ -43,7 +43,7 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} planNotice={!me.planAccess?.paused}>
-      {off && help ? <TutorOff locale={locale} reason={off} {...help} /> : paused ? <FeaturePaused locale={locale} title={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : me.planAccess?.paused ? <PlanPaused locale={locale} wasPaid={me.planAccess.state === 'ENDED'} tutor /> : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? <AskBirthDate locale={locale} /> : me.parentConsentNeeded ? <ParentConsentGate locale={locale} /> : (
+      {off && help ? <TutorOff locale={locale} reason={off} {...help} /> : paused ? <FeaturePaused locale={locale} title={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} /> : me.planAccess?.paused ? <PlanPaused locale={locale} wasPaid={me.planAccess.state === 'ENDED'} tutor /> : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? <AskBirthDate locale={locale} /> : me.parentConsentNeeded ? <ParentConsentGate locale={locale} help={isPaused(me, 'parent_link') ? null : steps} /> : (
       <div className="mx-auto max-w-3xl">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')}</h1>
         <p className="mb-4 mt-1 text-sm text-muted">{L('अपनी पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', 'Ask any question about your studies and get an answer right away.')}</p>
@@ -58,6 +58,13 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
           initialStatus={status}
           initialDraft={searchParams.ask === 'retest' ? L('मेरा बाकी पुनः-परीक्षण शुरू करें।', 'Start the re-test I have due.') : ''}
         />
+        {me.parentSees && !isPaused(me, 'parent_link') ? (
+          <p className="mt-3 text-xs text-muted">
+            {me.parentSees === 'CHATS'
+              ? L('आपके अभिभावक आपके टॉपिक, समय, सवालों की गिनती और यहाँ की बातचीत देख सकते हैं।', 'Your parent can see your topics, time spent, number of questions and the chats here.')
+              : L('आपके अभिभावक आपके टॉपिक, समय और सवालों की गिनती देख सकते हैं, यहाँ की बातचीत नहीं।', 'Your parent can see your topics, time spent and number of questions, but not the chats here.')}
+          </p>
+        ) : null}
       </div>
       )}
     </StudentShell>
