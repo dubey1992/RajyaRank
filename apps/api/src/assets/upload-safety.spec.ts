@@ -173,6 +173,14 @@ describe('KYC documents', () => {
   const key = `kyc/la1/${id}/pan.pdf`;
   const dto = { documentId: id, storageKey: key, docType: 'PAN_CARD' as const, originalFilename: 'pan.pdf', mimeType: 'application/pdf', sizeBytes: 5 };
 
+  it('gives an upload link for one file of the stated type and size only', async () => {
+    const t = setup();
+    const sign = jest.spyOn(t.s3, 'presignPut');
+    const { uploadUrl } = await t.settlements.createKycDocumentUploadIntent(me, { docType: 'PAN_CARD', fileName: 'pan.pdf', mimeType: 'application/pdf', sizeBytes: 1234 });
+    expect(sign).toHaveBeenCalledWith(expect.any(String), 'application/pdf', 1234, 900);
+    expect(new URL(uploadUrl).searchParams.get('X-Amz-SignedHeaders')).toBe('content-length;content-type;host');
+  });
+
   it('stores a sealed copy with its real size', async () => {
     const t = setup();
     t.s3.objects.set(key, PDF);

@@ -697,7 +697,7 @@ export class SettlementsService {
     const safeName = dto.fileName.replace(/[^\w.-]+/g, '_').slice(0, 120);
     const documentId = randomUUID();
     const storageKey = `kyc/${linkedAccount.id}/${documentId}/${safeName}`;
-    const uploadUrl = await this.s3.presignPut(storageKey, dto.mimeType, 900);
+    const uploadUrl = await this.s3.presignPut(storageKey, dto.mimeType, dto.sizeBytes, 900);
     return { documentId, storageKey, uploadUrl, expiresInSeconds: 900 };
   }
 

@@ -36,11 +36,14 @@ export class S3Service {
     });
   }
 
-  presignPut(key: string, contentType: string, expiresIn = 900): Promise<string> {
+  /** Upload link for one file of exactly this type and size. Both are signed,
+   *  so storage refuses anything else before a byte is kept. */
+  presignPut(key: string, contentType: string, sizeBytes: number, expiresIn = 900): Promise<string> {
     return getSignedUrl(
       this.client,
-      new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType }),
-      { expiresIn },
+      new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType, ContentLength: sizeBytes }),
+      // The signer leaves content-type out unless asked.
+      { expiresIn, signableHeaders: new Set(['host', 'content-type', 'content-length']) },
     );
   }
 
