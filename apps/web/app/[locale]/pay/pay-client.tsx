@@ -8,7 +8,7 @@ import { loadRazorpay, type RazorpayResult } from '@/lib/razorpay';
 
 const STORE = 'rr_parent_link';
 type OpenView = Extract<ParentPaymentView, { open: true }>;
-type Screen = 'loading' | 'expired' | 'failed' | 'open' | 'confirming' | 'paid';
+type Screen = 'loading' | 'expired' | 'failed' | 'open' | 'confirming' | 'paid' | 'declined';
 
 /** The token arrives after "#", which browsers never send to a server. It is
  *  then taken out of the address bar, and kept for this tab so a reload works. */
@@ -100,6 +100,21 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
     }
   }
 
+  async function notNow() {
+    setBusy(true);
+    setError(null);
+    try {
+      await post('decline', { token });
+      setScreen('declined');
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.code === 'NOT_FOUND') setScreen('expired');
+      else setError(err.message ?? L('कुछ गड़बड़ हुई। फिर कोशिश करें।', 'Something went wrong. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const card = 'rounded-xl border border-line bg-white p-6 shadow-sm';
   const contact = <a href={`/${locale}/contact`} className="font-bold text-teal-600 underline">{L('संपर्क पेज', 'Contact page')}</a>;
 
@@ -133,6 +148,16 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
         <h1 className="text-xl font-black text-navy-950">{L('धन्यवाद, भुगतान हो गया', 'Thank you, payment received')}</h1>
         {error ? <div className="mt-3 text-left"><Alert tone="info">{error}</Alert></div> : <p className="mt-2 text-sm text-ink">{L(`${title} अब ${view.childFirstName ? `${view.childFirstName} के` : 'आपके बच्चे के'} खाते में चालू है।`, `${title} is now active on ${view.childFirstName ? `${view.childFirstName}’s` : 'your child’s'} account.`)}</p>}
         <p className="mt-3 text-xs text-muted">{L('रसीद बच्चे के खाते में है।', 'The receipt is in your child’s account.')}</p>
+      </div>
+    );
+  }
+
+  if (screen === 'declined') {
+    return (
+      <div role="status" className={`${card} text-center`}>
+        <h1 className="text-xl font-black text-navy-950">{L('कोई भुगतान नहीं हुआ', 'No payment made')}</h1>
+        <p className="mb-5 mt-2 text-sm text-ink">{L(`हमने ${view.childFirstName ?? 'आपके बच्चे'} को बता दिया है। मन बदले तो यह लिंक ${formatDate(view.expiresAt)} तक चलेगा।`, `We have told ${view.childFirstName ?? 'your child'}. If you change your mind, this link works until ${formatDate(view.expiresAt)}.`)}</p>
+        <button type="button" onClick={() => setScreen('open')} className="min-h-[48px] w-full rounded-md border border-line bg-white px-4 font-extrabold text-navy-950 hover:bg-surface-soft">{L('फिर से देखें', 'See it again')}</button>
       </div>
     );
   }
@@ -182,6 +207,7 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
       <Button type="button" loading={busy} onClick={() => void pay()} className="w-full">
         {view.trialDays ? L('मुफ़्त ट्रायल शुरू करें', 'Start the free trial') : L(`${price} का भुगतान करें`, `Pay ${price}`)}
       </Button>
+      {view.canDecline ? <button type="button" disabled={busy} onClick={() => void notNow()} className="mt-2 min-h-[48px] w-full rounded-md border border-line bg-white px-4 font-extrabold text-navy-950 hover:bg-surface-soft disabled:opacity-50">{L('अभी नहीं', 'Not now')}</button> : null}
       <p className="mt-3 text-center text-xs text-muted">{L(`भुगतान Razorpay पर सुरक्षित होता है। यह लिंक ${formatDate(view.expiresAt)} तक चलेगा।`, `Payment is handled securely by Razorpay. This link works until ${formatDate(view.expiresAt)}.`)}</p>
     </div>
   );

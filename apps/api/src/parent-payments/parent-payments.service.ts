@@ -12,6 +12,7 @@ import { randomToken, sha256 } from '../common/crypto.util';
 import { ENV } from '../config/config.module';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { parentPaymentEmail } from '../notifications/email-templates/payments';
+import { NotificationService } from '../notifications/notification.service';
 import { NotifierService } from '../notifications/notifier.service';
 import { PaymentsService, parentLinkKey } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -59,6 +60,7 @@ export class ParentPaymentsService {
     private readonly plans: StudentSubscriptionsService,
     private readonly planPurchases: StudentPlanPurchasesService,
     private readonly notifier: NotifierService,
+    private readonly notifications: NotificationService,
     private readonly audit: AuditService,
     private readonly features: FeatureFlagsService,
     @Inject(ENV) private readonly env: ApiEnv,
@@ -100,7 +102,7 @@ export class ParentPaymentsService {
       title: locale === 'hi' ? item.titleHi : item.titleEn,
       amountMinor: item.amountMinor,
       billingCycle: link.billingCycle,
-      trialDays: link.plan?.trialDays ?? null,
+      trialDays: link.billingCycle ? (link.plan?.trialDays ?? null) : null, // a plan paid once has no trial
       days: LINK_DAYS,
       url: `${this.env.WEB_PUBLIC_URL}/${locale}/pay#${token}`,
     });
@@ -113,7 +115,7 @@ export class ParentPaymentsService {
   async waiting(actor: Principal): Promise<ParentPaymentRequestView[]> {
     if (actor.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
     const links = await this.prisma.parentPaymentLink.findMany({
-      where: { userId: actor.userId, cancelledAt: null, expiresAt: { gt: new Date() } },
+      where: { userId: actor.userId, cancelledAt: null, declinedAt: null, expiresAt: { gt: new Date() } },
       include: LINK_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
@@ -150,9 +152,10 @@ export class ParentPaymentsService {
       amountMinor,
       currency: item.currency,
       billingCycle: link.billingCycle,
-      trialDays: link.plan?.trialDays ?? null,
+      trialDays: link.billingCycle ? (link.plan?.trialDays ?? null) : null, // a plan paid once has no trial
       validityDays: link.product?.validityDays ?? null,
       expiresAt: link.expiresAt.toISOString(),
+      canDecline: await this.features.isOn('one_student_plan'),
       plan: link.plan && link.months
         ? {
             code: link.plan.code,
@@ -186,6 +189,24 @@ export class ParentPaymentsService {
     const order = await this.payments.createOrderForParentLink({ userId: link.userId, orgId: link.user.orgId ?? undefined }, link.id, purchase);
     if (!order.providerOrderId) throw AppError.notFound('This link has expired.');
     return { kind: 'ORDER', providerId: order.providerOrderId, amountMinor: order.amountMinor, currency: order.currency, razorpayKeyId: order.razorpayKeyId };
+  }
+
+  /** "Not now". The child is told and can ask again; the link keeps working in
+   *  case the parent changes their mind. */
+  async decline(token: string): Promise<{ declined: true }> {
+    const found = await this.find(token);
+    if (!found || !isOpen(found.link, found.order) || !(await this.features.isOn('one_student_plan'))) throw AppError.notFound('This link has expired.');
+    const { link } = found;
+    const { count } = await this.prisma.parentPaymentLink.updateMany({ where: { id: link.id, declinedAt: null }, data: { declinedAt: new Date() } });
+    if (!count) return { declined: true };
+    await this.audit.record({ actorUserId: null, action: 'parent_payment.declined', targetType: 'ParentPaymentLink', targetId: link.id, result: 'SUCCESS' });
+    await this.notifications.emit({
+      userId: link.userId, category: 'PAYMENT',
+      titleHi: 'आपके अभिभावक ने अभी भुगतान नहीं किया', titleEn: 'Your parent chose not to pay now',
+      bodyHi: 'उन्होंने "अभी नहीं" चुना है। आपका अब तक का काम सुरक्षित है। आप उनसे बात करके बाद में फिर पूछ सकते हैं।',
+      bodyEn: 'They pressed “Not now”. Your work so far is safe. You can talk to them and ask again later.',
+    });
+    return { declined: true };
   }
 
   /** The browser's word that it was paid, checked by Razorpay's signature. A

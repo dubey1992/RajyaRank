@@ -71,9 +71,9 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
     return spent >= dailyLimitUsd;
   }
 
-  /** Counts one answer from Claude. Never throws: the student already has a
-   *  paid-for answer on the way. */
-  async recordUsage(usage: Anthropic.Usage | undefined, model: string): Promise<void> {
+  /** Counts one answer from Claude, for the day and for the student who asked.
+   *  Never throws: the student already has a paid-for answer on the way. */
+  async recordUsage(usage: Anthropic.Usage | undefined, model: string, asker?: Pick<Principal, 'kind' | 'userId'>): Promise<void> {
     if (!usage) return;
     try {
       const cost = costUsd(model, usage);
@@ -83,10 +83,30 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
         create: { day, spentUsd: cost, calls: 1 },
         update: { spentUsd: { increment: cost }, calls: { increment: 1 } },
       });
+      await this.addUsage(asker, day, { questions: 0, costUsd: cost });
       await this.alertOnSpend(day, spentUsd);
     } catch (err) {
       this.logger.error(`Could not record AI spending: ${(err as Error).message}`);
     }
+  }
+
+  /** One question the student got an answer to. */
+  async countQuestion(asker: Pick<Principal, 'kind' | 'userId'>): Promise<void> {
+    try {
+      await this.addUsage(asker, spendDay(), { questions: 1, costUsd: 0 });
+    } catch (err) {
+      this.logger.error(`Could not count a tutor question: ${(err as Error).message}`);
+    }
+  }
+
+  private async addUsage(asker: Pick<Principal, 'kind' | 'userId'> | undefined, day: string, add: { questions: number; costUsd: number }) {
+    if (asker?.kind !== 'STUDENT') return;
+    const { userId } = asker;
+    await this.prisma.tutorUsageDay.upsert({
+      where: { userId_day: { userId, day } },
+      create: { userId, day, ...add },
+      update: { questions: { increment: add.questions }, costUsd: { increment: add.costUsd } },
+    });
   }
 
   private async alertOnSpend(day: string, spent: number): Promise<void> {

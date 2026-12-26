@@ -411,7 +411,8 @@ export class StaffAdminService {
       // category prefix ('auth.', 'payment.', etc.), and startsWith can use
       // the existing @@index([action, createdAt]) via a range scan; a
       // substring contains match cannot use that index at all.
-      ...(filters.action ? { action: { startsWith: filters.action } } : {}),
+      // One category can cover several prefixes: 'self_learning.,student_plan.'.
+      ...(filters.action ? { AND: [{ OR: filters.action.split(',').filter(Boolean).slice(0, 5).map((p) => ({ action: { startsWith: p } })) }] } : {}),
       ...(filters.result ? { result: filters.result } : {}),
       ...(actorIds ? { actorUserId: { in: actorIds } } : {}),
       ...(filters.dateFrom || filters.dateTo

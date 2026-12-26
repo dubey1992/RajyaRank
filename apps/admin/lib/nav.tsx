@@ -114,6 +114,7 @@ const NAV = [
   // deliberately role-checked rather than permission-checked, even though
   // Support Agent/Academic Head also hold support.manage (see below, and
   // students.service.ts#listIndependent for the matching server-side check).
+  { href: '/admin/student-plans', label: { hi: 'छात्र प्लान', en: 'Student Plans' }, category: 'platform', description: { hi: 'बिना संस्थान वाले छात्रों के मुफ़्त दिन, प्लान और भुगतान देखें।', en: 'See the free days, plans and payments of students without an institute.' }, show: (me) => me.roleKeys.includes('SUPER_ADMIN') },
   { href: '/admin/independent-students', label: { hi: 'स्वतंत्र छात्र', en: 'Independent Students' }, category: 'platform', description: { hi: 'किसी संस्थान से न जुड़े छात्रों की निगरानी करें।', en: 'Oversee students who are not affiliated with any institution.' }, show: (me) => me.roleKeys.includes('SUPER_ADMIN') },
   { href: '/admin/ratings', label: { hi: 'रेटिंग मॉडरेशन', en: 'Ratings Moderation' }, category: 'support', description: { hi: 'कोर्स रेटिंग और रिव्यू को मॉडरेट करें।', en: 'Moderate course ratings and reviews.' }, show: (me) => can(me, 'support.manage') },
   { href: '/admin/refunds', label: { hi: 'धनवापसी प्रबंधन', en: 'Refund Management' }, category: 'finance', description: { hi: 'धनवापसी के अनुरोध स्वीकृत करें और भेजे गए पैसे दर्ज करें।', en: 'Approve refund requests and record the money sent.' }, show: (me) => can(me, 'payment.manage') },
@@ -137,6 +138,7 @@ const SUPER_ADMIN_NAV = new Set([
   '/admin/payments',
   '/admin/support',
   '/admin/customer-lookup',
+  '/admin/student-plans',
   '/admin/independent-students',
   '/admin/ratings',
   '/admin/refunds',

@@ -18,6 +18,6 @@ import { RazorpayModule } from '../payments/razorpay.module';
   imports: [RazorpayModule],
   controllers: [BillingController, InstitutePricingController, AcademicBillingController, SelfLearningPlansController, AiCreditsController, AiCreditActivityController, AdminAiCreditsController],
   providers: [BillingService, StudentSubscriptionsService, StudentPlanPurchasesService, PlanRemindersService, AiCreditsService, AiCreditActivityService],
-  exports: [BillingService, StudentSubscriptionsService, StudentPlanPurchasesService, AiCreditsService],
+  exports: [BillingService, StudentSubscriptionsService, StudentPlanPurchasesService, PlanRemindersService, AiCreditsService],
 })
 export class BillingModule {}

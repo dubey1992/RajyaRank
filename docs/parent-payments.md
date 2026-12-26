@@ -12,7 +12,8 @@ A student counts as under 18 as described in [parent-consent.md](parent-consent.
 2. The link goes to the parent's confirmed email. If only the institute recorded consent, the child is asked for a parent's email and the parent confirms it with a code first.
 3. The child sees **Waiting for your parent** on the item, and on the Plans, Pricing and Account pages.
 4. The parent opens `/pay`, sees the child's first name, the item, the price and the renewal terms, and pays through Razorpay. They don't need an account.
-5. The item starts when Razorpay's signature or webhook is verified, exactly as for any other purchase.
+5. With `one_student_plan` on, the parent can press **Not now** instead. Nothing is charged, the child is told once, and the item stops showing as waiting. The same link still works until it expires.
+6. The item starts when Razorpay's signature or webhook is verified, exactly as for any other purchase.
 
 With `one_student_plan` on, the parent also sees what the plan includes and can choose 1, 3 or 12 months. See [student-plans.md](student-plans.md).
 
@@ -34,6 +35,7 @@ Google Analytics and Meta don't load for a signed-in student under 18, or on the
 | Audit action | When |
 | --- | --- |
 | `parent_payment.link_sent` | A child sent a link |
+| `parent_payment.declined` | The parent pressed Not now |
 | `parent_payment.paid` | The parent's browser confirmed the payment. If only the webhook did, look for `payment.paid` or `self_learning.plan_subscribed` |
 
 A link's order has the idempotency key `parent-link:<link id>`. A plan checkout has `parent_link_id`.

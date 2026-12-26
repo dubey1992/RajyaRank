@@ -247,7 +247,7 @@ export class TopicSessionService {
       output_config: { effort: part === 'lesson' ? 'low' : 'medium', format: { type: 'json_schema', schema } },
     };
     const res = await client.messages.create(body as Anthropic.MessageCreateParamsNonStreaming, { signal: AbortSignal.timeout(TURN_DEADLINE_MS), timeout: LONG_TIMEOUT_MS });
-    await this.ops.recordUsage(res.usage, model);
+    await this.ops.recordUsage(res.usage, model, p);
 
     const answer = parseJson(res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').at(-1)?.text);
     const unusable = () => {

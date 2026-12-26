@@ -91,7 +91,7 @@ function setup(opts: { on?: boolean; profile?: Row | null; consent?: Row; locale
   const plans = new (StudentSubscriptionsService as any)(...args, features) as StudentSubscriptionsService;
   const cards = new (PaymentMethodsService as any)(...args, features) as PaymentMethodsService;
   const pay = new PaymentsService(prisma as never, audit as never, razorpay as never, entitlements as never, { emit: jest.fn() } as never, {} as never, plans, {} as never, { createTransferForOrder: jest.fn() } as never, cards, meta as never, features as never, { paid: jest.fn(), refunded: jest.fn() } as never);
-  const service = new ParentPaymentsService(prisma as never, pay, plans, {} as never, notifier as never, audit as never, features as never, { WEB_PUBLIC_URL: 'https://web.test' } as never);
+  const service = new ParentPaymentsService(prisma as never, pay, plans, {} as never, notifier as never, { emit: jest.fn() } as never, audit as never, features as never, { WEB_PUBLIC_URL: 'https://web.test' } as never);
   return {
     service, pay, plans, cards, razorpay, audit, meta, entitlements, notifier, links, orders, checkouts, consent, coupon, product, user,
     sub: () => sub,

@@ -104,7 +104,7 @@ export class SyllabusPhotoService {
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     };
     const res = await client.messages.create(body as Anthropic.MessageCreateParamsNonStreaming, { signal: AbortSignal.timeout(TURN_DEADLINE_MS), timeout: PHOTO_TIMEOUT_MS });
-    await this.ops.recordUsage(res.usage, model);
+    await this.ops.recordUsage(res.usage, model, p);
     if (res.stop_reason === 'max_tokens') throw await this.problem(p, 'tooMuch');
 
     const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').at(-1)?.text;
