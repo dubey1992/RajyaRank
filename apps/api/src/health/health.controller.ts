@@ -1,4 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
@@ -10,7 +11,9 @@ export class HealthController {
     private readonly redis: RedisService,
   ) {}
 
+  /** For the load balancer: must answer even when Redis is down. */
   @Public()
+  @SkipThrottle()
   @Get('healthz')
   liveness() {
     return { status: 'ok' };

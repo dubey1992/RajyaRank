@@ -8,6 +8,7 @@ import {
 } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequireFeature } from '../feature-flags/feature.guard';
 import { SelfLearningService } from './self-learning.service';
@@ -17,6 +18,7 @@ export class SelfLearningController {
   constructor(private readonly selfLearning: SelfLearningService) {}
 
   @Public()
+  @PublicPage()
   @Get('exam-options')
   examOptions() {
     return this.selfLearning.examOptions();

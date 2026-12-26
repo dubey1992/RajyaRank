@@ -16,6 +16,7 @@ import {
   type UpsertMarketingBanner,
 } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -27,24 +28,28 @@ export class MarketingController {
   constructor(private readonly marketing: MarketingService) {}
 
   @Public()
+  @PublicPage()
   @Get('testimonials')
   testimonials() {
     return this.marketing.publicTestimonials();
   }
 
   @Public()
+  @PublicPage()
   @Get('faqs')
   faqs() {
     return this.marketing.publicFaqs();
   }
 
   @Public()
+  @PublicPage()
   @Get('study-content-teasers')
   studyContentTeasers() {
     return this.marketing.publicStudyContentTeasers();
   }
 
   @Public()
+  @PublicPage()
   @Get('marketing-banner')
   banner() {
     return this.marketing.getBanner();

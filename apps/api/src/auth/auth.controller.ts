@@ -38,6 +38,7 @@ import {
 } from '@rajyarank/contracts';
 import { ENV } from '../config/config.module';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { AllowSuspendedOrg } from '../common/decorators/allow-suspended-org.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -101,6 +102,7 @@ export class AuthController {
 
   // ── Student email code, and a child on a parent's email (OL-01) ──
   @Public()
+  @PublicPage()
   @Get('student/methods')
   methods() {
     return this.signIn.methods();
@@ -364,6 +366,7 @@ export class AuthController {
   }
 
   @AllowSuspendedOrg()
+  @PublicPage()
   @Get('me')
   async me(@CurrentPrincipal() principal: Principal, @Req() req: Request & { auth?: AccessClaims }) {
     return this.auth.me(

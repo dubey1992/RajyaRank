@@ -39,6 +39,8 @@ queues the API produces and runs scheduled maintenance.
 - **Sessions:** access ~10 min; refresh ~30 days, rotated on every use; reuse of a rotated token
   revokes the whole family. Logout-all + per-session revoke.
 - **Abuse controls:** per-destination/IP OTP rate limits, login lockout, global throttler.
+  Each account, or address when nobody is signed in, gets 120 requests a minute per route; routes marked
+  `@PublicPage()` give an address 1,200, because the website asks for all signed-out visitors from a few addresses.
 - **Secrets:** env-only; TOTP secrets AES-256-GCM encrypted with a per-env key; audit never stores
   passwords/OTPs/tokens.
 

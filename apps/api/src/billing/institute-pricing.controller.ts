@@ -1,6 +1,7 @@
 import { Controller, Get, Header } from '@nestjs/common';
 import { INSTITUTE_TRIAL_DAYS, type InstitutePricingView } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
+import { PublicPage } from '../common/decorators/public-page.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Institute prices for the public website, read from the same rows the
@@ -10,6 +11,7 @@ export class InstitutePricingController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Public()
+  @PublicPage()
   @Get('institute-pricing')
   @Header('Cache-Control', 'public, max-age=60')
   async pricing(): Promise<InstitutePricingView> {
