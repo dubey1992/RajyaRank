@@ -238,6 +238,11 @@ it('a refund takes back only the time it paid for', async () => {
   await payments.refund(admin, { paymentId: await paymentOf(first.orderId) });
   expect(await opens(me)).toMatchObject({ ownA: false });
 
+  const other = await student('refundorder'); // the first payment refunded first
+  const [a, b] = [await pay(other, 'CLASS', 1), await pay(other, 'CLASS', 3)];
+  for (const p of [a, b]) await payments.refund(admin, { paymentId: await paymentOf(p.orderId) });
+  expect(await opens(other)).toMatchObject({ ownA: false });
+
   const waiting = await student('refundwait');
   await pay(waiting, 'SUBJECT', 1, { subject: 'MATHS' });
   const next = await pay(waiting, 'CLASS', 1);

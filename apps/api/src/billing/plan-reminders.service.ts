@@ -4,16 +4,19 @@ import type { PlanAccessView } from '@rajyarank/contracts';
 import { AuditService } from '../audit/audit.service';
 import { ENV } from '../config/config.module';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
-import { NotificationService } from '../notifications/notification.service';
+import { AppError } from '../common/errors/app-error';
+import { NotificationService, type EmitResult } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { daysUntil, freeReminder, planReminder, reminderEmail, reminderText, type ReminderKind } from './plan-reminder.util';
 import { DAY_MS, startFreeDays, studentPlanAccess } from './student-plan-access';
-import { PLAN_GRACE_MS, startWaitingPlan } from './student-plan.util';
+import { PLAN_GRACE_MS, readPlan, startWaitingPlan } from './student-plan.util';
 
 const SWEEP_MS = 3_600_000;
 const BATCH = 500;
 /** An end longer ago than this is old news, for example after an outage. */
 const LATE_MS = 3 * DAY_MS;
+
+interface About { endsAt: Date; days: number; access: PlanAccessView | null; plan?: { nameHi: string; nameEn: string } }
 
 /** Every hour, while `one_student_plan` is on: starts free days, starts plans
  *  that were waiting, and tells students before something ends. Several API
@@ -116,8 +119,39 @@ export class PlanRemindersService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async send(userId: string, kind: ReminderKind, about: { endsAt: Date; days: number; access: PlanAccessView | null; plan?: { nameHi: string; nameEn: string } }) {
+  /** A Super Admin sends the reminder that fits where the student stands now,
+   *  even if it went out before. The caller writes the audit row. */
+  async resend(userId: string): Promise<{ kind: ReminderKind; endsAt: Date } & EmitResult> {
+    const access = await studentPlanAccess(this.prisma, this.features, userId);
+    if (!access) throw AppError.conflict('Reminders work only while the student plan is switched on, for students without an institute.');
+    if (access.renews) throw AppError.conflict('This plan carries on by itself, so there is nothing to remind the student about.');
+    if (access.state === 'FREE' || access.state === 'FREE_ENDED') {
+      const free = await this.prisma.studentFreeDays.findUnique({ where: { userId } });
+      if (!free) throw AppError.conflict('This student’s free days have no end date.');
+      const days = daysUntil(free.endsAt);
+      return this.sendAgain(userId, freeReminder(days), 'FREE_3', { endsAt: free.endsAt, days, access });
+    }
+    const sub = access.endsAt ? await readPlan(this.prisma, userId) : null;
+    if (!sub?.currentPeriodEnd) throw AppError.conflict('This student’s plan has no end date.');
+    const about = { endsAt: sub.currentPeriodEnd, days: daysUntil(sub.currentPeriodEnd), access, plan: sub.plan };
+    if (access.state === 'ACTIVE') return this.sendAgain(userId, planReminder(about.days), 'PLAN_7', about);
+    return this.sendAgain(userId, access.state === 'GRACE' ? 'GRACE' : 'PAUSED', 'PAUSED', about);
+  }
+
+  /** `due` counts as sent, so the hourly check doesn't repeat it. */
+  private async sendAgain(userId: string, due: ReminderKind | null, early: ReminderKind, about: About) {
+    if (due) await this.claim(userId, due, about.endsAt);
+    const kind = due ?? early;
+    return { kind, endsAt: about.endsAt, ...(await this.deliver(userId, kind, about)) };
+  }
+
+  private async send(userId: string, kind: ReminderKind, about: About) {
     if (!(await this.claim(userId, kind, about.endsAt))) return;
+    const result = await this.deliver(userId, kind, about);
+    await this.audit.record({ action: 'student_plan.reminder_sent', targetType: 'User', targetId: userId, result: 'SUCCESS', after: { kind, endsAt: about.endsAt, inApp: result.inApp, email: result.email } });
+  }
+
+  private async deliver(userId: string, kind: ReminderKind, about: About): Promise<EmitResult> {
     const profile = await this.prisma.studentProfile.findUnique({ where: { userId }, select: { isMinor: true } });
     const facts = {
       kind, endsAt: about.endsAt, days: about.days, plan: about.plan, graceEndsAt: new Date(about.endsAt.getTime() + PLAN_GRACE_MS),
@@ -125,12 +159,11 @@ export class PlanRemindersService implements OnModuleInit, OnModuleDestroy {
       isMinor: profile?.isMinor ?? false,
     };
     const [hi, en] = [reminderText(facts, 'hi'), reminderText(facts, 'en')];
-    const result = await this.notifications.emit({
+    return this.notifications.emit({
       userId, category: 'EXPIRY', titleHi: hi.title, titleEn: en.title, bodyHi: hi.body, bodyEn: en.body,
       email: (locale) => reminderEmail(facts, locale, this.env.WEB_PUBLIC_URL),
       track: { planReminder: { userId, kind } },
     });
-    await this.audit.record({ action: 'student_plan.reminder_sent', targetType: 'User', targetId: userId, result: 'SUCCESS', after: { kind, endsAt: about.endsAt, inApp: result.inApp, email: result.email } });
   }
 
   private async sent(userId: string, kind: string, endsAt: Date): Promise<boolean> {

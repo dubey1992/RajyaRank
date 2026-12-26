@@ -65,6 +65,8 @@ export type ParentPaymentView =
       /** Set for a one-time purchase that ends. */
       validityDays: number | null;
       expiresAt: string;
+      /** Shows "Not now". Missing from an older server. */
+      canDecline?: boolean;
       /** A plan paid once: the length asked for, every length it is sold in,
        *  and what it opens. */
       plan: {

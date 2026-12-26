@@ -14,6 +14,7 @@ import {
   type AiCreditUserRole,
 } from '@rajyarank/contracts';
 import { AuditService } from '../audit/audit.service';
+import { csvCell } from '../common/csv.util';
 import { AppError } from '../common/errors/app-error';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -43,12 +44,6 @@ interface Filters extends Pick<AiActivityQuery, 'role' | 'batchId' | 'feature'> 
 /** The start of `from` and the end of `to`, in Indian time. */
 function range({ from, to }: Pick<AiActivityQuery, 'from' | 'to'>) {
   return { gte: new Date(Date.parse(from) - IST), lt: new Date(Date.parse(to) + DAY - IST) };
-}
-
-/** A spreadsheet runs a cell that starts with one of these as a formula. */
-function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 /**

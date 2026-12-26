@@ -86,7 +86,7 @@ function buildService(overrides: {
     giveBackOrgStudentDaily: jest.fn().mockResolvedValue(undefined),
   };
   const studentSubscriptions = { getActiveDailyTutorCap: jest.fn().mockResolvedValue(overrides.planCap === undefined ? undefined : overrides.planCap), hasPaidTutorPlan: jest.fn().mockResolvedValue(overrides.paidPlan ?? false) };
-  const ops = { isResting: jest.fn().mockResolvedValue(overrides.resting ?? false), recordUsage: jest.fn() };
+  const ops = { isResting: jest.fn().mockResolvedValue(overrides.resting ?? false), recordUsage: jest.fn(), countQuestion: jest.fn() };
   const aiCredits = {
     getStudentTutorSettings: jest.fn().mockResolvedValue(overrides.orgSettings ?? { assistantPaused: false, studentDailyLimit: 10 }),
     debitOneForStudentTurn: jest.fn().mockResolvedValue(overrides.debitOneForStudentTurn ?? { ok: true, transactionId: 'tx-1' }),
@@ -398,7 +398,8 @@ describe('AgentService — when the AI is not there (OL-06)', () => {
     const { service, ops, tools } = buildService({});
     tools.execute.mockResolvedValue({ allowed: true, result: [] });
     await service.chat(studentPrincipal(null), ask());
-    expect(ops.recordUsage.mock.calls).toEqual([[usage, 'claude-haiku-5-5'], [usage, 'claude-haiku-5-5']]);
+    expect(ops.recordUsage.mock.calls).toEqual(Array(2).fill([usage, 'claude-haiku-5-5', expect.objectContaining({ kind: 'STUDENT' })]));
+    expect(ops.countQuestion).toHaveBeenCalledTimes(1);
   });
 
   it('the spending guard stops a Free student before a question is used', async () => {
@@ -541,7 +542,7 @@ describe('AgentService — Check this and official look-ups (OL-13)', () => {
     await checked.ask(true);
     expect(sent()).toMatchObject({ model: 'claude-sonnet-5-6', output_config: { effort: 'medium' } });
     expect(sent().system).toContain('Check this');
-    expect(checked.ops.recordUsage).toHaveBeenCalledWith(expect.anything(), 'claude-sonnet-5-6');
+    expect(checked.ops.recordUsage).toHaveBeenCalledWith(expect.anything(), 'claude-sonnet-5-6', expect.objectContaining({ kind: 'STUDENT' }));
     expect(checked.quota.consumeCheck).toHaveBeenCalledTimes(1);
 
     const usual = build('What is 17 x 23?');

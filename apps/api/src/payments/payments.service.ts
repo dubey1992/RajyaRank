@@ -448,7 +448,7 @@ export class PaymentsService {
       // `payload`, not inside it, unlike every other field here.
       account_id?: string;
       payload?: {
-        payment?: { entity?: { id?: string; order_id?: string } };
+        payment?: { entity?: { id?: string; order_id?: string; amount?: number; method?: string } };
         subscription?: { entity?: { id?: string; current_end?: number | null } };
         account?: { entity?: { id?: string } };
         settlement?: { entity?: { id?: string; amount?: number; fees?: number; tax?: number; utr?: string; status?: string; created_at?: number } };
@@ -469,6 +469,16 @@ export class PaymentsService {
         const order = await this.prisma.order.findUnique({ where: { providerOrderId } });
         if (order && order.status !== 'PAID') await this.markPaid(order.id, paymentId);
         else if (order) await this.planPurchases.paid(order.id); // finishes a plan that didn't start
+        const method = event.payload?.payment?.entity?.method;
+        if (order && paymentId && method) await this.prisma.payment.updateMany({ where: { orderId: order.id, providerPaymentId: paymentId }, data: { rawMetadata: { method } } });
+      }
+    } else if (event.event === 'payment.failed') {
+      // Nothing changes: the student can try again on the same order. Only kept
+      // for the Student plans page.
+      const failed = event.payload?.payment?.entity;
+      const order = failed?.order_id ? await this.prisma.order.findUnique({ where: { providerOrderId: failed.order_id }, include: { product: { select: { kind: true } } } }) : null;
+      if (order && (order.product.kind === 'STUDENT_PLAN' || order.product.kind === 'SUBSCRIPTION')) {
+        await this.audit.record({ actorUserId: null, action: 'self_learning.payment_failed', targetType: 'User', targetId: order.userId, result: 'FAILED', after: { amountMinor: order.amountMinor, method: failed?.method, razorpayPaymentId: failed?.id } });
       }
     } else if (event.event.startsWith('subscription.')) {
       // Institution → platform recurring billing (distinct from student order
@@ -669,7 +679,7 @@ export class PaymentsService {
       targetType: 'Payment',
       targetId: payment.id,
       result: 'SUCCESS',
-      after: { amountMinor: refund.amountMinor, full },
+      after: { refundId: refund.id, amountMinor: refund.amountMinor, full },
     });
     // Nobody at RajyaRank pressed a button for this one, so tell them there is money to send.
     if (requestedBy) {

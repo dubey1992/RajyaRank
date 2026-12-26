@@ -414,7 +414,9 @@ export class AgentService {
    *  daily question (OL-06), and explains why. */
   private async settle<T>(principal: Principal, message: string, charge: TurnCharge, work: () => Promise<T>): Promise<T> {
     try {
-      return await work();
+      const done = await work();
+      await this.ops.countQuestion(principal);
+      return done;
     } catch (err) {
       if (charge.creditTxId) await this.aiCredits.refundFailedTurn(charge.creditTxId);
       await charge.giveBack?.().catch((e: Error) => this.logger.error(`Could not give a daily question back: ${e.message}`));
@@ -537,7 +539,7 @@ export class AgentService {
         search = null;
         response = await ask();
       }
-      await this.ops.recordUsage(response.usage, model);
+      await this.ops.recordUsage(response.usage, model, principal);
       if (search) await this.quota.addLookups(principal.userId, searchesIn(response.usage)).catch((e: Error) => this.logger.error(`Could not count look-ups: ${e.message}`));
 
       const stop: string | null = response.stop_reason;

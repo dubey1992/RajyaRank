@@ -41,6 +41,12 @@ export class ParentPaymentsController {
     return this.service.checkout(body.token, body.months);
   }
 
+  @Post('decline')
+  @HttpCode(200)
+  decline(@Body(new ZodValidationPipe(parentPaymentTokenSchema)) body: { token: string }) {
+    return this.service.decline(body.token);
+  }
+
   @Post('confirm')
   @HttpCode(200)
   confirm(@Body(new ZodValidationPipe(confirmParentPaymentSchema)) body: ConfirmParentPayment) {

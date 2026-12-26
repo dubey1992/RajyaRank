@@ -813,6 +813,7 @@ model User {
   studentPlanCheckouts    StudentPlanCheckout[]
   studentFreeDays         StudentFreeDays?
   planReminders           StudentPlanReminder[]
+  tutorUsageDays          TutorUsageDay[]
   parentPaymentLinks      ParentPaymentLink[]
   mistakeRetests          MistakeRetest[]
 
@@ -3339,6 +3340,8 @@ model ParentPaymentLink {
   expiresAt    DateTime      @map("expires_at")
   /// Set when the child sends a newer link for the same thing.
   cancelledAt  DateTime?     @map("cancelled_at")
+  /// The parent pressed "Not now". The link still works if they change their mind.
+  declinedAt   DateTime?     @map("declined_at")
   createdAt    DateTime      @default(now()) @map("created_at")
 
   user      User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -3429,6 +3432,21 @@ model FeatureFlag {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@map("feature_flags")
+}
+
+/// How many tutor questions a student asked on a day and what they cost. Never
+/// what was asked. Same days as AiSpendDay.
+model TutorUsageDay {
+  userId    String @map("user_id")
+  day       String // YYYY-MM-DD
+  questions Int    @default(0)
+  costUsd   Float  @default(0) @map("cost_usd")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("tutor_usage_days")
 }
 
 // What the AI cost on one day (OL-06). A day runs 6 AM to 6 AM Indian time.

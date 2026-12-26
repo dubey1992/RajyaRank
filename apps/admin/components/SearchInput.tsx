@@ -42,7 +42,7 @@ export function SearchInput({
           }
         }}
         placeholder={placeholder}
-        className="w-full rounded-md border border-line px-3 py-2 pr-9 text-sm outline-none focus:border-orange-500"
+        className="w-full rounded-md border border-line px-3 py-2 pr-9 text-sm outline-none focus:border-orange-500 [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button

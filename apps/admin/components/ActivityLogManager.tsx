@@ -14,6 +14,8 @@ const ACTION_CATEGORIES: { value: string; hi: string; en: string }[] = [
   { value: 'content.', hi: 'कंटेंट', en: 'Content' },
   { value: 'staff.', hi: 'स्टाफ़', en: 'Staff' },
   { value: 'student.', hi: 'छात्र', en: 'Students' },
+  { value: 'self_learning.,student_plan.,parent_payment.', hi: 'छात्र प्लान', en: 'Student plans' },
+  { value: 'student_plan.reminder,student_plan.admin_reminder', hi: 'रिमाइंडर', en: 'Reminders' },
   { value: 'support.', hi: 'सहायता', en: 'Support' },
 ];
 

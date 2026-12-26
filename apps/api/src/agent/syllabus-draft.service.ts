@@ -257,7 +257,7 @@ export class SyllabusDraftService {
         search = null;
         res = await ask();
       }
-      await this.ops.recordUsage(res.usage, model);
+      await this.ops.recordUsage(res.usage, model, p);
       if (search) await this.quota.addLookups(p.userId, searchesIn(res.usage)).catch((e: Error) => this.logger.error(`Could not count look-ups: ${e.message}`));
       found.push(...readResponse(res.content, sites).searches.flatMap((s) => s.pages));
       if ((res.stop_reason as string) === 'pause_turn') {

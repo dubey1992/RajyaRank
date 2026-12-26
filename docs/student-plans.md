@@ -59,9 +59,46 @@ The API checks every hour. The same check starts a waiting plan. Several API cop
 
 A student of 18 or over can turn autopay on while a plan is running, except in its last hour. **No plan charge is taken that day.** The first charge is on the day the paid time ends, at that day's price for the plan. A 12-month plan renews each year; 1 and 3 months renew each month. If the plan changes before the approval, the approval is cancelled at Razorpay.
 
+## Launch prices
+
+They apply once, the first time the switch is turned on, not when the code is deployed. Until then, buyers pay the old prices.
+
+| Plan | 1 month | 3 months | 12 months |
+| --- | --- | --- | --- |
+| Early Years | ₹99 | ₹279 | none |
+| Subject or One Exam | ₹199 | ₹549 | ₹1,499 |
+| Class or Exam | ₹499 | ₹1,399 | ₹3,999 |
+| Family (not on sale yet) | ₹799 | ₹2,199 | ₹6,399 |
+
+A price someone has already edited is left as it is. Students on autopay keep their price. The log row is `student_plan.launch_prices`.
+
+## The Student Plans page
+
+Admin portal → Platform → Student Plans. For Super Admins only. It covers students without an institute.
+
+- **Numbers:** free days, paid plans, free to paid, renewals in 7 days, the 3 extra days, and money this month after refunds.
+- **Alerts:** payments failed today, students whose tutor cost is above their plan price, and refunds waiting.
+- **List:** filters, search and CSV. Mobile numbers are masked on the page and in the CSV. The CSV holds names and emails, and each download is logged.
+- **One student:** tutor use, and everything that happened to their plan.
+
+Four actions. Each needs a reason, is logged with the values before and after, and tells the student.
+
+| Action | What it does |
+| --- | --- |
+| Add free days | 1 to 90 days, after the ones left or from today. Not while a paid plan runs |
+| Change plan | A plan on sale and a new last day. Nothing is charged, and autopay is turned off |
+| Resend reminder | The right message for today, in the app and by email. Once an hour |
+| Refund | **Only records it. Send the money by hand in Razorpay.** A full refund takes back the time that payment bought |
+
+**Tutor use** is counted per student and day in `tutor_usage_days`: questions and cost, never the words. Cost is shown at $1 = ₹90 (`TUTOR_INR_PER_USD`). Counting, payment methods and failed payments start with this release; earlier days are empty. Failed payments need the `payment.failed` event switched on in the Razorpay webhook.
+
 ## Log entries
 
-All are under the student's id in the activity log: `student_plan.free_days_started`, `free_days_ended`, `reminder_sent` (what was sent, and why not), `reminder_email` (delivered or failed), `grace_started`, `paused`, and `self_learning.autopay_on`, `plan_renewed`.
+Recent Activities has two filters for these: **Student plans** and **Reminders**.
+
+- `student_plan.free_days_started`, `free_days_ended`, `reminder_sent` (what was sent, and why not), `reminder_email` (delivered or failed), `grace_started`, `paused`
+- `student_plan.admin_free_days`, `admin_plan_changed`, `admin_reminder`, `admin_refund`, each with who, why, before and after
+- `self_learning.plan_paid`, `plan_renewed`, `plan_refunded`, `payment_failed`, `autopay_on`, `autopay_charged`, `autopay_failed`
 
 ## Change a price
 
@@ -77,6 +114,8 @@ Admin portal → Manage Plans → Student Plans → One plan, one price. Needs `
 | Free days and what is open | `apps/api/src/billing/student-plan-access.ts`, table `student_free_days` |
 | Hourly check and wording | `plan-reminders.service.ts` and `plan-reminder.util.ts` in the same folder |
 | Each purchase | `student_plan_purchases`; the plan in use is in `student_subscriptions` |
+| Student Plans page | `apps/api/src/student-plans/plan-students.*` and `plan-student-actions.service.ts`; `StudentPlansBoard.tsx` and `StudentPlanPanel.tsx` in `apps/admin/components` |
+| Launch prices | `apps/api/src/billing/student-plan-launch.ts` |
 | Pages | `PlanShop.tsx`, `MyPlan.tsx` and `PlanPaused.tsx` in `apps/web/components` |
 
 A refund of the whole payment takes its time away. A paid plan that hasn't started yet is dropped.
@@ -85,5 +124,7 @@ A refund of the whole payment takes its time away. A paid plan that hasn't start
 
 - `apps/api/test/student-plans.int-spec.ts` covers buying, access, ending, changing and refunds.
 - `apps/api/test/student-plan-reminders.int-spec.ts` covers free days, pausing, reminders and autopay.
+- `apps/api/test/student-plans-admin.int-spec.ts` covers the Student Plans page, its actions, the log and the launch prices.
+- `e2e/tests/student-plans-admin.spec.ts` uses the page and the parent's "Not now", in Hindi and English.
 - `e2e/tests/student-free-days.spec.ts` goes from free days to a paid plan, autopay and its end, in Hindi and English.
 - `e2e/tests/student-plans.spec.ts` buys plans by clicking, in Hindi and English. Its first lines say how to start the API with the made-up Razorpay.

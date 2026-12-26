@@ -364,11 +364,17 @@ export class StudentSubscriptionsService {
   /** Called from the shared Razorpay webhook for subscription.* events. Does
    *  nothing for a subscription that isn't a student's; institutes' own are
    *  handled by BillingService.handleSubscriptionEvent. */
-  async handleSubscriptionEvent(eventType: string, payload: { subscription?: { entity?: { id?: string; current_end?: number | null } } }) {
+  async handleSubscriptionEvent(eventType: string, payload: { subscription?: { entity?: { id?: string; current_end?: number | null } }; payment?: { entity?: { id?: string; amount?: number; method?: string } } }) {
     const entity = payload.subscription?.entity;
     if (!entity?.id) return;
     const periodEnd = entity.current_end ? new Date(entity.current_end * 1000) : null;
     const checkout = await this.prisma.studentPlanCheckout.findUnique({ where: { razorpaySubscriptionId: entity.id } });
+    const taken = eventType === 'subscription.charged' ? payload.payment?.entity : undefined;
+    if (taken?.id && taken.amount) {
+      // An autopay charge has no order, so this row is our only record of it.
+      const owner = checkout ?? (await this.prisma.studentSubscription.findUnique({ where: { razorpaySubscriptionId: entity.id }, select: { userId: true } }));
+      if (owner) await this.audit.record({ actorUserId: null, action: 'self_learning.autopay_charged', targetType: 'User', targetId: owner.userId, result: 'SUCCESS', after: { amountMinor: taken.amount, method: taken.method, razorpayPaymentId: taken.id, razorpaySubscriptionId: entity.id } });
+    }
 
     if (checkout && !checkout.startedAt) {
       // "authenticated" means auto-pay is approved. That starts a trial, but a
@@ -402,7 +408,10 @@ export class StudentSubscriptionsService {
       await this.prisma.studentSubscription.update({ where: { id: sub.id }, data: sub.months ? { razorpaySubscriptionId: null } : { status: 'CANCELED' } });
       if (sub.months) await this.audit.record({ actorUserId: null, action: 'self_learning.autopay_off', targetType: 'StudentSubscription', targetId: sub.id, result: 'SUCCESS', after: { endsAt: sub.currentPeriodEnd } });
     } else if (eventType === 'subscription.pending' || eventType === 'subscription.halted') {
-      if (sub.status !== 'PAST_DUE') await this.prisma.studentSubscription.update({ where: { id: sub.id }, data: { status: 'PAST_DUE' } });
+      if (sub.status !== 'PAST_DUE') {
+        await this.prisma.studentSubscription.update({ where: { id: sub.id }, data: { status: 'PAST_DUE' } });
+        await this.audit.record({ actorUserId: null, action: 'self_learning.autopay_failed', targetType: 'User', targetId: sub.userId, result: 'FAILED', after: { endsAt: sub.currentPeriodEnd } });
+      }
     }
   }
 
