@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Alert, Button, Card, ConfirmDialog, Toast, formatDate } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { planExtras } from '@/lib/plans';
 import { loadRazorpay } from '@/lib/razorpay';
 import { AskParentToPay } from '@/components/AskParentToPay';
 import type { StudentSubscriptionPlanView, MyStudentSubscriptionView, StudentPlanSubscribeResult } from '@rajyarank/contracts';
@@ -136,6 +137,7 @@ export default function SelfLearningPlansClient({
                 {p.dailyTutorQuestionCap == null
                   ? L('असीमित रोज़ाना ट्यूटर सवाल', 'Unlimited daily tutor questions')
                   : L(`रोज़ाना ${p.dailyTutorQuestionCap} ट्यूटर सवाल`, `${p.dailyTutorQuestionCap} tutor questions/day`)}
+                {planExtras(p, hi).map((x) => ` · ${x}`)}
                 {p.maxChildren ? L(` · ${p.maxChildren} बच्चों तक`, ` · up to ${p.maxChildren} children`) : ''}
                 {p.trialDays ? L(` · ${p.trialDays} दिन का मुफ़्त ट्रायल`, ` · ${p.trialDays}-day free trial`) : ''}
               </p>

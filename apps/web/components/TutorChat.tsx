@@ -4,17 +4,18 @@ import Link from 'next/link';
 import { Alert, Button } from '@rajyarank/ui';
 import type { SyllabusDraftView, TutorCard, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
-import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, photoQuestion, steerMessage, tutorErrorText, type AskWays, type TutorLang } from '@/lib/tutor';
+import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, limitReached, photoQuestion, steerMessage, tutorErrorText, type AskWays, type TutorLang } from '@/lib/tutor';
 import { PlanCard } from './PlanCard';
 import { ReadAloud } from './ReadAloud';
 import { SyllabusCard } from './SyllabusCard';
 import { MyTutorPhotos, SentPhoto, TutorAskTools, type AskPhoto } from './TutorAskTools';
 import { TutorReply } from './TutorReply';
+import { TutorLeft, TutorLimitCard } from './TutorLimits';
 import { TutorNextSteps, type TutorHelp } from './TutorOff';
 
 interface ChatMessage { role: 'user' | 'assistant'; text: string; cards?: TutorCard[]; photo?: AskPhoto | null }
 
-export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck, plans, unsaved, ways }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays }) {
+export function TutorChat({ locale, initialStatus, initialDraft, help, steps, canCheck, plans, unsaved, ways }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** What to offer once today's questions are used. */ steps: TutorHelp; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -118,6 +119,8 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
         ) : null}
       </div>
 
+      {/* Nothing can be asked now, so an empty chat gives way to what can be done. */}
+      {limitReached(status) && !messages.length ? <TutorLimitCard locale={locale} status={status} {...steps} /> : (
       <div ref={transcript} aria-live="polite" className={`mb-3 min-h-[200px] overflow-y-auto rounded-xl border border-line bg-surface-soft p-3 ${ways.photos || ways.voice ? 'h-[calc(100dvh-560px)]' : canCheck ? 'h-[calc(100dvh-482px)]' : 'h-[calc(100dvh-430px)]'}`}>
         {messages.length === 0 ? (
           <div className="flex min-h-full flex-col items-center justify-center gap-2 text-center">
@@ -159,6 +162,8 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
         )}
         {sending ? <p className="text-xs text-muted">{check ? L('ट्यूटर जाँच रहा है। इसमें एक मिनट तक लग सकता है…', 'Tutor is checking. This can take up to a minute…') : L('ट्यूटर लिख रहा है…', 'Tutor is typing…')}</p> : null}
       </div>
+      )}
+      {limitReached(status) && messages.length ? <TutorLimitCard locale={locale} status={status} {...steps} /> : null}
 
       {error ? <div className="mb-3"><Alert tone="error">{error}</Alert></div> : null}
 
@@ -196,16 +201,14 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, canCheck,
         <span>
           {status === null
             ? null
-            : status.remainingToday === null
-              ? L('आज के लिए असीमित सवाल', 'Unlimited questions today')
-              : L(`आज ${status.remainingToday} / ${status.dailyCap} सवाल बचे हैं`, `${status.remainingToday} of ${status.dailyCap} questions left today`)}
-          {status?.remainingToday === 0 ? <> · <Link href={`/${locale}/pricing`} className="font-bold text-orange-600 hover:underline">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link></> : null}
+            : <TutorLeft locale={locale} status={status} details />}
+          {status?.remainingToday === 0 && !status.limits ? <> · <Link href={`/${locale}/pricing`} className="font-bold text-orange-600 hover:underline">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link></> : null}
         </span>
         <span>{L('AI से गलती हो सकती है। ज़रूरी तथ्य जाँच लें।', 'AI can make mistakes. Check important facts.')}</span>
       </div>
       {ways.photos ? <MyTutorPhotos locale={locale} onDeleted={photoDeleted} /> : null}
       {/* Below the box, so trying again never needs a scroll. */}
-      {error && help ? <TutorNextSteps locale={locale} {...help} /> : null}
+      {error && help && !limitReached(status) ? <TutorNextSteps locale={locale} {...help} /> : null}
     </section>
   );
 }

@@ -1026,11 +1026,11 @@ async function seedSelfLearningPlans() {
   // `sold` is a starting point. After the first run Super Admin owns the names
   // and prices, so running the seed again never puts old ones back.
   const plans = [
-    { code: 'FREE', nameHi: 'निःशुल्क', nameEn: 'Free', priceMonthlyMinor: 0, priceAnnualMinor: 0, dailyTutorQuestionCap: 5, trialDays: null, maxChildren: null, sequence: 0, sold: { freeDays: 30 } },
-    { code: 'SUBJECT', nameHi: 'विषय', nameEn: 'Subject', priceMonthlyMinor: 19900, priceAnnualMinor: 149900, dailyTutorQuestionCap: 25, trialDays: null, maxChildren: null, sequence: 1, sold: { priceQuarterlyMinor: 54900, examAccess: 'ONE_EXAM' as const } },
-    { code: 'CLASS', nameHi: 'कक्षा', nameEn: 'Class', priceMonthlyMinor: 34900, priceAnnualMinor: 279900, dailyTutorQuestionCap: 50, trialDays: 7, maxChildren: null, sequence: 2, sold: { priceQuarterlyMinor: 139900, examAccess: 'ALL_EXAMS' as const } },
-    { code: 'FAMILY', nameHi: 'परिवार', nameEn: 'Family', priceMonthlyMinor: 54900, priceAnnualMinor: 449900, dailyTutorQuestionCap: 50, trialDays: null, maxChildren: 4, sequence: 3, sold: { priceQuarterlyMinor: 219900, examAccess: 'ALL_EXAMS' as const } },
-    { code: 'EARLY_YEARS', nameHi: 'प्रारंभिक वर्ष', nameEn: 'Early Years', priceMonthlyMinor: 9900, priceAnnualMinor: null, dailyTutorQuestionCap: 20, trialDays: null, maxChildren: null, sequence: 4, sold: { priceQuarterlyMinor: 27900 } },
+    { code: 'FREE', nameHi: 'निःशुल्क', nameEn: 'Free', priceMonthlyMinor: 0, priceAnnualMinor: 0, dailyTutorQuestionCap: 5, tutorMessagesPerDay: 15, photosPerDay: 3, lookupsPerDay: 2, syllabusesPerMonth: 1, trialDays: null, maxChildren: null, sequence: 0, sold: { freeDays: 30 } },
+    { code: 'SUBJECT', nameHi: 'विषय', nameEn: 'Subject', priceMonthlyMinor: 19900, priceAnnualMinor: 149900, dailyTutorQuestionCap: 25, tutorMessagesPerDay: 40, photosPerDay: 10, lookupsPerDay: 5, syllabusesPerMonth: 3, trialDays: null, maxChildren: null, sequence: 1, sold: { priceQuarterlyMinor: 54900, examAccess: 'ONE_EXAM' as const } },
+    { code: 'CLASS', nameHi: 'कक्षा', nameEn: 'Class', priceMonthlyMinor: 34900, priceAnnualMinor: 279900, dailyTutorQuestionCap: 50, tutorMessagesPerDay: 80, photosPerDay: 25, lookupsPerDay: 15, syllabusesPerMonth: 10, trialDays: 7, maxChildren: null, sequence: 2, sold: { priceQuarterlyMinor: 139900, examAccess: 'ALL_EXAMS' as const } },
+    { code: 'FAMILY', nameHi: 'परिवार', nameEn: 'Family', priceMonthlyMinor: 54900, priceAnnualMinor: 449900, dailyTutorQuestionCap: 50, tutorMessagesPerDay: 80, photosPerDay: 25, lookupsPerDay: 15, syllabusesPerMonth: 10, trialDays: null, maxChildren: 4, sequence: 3, sold: { priceQuarterlyMinor: 219900, examAccess: 'ALL_EXAMS' as const } },
+    { code: 'EARLY_YEARS', nameHi: 'प्रारंभिक वर्ष', nameEn: 'Early Years', priceMonthlyMinor: 9900, priceAnnualMinor: null, dailyTutorQuestionCap: 20, tutorMessagesPerDay: 40, photosPerDay: 10, lookupsPerDay: 0, syllabusesPerMonth: 0, trialDays: null, maxChildren: null, sequence: 4, sold: { priceQuarterlyMinor: 27900 } },
   ];
   for (const { sold, ...p } of plans) {
     await prisma.studentSubscriptionPlan.upsert({ where: { code: p.code }, update: {}, create: { ...p, ...sold } });

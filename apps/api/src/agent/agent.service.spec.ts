@@ -85,7 +85,7 @@ function buildService(overrides: {
     addLookups: jest.fn().mockResolvedValue(undefined),
     giveBackOrgStudentDaily: jest.fn().mockResolvedValue(undefined),
   };
-  const studentSubscriptions = { getActiveDailyTutorCap: jest.fn().mockResolvedValue(overrides.planCap === undefined ? undefined : overrides.planCap), hasPaidTutorPlan: jest.fn().mockResolvedValue(overrides.paidPlan ?? false) };
+  const studentSubscriptions = { getTutorLimits: jest.fn().mockResolvedValue(null), getActiveDailyTutorCap: jest.fn().mockResolvedValue(overrides.planCap === undefined ? undefined : overrides.planCap), hasPaidTutorPlan: jest.fn().mockResolvedValue(overrides.paidPlan ?? false) };
   const ops = { isResting: jest.fn().mockResolvedValue(overrides.resting ?? false), recordUsage: jest.fn(), countQuestion: jest.fn() };
   const aiCredits = {
     getStudentTutorSettings: jest.fn().mockResolvedValue(overrides.orgSettings ?? { assistantPaused: false, studentDailyLimit: 10 }),

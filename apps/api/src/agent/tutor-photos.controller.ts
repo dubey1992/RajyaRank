@@ -25,6 +25,7 @@ export class TutorPhotosController {
     this.assertStudent(p);
     await this.features.assertOn('tutor_photos', p);
     await this.agent.assertCanAsk(p);
+    await this.agent.assertPhotoLeft(p);
     return this.photos.add(p, file?.buffer);
   }
 

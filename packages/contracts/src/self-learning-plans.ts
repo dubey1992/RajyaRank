@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TUTOR_PHOTOS_PER_DAY } from './agent';
 import { billingCycleSchema, type BillingCycleValue } from './billing';
 
 /** Direct-to-consumer self-learning subscription plans (Phase 11) — Free /
@@ -80,12 +81,29 @@ export const updateStudentPlanSettingsSchema = z
     examAccess: z.enum(PLAN_EXAM_ACCESS),
     freeDays: z.number().int().min(1).max(365).nullable(),
     active: z.boolean(),
+    // Null = no limit. More than 40 photos a day are never accepted.
+    tutorMessagesPerDay: z.number().int().min(1).max(1000).nullable(),
+    photosPerDay: z.number().int().min(0).max(TUTOR_PHOTOS_PER_DAY).nullable(),
+    lookupsPerDay: z.number().int().min(0).max(100).nullable(),
+    syllabusesPerMonth: z.number().int().min(0).max(100).nullable(),
   })
   .partial()
   .strict();
 export type UpdateStudentPlanSettings = z.infer<typeof updateStudentPlanSettingsSchema>;
 
-export interface StudentSubscriptionPlanView {
+/** What a plan allows (OL-07). Null = no limit. Super Admin always gets all of
+ *  them. A plan shown to students has them only while `fair_limits` is on, and
+ *  then only for what is switched on. */
+export interface PlanLimits {
+  tutorMessagesPerDay?: number | null;
+  photosPerDay?: number | null;
+  lookupsPerDay?: number | null;
+  syllabusesPerMonth?: number | null;
+  /** RajyaRank has school lessons that this plan opens. */
+  schoolLessons?: boolean;
+}
+
+export interface StudentSubscriptionPlanView extends PlanLimits {
   id: string;
   code: string;
   nameHi: string;

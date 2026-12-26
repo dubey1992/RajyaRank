@@ -34,7 +34,8 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
   const paused = isPaused(me, 'student_tutor');
   const status = await apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie);
 
-  const help: TutorHelp | null = isPaused(me, 'tutor_off_help') ? null : { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts'), mySubjects: !isPaused(me, 'my_subjects') };
+  const steps: TutorHelp = { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts'), mySubjects: !isPaused(me, 'my_subjects') };
+  const help = isPaused(me, 'tutor_off_help') ? null : steps;
   const off = paused ? 'paused' : status?.off;
 
   const plans = !isPaused(me, 'tutor_syllabus') && !isPaused(me, 'my_subjects');
@@ -49,6 +50,7 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
         <TutorChat
           locale={locale}
           help={help}
+          steps={steps}
           canCheck={!isPaused(me, 'tutor_check_this')}
           plans={plans}
           unsaved={unsaved}

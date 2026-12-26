@@ -26,7 +26,7 @@ The tutor first writes out the question it read, then gives hints. It is told to
 
 The buckets need lifecycle rules for `tutor-photos/`, set in production on 25 December 2026. The main bucket keeps old versions of files, and the backup bucket in Singapore ignores deletions, so without the rules a deleted photo would stay in both. Main bucket: expire after 31 days, old versions after 1 day. Backup bucket: 1 day for both. Setting lifecycle rules replaces all of a bucket's rules, so keep these when adding others. The privacy page (section 9) makes these promises to students; change both together.
 
-**Limits and cost.** 40 photos a day for each student (`TUTOR_PHOTOS_PER_DAY`). A photo question counts as one tutor question. A photo is about 2,500 tokens, so on the everyday model it adds well under ₹1. This is an estimate, not a measured cost.
+**Limits and cost.** 40 photos a day for each student (`TUTOR_PHOTOS_PER_DAY`), or the plan's own number while `fair_limits` is on (see [student-plans.md](student-plans.md#limits)). A photo question counts as one tutor question. A photo is about 2,500 tokens, so on the everyday model it adds well under ₹1. This is an estimate, not a measured cost.
 
 ## Speaking
 

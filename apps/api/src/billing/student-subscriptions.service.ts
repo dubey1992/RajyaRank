@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { planPriceMinor, type AutopayCheckout, type ConfirmStudentPlanPayment, type MyStudentSubscriptionView, type SubscribeStudentPlan } from '@rajyarank/contracts';
+import { planPriceMinor, type AutopayCheckout, type ConfirmStudentPlanPayment, type MyStudentSubscriptionView, type PlanLimits, type SubscribeStudentPlan } from '@rajyarank/contracts';
 import type { BillingCycle, StudentPlanCheckout, StudentSubscription, StudentSubscriptionPlan } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -14,6 +14,13 @@ import { PLAN_GRACE_MS, cycleOf, hasTimeLeft, isOpen, lockStudent, readPlan, ref
 // AT-03 — flat daily tutor-question cap for any live exam Plus or Pro buyer,
 // regardless of a self-learning plan's own cap (the higher of the two wins).
 const PLUS_PRO_DAILY_TUTOR_CAP = 50;
+
+/** What a student may use, null being no limit. A month for syllabuses, a day
+ *  for the rest. */
+export interface TutorLimits { messages: number | null; photos: number | null; lookups: number | null; syllabuses: number | null }
+const limitsOf = (p: StudentSubscriptionPlan): TutorLimits => ({ messages: p.tutorMessagesPerDay, photos: p.photosPerDay, lookups: p.lookupsPerDay, syllabuses: p.syllabusesPerMonth });
+const higher = (a: number | null, b: number | null) => (a === null || b === null ? null : Math.max(a, b));
+const best = (a: TutorLimits, b: TutorLimits): TutorLimits => ({ messages: higher(a.messages, b.messages), photos: higher(a.photos, b.photos), lookups: higher(a.lookups, b.lookups), syllabuses: higher(a.syllabuses, b.syllabuses) });
 
 const CHECKOUT_REUSE_MS = 60 * 60 * 1000;
 /** Razorpay needs the first charge to be in the future when it is approved. */
@@ -44,7 +51,30 @@ export class StudentSubscriptionsService {
    *  children (SS-03). */
   async listPlans() {
     const oneList = await this.features.isOn('one_student_plan');
-    return this.prisma.studentSubscriptionPlan.findMany({ where: { active: true, ...(oneList ? { maxChildren: null } : {}) }, orderBy: { sequence: 'asc' } });
+    const plans = await this.prisma.studentSubscriptionPlan.findMany({ where: { active: true, ...(oneList ? { maxChildren: null } : {}) }, orderBy: { sequence: 'asc' } });
+    const schoolLessons = await this.hasSchoolLessons();
+    const hidden = { tutorMessagesPerDay: undefined, photosPerDay: undefined, lookupsPerDay: undefined, syllabusesPerMonth: undefined };
+    return Promise.all(plans.map(async (plan) => ({ ...plan, ...hidden, ...(await this.shownLimits(plan, schoolLessons)) })));
+  }
+
+  /** What a plan card says about limits. With `fair_limits` off, only the old
+   *  question limit. A limit on something nobody can use yet isn't shown. */
+  async shownLimits(plan: StudentSubscriptionPlan, schoolLessons?: boolean): Promise<PlanLimits & { dailyTutorQuestionCap: number | null }> {
+    if (!(await this.features.isOn('fair_limits'))) return { dailyTutorQuestionCap: plan.dailyTutorQuestionCap };
+    const [photos, lookups, syllabuses] = await Promise.all((['tutor_photos', 'official_lookups', 'tutor_syllabus'] as const).map((k) => this.features.isOn(k)));
+    return {
+      dailyTutorQuestionCap: plan.tutorMessagesPerDay,
+      ...(photos ? { photosPerDay: plan.photosPerDay } : {}),
+      ...(lookups ? { lookupsPerDay: plan.lookupsPerDay } : {}),
+      ...(syllabuses ? { syllabusesPerMonth: plan.syllabusesPerMonth } : {}),
+      ...(plan.examAccess === 'NONE' ? {} : { schoolLessons: schoolLessons ?? (await this.hasSchoolLessons()) }),
+    };
+  }
+
+  private async hasSchoolLessons(): Promise<boolean> {
+    if (!(await this.features.isOn('fair_limits'))) return false;
+    const course = { orgId: null, classLevel: { not: null }, deletedAt: null, status: 'ACTIVE' as const };
+    return (await this.prisma.lesson.count({ where: { deletedAt: null, currentVersion: { status: 'PUBLISHED' }, topic: { deletedAt: null, chapter: { deletedAt: null, subject: { deletedAt: null, course } } } }, take: 1 })) > 0;
   }
 
   async getMySubscription(actor: Principal): Promise<MyStudentSubscriptionView | null> {
@@ -65,7 +95,7 @@ export class StudentSubscriptionsService {
       status: sub.months && !isOpen(sub) && sub.status !== 'CANCELED' ? 'EXPIRED' : sub.status,
       currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
       trialEndsAt: sub.trialEndsAt?.toISOString() ?? null,
-      dailyTutorQuestionCap: sub.plan.dailyTutorQuestionCap,
+      dailyTutorQuestionCap: (await this.features.isOn('fair_limits')) ? sub.plan.tutorMessagesPerDay : sub.plan.dailyTutorQuestionCap,
       months: sub.months,
       autopay: Boolean(sub.razorpaySubscriptionId) && sub.status !== 'CANCELED',
       examAccess: sub.examAccess,
@@ -131,6 +161,33 @@ export class StudentSubscriptionsService {
     const hasPlusOrPro = await this.hasActivePlusOrPro(userId);
     if (!hasPlusOrPro) return planCap;
     return planCap === undefined ? PLUS_PRO_DAILY_TUTOR_CAP : Math.max(planCap, PLUS_PRO_DAILY_TUTOR_CAP);
+  }
+
+  /** What this student's own plan allows, or null while `fair_limits` is off.
+   *  Without a plan it is the Free plan's. Exam Pro counts as the Class plan and
+   *  Plus as the Subject plan, and neither gets fewer questions than before. */
+  async getTutorLimits(userId: string): Promise<TutorLimits | null> {
+    if (!(await this.features.isOn('fair_limits'))) return null;
+    const now = new Date();
+    const [own, exams] = await Promise.all([
+      this.usableSelfLearningPlan(userId),
+      this.prisma.entitlement.findMany({ where: { userId, status: 'ACTIVE', OR: [{ endsAt: null }, { endsAt: { gt: now } }], product: { kind: 'SUBSCRIPTION' } }, select: { product: { select: { examId: true } } } }),
+    ]);
+    const like = exams.length ? (exams.some((e) => e.product.examId === null) ? 'CLASS' : 'SUBJECT') : null;
+    const rows = await this.prisma.studentSubscriptionPlan.findMany({ where: { code: { in: ['FREE', ...(like ? [like] : [])] } } });
+    const planned = (code: string) => rows.filter((r) => r.code === code).map(limitsOf);
+    const all = [
+      ...(own ? [limitsOf(own)] : []),
+      ...(like ? [...planned(like), { messages: PLUS_PRO_DAILY_TUTOR_CAP, photos: 0, lookups: 0, syllabuses: 0 }] : []),
+    ];
+    // A paid plan stands on its own, even where Free allows more.
+    return (all.length ? all : planned('FREE')).reduce(best, { messages: 0, photos: 0, lookups: 0, syllabuses: 0 });
+  }
+
+  /** Whether a plan with more questions is on sale. */
+  async hasBiggerPlan(messages: number | null): Promise<boolean> {
+    if (messages === null) return false;
+    return (await this.prisma.studentSubscriptionPlan.count({ where: { active: true, maxChildren: null, OR: [{ tutorMessagesPerDay: null }, { tutorMessagesPerDay: { gt: messages } }] } })) > 0;
   }
 
   /** Student self-serve subscribe. FREE starts at once. A paid plan only opens

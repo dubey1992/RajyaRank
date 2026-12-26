@@ -37,6 +37,8 @@ Messages about self-harm always get the help reply, whatever the reason.
 
 Set in `apps/api/src/agent/claude-client.ts`: 20 seconds per try, 3 retries with growing waits, 50 seconds for the whole turn. A try can take 45 seconds for a question marked Check this, or while official look-ups are on. A wrong key isn't retried.
 
+A student who has used up the day's questions gets `TUTOR_LIMIT` while `fair_limits` is on. See [student-plans.md](student-plans.md#limits).
+
 ## Daily spending limit
 
 - The default is $20. A Super Admin changes it on the **Tutor health** panel at the top of Feature Switches.

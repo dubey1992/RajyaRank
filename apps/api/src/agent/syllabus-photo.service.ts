@@ -77,7 +77,7 @@ export class SyllabusPhotoService {
     const photo = file && cleanJpeg(file);
     if (!photo) throw await this.problem(p, 'notAPhoto');
 
-    const found = await this.agent.runStudentTurn(p, (client) => this.ask(client, p, photo));
+    const found = await this.agent.runStudentTurn(p, (client) => this.ask(client, p, photo), { photo: true });
     const [matcher, own] = await Promise.all([
       topicMatcher(this.prisma, p),
       this.prisma.customTopic.findMany({ where: { studentId: p.userId, deletedAt: null }, select: { subject: true, moduleName: true, name: true } }),

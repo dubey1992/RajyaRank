@@ -3161,6 +3161,11 @@ model StudentSubscriptionPlan {
   // Null = unlimited tutor questions/day. See AgentQuotaService.consume's
   // call site in AgentService.chat.
   dailyTutorQuestionCap Int?           @map("daily_tutor_question_cap")
+  // Used instead while `fair_limits` is on (OL-07). Null = no limit.
+  tutorMessagesPerDay   Int?           @map("tutor_messages_per_day")
+  photosPerDay          Int?           @map("photos_per_day")
+  lookupsPerDay         Int?           @map("lookups_per_day")
+  syllabusesPerMonth    Int?           @map("syllabuses_per_month")
   trialDays             Int?           @map("trial_days") // 7 for the Class plan today
   maxChildren           Int?           @map("max_children") // set only on the Family plan
   active                Boolean        @default(true)

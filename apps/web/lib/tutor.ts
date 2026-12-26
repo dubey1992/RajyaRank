@@ -1,3 +1,5 @@
+import type { TutorStatusView } from '@rajyarank/contracts';
+
 export type TutorLang = 'hi' | 'hinglish' | 'en';
 
 export const TUTOR_LANGS: { key: TutorLang; label: string }[] = [
@@ -30,8 +32,23 @@ const TUTOR_ERRORS: Record<string, { hi: string; en: string }> = {
   TUTOR_BUSY: { hi: 'ट्यूटर अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें।', en: 'The tutor is busy. Try again in a minute.' },
   TUTOR_OFF: { hi: 'ट्यूटर अभी उपलब्ध नहीं है।', en: 'The tutor isn’t available right now.' },
   PLAN_ENDED: { hi: 'आपके मुफ़्त दिन या प्लान खत्म हो गया है। आगे पूछने के लिए मेन्यू में प्लान चुनें।', en: 'Your free days or plan have ended. Choose a plan from the menu to carry on.' },
+  TUTOR_LIMIT: { hi: 'आज के सवाल पूरे हो गए। नए सवाल भारत के समय से सुबह 5:30 बजे मिलेंगे।', en: 'You’ve used today’s questions. New ones come at 5:30 AM, India time.' },
   TUTOR_RESTING: { hi: 'ट्यूटर सुबह 6 बजे तक आराम कर रहा है।', en: 'The tutor is resting until 6 AM.' },
 };
+
+/** Today's questions are used, the institute's too (OL-07). Always false while
+ *  the switch is off. */
+export const limitReached = (s: TutorStatusView | null): s is TutorStatusView => !!s?.limits && s.remainingToday === 0 && !s.limits.instituteLeft;
+
+/** "5:30 AM", or "सुबह 5:30 बजे". Written out here so that the server and every
+ *  browser give the same words. */
+export function clockTime(iso: string, locale: 'hi' | 'en', timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZone }).formatToParts(new Date(iso));
+  const [h, m] = ['hour', 'minute'].map((t) => Number(parts.find((p) => p.type === t)!.value)) as [number, number];
+  const time = `${h % 12 || 12}:${String(m).padStart(2, '0')}`;
+  if (locale === 'en') return `${time} ${h < 12 ? 'AM' : 'PM'}`;
+  return `${h < 4 || h >= 20 ? 'रात' : h < 12 ? 'सुबह' : h < 16 ? 'दोपहर' : 'शाम'} ${time} बजे`;
+}
 
 /** The API explains its other refusals. Anything else (no connection, a server
  *  fault) gets plain words instead of the browser's error text. */

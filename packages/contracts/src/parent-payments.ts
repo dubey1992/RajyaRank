@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { billingCycleSchema, type BillingCycleValue } from './billing';
-import { planChoiceSchema, planMonthsSchema, type PlanExamAccess, type PlanMonths } from './self-learning-plans';
+import { planChoiceSchema, planMonthsSchema, type PlanExamAccess, type PlanLimits, type PlanMonths } from './self-learning-plans';
 
 // ── A parent pays for a child under 18 (SS-02) ─────────────────────────
 
@@ -78,7 +78,7 @@ export type ParentPaymentView =
         /** RajyaRank has exam courses or tests to open. */
         hasExams: boolean;
         dailyTutorQuestionCap: number | null;
-      } | null;
+      } & PlanLimits | null;
     };
 
 export interface ParentPaymentCheckout {

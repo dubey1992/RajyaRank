@@ -7,11 +7,11 @@ import type { ApiEnv } from '@rajyarank/config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
-import { lacksParentConsent } from '../student/parent-consent.util';
-import type { FeatureKey, TutorCard, TutorOffReason, TutorStatusView } from '@rajyarank/contracts';
+import { lacksParentConsent, parentMustPay } from '../student/parent-consent.util';
+import type { FeatureKey, TutorCard, TutorLimitsView, TutorOffReason, TutorStatusView } from '@rajyarank/contracts';
 import { ToolRegistryService } from './tools/tool-registry.service';
-import { AgentQuotaService, DAILY_CHECKS, DEFAULT_DAILY_STUDENT_MESSAGES } from './agent-quota.service';
-import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
+import { AgentQuotaService, DAILY_CHECKS, DAILY_LOOKUPS, DEFAULT_DAILY_STUDENT_MESSAGES, nextReset } from './agent-quota.service';
+import { StudentSubscriptionsService, type TutorLimits } from '../billing/student-subscriptions.service';
 import { AiCreditsService } from '../billing/ai-credits.service';
 import { assertPlanOpen } from '../billing/student-plan-access';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
@@ -37,9 +37,31 @@ const STUDENT_MESSAGES = {
 };
 
 /** How a turn was paid for, so it can be undone if there is no answer. */
-interface TurnCharge { creditTxId: string | null; giveBack: (() => Promise<void>) | null }
+interface TurnCharge {
+  creditTxId: string | null;
+  giveBack: (() => Promise<void>) | null;
+  /** Set when the student's own plan paid and `fair_limits` is on (OL-07). */
+  limits?: TutorLimits;
+}
 
 type InstituteFallbackReason = 'paused' | 'exhausted' | 'daily_limit';
+
+function questionsUsedMessage(cap: number, hi: boolean): string {
+  return hi
+    ? `आज के ${cap} सवाल पूरे हो गए। नए सवाल भारत के समय से सुबह 5:30 बजे मिलेंगे।`
+    : `You’ve used today’s ${cap} questions. New ones come at 5:30 AM, India time.`;
+}
+
+function photosUsedMessage(cap: number, hi: boolean): string {
+  if (!cap) return hi ? 'आपके प्लान में फ़ोटो से पूछना शामिल नहीं है। सवाल लिखकर पूछें।' : 'Your plan doesn’t include photos. Type your question instead.';
+  return hi
+    ? `आज की ${cap} फ़ोटो पूरी हो गईं। सवाल लिखकर पूछें, या कल फ़ोटो भेजें।`
+    : `You’ve used today’s ${cap} photo${cap === 1 ? '' : 's'}. Type your question, or send a photo tomorrow.`;
+}
+
+/** Said to the tutor when the plan's look-ups for today are used, so that it
+ *  can tell the student instead of leaving them to wonder. */
+const LOOKUPS_USED = `You can’t search official sites again today: this student has used today’s look-ups. If a notice doesn’t have the exam fact they ask for, say you couldn’t find it in a notice, and that you can look on official sites again tomorrow.`;
 
 /** The first lesson a topic search turned up, for the credit log's topic
  *  (CL-01). A syllabus call counts only when it was narrowed to a topic: the
@@ -166,12 +188,53 @@ export class AgentService {
    *  credits ran out today, not "how many turns are left right now". */
   async getTutorStatus(principal: Principal): Promise<TutorStatusView> {
     if (principal.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
-    const planCap = await this.studentSubscriptions.getActiveDailyTutorCap(principal.userId);
+    const limits = await this.studentSubscriptions.getTutorLimits(principal.userId);
+    const planCap = limits ? limits.messages : await this.studentSubscriptions.getActiveDailyTutorCap(principal.userId);
     const dailyCap = planCap === undefined ? DEFAULT_DAILY_STUDENT_MESSAGES : planCap;
     const usedToday = await this.quota.usedToday(principal.userId);
     const remainingToday = dailyCap === null ? null : Math.max(0, dailyCap - usedToday);
     const off = (await this.features.isOn('tutor_off_help', principal)) ? await this.offReason(principal) : null;
-    return { dailyCap, usedToday, remainingToday, off };
+    return { dailyCap, usedToday, remainingToday, off, ...(limits ? { limits: await this.limitsView(principal, limits) } : {}) };
+  }
+
+  private async limitsView(principal: Principal, limits: TutorLimits): Promise<TutorLimitsView> {
+    const { userId } = principal;
+    const [photosUsed, lookupsLeft, drafts, paused, instituteLeft, morePlans, parentPays] = await Promise.all([
+      this.quota.photosUsed(userId),
+      this.quota.lookupsLeft(userId, limits.lookups ?? Infinity),
+      this.quota.draftsThisMonth(userId),
+      this.features.pausedFor(principal),
+      this.instituteLeft(principal),
+      this.studentSubscriptions.hasBiggerPlan(limits.messages),
+      parentMustPay(this.prisma, this.features, userId),
+    ]);
+    const shown = (key: FeatureKey, cap: number | null, left: number) => (cap === null || paused.includes(key) ? undefined : { cap, left: Math.max(0, left) });
+    return {
+      resetsAt: nextReset().toISOString(),
+      instituteLeft,
+      photos: shown('tutor_photos', limits.photos, (limits.photos ?? 0) - photosUsed),
+      lookups: shown('official_lookups', limits.lookups, lookupsLeft),
+      // An institute's students have a daily limit instead, as before.
+      syllabuses: principal.orgId || paused.includes('my_subjects') ? undefined : shown('tutor_syllabus', limits.syllabuses, (limits.syllabuses ?? 0) - drafts),
+      morePlans,
+      parentPays: parentPays !== null,
+    };
+  }
+
+  /** Questions the institute still pays for today, or null without one. */
+  private async instituteLeft(principal: Principal): Promise<number | null> {
+    if (!principal.orgId) return null;
+    const { balance, assistantPaused, studentDailyTutorLimit } = await this.aiCredits.getBalance(principal.orgId);
+    if (assistantPaused) return 0;
+    return Math.max(0, Math.min(balance, studentDailyTutorLimit - (await this.quota.orgUsedToday(principal.orgId, principal.userId))));
+  }
+
+  /** Before a photo is stored: it would only be refused when it is sent. A
+   *  question the institute pays for doesn't use the plan's photos. */
+  async assertPhotoLeft(principal: Principal): Promise<void> {
+    const limits = await this.studentSubscriptions.getTutorLimits(principal.userId);
+    if (!limits || limits.photos === null || (await this.quota.photosUsed(principal.userId)) < limits.photos || (await this.instituteCanPay(principal))) return;
+    throw AppError.conflict(photosUsedMessage(limits.photos, await this.wantsHindi(principal, '')));
   }
 
   private async offReason(principal: Principal): Promise<TutorOffReason | null> {
@@ -182,9 +245,7 @@ export class AgentService {
   }
 
   private async instituteCanPay(principal: Principal): Promise<boolean> {
-    if (!principal.orgId) return false;
-    const { balance, assistantPaused, studentDailyTutorLimit } = await this.aiCredits.getBalance(principal.orgId);
-    return !assistantPaused && balance > 0 && (await this.quota.orgUsedToday(principal.orgId, principal.userId)) < studentDailyTutorLimit;
+    return ((await this.instituteLeft(principal)) ?? 0) > 0;
   }
 
   private async wantsHindi(principal: Principal, message: string): Promise<boolean> {
@@ -291,7 +352,7 @@ export class AgentService {
     let charge: TurnCharge = { creditTxId: null, giveBack: null };
     const check = kind === 'STUDENT_TUTOR' && !!input.check && !pausedFeatures.includes('tutor_check_this');
     if (kind === 'STUDENT_TUTOR') {
-      charge = await this.chargeStudent(principal, input.message, chatRow.id);
+      charge = await this.chargeStudent(principal, input.message, chatRow.id, { photo: !!photoId });
       if (check) charge = await this.chargeCheck(principal, input.message, charge);
     }
 
@@ -315,13 +376,14 @@ export class AgentService {
     }
 
     const { client } = this;
-    return this.settle(principal, input.message, charge, () => this.answer(client, principal, kind, chatRow.id, charge.creditTxId, pausedFeatures, check));
+    return this.settle(principal, input.message, charge, () => this.answer(client, principal, kind, chatRow.id, charge, pausedFeatures, check));
   }
 
   /** Takes payment for one student question: the institute's credit first, then
    *  the student's own daily questions. Throws when neither is left. A photo
-   *  has no words to tell the language from, so it passes `photoHi`. */
-  private async chargeStudent(principal: Principal, message: string, chatId: string | null, photoHi = false): Promise<TurnCharge> {
+   *  has no words to tell the language from, so it passes `photoHi`. `photo`:
+   *  the question comes with one, which plans also count. */
+  private async chargeStudent(principal: Principal, message: string, chatId: string | null, { photoHi = false, photo = false } = {}): Promise<TurnCharge> {
     const charge: TurnCharge = { creditTxId: null, giveBack: null };
     const askedAt = new Date();
     // Test-time kill switch — the same "live timed attempt" state the
@@ -371,6 +433,16 @@ export class AgentService {
       if ((await this.ops.isResting()) && !(await this.studentSubscriptions.hasPaidTutorPlan(userId))) {
         throw AppError.tutor('TUTOR_RESTING', STUDENT_MESSAGES.resting[(await this.wantsHindi(principal, message)) ? 'hi' : 'en']);
       }
+      const limits = await this.studentSubscriptions.getTutorLimits(userId);
+      if (limits) {
+        await this.chargePlan(principal, message, limits, instituteFallbackReason, photo);
+        charge.limits = limits;
+        charge.giveBack = async () => {
+          if (photo) await this.quota.giveBackPhoto(userId, askedAt);
+          await this.quota.giveBack(userId, askedAt);
+        };
+        return charge;
+      }
       // Plan-aware cap (Phase 11) — undefined (no active plan) falls back to
       // quota.consume's own DEFAULT_DAILY_STUDENT_MESSAGES (today's Free-tier
       // cap); null (an active plan whose own cap is "unlimited") skips the
@@ -394,6 +466,21 @@ export class AgentService {
     return charge;
   }
 
+  /** Takes one of the plan's questions, and one of its photos when there is one
+   *  (OL-07). Takes nothing when it refuses. */
+  private async chargePlan(principal: Principal, message: string, limits: TutorLimits, fallback: InstituteFallbackReason | null, photo: boolean): Promise<void> {
+    const { userId } = principal;
+    const askedAt = new Date();
+    if (!(await this.quota.takeMessage(userId, limits.messages))) {
+      const hi = await this.wantsHindi(principal, message);
+      throw AppError.tutor('TUTOR_LIMIT', fallback ? instituteFallbackBlockedMessage(fallback, hi) : questionsUsedMessage(limits.messages!, hi));
+    }
+    if (photo && !(await this.quota.takePhoto(userId, limits.photos))) {
+      await this.quota.giveBack(userId, askedAt);
+      throw AppError.conflict(photosUsedMessage(limits.photos!, await this.wantsHindi(principal, message)));
+    }
+  }
+
   /** Takes one of today's checks as well as the question. */
   private async chargeCheck(principal: Principal, message: string, question: TurnCharge): Promise<TurnCharge> {
     const askedAt = new Date();
@@ -402,7 +489,7 @@ export class AgentService {
       return this.settle(principal, message, question, () => Promise.reject(AppError.conflict(text)));
     }
     return {
-      creditTxId: question.creditTxId,
+      ...question,
       giveBack: async () => {
         await this.quota.giveBackCheck(principal.userId, askedAt);
         await question.giveBack?.();
@@ -427,14 +514,14 @@ export class AgentService {
   /** One paid question outside the chat, such as reading a photo. It has the
    *  same rules, price and refunds as a chat message. `topicId` goes in the
    *  institute's credit log. */
-  async runStudentTurn<T>(principal: Principal, work: (client: Anthropic) => Promise<T>, topicId: string | null = null): Promise<T> {
+  async runStudentTurn<T>(principal: Principal, work: (client: Anthropic) => Promise<T>, { topicId = null, photo = false }: { topicId?: string | null; photo?: boolean } = {}): Promise<T> {
     await this.assertParentConsent(principal, '');
     await this.assertPlan(principal);
     await this.features.assertOn('student_tutor', principal);
     const { client } = this;
     const hi = await this.wantsHindi(principal, '');
     if (!client) throw AppError.tutor('TUTOR_OFF', STUDENT_MESSAGES.notSetUp[hi ? 'hi' : 'en']);
-    const charge = await this.chargeStudent(principal, '', null, hi);
+    const charge = await this.chargeStudent(principal, '', null, { photoHi: hi, photo });
     const done = await this.settle(principal, '', charge, () => work(client));
     if (charge.creditTxId && topicId) await this.aiCredits.annotateTransaction(charge.creditTxId, { topicId });
     return done;
@@ -446,7 +533,7 @@ export class AgentService {
     principal: Principal,
     kind: 'STUDENT_TUTOR' | 'STAFF_ASSISTANT',
     chatId: string,
-    creditTxId: string | null,
+    { creditTxId, limits }: TurnCharge,
     pausedFeatures: FeatureKey[],
     check: boolean,
   ) {
@@ -468,7 +555,9 @@ export class AgentService {
     // Official look-ups (OL-13). With the switch off this turn is as before.
     const lookups = kind === 'STUDENT_TUTOR' && !pausedFeatures.includes('official_lookups');
     const sites = lookups ? await this.sites.active() : [];
-    let search = sites.length && (await this.quota.lookupsLeft(principal.userId)) > 0 ? searchTool(sites) : null;
+    const lookupCap = limits ? limits.lookups : DAILY_LOOKUPS;
+    let search = sites.length && (await this.quota.lookupsLeft(principal.userId, lookupCap ?? Infinity)) > 0 ? searchTool(sites) : null;
+    const lookupsUsed = !!limits && !!sites.length && !search && lookupCap !== 0;
     const notices: NoticeSource[] = [];
     const cited: Page[] = [];
     const found: Page[] = [];
@@ -483,6 +572,7 @@ export class AgentService {
       [
         kind === 'STUDENT_TUTOR' ? (searching ? studentPrompt.replace(NOTICES_ONLY, NOTICES_THEN_SITES) : studentPrompt) : STAFF_SYSTEM_PROMPT,
         ...pausedFeatures.flatMap((k) => PAUSED_PROMPT[kind][k] ?? []),
+        ...(lookupsUsed ? [LOOKUPS_USED] : []),
         ...(check ? [CHECK_PROMPT] : []),
         ...(pictures.size ? [PHOTO_PROMPT] : []),
         // A plan "for 4 months" or "by 10 May" needs to know where it starts.

@@ -104,6 +104,7 @@ export class StudentTestsService {
     );
     const plan = await this.entitlements.planExams(studentId);
     const ended = await planEnded(this.prisma, this.features, studentId);
+    const inPlanSubject = await this.entitlements.testsOfPlanSubject(studentId, tests.map((tv) => tv.id));
     const isAccessible = (test: { id: string; courseId: string | null; examId: string; orgId: string | null; freeDemo: boolean }) =>
       (test.freeDemo && !ended) ||
       directTestIds.has(test.id) ||
@@ -120,7 +121,7 @@ export class StudentTestsService {
       durationMinutes: tv.durationMinutes,
       questionCount: tv.sections.reduce((n, s) => n + s._count.questions, 0),
       completedAttemptId: completedByVersion.get(tv.id) ?? null,
-      accessible: isAccessible({ id: tv.testId, courseId: tv.test.courseId, examId: tv.test.examId, orgId: tv.test.orgId, freeDemo: tv.test.freeDemo }),
+      accessible: inPlanSubject.has(tv.id) || isAccessible({ id: tv.testId, courseId: tv.test.courseId, examId: tv.test.examId, orgId: tv.test.orgId, freeDemo: tv.test.freeDemo }),
     }));
   }
 
@@ -140,7 +141,8 @@ export class StudentTestsService {
     const hasAccess =
       (await this.entitlements.hasTestAccess(studentId, tv.testId)) ||
       (tv.test.courseId !== null && (await this.entitlements.hasCourseAccess(studentId, tv.test.courseId))) ||
-      (await this.entitlements.hasExamAccess(studentId, tv.test.examId, tv.test.orgId));
+      (await this.entitlements.hasExamAccess(studentId, tv.test.examId, tv.test.orgId)) ||
+      (await this.entitlements.testsOfPlanSubject(studentId, [testVersionId])).has(testVersionId);
     if (!hasAccess) {
       // A test already running can be finished.
       const running = await this.prisma.attempt.count({ where: { studentId, testVersionId, status: 'IN_PROGRESS', expiresAt: { gt: new Date() } } });

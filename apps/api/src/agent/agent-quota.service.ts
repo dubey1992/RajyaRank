@@ -9,13 +9,19 @@ import { RedisService } from '../redis/redis.service';
 export const DEFAULT_DAILY_STUDENT_MESSAGES = 5;
 /** "Check this" uses the costly model, so it has its own small limit (OL-13). */
 export const DAILY_CHECKS = 3;
-/** Web searches one student can cause in a day, until plans set it (OL-07). */
+/** Web searches one student can cause in a day. With `fair_limits` on, the
+ *  student's plan sets it for questions the plan pays for. */
 export const DAILY_LOOKUPS = 6;
 /** New syllabuses the strong model writes for one student (OL-12). One already
  *  kept for others, or RajyaRank's own, costs nothing and isn't counted. */
 export const DAILY_DRAFTS = 3;
 const DAY_SECONDS = 24 * 60 * 60;
-const today = () => new Date().toISOString().slice(0, 10);
+const MONTH_SECONDS = 32 * DAY_SECONDS;
+const dayOf = (at: Date) => at.toISOString().slice(0, 10);
+const monthOf = (at: Date) => at.toISOString().slice(0, 7);
+const today = () => dayOf(new Date());
+/** When the daily numbers start again: midnight UTC, 5:30 AM in India. */
+export const nextReset = (now = new Date()) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 
 /** Per-user daily message quota (Phase 9) — a fixed-window Redis counter,
  *  same primitive Analytics/Auth already use for rate limiting
@@ -75,8 +81,45 @@ export class AgentQuotaService {
     await this.redis.giveBack(`agent:draft:${userId}:${askedAt.toISOString().slice(0, 10)}`);
   }
 
-  async lookupsLeft(userId: string): Promise<number> {
-    return Math.max(0, DAILY_LOOKUPS - (await this.redis.peek(`agent:lookup:${userId}:${today()}`)));
+  /** Counts one use of something a plan limits (OL-07). A refusal isn't
+   *  counted, so a bigger plan bought today starts from what was really used. */
+  private async take(key: string, limit: number | null, seconds: number): Promise<boolean> {
+    if (await this.redis.allow(key, limit ?? Infinity, seconds)) return true;
+    await this.redis.giveBack(key);
+    return false;
+  }
+
+  /** One question of the student's own plan. */
+  async takeMessage(userId: string, limit: number | null): Promise<boolean> {
+    return this.take(`agent:quota:${userId}:${today()}`, limit, DAY_SECONDS);
+  }
+
+  async takePhoto(userId: string, limit: number | null): Promise<boolean> {
+    return this.take(`agent:photo:${userId}:${today()}`, limit, DAY_SECONDS);
+  }
+
+  async giveBackPhoto(userId: string, askedAt: Date): Promise<void> {
+    await this.redis.giveBack(`agent:photo:${userId}:${dayOf(askedAt)}`);
+  }
+
+  async photosUsed(userId: string): Promise<number> {
+    return this.redis.peek(`agent:photo:${userId}:${today()}`);
+  }
+
+  async takeMonthlyDraft(userId: string, limit: number | null): Promise<boolean> {
+    return this.take(`agent:draft-month:${userId}:${monthOf(new Date())}`, limit, MONTH_SECONDS);
+  }
+
+  async giveBackMonthlyDraft(userId: string, askedAt: Date): Promise<void> {
+    await this.redis.giveBack(`agent:draft-month:${userId}:${monthOf(askedAt)}`);
+  }
+
+  async draftsThisMonth(userId: string): Promise<number> {
+    return this.redis.peek(`agent:draft-month:${userId}:${monthOf(new Date())}`);
+  }
+
+  async lookupsLeft(userId: string, limit = DAILY_LOOKUPS): Promise<number> {
+    return Math.max(0, limit - (await this.redis.peek(`agent:lookup:${userId}:${today()}`)));
   }
 
   /** Counted after the answer: only Claude knows how many searches it made. */
