@@ -17,11 +17,12 @@ const TYPE_META: Record<string, { icon: string; tone: string }> = {
   PRACTICE: { icon: '🧠', tone: 'bg-teal-100 text-teal-600' },
 };
 
-export default async function TestsPage({ params }: { params: { locale: string } }) {
+export default async function TestsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);

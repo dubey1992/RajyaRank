@@ -6,7 +6,7 @@ import type { TutorCard } from './tutor-plan';
 // staff-assistant tool. See the approved Phase 9-13 plan.
 
 export const agentChatRequestSchema = z.object({
-  chatId: z.string().uuid().optional(),
+  chatId: z.guid().optional(),
   message: z.string().min(1).max(2000),
   /** The student marked the question "Check this" (OL-13). Ignored while the
    *  `tutor_check_this` switch is off. */
@@ -15,7 +15,7 @@ export const agentChatRequestSchema = z.object({
    *  offered the tools that need one, so older apps work as before. */
   cards: z.boolean().optional(),
   /** A photo from POST /agent/photos to ask about (OL-04). */
-  photoId: z.string().uuid().optional(),
+  photoId: z.guid().optional(),
 });
 export type AgentChatRequest = z.infer<typeof agentChatRequestSchema>;
 

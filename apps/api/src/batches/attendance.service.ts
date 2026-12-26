@@ -21,6 +21,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { notOtherInstitutes } from '../common/org-scope';
 import { NotificationService } from '../notifications/notification.service';
 import { announcementEmail } from '../notifications/email-templates/engagement';
 import { S3Service } from '../s3/s3.service';
@@ -451,6 +452,10 @@ export class AttendanceService {
 
     const existing = await this.prisma.attendanceRecord.findMany({ where: { sessionId, studentId: { in: dto.records.map((r) => r.studentId) } } });
     const before = Object.fromEntries(existing.map((e) => [e.studentId, e.status]));
+    // Only this batch's students, including one who has since left it.
+    const members = await this.prisma.batchMembership.findMany({ where: { batchId: session.batchId, studentId: { in: dto.records.map((r) => r.studentId) } }, select: { studentId: true } });
+    const known = new Set([...members, ...existing].map((r) => r.studentId));
+    if (dto.records.some((r) => !known.has(r.studentId))) throw AppError.notFound('Student not found in this batch.');
 
     for (const r of dto.records) {
       await this.prisma.attendanceRecord.upsert({
@@ -513,6 +518,8 @@ export class AttendanceService {
     if (dto.noteFileId) {
       const asset = await this.prisma.mediaAsset.findUnique({ where: { id: dto.noteFileId } });
       if (!asset || asset.status !== 'READY') throw AppError.conflict('Attached file not found or not ready.');
+      const owner = await this.prisma.user.findUnique({ where: { id: asset.ownerUserId }, select: { orgId: true } });
+      notOtherInstitutes(principal, owner?.orgId, 'File');
     }
 
     const before = {

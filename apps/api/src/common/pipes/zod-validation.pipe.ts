@@ -1,10 +1,10 @@
 import { PipeTransform, HttpStatus } from '@nestjs/common';
-import type { ZodSchema } from 'zod';
+import type { ZodType } from 'zod';
 import { AppError } from '../errors/app-error';
 
 /** Validates a payload against a zod schema, emitting field-level errors. */
 export class ZodValidationPipe<T> implements PipeTransform<unknown, T> {
-  constructor(private readonly schema: ZodSchema<T>) {}
+  constructor(private readonly schema: ZodType<T>) {}
 
   transform(value: unknown): T {
     const result = this.schema.safeParse(value);

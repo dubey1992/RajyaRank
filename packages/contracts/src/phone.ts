@@ -92,7 +92,7 @@ export const worldPhoneSchema = z
     const phone = normalisePhone(raw);
     if (phone) return phone;
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: raw.trim().startsWith('+') ? 'Please enter a valid mobile number for that country' : 'Please enter a valid 10-digit mobile number',
     });
     return z.NEVER;

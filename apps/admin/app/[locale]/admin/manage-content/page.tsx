@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic';
  *  otherwise see both "Content" and "My Content" as separate nav entries
  *  (Academic Head, Content Admin, or any future role with both permissions —
  *  see showsMergedContent in Shell.tsx). */
-export default async function ManageContentPage({ params }: { params: { locale: string } }) {
+export default async function ManageContentPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -32,7 +33,7 @@ export default async function ManageContentPage({ params }: { params: { locale: 
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [boardItems, mineItems] = await Promise.all([
     canBoard ? apiFetchServer<KanbanItem[]>('/staff/content/board', cookie) : Promise.resolve(null),
     canMine ? apiFetchServer<KanbanItem[]>('/staff/content/mine', cookie) : Promise.resolve(null),

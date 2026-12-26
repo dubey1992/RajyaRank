@@ -17,11 +17,12 @@ const COVERS = [
   'from-teal-600 to-[#18a68d]',
 ];
 
-export default async function MyCoursesPage({ params }: { params: { locale: string } }) {
+export default async function MyCoursesPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);

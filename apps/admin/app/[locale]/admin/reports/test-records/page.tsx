@@ -13,13 +13,12 @@ export const dynamic = 'force-dynamic';
  *  test records" view an institute asked for; the per-student report page
  *  links in here (pre-filtered by studentId) for that student's full
  *  history instead of duplicating a second paginated table there. */
-export default async function TestRecordsPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string };
-  searchParams: { studentId?: string };
+export default async function TestRecordsPage(props: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ studentId?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);

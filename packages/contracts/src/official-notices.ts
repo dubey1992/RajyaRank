@@ -9,18 +9,18 @@ import { z } from 'zod';
  *  versioned lesson state machine. No AI/extraction-confidence concept —
  *  every field here is human-entered. */
 export const upsertOfficialNoticeSchema = z.object({
-  examId: z.string().uuid(),
+  examId: z.guid(),
   noticeNumber: z.string().min(1).max(100),
   publishedDate: z.string().min(1), // YYYY-MM-DD, parsed server-side
   sourceUrl: z.string().url().max(500).optional(),
-  sourceAssetId: z.string().uuid().optional(),
+  sourceAssetId: z.guid().optional(),
   titleHi: z.string().min(1).max(200),
   titleEn: z.string().min(1).max(200),
   bodyHi: z.string().min(1),
   bodyEn: z.string().min(1),
   proposedApplicationDeadline: z.string().optional(),
   proposedExamDate: z.string().optional(),
-  affectedConceptIds: z.array(z.string().uuid()).default([]),
+  affectedConceptIds: z.array(z.guid()).default([]),
   syllabusVersionTag: z.string().max(60).optional(),
   // "Am I eligible?" job check (Phase 10) — empty array / missing range means
   // "not restricted by this criterion", not "nobody qualifies".

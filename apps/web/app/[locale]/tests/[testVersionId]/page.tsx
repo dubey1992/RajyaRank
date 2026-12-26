@@ -21,10 +21,11 @@ export const dynamic = 'force-dynamic';
 // (dashboard, my-courses/[courseId], learn/[lessonId], and this route's own
 // review/page.tsx) already does this same getMe()+redirect check; this was
 // the one page in that family missing it.
-export default async function TestAttemptPage({ params }: { params: { locale: string; testVersionId: string } }) {
+export default async function TestAttemptPage(props: { params: Promise<{ locale: string; testVersionId: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
-  const me = await getMe(cookies().toString());
+  const me = await getMe((await cookies()).toString());
   if (!me) redirect(`/${locale}/login`);
   return (
     <div className="min-h-screen bg-surface-soft">

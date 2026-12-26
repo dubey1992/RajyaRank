@@ -127,7 +127,7 @@ export type PasswordReset = z.infer<typeof passwordResetSchema>;
 
 // ── Session / me ─────────────────────────────────────────────────────────────
 export const meResponseSchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.guid(),
   kind: z.enum(['STUDENT', 'STAFF']),
   displayName: z.string().nullable(),
   locale: localeSchema,
@@ -252,7 +252,7 @@ export const staffLoginResultSchema = z.discriminatedUnion('status', [
 export type StaffLoginResult = z.infer<typeof staffLoginResultSchema>;
 
 export const sessionSummarySchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   ip: z.string().nullable(),
   userAgent: z.string().nullable(),
   createdAt: z.string(),

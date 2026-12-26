@@ -17,7 +17,8 @@ export const dynamic = 'force-dynamic';
  *  not role-gated, so any role holding that permission can see it.
  *  "Go live" is now wired up (Phase 2) — see GoLiveButton and
  *  apps/api/src/live-classes/live-classes.service.ts#goLive. */
-export default async function TeacherTodayPage({ params }: { params: { locale: string } }) {
+export default async function TeacherTodayPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -32,7 +33,7 @@ export default async function TeacherTodayPage({ params }: { params: { locale: s
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const sessions = (await apiFetchServer<AttendanceTodayRow[]>('/teacher/today', cookie)) ?? [];
   const myBatches = Array.from(new Map(sessions.map((s) => [s.batchId, hi ? s.batchNameHi : s.batchNameEn])).entries());
 

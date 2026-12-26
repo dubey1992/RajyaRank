@@ -11,7 +11,8 @@ import { formatDate } from '@rajyarank/ui';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const title = hi ? 'ब्लॉग' : 'Blog';
@@ -35,13 +36,12 @@ const COVER_GRADIENTS = [
   'linear-gradient(135deg, #0f8b78, #12476f)',
 ];
 
-export default async function BlogIndexPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string };
-  searchParams: { category?: string };
+export default async function BlogIndexPage(props: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ category?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -49,7 +49,7 @@ export default async function BlogIndexPage({
 
   const qs = activeCategory ? `?category=${encodeURIComponent(activeCategory)}` : '';
   const [me, posts, allPostsForCategories] = await Promise.all([
-    getMe(cookies().toString()),
+    getMe((await cookies()).toString()),
     apiFetchServer<BlogPostSummary[]>(`/blog${qs}`, '').then((r) => r ?? []),
     activeCategory ? apiFetchServer<BlogPostSummary[]>('/blog', '').then((r) => r ?? []) : Promise.resolve(null),
   ]);

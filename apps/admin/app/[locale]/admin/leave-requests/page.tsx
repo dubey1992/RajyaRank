@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
 /** Academic Head/Content Admin review queue for teacher leave/swap requests
  *  (Phase 2, part 4) — gated on batch.manage, matching the backend's own
  *  gate (GET /admin/leave-requests). */
-export default async function AdminLeaveRequestsPage({ params }: { params: { locale: string } }) {
+export default async function AdminLeaveRequestsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const title = hi ? 'अवकाश व स्वैप अनुरोध' : 'Leave & Swap Requests';
@@ -27,7 +28,7 @@ export default async function AdminLeaveRequestsPage({ params }: { params: { loc
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [requests, staff] = await Promise.all([
     apiFetchServer<TeacherLeaveRequestView[]>('/admin/leave-requests?status=PENDING', cookie),
     apiFetchServer<StaffListItem[]>('/admin/staff', cookie),

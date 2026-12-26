@@ -29,7 +29,8 @@ interface CourseRef {
   examId: string;
 }
 
-export async function generateMetadata({ params }: { params: { locale: string; examId: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ locale: string; examId: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const exams = await apiFetchServer<ExamRef[]>('/exams', '');
@@ -58,12 +59,13 @@ export async function generateMetadata({ params }: { params: { locale: string; e
   };
 }
 
-export default async function ExamDetailPage({ params }: { params: { locale: string; examId: string } }) {
+export default async function ExamDetailPage(props: { params: Promise<{ locale: string; examId: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const nm = (o: { nameHi: string; nameEn: string }) => (hi ? o.nameHi : o.nameEn);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const [me, exams, courses, states, bodies, syllabusIds, posts] = await Promise.all([
     getMe(cookie),

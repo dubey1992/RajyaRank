@@ -65,7 +65,7 @@ export interface CreateOrderResponse {
 
 /** Frontend posts Razorpay's callback here; the backend re-verifies the HMAC. */
 export const verifyPaymentSchema = z.object({
-  orderId: z.string().uuid(),
+  orderId: z.guid(),
   razorpayPaymentId: z.string().min(1),
   razorpaySignature: z.string().min(1),
 });
@@ -86,15 +86,15 @@ export interface EntitlementView {
 }
 
 export const grantEntitlementSchema = z.object({
-  userId: z.string().uuid(),
-  productId: z.string().uuid(),
+  userId: z.guid(),
+  productId: z.guid(),
   source: z.enum(['ADMIN', 'SCHOLARSHIP', 'PROMOTION']).default('ADMIN'),
   reason: z.string().max(500).optional(),
   endsAt: z.string().datetime().optional(),
 });
 
 export const refundSchema = z.object({
-  paymentId: z.string().uuid(),
+  paymentId: z.guid(),
   amountMinor: z.number().int().positive().optional(),
   reason: z.string().max(500).optional(),
 });
@@ -102,7 +102,28 @@ export const refundSchema = z.object({
 export const rejectRefundSchema = z.object({ reason: z.string().max(500).optional() });
 export type RejectRefund = z.infer<typeof rejectRefundSchema>;
 
-/** Super Admin's queue of Academic Head refund requests awaiting approval. */
+/** The id Razorpay gives a refund, saved after the money was sent by hand. */
+export const markRefundPaidSchema = z.object({
+  providerRefundId: z.string().trim().regex(/^rfnd_[A-Za-z0-9]{6,40}$/, 'Enter the Razorpay refund id. It starts with rfnd_.'),
+});
+export type MarkRefundPaid = z.infer<typeof markRefundPaidSchema>;
+
+/** Order statuses in plain words. A refunded order says "approved", because the
+ *  money is sent by hand later. */
+export function orderStatusLabel(status: string, locale: 'hi' | 'en'): string {
+  const label: Record<string, [string, string]> = {
+    CREATED: ['भुगतान नहीं हुआ', 'Not paid'],
+    PENDING: ['भुगतान बाकी', 'Payment pending'],
+    PAID: ['भुगतान हुआ', 'Paid'],
+    FAILED: ['भुगतान असफल', 'Payment failed'],
+    CANCELLED: ['रद्द', 'Cancelled'],
+    REFUNDED_FULL: ['धनवापसी स्वीकृत', 'Refund approved'],
+    REFUNDED_PARTIAL: ['आंशिक धनवापसी स्वीकृत', 'Part refund approved'],
+  };
+  return label[status]?.[locale === 'hi' ? 0 : 1] ?? status;
+}
+
+/** A refund request awaiting approval, or an approved refund still to be sent. */
 export interface PendingRefundView {
   id: string;
   paymentId: string;
@@ -113,6 +134,8 @@ export interface PendingRefundView {
   // Null for orders on platform-wide (non-institute) courses/products.
   orgId: string | null;
   orgName: string | null;
+  /** Razorpay's payment id, to find the payment there. */
+  providerPaymentId?: string | null;
   createdAt: string;
 }
 
@@ -173,7 +196,7 @@ export const createCouponSchema = z.object({
   validTo: z.string().datetime().optional(),
   maxRedemptions: z.number().int().positive().optional(),
   perUserLimit: z.number().int().positive().default(1),
-  courseId: z.string().uuid().optional(),
+  courseId: z.guid().optional(),
   active: z.boolean().default(true),
 });
 export type CreateCoupon = z.infer<typeof createCouponSchema>;

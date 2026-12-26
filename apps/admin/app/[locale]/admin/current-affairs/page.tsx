@@ -10,7 +10,8 @@ import type { CurrentAffairView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function CurrentAffairsPage({ params }: { params: { locale: string } }) {
+export default async function CurrentAffairsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -26,7 +27,7 @@ export default async function CurrentAffairsPage({ params }: { params: { locale:
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const items = await apiFetchServer<CurrentAffairView[]>('/admin/current-affairs', cookie);
 
   return (

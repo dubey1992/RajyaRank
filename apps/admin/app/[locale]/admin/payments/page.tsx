@@ -5,7 +5,7 @@ import { apiFetchServer } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
-import type { OrganizationView } from '@rajyarank/contracts';
+import { orderStatusLabel, type OrganizationView } from '@rajyarank/contracts';
 import { formatDate } from '@rajyarank/ui';
 
 export const dynamic = 'force-dynamic';
@@ -25,16 +25,16 @@ const STATUS_TONE: Record<string, string> = {
   PAID: 'bg-teal-100 text-success',
   CREATED: 'bg-navy-100 text-navy-800',
   FAILED: 'bg-orange-100 text-danger',
-  REFUNDED: 'bg-orange-100 text-warning',
+  REFUNDED_FULL: 'bg-orange-100 text-warning',
+  REFUNDED_PARTIAL: 'bg-orange-100 text-warning',
 };
 
-export default async function PaymentsPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string };
-  searchParams: { org?: string };
+export default async function PaymentsPage(props: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ org?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -49,7 +49,7 @@ export default async function PaymentsPage({
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const org = searchParams.org ?? '';
   const [orgs, orders] = await Promise.all([
     apiFetchServer<OrganizationView[]>('/admin/organizations', cookie).then((r) => r ?? []),
@@ -96,7 +96,7 @@ export default async function PaymentsPage({
                   <td className="px-4 py-2 text-muted">{o.buyer}</td>
                   <td className="px-4 py-2 text-muted">{o.institution ?? '—'}</td>
                   <td className="px-4 py-2 font-extrabold text-navy-900">₹{(o.amountMinor / 100).toLocaleString('en-IN')}</td>
-                  <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${STATUS_TONE[o.status] ?? 'bg-line text-ink'}`}>{o.status}</span></td>
+                  <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${STATUS_TONE[o.status] ?? 'bg-line text-ink'}`}>{orderStatusLabel(o.status, locale)}</span></td>
                   <td className="px-4 py-2 text-muted">{formatDate(o.createdAt)}</td>
                 </tr>
               ))}

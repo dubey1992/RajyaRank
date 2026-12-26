@@ -24,7 +24,8 @@ const copy = (hi: boolean) => ({
     : 'RajyaRank AI Tutor explains at your level in Hindi or English, gives hints before answers and makes practice for you. See how it works, the plans and how it keeps students safe.',
 });
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const { title, description } = copy(locale === 'hi');
   return {
@@ -40,11 +41,12 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
 }
 
 /** The public page about the tutor. The tutor itself is at /tutor. */
-export default async function AiTutorPage({ params }: { params: { locale: string } }) {
+export default async function AiTutorPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const [me, facts] = await Promise.all([getMe(cookies().toString()), getSiteFacts()]);
+  const [me, facts] = await Promise.all([getMe((await cookies()).toString()), getSiteFacts()]);
   const status: Status = facts.tutorLive ? 'live' : 'starting';
   const { title, description } = copy(hi);
 

@@ -6,7 +6,7 @@ import { apiFetchServer } from '@/lib/api';
 /** What a student under 18 has asked a parent to pay for and isn't paid yet. */
 export async function WaitingForParent({ me, locale }: { me: MeResponse | null; locale: 'hi' | 'en' }) {
   if (!me?.isMinor) return null;
-  const waiting = await apiFetchServer<ParentPaymentRequestView[]>('/student/parent-payments', cookies().toString());
+  const waiting = await apiFetchServer<ParentPaymentRequestView[]>('/student/parent-payments', (await cookies()).toString());
   if (!waiting?.length) return null;
   const hi = locale === 'hi';
   return (

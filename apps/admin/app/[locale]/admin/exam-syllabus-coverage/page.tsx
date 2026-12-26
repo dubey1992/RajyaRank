@@ -10,7 +10,8 @@ import type { ExamSyllabusCoverage, SyllabusLibraryView } from '@rajyarank/contr
 
 export const dynamic = 'force-dynamic';
 
-export default async function ExamSyllabusCoveragePage({ params }: { params: { locale: string } }) {
+export default async function ExamSyllabusCoveragePage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -25,7 +26,7 @@ export default async function ExamSyllabusCoveragePage({ params }: { params: { l
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const rows = (await apiFetchServer<ExamSyllabusCoverage[]>('/admin/concepts/coverage', cookie)) ?? [];
   // Null for an institute's staff: these are shared by students everywhere.
   const kept = await apiFetchServer<SyllabusLibraryView[]>('/admin/syllabus-library', cookie);

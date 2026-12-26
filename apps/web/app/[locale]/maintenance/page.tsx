@@ -15,7 +15,8 @@ interface TimelineStep {
   state: 'done' | 'active' | 'pending';
 }
 
-export default function MaintenancePage({ params }: { params: { locale: string } }) {
+export default async function MaintenancePage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);

@@ -12,7 +12,8 @@ import { FeatureSwitchesManager } from '@/components/FeatureSwitchesManager';
 export const dynamic = 'force-dynamic';
 
 /** Super Admin only, matching the role check on the API routes. */
-export default async function FeatureSwitchesPage({ params }: { params: { locale: string } }) {
+export default async function FeatureSwitchesPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const me = await getMeOrRedirect(locale);
@@ -26,7 +27,7 @@ export default async function FeatureSwitchesPage({ params }: { params: { locale
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [flags, orgs, health, sites] = await Promise.all([
     apiFetchServer<FeatureFlagView[]>('/admin/feature-flags', cookie),
     apiFetchServer<OrganizationView[]>('/admin/organizations', cookie),

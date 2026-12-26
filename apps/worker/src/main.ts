@@ -18,7 +18,7 @@
 import Redis from 'ioredis';
 import nodemailer from 'nodemailer';
 import { PrismaClient, RiskLevel, MistakeType, AttendanceStatus } from '@prisma/client';
-import { SMS_DOWN_KEY, SMS_DOWN_SECONDS, smsRecipient } from './sms.js';
+import { countSms, SMS_DOWN_KEY, SMS_DOWN_SECONDS, smsRecipient } from './sms.js';
 
 // The worker is a separate process; it reads only the few vars it needs
 // directly from the environment (no cross-package source coupling).
@@ -1223,7 +1223,10 @@ async function sweepParentWeeklySummary() {
     try {
       // Consent given by email doesn't prove the phone, and the text names the
       // child, so it only goes to phones proven by an older SMS code.
-      if (consent.verifiedBy !== 'EMAIL') await sendSmsDirect(consent.parentPhone, smsText);
+      if (consent.verifiedBy !== 'EMAIL') {
+        if (await countSms(redis)) await sendSmsDirect(consent.parentPhone, smsText);
+        else console.warn("[worker] parent-summary SMS not sent: today's limit is nearly used up");
+      }
     } catch (err) {
       console.error(`[worker] parent-summary SMS failed for consent ${consent.id}:`, err);
     }

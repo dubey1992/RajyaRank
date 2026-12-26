@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
 /** Teacher's own "My batches" list (fix-note item 7b) — sorted so batches
  *  under the 75% attendance threshold surface first. Same gate as
  *  teacher/today/page.tsx. */
-export default async function TeacherBatchesPage({ params }: { params: { locale: string } }) {
+export default async function TeacherBatchesPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -27,7 +28,7 @@ export default async function TeacherBatchesPage({ params }: { params: { locale:
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const batches = (await apiFetchServer<TeacherBatchSummaryRow[]>('/teacher/batches', cookie)) ?? [];
 
   return (

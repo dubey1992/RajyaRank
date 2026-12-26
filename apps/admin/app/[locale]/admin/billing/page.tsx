@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
  *  subscription gate is blocking the rest of the app (that's precisely why a
  *  Head with no active plan would be here), so skipSubscriptionGate. The KYC
  *  gate stays on: buying a plan is deliberately sequenced after KYC. */
-export default async function BillingPage({ params }: { params: { locale: string } }) {
+export default async function BillingPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -30,7 +31,7 @@ export default async function BillingPage({ params }: { params: { locale: string
       </Shell>
     );
   }
-  const cookieHeader = cookies().toString();
+  const cookieHeader = (await cookies()).toString();
   const [summary, plans] = await Promise.all([
     apiFetchServer<MySubscriptionView>('/academic/billing/subscription', cookieHeader),
     apiFetchServer<SubscriptionPlanView[]>('/academic/billing/plans', cookieHeader),

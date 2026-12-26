@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic';
  *  on the Reports page. The backend enforces ownership (Academic Head can
  *  only open a student in their own org, 403 otherwise); this page just
  *  renders whatever apiFetchServer returns (null on 403/404, handled below). */
-export default async function StudentPerformancePage({ params }: { params: { locale: string; studentId: string } }) {
+export default async function StudentPerformancePage(props: { params: Promise<{ locale: string; studentId: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -29,7 +30,7 @@ export default async function StudentPerformancePage({ params }: { params: { loc
     );
   }
 
-  const detail = await apiFetchServer<StudentPerformanceDetail>(`/admin/analytics/student-performance/${params.studentId}`, cookies().toString());
+  const detail = await apiFetchServer<StudentPerformanceDetail>(`/admin/analytics/student-performance/${params.studentId}`, (await cookies()).toString());
 
   if (!detail) {
     return (

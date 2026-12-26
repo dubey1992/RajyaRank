@@ -54,7 +54,7 @@ export const upsertSubscriptionPlanSchema = z.object({
 export type UpsertSubscriptionPlan = z.infer<typeof upsertSubscriptionPlanSchema>;
 
 export const subscribeOrganizationSchema = z.object({
-  planId: z.string().uuid(),
+  planId: z.guid(),
   billingCycle: billingCycleSchema,
 });
 export type SubscribeOrganization = z.infer<typeof subscribeOrganizationSchema>;

@@ -50,7 +50,7 @@ export interface KycDocumentUploadIntentResponse {
  *  browser closed mid-upload) would still leave a document reference that
  *  looks "uploaded" but has no real object behind it. */
 export const confirmKycDocumentUploadSchema = z.object({
-  documentId: z.string().uuid(),
+  documentId: z.guid(),
   storageKey: z.string().min(1),
   docType: kycDocTypeSchema,
   originalFilename: z.string().trim().min(1).max(200),

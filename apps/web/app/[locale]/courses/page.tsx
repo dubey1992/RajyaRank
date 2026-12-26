@@ -14,7 +14,8 @@ import type { BlogPostSummary, ProductView, State, Exam } from '@rajyarank/contr
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const title = hi ? 'सरकारी परीक्षाओं के कोर्स, हिंदी और अंग्रेज़ी में' : 'Government exam courses in Hindi and English';
@@ -31,11 +32,12 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   };
 }
 
-export default async function AllCoursesPage({ params }: { params: { locale: string } }) {
+export default async function AllCoursesPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const [me, courseList, products, states, exams, posts] = await Promise.all([
     getMe(cookie),

@@ -14,8 +14,8 @@ export interface ConceptView {
 }
 
 export const upsertConceptSchema = z.object({
-  examId: z.string().uuid(),
-  parentConceptId: z.string().uuid().optional(),
+  examId: z.guid(),
+  parentConceptId: z.guid().optional(),
   code: z.string().min(1).max(60),
   nameHi: z.string().min(1).max(200),
   nameEn: z.string().min(1).max(200),

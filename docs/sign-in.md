@@ -15,13 +15,27 @@ The website keeps the answer for a minute, so a change to the first two takes up
 ## Ways in
 
 - **Email code.** Shown first. A new address gets an account. No password is needed.
-- **Phone code.** India by default, 15 more countries in the list, and any other by choosing "Other country" and typing the full number. Indian numbers are saved as 10 digits; the rest as `+` and the full number. At most 200 codes a day go abroad, because those messages cost more and attract fraud.
+- **Phone code.** India by default, 15 more countries in the list, and any other by choosing "Other country" and typing the full number. Indian numbers are saved as 10 digits; the rest as `+` and the full number. See [SMS limits](#sms-limits).
 - **Password.** Unchanged.
 - **Google.** Shown only when its keys are set.
 
 If no code arrives in 60 seconds, the page offers the other ways. After two failed phone codes it moves to email.
 
 The page also warns about phone codes for 15 minutes after the worker fails to send one, and always when no SMS gateway is set up (`SMS_PROVIDER=log` outside local). The worker no longer writes unsent codes to its log there.
+
+## SMS limits
+
+Every text message costs money, and fraudsters earn from messages to numbers they own. So these limits hold for one day (it changes at 5:30 am in India):
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `SMS_PER_NUMBER_DAILY` | 10 | Codes to one Indian number |
+| `SMS_PER_NUMBER_ABROAD_DAILY` | 5 | Codes to one number outside India |
+| `SMS_ABROAD_DAILY_BUDGET` | 200 | All codes outside India |
+| `SMS_DAILY_BUDGET` | 2,000 | All text messages |
+| `SMS_BLOCKED_PREFIXES` | none | Number ranges never texted, for example `+4470,+97150123` |
+
+Super Admins get a notification at 80% of `SMS_DAILY_BUDGET` and when a budget is used up. From 80% on, only codes go out. A refused person is told to use their email instead. Set the same `SMS_DAILY_BUDGET` for the API and the worker.
 
 ## A child without an email
 

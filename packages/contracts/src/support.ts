@@ -3,25 +3,25 @@ import { z } from 'zod';
 // ── Doubts ────────────────────────────────────────────────────────────────
 export const createDoubtSchema = z
   .object({
-    subjectId: z.string().uuid().optional(),
-    lessonId: z.string().uuid().optional(),
-    questionVersionId: z.string().uuid().optional(),
-    testVersionId: z.string().uuid().optional(),
+    subjectId: z.guid().optional(),
+    lessonId: z.guid().optional(),
+    questionVersionId: z.guid().optional(),
+    testVersionId: z.guid().optional(),
     bodyText: z.string().min(3).max(4000),
-    imageAssetId: z.string().uuid().optional(),
+    imageAssetId: z.guid().optional(),
   })
   .refine((d) => d.bodyText.trim().length > 0, { message: 'Describe your doubt' });
 export type CreateDoubt = z.infer<typeof createDoubtSchema>;
 
 export const doubtReplySchema = z.object({
   bodyText: z.string().min(1).max(4000),
-  imageAssetId: z.string().uuid().optional(),
-  videoAssetId: z.string().uuid().optional(),
-  lessonRefId: z.string().uuid().optional(),
+  imageAssetId: z.guid().optional(),
+  videoAssetId: z.guid().optional(),
+  lessonRefId: z.guid().optional(),
 });
 export type DoubtReplyInput = z.infer<typeof doubtReplySchema>;
 
-export const assignDoubtSchema = z.object({ assignedToUserId: z.string().uuid() });
+export const assignDoubtSchema = z.object({ assignedToUserId: z.guid() });
 
 export const doubtStatusSchema = z.enum(['OPEN', 'ASSIGNED', 'ANSWERED', 'RESOLVED', 'REOPENED', 'CLOSED']);
 
@@ -73,6 +73,8 @@ export interface TicketView {
   id: string;
   category: string;
   subject: string;
+  /** What the person wrote when they sent the ticket. Missing from an older API. */
+  bodyText?: string;
   status: string;
   createdAt: string;
   replies: { id: string; authorUserId: string; bodyText: string; internal: boolean; createdAt: string }[];

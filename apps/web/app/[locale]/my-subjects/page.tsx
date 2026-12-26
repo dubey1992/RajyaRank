@@ -10,15 +10,18 @@ import { MySubjects, type PhotoGate } from '@/components/MySubjects';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   return { title: resolveLocale(params.locale) === 'hi' ? 'मेरे विषय' : 'My subjects', robots: { index: false } };
 }
 
 /** The student's own syllabus (OL-03): typed, spoken, or read from a photo. */
-export default async function MySubjectsPage({ params, searchParams }: { params: { locale: string }; searchParams: { add?: string } }) {
+export default async function MySubjectsPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ add?: string }> }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/my-subjects`)}`);

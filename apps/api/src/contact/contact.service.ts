@@ -7,6 +7,7 @@ import { NotifierService } from '../notifications/notifier.service';
 import { contactMessageNotifyEmail } from '../notifications/email-templates/internal-notifications';
 import { ENV } from '../config/config.module';
 import { AppError } from '../common/errors/app-error';
+import { rajyaRankStaffOnly } from '../common/org-scope';
 
 @Injectable()
 export class ContactService {
@@ -89,12 +90,14 @@ export class ContactService {
     return { ok: true };
   }
 
-  async list(): Promise<ContactMessageView[]> {
+  async list(principal: Principal): Promise<ContactMessageView[]> {
+    rajyaRankStaffOnly(principal);
     const rows = await this.prisma.contactMessage.findMany({ orderBy: { createdAt: 'desc' } });
     return rows.map((r) => this.toView(r));
   }
 
   async resolve(principal: Principal, id: string): Promise<ContactMessageView> {
+    rajyaRankStaffOnly(principal);
     const existing = await this.prisma.contactMessage.findUnique({ where: { id } });
     if (!existing) throw AppError.notFound('Contact message not found.');
     const row = await this.prisma.contactMessage.update({

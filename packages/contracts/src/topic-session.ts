@@ -12,7 +12,7 @@ export function ageMode(classLevel: string | null | undefined): AgeMode {
 const localeSchema = z.enum(['hi', 'en']);
 /** One of the student's own topics, or a RajyaRank topic from their plan. */
 export const openTopicSessionSchema = z
-  .object({ customTopicId: z.string().uuid().optional(), topicId: z.string().min(1).max(64).optional(), locale: localeSchema })
+  .object({ customTopicId: z.guid().optional(), topicId: z.string().min(1).max(64).optional(), locale: localeSchema })
   .refine((d) => !d.customTopicId !== !d.topicId, 'Send customTopicId or topicId.');
 export type OpenTopicSession = z.infer<typeof openTopicSessionSchema>;
 

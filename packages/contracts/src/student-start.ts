@@ -36,13 +36,13 @@ export const studentStartSchema = z
       classLevel: z.enum(CLASS_LEVELS),
       board: z.enum(BOARDS).optional(),
       /** Which state, for a state board. */
-      stateId: z.string().uuid().optional(),
+      stateId: z.guid().optional(),
       collegeCourse: z.string().trim().max(120).optional(),
     }),
     z.object({
       path: z.literal('exam'),
       ...base,
-      targetExamId: z.string().uuid().optional(),
+      targetExamId: z.guid().optional(),
       customExamName: z.string().trim().min(2).max(200).optional(),
     }),
     z.object({ path: z.literal('doubt'), ...base }),

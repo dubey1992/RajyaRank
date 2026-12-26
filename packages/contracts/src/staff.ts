@@ -84,7 +84,7 @@ export const updateStaffSchema = z.object({
 export type UpdateStaff = z.infer<typeof updateStaffSchema>;
 
 export const staffListItemSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   fullName: z.string(),
   email: z.string(),
   phone: z.string().nullable(),
@@ -160,7 +160,7 @@ export const updateRolePermissionsSchema = z.object({
 export type UpdateRolePermissions = z.infer<typeof updateRolePermissionsSchema>;
 
 export const auditEventSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   actorUserId: z.string().nullable(),
   actorRole: z.string().nullable(),
   actorName: z.string().nullable(),

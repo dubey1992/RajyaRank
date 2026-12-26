@@ -10,7 +10,8 @@ import { AccessDenied } from '@/components/AccessDenied';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ContentOpsPage({ params }: { params: { locale: string } }) {
+export default async function ContentOpsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -26,7 +27,7 @@ export default async function ContentOpsPage({ params }: { params: { locale: str
     );
   }
 
-  const items = canBoard ? (await apiFetchServer<KanbanItem[]>('/staff/content/board', cookies().toString())) ?? [] : [];
+  const items = canBoard ? (await apiFetchServer<KanbanItem[]>('/staff/content/board', (await cookies()).toString())) ?? [] : [];
 
   return (
     <Shell me={me} locale={locale} title={title}>

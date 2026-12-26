@@ -16,13 +16,12 @@ export const dynamic = 'force-dynamic';
  *  Optional ?batchId= (from BatchDetail's Attendance tab) narrows the list
  *  client-side-free, via a plain server-side filter on the already-fetched
  *  rows — no separate endpoint needed. */
-export default async function AttendanceTodayPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string };
-  searchParams: { batchId?: string };
+export default async function AttendanceTodayPage(props: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ batchId?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -37,7 +36,7 @@ export default async function AttendanceTodayPage({
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const allRows = (await apiFetchServer<AttendanceTodayRow[]>('/admin/attendance/today', cookie)) ?? [];
   const rows = searchParams.batchId ? allRows.filter((r) => r.batchId === searchParams.batchId) : allRows;
 

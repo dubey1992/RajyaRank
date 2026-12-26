@@ -17,12 +17,24 @@ export function paymentReceiptEmail(locale: EmailLocale, titleHi: string, titleE
   return { subject, html };
 }
 
-export function refundProcessedEmail(locale: EmailLocale, amountMinor: number, currency: string, full: boolean) {
-  const heading = L(locale, 'धनवापसी संसाधित हुई', 'Your refund has been processed');
-  const subject = L(locale, 'RajyaRank धनवापसी संसाधित', 'Your RajyaRank refund has been processed');
+/** Says only what is true at this point: approved, and the money still has to be sent. */
+export function refundApprovedEmail(locale: EmailLocale, amountMinor: number, currency: string, full: boolean) {
+  const heading = L(locale, 'आपकी धनवापसी स्वीकृत हो गई', 'Your refund is approved');
+  const subject = L(locale, 'RajyaRank धनवापसी स्वीकृत', 'Your RajyaRank refund is approved');
   const bodyHtml = `
-    <p style="margin:0 0 12px;">${L(locale, `आपकी <strong>${money(amountMinor, currency)}</strong> की धनवापसी संसाधित कर दी गई है। यह 5-7 कार्य दिवसों में आपके मूल भुगतान माध्यम में दिखाई देगी।`, `Your refund of <strong>${money(amountMinor, currency)}</strong> has been processed. It will appear on your original payment method within 5–7 business days.`)}</p>
-    ${!full ? `<p style="margin:0;color:#64748B;">${L(locale, 'यह एक आंशिक धनवापसी है।', 'This is a partial refund.')}</p>` : ''}
+    <p style="margin:0 0 12px;">${L(locale, `आपकी <strong>${money(amountMinor, currency)}</strong> की धनवापसी स्वीकृत हो गई है। RajyaRank यह पैसा 5–7 कार्य दिवसों में उसी माध्यम पर भेजेगा जिससे आपने भुगतान किया था।`, `Your refund of <strong>${money(amountMinor, currency)}</strong> is approved. RajyaRank will send the money to the way you paid, within 5–7 business days.`)}</p>
+    <p style="margin:0;color:#64748B;">${L(locale, 'पैसा भेजने पर हम आपको फिर बताएंगे।', 'We will write to you again when it has been sent.')}${!full ? ` ${L(locale, 'यह एक आंशिक धनवापसी है।', 'This is a partial refund.')}` : ''}</p>
+  `;
+  const html = renderEmailLayout({ locale, heading, bodyHtml, preheader: heading });
+  return { subject, html };
+}
+
+export function refundSentEmail(locale: EmailLocale, amountMinor: number, currency: string, providerRefundId: string) {
+  const heading = L(locale, 'आपका पैसा भेज दिया गया है', 'Your refund has been sent');
+  const subject = L(locale, 'RajyaRank धनवापसी भेज दी गई', 'Your RajyaRank refund has been sent');
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">${L(locale, `हमने <strong>${money(amountMinor, currency)}</strong> उसी माध्यम पर भेज दिए हैं जिससे आपने भुगतान किया था। बैंक को इसे दिखाने में कुछ दिन लग सकते हैं।`, `We have sent <strong>${money(amountMinor, currency)}</strong> to the way you paid. Your bank may take a few days to show it.`)}</p>
+    <p style="margin:0;color:#64748B;">${L(locale, 'Razorpay रिफ़ंड आईडी (बैंक पूछे तो यह बताएं)', 'Razorpay refund id (give this to your bank if they ask)')}: <strong>${escapeHtml(providerRefundId)}</strong></p>
   `;
   const html = renderEmailLayout({ locale, heading, bodyHtml, preheader: heading });
   return { subject, html };
@@ -30,20 +42,14 @@ export function refundProcessedEmail(locale: EmailLocale, amountMinor: number, c
 
 /** Sent to every Super Admin when an Academic Head's refund request needs manual approval. */
 export function refundRequestReceivedEmail(locale: EmailLocale, amountMinor: number, currency: string, buyer: string, productTitle: string) {
+  // Names come from people, so they are never trusted as HTML.
+  const [who, what] = [escapeHtml(buyer), escapeHtml(productTitle)];
   const heading = L(locale, 'धनवापसी अनुरोध अनुमोदन हेतु लंबित', 'Refund request pending your approval');
   const subject = L(locale, 'RajyaRank धनवापसी अनुरोध — अनुमोदन आवश्यक', 'RajyaRank refund request needs your approval');
   const bodyHtml = `
-    <p style="margin:0 0 12px;">${L(locale, `${buyer} द्वारा <strong>${productTitle}</strong> हेतु <strong>${money(amountMinor, currency)}</strong> की धनवापसी का अनुरोध किया गया है, जिसके लिए आपके अनुमोदन की आवश्यकता है।`, `A refund of <strong>${money(amountMinor, currency)}</strong> for <strong>${productTitle}</strong> (buyer: ${buyer}) has been requested and needs your approval.`)}</p>
+    <p style="margin:0 0 12px;">${L(locale, `${who} द्वारा <strong>${what}</strong> हेतु <strong>${money(amountMinor, currency)}</strong> की धनवापसी का अनुरोध किया गया है, जिसके लिए आपके अनुमोदन की आवश्यकता है।`, `A refund of <strong>${money(amountMinor, currency)}</strong> for <strong>${what}</strong> (buyer: ${who}) has been requested and needs your approval.`)}</p>
     <p style="margin:0;color:#64748B;">${L(locale, 'इसे स्वीकृत या अस्वीकार करने के लिए एडमिन पैनल में धनवापसी प्रबंधन देखें।', 'Review it in Refund Management in the admin panel to approve or reject.')}</p>
   `;
-  const html = renderEmailLayout({ locale, heading, bodyHtml, preheader: heading });
-  return { subject, html };
-}
-
-export function refundApprovedEmail(locale: EmailLocale, amountMinor: number, currency: string) {
-  const heading = L(locale, 'धनवापसी स्वीकृत', 'Your refund was approved');
-  const subject = L(locale, 'RajyaRank धनवापसी स्वीकृत', 'Your RajyaRank refund was approved');
-  const bodyHtml = `<p style="margin:0;">${L(locale, `आपकी <strong>${money(amountMinor, currency)}</strong> की धनवापसी स्वीकृत कर दी गई है और यह संसाधित हो रही है।`, `Your refund of <strong>${money(amountMinor, currency)}</strong> has been approved and is being processed.`)}</p>`;
   const html = renderEmailLayout({ locale, heading, bodyHtml, preheader: heading });
   return { subject, html };
 }
@@ -53,7 +59,7 @@ export function refundRejectedEmail(locale: EmailLocale, reason?: string) {
   const subject = L(locale, 'RajyaRank धनवापसी अनुरोध अस्वीकृत', 'Your RajyaRank refund request was rejected');
   const bodyHtml = `
     <p style="margin:0 0 8px;">${L(locale, 'आपके धनवापसी अनुरोध की समीक्षा की गई और उसे अस्वीकृत कर दिया गया है।', 'Your refund request has been reviewed and rejected.')}</p>
-    ${reason ? `<p style="margin:0;color:#64748B;">${L(locale, 'कारण', 'Reason')}: ${reason}</p>` : ''}
+    ${reason ? `<p style="margin:0;color:#64748B;">${L(locale, 'कारण', 'Reason')}: ${escapeHtml(reason)}</p>` : ''}
   `;
   const html = renderEmailLayout({ locale, heading, bodyHtml, preheader: heading });
   return { subject, html };

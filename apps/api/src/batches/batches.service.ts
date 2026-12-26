@@ -32,6 +32,7 @@ import { AuditService } from '../audit/audit.service';
 import { NotificationService } from '../notifications/notification.service';
 import { announcementEmail } from '../notifications/email-templates/engagement';
 import { AppError } from '../common/errors/app-error';
+import { checkStaff, ownOrShared } from '../common/org-scope';
 import { visibleCourse } from '../common/suspended-org.util';
 
 interface Scope {
@@ -331,6 +332,7 @@ export class BatchesService {
   async clashCheck(principal: Principal, batchId: string, dto: ClashCheckInput): Promise<{ conflicts: BatchScheduleView[] }> {
     const batch = await this.loadBatchForStaff(batchId);
     this.assertScope(principal, await this.courseScope(batch.courseId));
+    await checkStaff(this.prisma, principal, dto.teacherId);
     const conflicts = await this.findClashes(dto.teacherId, dto.dayOfWeek, dto.startMinute, dto.endMinute, dto.excludeScheduleId);
     return { conflicts: conflicts.map((c) => this.toScheduleView(c)) };
   }
@@ -349,12 +351,22 @@ export class BatchesService {
     });
   }
 
+  /** A timetable may only name the institute's own teachers and subjects, or RajyaRank's. */
+  private async checkPeopleAndSubjects(principal: Principal, rows: { teacherId?: string | null; subjectId?: string | null }[]) {
+    await checkStaff(this.prisma, principal, ...rows.map((r) => r.teacherId));
+    const subjects = [...new Set(rows.map((r) => r.subjectId).filter((id): id is string => !!id))];
+    if (!subjects.length) return;
+    const found = await this.prisma.subject.count({ where: { id: { in: subjects }, course: ownOrShared(principal) } });
+    if (found < subjects.length) throw AppError.notFound('Subject not found.');
+  }
+
   // ── Create / list / detail / update ─────────────────────────────────
 
   async create(principal: Principal, dto: CreateBatchWizardInput): Promise<BatchView & { unresolvedIdentifiers: string[] }> {
     const scope = await this.courseScope(dto.courseId);
     this.assertScope(principal, scope);
 
+    await this.checkPeopleAndSubjects(principal, dto.schedules);
     for (const s of dto.schedules) {
       if (s.teacherId) {
         const clashes = await this.findClashes(s.teacherId, s.dayOfWeek, s.startMinute, s.endMinute);
@@ -436,15 +448,16 @@ export class BatchesService {
     const rows = await this.prisma.batch.findMany({
       where: {
         deletedAt: null,
-        ...this.orgVisibility(principal),
-        // Matches a batch whose PRIMARY course is courseId, or that merely
-        // additionally covers it (fix-note item 9) — either way the batch
-        // is relevant when staff filters the list by that course.
-        ...(filters.courseId ? { OR: [{ courseId: filters.courseId }, { additionalCourses: { some: { courseId: filters.courseId } } }] } : {}),
+        AND: [
+          // Each in its own entry: two `OR`s in one filter replace each other.
+          this.orgVisibility(principal),
+          // Matches a batch whose PRIMARY course is courseId, or that merely
+          // additionally covers it (fix-note item 9) — either way the batch
+          // is relevant when staff filters the list by that course.
+          filters.courseId ? { OR: [{ courseId: filters.courseId }, { additionalCourses: { some: { courseId: filters.courseId } } }] } : {},
+          filters.search ? { OR: [{ nameHi: { contains: filters.search, mode: 'insensitive' } }, { nameEn: { contains: filters.search, mode: 'insensitive' } }, { code: { contains: filters.search, mode: 'insensitive' } }] } : {},
+        ],
         ...(filters.status ? { status: filters.status as BatchView['status'] } : {}),
-        ...(filters.search
-          ? { AND: [{ OR: [{ nameHi: { contains: filters.search, mode: 'insensitive' } }, { nameEn: { contains: filters.search, mode: 'insensitive' } }, { code: { contains: filters.search, mode: 'insensitive' } }] }] }
-          : {}),
       },
       orderBy: { createdAt: 'desc' },
       include: BatchesService.BATCH_INCLUDE,
@@ -528,6 +541,7 @@ export class BatchesService {
   async addSchedule(principal: Principal, batchId: string, dto: AddScheduleInput): Promise<BatchScheduleView> {
     const batch = await this.loadBatchForStaff(batchId);
     this.assertScope(principal, await this.courseScope(batch.courseId));
+    await this.checkPeopleAndSubjects(principal, [dto]);
     if (dto.teacherId) {
       const clashes = await this.findClashes(dto.teacherId, dto.dayOfWeek, dto.startMinute, dto.endMinute);
       if (clashes.length) {
@@ -549,6 +563,7 @@ export class BatchesService {
     this.assertScope(principal, await this.courseScope(batch.courseId));
     const existing = await this.prisma.batchSchedule.findFirst({ where: { id: scheduleId, batchId, deletedAt: null } });
     if (!existing) throw AppError.notFound('Schedule not found.');
+    await this.checkPeopleAndSubjects(principal, [dto]);
 
     const effective = {
       dayOfWeek: dto.dayOfWeek ?? existing.dayOfWeek,
@@ -934,6 +949,7 @@ export class BatchesService {
     const request = await this.loadLeaveRequestForReview(id);
     this.assertScope(principal, await this.courseScope(request.session.batch.courseId));
 
+    await checkStaff(this.prisma, principal, dto.substituteTeacherId);
     if (dto.substituteTeacherId) {
       const clashes = await this.findSessionClashes(dto.substituteTeacherId, request.sessionId, request.session.startsAt, request.session.endsAt);
       if (clashes.length) throw AppError.conflict('This substitute already has another class at that time.');

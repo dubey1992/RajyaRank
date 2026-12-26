@@ -17,6 +17,7 @@ import { EntitlementService } from '../payments/entitlement.service';
 import { NotificationService } from '../notifications/notification.service';
 import { toEmbeddableUrl } from '../assets/assets.service';
 import { AppError } from '../common/errors/app-error';
+import { checkStaff, ownOrShared } from '../common/org-scope';
 import { BatchesService } from '../batches/batches.service';
 
 /** Formats a date for the reschedule notification body — short, locale-aware,
@@ -82,6 +83,11 @@ export class LiveClassesService {
   private assertScope(principal: Principal, scope: Scope) {
     const decision = this.authz.check(principal, 'course.manage', { type: 'course', scope });
     if (!decision.allow) throw AppError.permissionDenied('Resource is outside your assigned scope.');
+  }
+
+  private async checkHostAndBatch(principal: Principal, dto: { coHostUserId?: string | null; batchId?: string | null }) {
+    await checkStaff(this.prisma, principal, dto.coHostUserId);
+    if (dto.batchId && !(await this.prisma.batch.count({ where: { id: dto.batchId, ...ownOrShared(principal) } }))) throw AppError.notFound('Batch not found.');
   }
 
   private async courseScope(courseId: string): Promise<Scope & { orgId?: string }> {
@@ -166,6 +172,7 @@ export class LiveClassesService {
   async create(principal: Principal, dto: CreateLiveClassInput): Promise<LiveClassView> {
     const scope = await this.courseScope(dto.courseId);
     this.assertScope(principal, scope);
+    await this.checkHostAndBatch(principal, dto);
 
     const baseData = {
       courseId: dto.courseId,
@@ -307,6 +314,7 @@ export class LiveClassesService {
     const lc = await this.loadForStaff(id);
     const scope = await this.courseScope(lc.courseId);
     this.assertScope(principal, scope);
+    await this.checkHostAndBatch(principal, dto);
     const newStartsAt = dto.startsAt ? new Date(dto.startsAt) : undefined;
     const rescheduled = newStartsAt && newStartsAt.getTime() !== lc.startsAt.getTime();
     const updated = await this.prisma.liveClass.update({

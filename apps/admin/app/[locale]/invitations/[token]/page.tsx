@@ -4,11 +4,10 @@ import type { InvitationPreview } from '@rajyarank/contracts';
 import { roleLabel } from '@/lib/labels';
 import { AcceptForm } from './accept-form';
 
-export default async function InvitationAcceptPage({
-  params,
-}: {
-  params: { locale: string; token: string };
+export default async function InvitationAcceptPage(props: {
+  params: Promise<{ locale: string; token: string }>;
 }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const t = getT(locale);
   const preview = await apiFetchServer<InvitationPreview>(`/staff/invitations/${params.token}`, '');

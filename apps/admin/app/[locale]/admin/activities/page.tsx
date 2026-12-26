@@ -7,7 +7,8 @@ import { ActivityLogManager } from '@/components/ActivityLogManager';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ActivitiesPage({ params }: { params: { locale: string } }) {
+export default async function ActivitiesPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const me = await getMeOrRedirect(locale);
   const title = locale === 'hi' ? 'हाल की गतिविधियाँ' : 'Recent Activities';

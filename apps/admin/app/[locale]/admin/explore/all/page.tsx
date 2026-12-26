@@ -20,7 +20,8 @@ const CATEGORY_LABEL: Record<NavItem['category'], { hi: string; en: string }> = 
 };
 const CATEGORY_ORDER: NavItem['category'][] = ['core', 'students', 'content', 'tests', 'finance', 'marketing', 'support', 'platform'];
 
-export default async function AdminExploreAllPage({ params }: { params: { locale: string } }) {
+export default async function AdminExploreAllPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);

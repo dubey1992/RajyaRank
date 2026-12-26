@@ -30,13 +30,12 @@ function addDays(d: Date, n: number) {
  *  MarkAttendance page rather than inline-editing — that page already owns
  *  the locked/override rule, so this avoids duplicating that logic in two
  *  places (simplest correct option). */
-export default async function AttendanceRegisterPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string; id: string };
-  searchParams: { weekStart?: string };
+export default async function AttendanceRegisterPage(props: {
+  params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<{ weekStart?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -55,7 +54,7 @@ export default async function AttendanceRegisterPage({
   const prevWeek = toParam(addDays(weekStart, -7));
   const nextWeek = toParam(addDays(weekStart, 7));
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const sessions = (await apiFetchServer<BatchSessionView[]>(`/admin/attendance/batches/${params.id}/register?weekStart=${toParam(weekStart)}`, cookie)) ?? [];
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));

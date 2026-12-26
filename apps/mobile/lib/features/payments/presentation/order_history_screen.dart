@@ -126,8 +126,8 @@ class _OrderHistoryScreenState extends ConsumerState<OrderHistoryScreen> {
     'PAID' => tr('Paid'),
     'PENDING' => tr('Pending'),
     'CREATED' => tr('Created'),
-    'REFUNDED_FULL' => tr('Refunded'),
-    'REFUNDED_PARTIAL' => tr('Partially refunded'),
+    'REFUNDED_FULL' => tr('Refund approved'),
+    'REFUNDED_PARTIAL' => tr('Part refund approved'),
     _ => status,
   };
 

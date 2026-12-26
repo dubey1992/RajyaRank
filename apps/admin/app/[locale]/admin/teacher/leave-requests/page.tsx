@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
 /** Teacher's own leave/swap request screen (Phase 2, part 4) — gated on
  *  attendance.view, matching the backend's own gate, same convention as
  *  teacher/today/page.tsx. */
-export default async function TeacherLeaveRequestsPage({ params }: { params: { locale: string } }) {
+export default async function TeacherLeaveRequestsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -29,7 +30,7 @@ export default async function TeacherLeaveRequestsPage({ params }: { params: { l
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [upcoming, requests] = await Promise.all([
     apiFetchServer<AttendanceTodayRow[]>('/teacher/upcoming', cookie),
     apiFetchServer<TeacherLeaveRequestView[]>('/teacher/leave-requests', cookie),

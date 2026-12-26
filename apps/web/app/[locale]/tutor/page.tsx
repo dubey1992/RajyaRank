@@ -15,16 +15,19 @@ import { TutorChat } from '@/components/TutorChat';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const params = await props.params;
   return { title: resolveLocale(params.locale) === 'hi' ? 'RajyaRank AI ट्यूटर' : 'RajyaRank AI Tutor', robots: { index: false } };
 }
 
 /** Free-form AI tutor chat for every student, with no plan or placement test
  *  needed. The topic-by-topic version lives at /self-learning/session. */
-export default async function TutorPage({ params, searchParams }: { params: { locale: string }; searchParams: { ask?: string } }) {
+export default async function TutorPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ ask?: string }> }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/tutor`)}`);

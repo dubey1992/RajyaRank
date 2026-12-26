@@ -297,7 +297,7 @@ export class CoursesService {
   /** Full hierarchy for the admin course editor (any status, unlike the public outline). */
   async courseDetail(actor: Principal, id: string) {
     this.authorizeAny(actor, ['course.manage', 'question.create', 'test.create', 'content.create']);
-    return this.prisma.course.findFirst({
+    const course = await this.prisma.course.findFirst({
       where: { id, deletedAt: null, ...this.orgVisibility(actor) },
       include: {
         // For LiveClassesTab's batch display-tag picker (Phase 5) — cosmetic
@@ -332,6 +332,8 @@ export class CoursesService {
         },
       },
     });
+    if (!course) throw AppError.notFound('Course not found.');
+    return course;
   }
 
   /** Computed on read, never stored — reflects the CURRENT state of the
@@ -568,7 +570,16 @@ export class CoursesService {
   }
 
   private async softDelete(principal: Principal, model: 'course' | 'subject' | 'chapter' | 'topic' | 'lesson', id: string) {
-    // Endpoint is gated by course.manage; soft-delete keeps history + is reversible.
+    // Same rule as editing: the permission alone doesn't say whose course it is.
+    const courseId =
+      model === 'course' ? id
+      : model === 'subject' ? (await this.prisma.subject.findFirst({ where: { id, deletedAt: null } }))?.courseId
+      : model === 'chapter' ? (await this.prisma.chapter.findFirst({ where: { id, deletedAt: null }, include: { subject: true } }))?.subject.courseId
+      : model === 'topic' ? (await this.prisma.topic.findFirst({ where: { id, deletedAt: null }, include: { chapter: { include: { subject: true } } } }))?.chapter.subject.courseId
+      : (await this.prisma.lesson.findFirst({ where: { id, deletedAt: null }, include: { topic: { include: { chapter: { include: { subject: true } } } } } }))?.topic.chapter.subject.courseId;
+    if (!courseId) throw AppError.notFound('Not found.');
+    this.assertScope(principal, await this.courseScope(courseId));
+    // Soft-delete keeps history + is reversible.
     const table = this.prisma[model] as { update: (a: unknown) => Promise<{ id: string }> };
     await table.update({ where: { id }, data: { deletedAt: new Date() } } as never);
     await this.audit.record({ actorUserId: principal.userId, action: `${model}.delete`, targetType: model, targetId: id, result: 'SUCCESS' });

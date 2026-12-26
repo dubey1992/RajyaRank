@@ -10,6 +10,7 @@ import { S3Service } from '../s3/s3.service';
 import { contentSubmittedEmail, correctionRequestedEmail, contentApprovedEmail, contentRejectedEmail, contentPublishedEmail } from '../notifications/email-templates/content';
 import { newLessonEmail } from '../notifications/email-templates/engagement';
 import { AppError } from '../common/errors/app-error';
+import { notOtherInstitutes } from '../common/org-scope';
 
 type ReviewAction = Prisma.ReviewCommentCreateManyInput['action'];
 
@@ -25,6 +26,8 @@ const ROLE_ASSET_TYPE_COMPAT: Record<LessonAssetRole, AssetType[]> = {
 };
 
 interface VersionScope {
+  /** The institute whose course this is; null for RajyaRank's own. */
+  orgId: string | null;
   stateId: string;
   examId: string;
   courseId: string;
@@ -101,7 +104,7 @@ export class ContentWorkflowService {
       const decision = this.authz.check(principal, 'content.review', {
         type: 'content',
         status: 'SUBMITTED',
-        scope: { stateId: scope.stateId, examId: scope.examId, courseId: scope.courseId, subjectId: scope.subjectId },
+        scope: { orgId: scope.orgId ?? undefined, stateId: scope.stateId, examId: scope.examId, courseId: scope.courseId, subjectId: scope.subjectId },
       });
       if (decision.allow) matched.push(c.id);
     }
@@ -129,7 +132,7 @@ export class ContentWorkflowService {
       const decision = this.authz.check(principal, 'content.approve', {
         type: 'content',
         status: 'UNDER_REVIEW',
-        scope: { stateId: scope.stateId, examId: scope.examId, courseId: scope.courseId, subjectId: scope.subjectId },
+        scope: { orgId: scope.orgId ?? undefined, stateId: scope.stateId, examId: scope.examId, courseId: scope.courseId, subjectId: scope.subjectId },
       });
       if (decision.allow) matched.push(c.id);
     }
@@ -147,6 +150,7 @@ export class ContentWorkflowService {
     const subject = v.lesson.topic.chapter.subject;
     const course = await this.prisma.course.findUniqueOrThrow({ where: { id: subject.courseId } });
     return {
+      orgId: course.orgId,
       stateId: course.stateId,
       examId: course.examId,
       courseId: course.id,
@@ -193,6 +197,7 @@ export class ContentWorkflowService {
     scope: VersionScope,
     assurance?: 'AAL2',
   ) {
+    notOtherInstitutes(principal, scope.orgId, 'Content version');
     const decision = this.authz.check(
       principal,
       permission,
@@ -200,7 +205,7 @@ export class ContentWorkflowService {
         type: 'content',
         ownerUserId: scope.ownerUserId,
         status: scope.status,
-        scope: { stateId: scope.stateId, examId: scope.examId, courseId: scope.courseId, subjectId: scope.subjectId },
+        scope: { orgId: scope.orgId ?? undefined, stateId: scope.stateId, examId: scope.examId, courseId: scope.courseId, subjectId: scope.subjectId },
       },
       assurance,
     );
@@ -284,6 +289,8 @@ export class ContentWorkflowService {
     this.authorize(principal, perm, scope);
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: dto.assetId } });
     if (!asset) throw AppError.notFound('Asset not found.');
+    const owner = await this.prisma.user.findUnique({ where: { id: asset.ownerUserId }, select: { orgId: true } });
+    notOtherInstitutes(principal, owner?.orgId, 'Asset');
     if (asset.status !== 'READY') throw AppError.assetNotReady();
     if (asset.embedUrl && !scope.freePreview) {
       throw AppError.conflict('Embed URLs are only allowed for free-preview lessons. Paid lessons must use an uploaded file.');
@@ -621,7 +628,7 @@ export class ContentWorkflowService {
       where: { status: { in: ['SUBMITTED', 'UNDER_REVIEW'] } },
       orderBy: { submittedAt: 'asc' },
       include: {
-        lesson: { include: { topic: { include: { chapter: { include: { subject: { include: { course: { select: { stateId: true, examId: true } } } } } } } } } },
+        lesson: { include: { topic: { include: { chapter: { include: { subject: { include: { course: { select: { orgId: true, stateId: true, examId: true } } } } } } } } } },
       },
       take: 100,
     });
@@ -640,7 +647,7 @@ export class ContentWorkflowService {
       return this.authz.check(principal, 'content.review', {
         type: 'content',
         status: v.status,
-        scope: { stateId: subject.course?.stateId, examId: subject.course?.examId, subjectId: subject.id, courseId: subject.courseId },
+        scope: { orgId: subject.course?.orgId ?? undefined, stateId: subject.course?.stateId, examId: subject.course?.examId, subjectId: subject.id, courseId: subject.courseId },
       }).allow;
     });
     return inScope.map((v) => ({
@@ -745,7 +752,7 @@ export class ContentWorkflowService {
   }
 
   async timeline(principal: Principal, versionId: string) {
-    await this.loadScope(versionId); // ensures existence
+    notOtherInstitutes(principal, (await this.loadScope(versionId)).orgId, 'Content version');
     return this.prisma.reviewComment.findMany({
       where: { lessonVersionId: versionId },
       orderBy: { createdAt: 'asc' },
@@ -759,6 +766,8 @@ export class ContentWorkflowService {
    *  assets only); embeds resolve to their external URL directly. */
   async preview(principal: Principal, versionId: string) {
     this.authorizeAnyPreview(principal);
+    const scope = await this.loadScope(versionId);
+    notOtherInstitutes(principal, scope.orgId, 'Content version');
     const v = await this.prisma.lessonVersion.findUnique({
       where: { id: versionId },
       include: {
@@ -789,7 +798,6 @@ export class ContentWorkflowService {
     const isOwnContent = principal.userId === v.createdBy || (!!v.lastEditedBy && principal.userId === v.lastEditedBy);
     let othersCanApprove: boolean | null = null;
     if (isOwnContent) {
-      const scope = await this.loadScope(versionId);
       othersCanApprove = (await this.scopeMatchedApprovers(scope, principal.userId)).length > 0;
     }
 

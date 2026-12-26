@@ -29,13 +29,12 @@ const PLAN_STATUS_TONE: Record<string, string> = {
   EXPIRED: 'bg-orange-100 text-danger',
 };
 
-export default async function ProfilePage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string };
-  searchParams: { subscriptionRequired?: string };
+export default async function ProfilePage(props: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ subscriptionRequired?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -45,15 +44,15 @@ export default async function ProfilePage({
   // gate (which would fire next, since a fresh institution normally has
   // neither yet).
   const me = await getMeOrRedirect(locale, { skipSubscriptionGate: true, skipKycGate: true });
-  const profile = await apiFetchServer<ProfileResponse>('/auth/me/profile', cookies().toString());
+  const profile = await apiFetchServer<ProfileResponse>('/auth/me/profile', (await cookies()).toString());
   const title = L('अकाउंट सेटिंग्स', 'Account settings');
   const isHead = me.roleKeys.includes('ACADEMIC_HEAD');
   const subscriptionRequired = searchParams.subscriptionRequired === '1';
   const plan = profile?.institution?.plan ?? null;
   const trustedDevices = profile?.mfaEnabled
-    ? ((await apiFetchServer<TrustedDeviceView[]>('/auth/trusted-devices', cookies().toString())) ?? [])
+    ? ((await apiFetchServer<TrustedDeviceView[]>('/auth/trusted-devices', (await cookies()).toString())) ?? [])
     : null;
-  const paymentMethods = (await apiFetchServer<SavedPaymentMethodView[]>('/payment-methods', cookies().toString())) ?? [];
+  const paymentMethods = (await apiFetchServer<SavedPaymentMethodView[]>('/payment-methods', (await cookies()).toString())) ?? [];
 
   return (
     <Shell me={me} locale={locale} title={title}>

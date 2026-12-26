@@ -7,7 +7,8 @@ import { CustomerLookupManager } from '@/components/CustomerLookupManager';
 
 export const dynamic = 'force-dynamic';
 
-export default async function CustomerLookupPage({ params }: { params: { locale: string } }) {
+export default async function CustomerLookupPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);

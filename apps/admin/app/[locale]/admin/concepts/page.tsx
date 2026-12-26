@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
 
 interface Ref { id: string; code: string; nameHi: string; nameEn: string }
 
-export default async function ConceptsPage({ params }: { params: { locale: string } }) {
+export default async function ConceptsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -26,7 +27,7 @@ export default async function ConceptsPage({ params }: { params: { locale: strin
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const exams = await apiFetchServer<Ref[]>('/admin/catalogue/exams', cookie);
   const firstExamId = exams?.[0]?.id ?? '';
   const concepts = firstExamId ? await apiFetchServer<ConceptView[]>(`/admin/concepts?examId=${firstExamId}`, cookie) : [];

@@ -10,7 +10,8 @@ import type { ReviewQueueItem } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ReviewQueuePage({ params }: { params: { locale: string } }) {
+export default async function ReviewQueuePage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -23,7 +24,7 @@ export default async function ReviewQueuePage({ params }: { params: { locale: st
     );
   }
 
-  const items = (await apiFetchServer<ReviewQueueItem[]>('/staff/content/review-queue', cookies().toString())) ?? [];
+  const items = (await apiFetchServer<ReviewQueueItem[]>('/staff/content/review-queue', (await cookies()).toString())) ?? [];
 
   return (
     <Shell me={me} locale={locale} title={hi ? 'समीक्षा क़तार' : 'Review Queue'}>

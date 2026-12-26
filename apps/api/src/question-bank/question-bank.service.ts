@@ -7,6 +7,7 @@ import { AuthorizationService } from '../authz/authorization.service';
 import { AuditService } from '../audit/audit.service';
 import { sha256 } from '../common/crypto.util';
 import { AppError } from '../common/errors/app-error';
+import { ownOrShared } from '../common/org-scope';
 import { validateAnswerShape } from './answer-shape';
 
 @Injectable()
@@ -20,10 +21,10 @@ export class QuestionBankService {
   /** Public — also used by TestBuilderService to validate bulk-uploaded rows'
    *  subjectId before attaching them to a Mock Test. Accepts a raw subject ID
    *  OR its exact name (see resolveSubject()'s doc comment for why). */
-  async subjectScope(subjectIdOrName: string) {
-    const subject = await this.resolveSubject(this.prisma, subjectIdOrName);
+  async subjectScope(principal: Principal, subjectIdOrName: string) {
+    const subject = await this.resolveSubject(this.prisma, principal, subjectIdOrName);
     const course = await this.prisma.course.findUniqueOrThrow({ where: { id: subject.courseId } });
-    return { stateId: course.stateId, examId: course.examId, courseId: course.id, subjectId: subject.id };
+    return { orgId: course.orgId ?? undefined, stateId: course.stateId, examId: course.examId, courseId: course.id, subjectId: subject.id };
   }
 
   /** Bulk-CSV rows are hand-typed by staff, who naturally write a subject's
@@ -31,13 +32,15 @@ export class QuestionBankService {
    *  (falling back to it only when the value isn't a real subject ID) turns
    *  that into a working row instead of a confusing "Subject not found."
    *  Ambiguous names (same name reused across courses) are rejected with a
-   *  clear message rather than silently picking one. */
-  private async resolveSubject(client: Prisma.TransactionClient, subjectIdOrName: string) {
-    const byId = await client.subject.findFirst({ where: { id: subjectIdOrName, deletedAt: null } });
+   *  clear message rather than silently picking one. Another institute's
+   *  subjects are never found, by id or by name. */
+  private async resolveSubject(client: Prisma.TransactionClient, principal: Principal, subjectIdOrName: string) {
+    const course = ownOrShared(principal);
+    const byId = await client.subject.findFirst({ where: { id: subjectIdOrName, deletedAt: null, course } });
     if (byId) return byId;
     const name = subjectIdOrName.trim();
     const matches = await client.subject.findMany({
-      where: { deletedAt: null, OR: [{ nameEn: { equals: name, mode: 'insensitive' } }, { nameHi: { equals: name, mode: 'insensitive' } }] },
+      where: { deletedAt: null, course, OR: [{ nameEn: { equals: name, mode: 'insensitive' } }, { nameHi: { equals: name, mode: 'insensitive' } }] },
     });
     if (matches.length === 1) return matches[0]!;
     if (matches.length > 1) {
@@ -49,8 +52,8 @@ export class QuestionBankService {
   /** Same accept-ID-or-name convenience as resolveSubject(), scoped to the
    *  already-resolved subject (via its chapter tree) so a common topic name
    *  reused across unrelated subjects doesn't cause a cross-subject match. */
-  private async resolveTopic(client: Prisma.TransactionClient, topicIdOrName: string, subjectId: string) {
-    const byId = await client.topic.findFirst({ where: { id: topicIdOrName, deletedAt: null } });
+  private async resolveTopic(client: Prisma.TransactionClient, principal: Principal, topicIdOrName: string, subjectId: string) {
+    const byId = await client.topic.findFirst({ where: { id: topicIdOrName, deletedAt: null, chapter: { subject: { course: ownOrShared(principal) } } } });
     if (byId) return byId;
     const name = topicIdOrName.trim();
     const matches = await client.topic.findMany({
@@ -101,7 +104,7 @@ export class QuestionBankService {
   }
 
   async create(principal: Principal, dto: CreateQuestion) {
-    const scope = await this.subjectScope(dto.subjectId);
+    const scope = await this.subjectScope(principal, dto.subjectId);
     this.authorize(principal, 'question.create', scope);
     validateAnswerShape(dto.type, dto.options, dto.correctAnswer); // throws on invalid
     await this.rejectDuplicate(scope.subjectId, dto);
@@ -123,8 +126,8 @@ export class QuestionBankService {
     // permission check) — this is the actual FK value going into the
     // Question row, so an unresolved name would otherwise violate the
     // subject/topic foreign key instead of failing with a clear error.
-    const subject = await this.resolveSubject(tx, dto.subjectId);
-    const topic = dto.topicId ? await this.resolveTopic(tx, dto.topicId, subject.id) : null;
+    const subject = await this.resolveSubject(tx, principal, dto.subjectId);
+    const topic = dto.topicId ? await this.resolveTopic(tx, principal, dto.topicId, subject.id) : null;
     const q = await tx.question.create({
       data: {
         subjectId: subject.id,
@@ -183,7 +186,7 @@ export class QuestionBankService {
 
   async submit(principal: Principal, versionId: string) {
     const v = await this.loadVersion(versionId);
-    this.authorize(principal, 'question.create', await this.scopeOf(v.questionId), v.status);
+    this.authorize(principal, 'question.create', await this.scopeOf(principal, v.questionId), v.status);
     if (v.status !== 'DRAFT' && v.status !== 'CORRECTION_REQUIRED') throw AppError.contentStateInvalid();
     return this.prisma.questionVersion.update({ where: { id: versionId }, data: { status: 'SUBMITTED' } });
   }
@@ -195,7 +198,7 @@ export class QuestionBankService {
    *  ever reach APPROVED at all. */
   async startReview(principal: Principal, versionId: string) {
     const v = await this.loadVersion(versionId);
-    this.authorize(principal, 'content.review', await this.scopeOf(v.questionId), v.status);
+    this.authorize(principal, 'content.review', await this.scopeOf(principal, v.questionId), v.status);
     if (v.status !== 'SUBMITTED') throw AppError.contentStateInvalid();
     const updated = await this.prisma.questionVersion.update({ where: { id: versionId }, data: { status: 'UNDER_REVIEW' } });
     await this.audit.record({ actorUserId: principal.userId, action: 'question.review_started', targetType: 'QuestionVersion', targetId: versionId, result: 'SUCCESS' });
@@ -204,7 +207,7 @@ export class QuestionBankService {
 
   async approve(principal: Principal, versionId: string) {
     const v = await this.loadVersion(versionId);
-    this.authorize(principal, 'content.approve', await this.scopeOf(v.questionId), v.status);
+    this.authorize(principal, 'content.approve', await this.scopeOf(principal, v.questionId), v.status);
     // The policy engine's STATUS_ALLOWS for 'content.approve' already rejects
     // anything but UNDER_REVIEW before this line runs — matched here rather
     // than left permissive, so this guard means what it says.
@@ -235,7 +238,7 @@ export class QuestionBankService {
   async bulkDelete(principal: Principal, questionIds: string[]): Promise<{ deleted: number }> {
     const questions = await this.prisma.question.findMany({ where: { id: { in: questionIds }, deletedAt: null } });
     for (const q of questions) {
-      this.authorize(principal, 'content.archive', await this.subjectScope(q.subjectId), undefined, 'AAL2');
+      this.authorize(principal, 'content.archive', await this.scopeOf(principal, q.id), undefined, 'AAL2');
     }
     if (!questions.length) return { deleted: 0 };
     const result = await this.prisma.question.updateMany({
@@ -275,8 +278,10 @@ export class QuestionBankService {
     return v;
   }
 
-  private async scopeOf(questionId: string) {
-    const q = await this.prisma.question.findUniqueOrThrow({ where: { id: questionId } });
-    return this.subjectScope(q.subjectId);
+  private async scopeOf(principal: Principal, questionId: string) {
+    const q = await this.prisma.question.findFirst({ where: { id: questionId, subject: { course: ownOrShared(principal) } }, include: { subject: { include: { course: true } } } });
+    if (!q) throw AppError.notFound('Question not found.');
+    const { course } = q.subject;
+    return { orgId: course.orgId ?? undefined, stateId: course.stateId, examId: course.examId, courseId: course.id, subjectId: q.subjectId };
   }
 }

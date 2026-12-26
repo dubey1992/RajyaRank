@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
 /** Basic per-batch attendance % report (Phase 1). Deliberately NOT linked to
  *  the Intervention Radar or given a "Message" action — that extension is
  *  explicitly Phase 2 per the plan; this page is report-only. */
-export default async function AttendanceReportPage({ params }: { params: { locale: string; id: string } }) {
+export default async function AttendanceReportPage(props: { params: Promise<{ locale: string; id: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -29,7 +30,7 @@ export default async function AttendanceReportPage({ params }: { params: { local
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const rows = (await apiFetchServer<AttendanceReportRow[]>(`/admin/attendance/batches/${params.id}/report`, cookie)) ?? [];
   const under75 = rows.filter((r) => r.totalSessions > 0 && r.percentPresent < 75).sort((a, b) => a.percentPresent - b.percentPresent);
 

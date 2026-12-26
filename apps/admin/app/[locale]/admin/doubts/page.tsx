@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
  *  AskDoubtModal on the web app). Gated on doubt.respond specifically, not
  *  support.manage — Teacher/Content Admin/Academic Reviewer hold the former
  *  but not the latter, and still need to reach their own queue. */
-export default async function DoubtsQueuePage({ params }: { params: { locale: string } }) {
+export default async function DoubtsQueuePage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -27,7 +28,7 @@ export default async function DoubtsQueuePage({ params }: { params: { locale: st
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const doubts = (await apiFetchServer<DoubtView[]>('/staff/doubts', cookie)) ?? [];
 
   return (

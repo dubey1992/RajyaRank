@@ -116,7 +116,7 @@ const NAV = [
   // students.service.ts#listIndependent for the matching server-side check).
   { href: '/admin/independent-students', label: { hi: 'स्वतंत्र छात्र', en: 'Independent Students' }, category: 'platform', description: { hi: 'किसी संस्थान से न जुड़े छात्रों की निगरानी करें।', en: 'Oversee students who are not affiliated with any institution.' }, show: (me) => me.roleKeys.includes('SUPER_ADMIN') },
   { href: '/admin/ratings', label: { hi: 'रेटिंग मॉडरेशन', en: 'Ratings Moderation' }, category: 'support', description: { hi: 'कोर्स रेटिंग और रिव्यू को मॉडरेट करें।', en: 'Moderate course ratings and reviews.' }, show: (me) => can(me, 'support.manage') },
-  { href: '/admin/refunds', label: { hi: 'धनवापसी प्रबंधन', en: 'Refund Management' }, category: 'finance', description: { hi: 'धनवापसी के अनुरोधों की समीक्षा करें और संसाधित करें।', en: 'Review and process refund requests.' }, show: (me) => can(me, 'payment.manage') },
+  { href: '/admin/refunds', label: { hi: 'धनवापसी प्रबंधन', en: 'Refund Management' }, category: 'finance', description: { hi: 'धनवापसी के अनुरोध स्वीकृत करें और भेजे गए पैसे दर्ज करें।', en: 'Approve refund requests and record the money sent.' }, show: (me) => can(me, 'payment.manage') },
   { href: '/admin/activities', label: { hi: 'हाल की गतिविधियाँ', en: 'Recent Activities' }, category: 'platform', description: { hi: 'मंच पर हाल की स्टाफ़ कार्रवाइयों का ऑडिट लॉग।', en: 'An audit log of recent staff actions across the platform.' }, show: (me) => can(me, 'audit.view') },
 ] as const satisfies readonly NavItem[];
 

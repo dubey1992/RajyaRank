@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import { upsertConceptSchema, type UpsertConcept } from '@rajyarank/contracts';
+import { editSchema, upsertConceptSchema, type UpsertConcept } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
@@ -14,16 +14,16 @@ export class ConceptsController {
 
   @Get()
   @RequirePermission('course.manage')
-  list(@Query('examId') examId: string) {
-    return this.concepts.list(examId);
+  list(@CurrentPrincipal() p: Principal, @Query('examId') examId: string) {
+    return this.concepts.list(p, examId);
   }
 
   // AT-01 item 8 — per-exam "how much of the syllabus has no lesson yet"
   // summary, so an authoring gap is visible without opening every exam.
   @Get('coverage')
   @RequirePermission('course.manage')
-  coverage() {
-    return this.concepts.coverageByExam();
+  coverage(@CurrentPrincipal() p: Principal) {
+    return this.concepts.coverageByExam(p);
   }
 
   @Post()
@@ -37,7 +37,7 @@ export class ConceptsController {
   update(
     @CurrentPrincipal() p: Principal,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(upsertConceptSchema.partial())) body: Partial<UpsertConcept>,
+    @Body(new ZodValidationPipe(editSchema(upsertConceptSchema))) body: Partial<UpsertConcept>,
   ) {
     return this.concepts.update(p, id, body);
   }
@@ -53,26 +53,26 @@ export class ConceptsController {
   // lesson/question ids are raw UUIDs never otherwise surfaced in the admin UI.
   @Get('lessons/search')
   @RequirePermission('course.manage')
-  searchLessons(@Query('examId') examId: string, @Query('q') q: string) {
-    return this.concepts.searchLessons(examId, q ?? '');
+  searchLessons(@CurrentPrincipal() p: Principal, @Query('examId') examId: string, @Query('q') q: string) {
+    return this.concepts.searchLessons(p, examId, q ?? '');
   }
 
   @Get('questions/search')
   @RequirePermission('course.manage')
-  searchQuestions(@Query('examId') examId: string, @Query('q') q: string) {
-    return this.concepts.searchQuestions(examId, q ?? '');
+  searchQuestions(@CurrentPrincipal() p: Principal, @Query('examId') examId: string, @Query('q') q: string) {
+    return this.concepts.searchQuestions(p, examId, q ?? '');
   }
 
   @Get(':id/lessons')
   @RequirePermission('course.manage')
-  listLessons(@Param('id') id: string) {
-    return this.concepts.listLessonLinks(id);
+  listLessons(@CurrentPrincipal() p: Principal, @Param('id') id: string) {
+    return this.concepts.listLessonLinks(p, id);
   }
 
   @Get(':id/questions')
   @RequirePermission('course.manage')
-  listQuestions(@Param('id') id: string) {
-    return this.concepts.listQuestionLinks(id);
+  listQuestions(@CurrentPrincipal() p: Principal, @Param('id') id: string) {
+    return this.concepts.listQuestionLinks(p, id);
   }
 
   @Post(':id/lessons/:lessonId')

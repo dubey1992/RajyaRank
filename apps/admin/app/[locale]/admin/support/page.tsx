@@ -12,7 +12,8 @@ import type { TicketView, ContactMessageView, DemoRequestView } from '@rajyarank
 
 export const dynamic = 'force-dynamic';
 
-export default async function SupportPage({ params }: { params: { locale: string } }) {
+export default async function SupportPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
 
@@ -24,8 +25,7 @@ export default async function SupportPage({ params }: { params: { locale: string
   // longer gets the ticket queue itself; they handle lesson doubts via
   // Doubt Queue instead. Role-checked, matching support.service.ts and
   // Shell.tsx's nav gate. isInternalStaff already expresses exactly this
-  // set, so it doubles as both the page gate and the tab-visibility check
-  // below (Contact Messages/Demo Requests were already internal-staff-only).
+  // set.
   if (!isInternalStaff) {
     // No `permission` prop here on purpose — an Academic Head hitting this
     // gate genuinely holds support.manage (for Customer Lookup/Ratings), so
@@ -39,11 +39,13 @@ export default async function SupportPage({ params }: { params: { locale: string
     );
   }
 
-  const cookie = cookies().toString();
+  // Leads and contact messages belong to RajyaRank, not to an institute's own support staff.
+  const seesLeads = !me.orgId;
+  const cookie = (await cookies()).toString();
   const [tickets, contactMessages, demoRequests] = await Promise.all([
     apiFetchServer<TicketView[]>('/staff/support-tickets', cookie),
-    isInternalStaff ? apiFetchServer<ContactMessageView[]>('/staff/contact-messages', cookie) : Promise.resolve(null),
-    isInternalStaff ? apiFetchServer<DemoRequestView[]>('/staff/demo-requests', cookie) : Promise.resolve(null),
+    seesLeads ? apiFetchServer<ContactMessageView[]>('/staff/contact-messages', cookie) : Promise.resolve(null),
+    seesLeads ? apiFetchServer<DemoRequestView[]>('/staff/demo-requests', cookie) : Promise.resolve(null),
   ]);
 
   const sections: TabSection[] = [
@@ -67,7 +69,7 @@ export default async function SupportPage({ params }: { params: { locale: string
         </>
       ),
     },
-    ...(isInternalStaff
+    ...(seesLeads
       ? [
           {
             key: 'contact-messages',

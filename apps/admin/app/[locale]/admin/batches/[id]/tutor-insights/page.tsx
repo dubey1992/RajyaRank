@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
  *  summary: topics the batch asked about most (from search_content's own
  *  lesson matches) and each student's concepts below 70% mastery. Never
  *  shows chat text — see AttendanceService#batchTutorInsights. */
-export default async function BatchTutorInsightsPage({ params }: { params: { locale: string; id: string } }) {
+export default async function BatchTutorInsightsPage(props: { params: Promise<{ locale: string; id: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -28,7 +29,7 @@ export default async function BatchTutorInsightsPage({ params }: { params: { loc
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const insights = await apiFetchServer<BatchTutorInsightsView>(`/admin/attendance/batches/${params.id}/tutor-insights`, cookie);
 
   return (

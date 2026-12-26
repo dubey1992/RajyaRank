@@ -14,7 +14,7 @@ import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { MyPlan } from '@/components/MyPlan';
 import { planIsOpen } from '@/lib/plans';
 import { formatDate } from '@rajyarank/ui';
-import { studyLabel } from '@rajyarank/contracts';
+import { orderStatusLabel, studyLabel } from '@rajyarank/contracts';
 import { DeleteAccountSection } from '@/components/DeleteAccountSection';
 import { PaymentMethodsManager } from '@/components/PaymentMethodsManager';
 import type { EntitlementView, ProfileResponse, StudyGoals, SavedPaymentMethodView, MyStudentSubscriptionView, TutorStatusView } from '@rajyarank/contracts';
@@ -23,11 +23,12 @@ export const dynamic = 'force-dynamic';
 
 interface OrderView { id: string; status: string; amountMinor: number; product: string; productHi?: string; createdAt: string }
 
-export default async function AccountPage({ params }: { params: { locale: string } }) {
+export default async function AccountPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);
@@ -198,7 +199,7 @@ export default async function AccountPage({ params }: { params: { locale: string
                 {orders.map((o) => (
                   <li key={o.id} className="flex items-center justify-between rounded-xl border border-line bg-white p-3">
                     <span className="text-[12px]">{(hi && o.productHi) || o.product} · ₹{(o.amountMinor / 100).toLocaleString('en-IN')}</span>
-                    <span className="text-[11px] text-muted">{o.status} · {formatDate(o.createdAt)}</span>
+                    <span className="text-[11px] text-muted">{orderStatusLabel(o.status, locale)} · {formatDate(o.createdAt)}</span>
                   </li>
                 ))}
               </ul>

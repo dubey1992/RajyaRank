@@ -5,7 +5,8 @@ export const dynamic = 'force-dynamic';
 
 /** Institute Billing now lives as a tab on the merged Institution Plans &
  *  Billing page — this route only exists so old links/bookmarks still land somewhere. */
-export default function InstitutionBillingRedirect({ params }: { params: { locale: string } }) {
+export default async function InstitutionBillingRedirect(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   redirect(`/${locale}/admin/billing/plans?tab=billing`);
 }

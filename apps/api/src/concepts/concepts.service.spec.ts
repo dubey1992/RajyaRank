@@ -74,7 +74,7 @@ describe('ConceptsService.coverageByExam', () => {
       { id: 'c3', examId: 'exam-b', exam: { nameHi: 'परीक्षा बी', nameEn: 'Exam B' }, _count: { lessons: 0 } },
       { id: 'c4', examId: 'exam-b', exam: { nameHi: 'परीक्षा बी', nameEn: 'Exam B' }, _count: { lessons: 0 } },
     ]);
-    const result = await service.coverageByExam();
+    const result = await service.coverageByExam({ kind: 'STAFF', isSuperAdmin: true } as never);
     expect(result).toEqual([
       { examId: 'exam-b', nameHi: 'परीक्षा बी', nameEn: 'Exam B', conceptCount: 2, conceptsWithNoLessonCount: 2 },
       { examId: 'exam-a', nameHi: 'परीक्षा ए', nameEn: 'Exam A', conceptCount: 2, conceptsWithNoLessonCount: 1 },

@@ -8,6 +8,7 @@ import { EntitlementService } from '../payments/entitlement.service';
 import { doubtAnsweredEmail } from '../notifications/email-templates/support';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AppError } from '../common/errors/app-error';
+import { checkStaff } from '../common/org-scope';
 
 @Injectable()
 export class DoubtsService {
@@ -119,6 +120,7 @@ export class DoubtsService {
 
   async assign(p: Principal, id: string, assignedToUserId: string) {
     await this.requireDoubt(p, id);
+    await checkStaff(this.prisma, p, assignedToUserId);
     await this.prisma.doubt.update({ where: { id }, data: { assignedToUserId, status: 'ASSIGNED' } });
     await this.audit.record({ actorUserId: p.userId, action: 'doubt.assigned', targetType: 'Doubt', targetId: id, result: 'SUCCESS', after: { assignedToUserId } });
     return this.view(id);

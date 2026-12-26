@@ -10,7 +10,8 @@ import type { ContentPackAdminView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ContentPacksPage({ params }: { params: { locale: string } }) {
+export default async function ContentPacksPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -24,7 +25,7 @@ export default async function ContentPacksPage({ params }: { params: { locale: s
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const packs = await apiFetchServer<ContentPackAdminView[]>('/admin/content-packs', cookie);
 
   return (

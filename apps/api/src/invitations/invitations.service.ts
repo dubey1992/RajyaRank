@@ -339,8 +339,15 @@ export class InvitationsService {
     return { userId: user.id, mfaSetupRequired: highRiskRole };
   }
 
+  /** Institute staff may only touch their own institute's invitations. One with
+   *  no institute is for RajyaRank's own staff, so it is closed to them too. */
+  private assertOwnInvitation(actor: Principal, inv: StaffInvitation | null) {
+    if (inv && !actor.isSuperAdmin && inv.orgId !== actor.orgId) throw AppError.notFound('Invitation not found.');
+  }
+
   async resend(actor: Principal, id: string) {
     const inv = await this.prisma.staffInvitation.findUnique({ where: { id } });
+    this.assertOwnInvitation(actor, inv);
     // EXPIRED is resendable too — status only flips to EXPIRED lazily (when
     // someone opens a lapsed link via liveInvitationByToken), so a
     // never-visited stale invite is often still PENDING anyway. Either way,
@@ -362,6 +369,7 @@ export class InvitationsService {
 
   async revoke(actor: Principal, id: string) {
     const inv = await this.prisma.staffInvitation.findUnique({ where: { id } });
+    this.assertOwnInvitation(actor, inv);
     if (!inv || inv.status !== 'PENDING') throw AppError.notFound('Invitation not found.');
     await this.prisma.staffInvitation.update({ where: { id }, data: { status: 'REVOKED', revokedAt: new Date() } });
     const { subject, html } = staffInviteRevokedEmail('en', inv.fullName);

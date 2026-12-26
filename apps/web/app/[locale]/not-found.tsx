@@ -7,12 +7,12 @@ import { SiteFooter } from '@/components/site/ui';
 // Next.js App Router convention: this renders for any unmatched route under
 // [locale] (including calls to next/navigation's notFound()) — locale-aware
 // so a broken link never drops a visitor into an English-only dead end.
-export default function NotFound() {
+export default async function NotFound() {
   // not-found.tsx does not receive route params, so the locale can't be
   // resolved from params.locale here — read the path middleware.ts stamped
   // onto the request instead (see its x-pathname header) rather than
   // silently defaulting to 'hi' regardless of which locale was requested.
-  const pathname = headers().get('x-pathname') ?? '';
+  const pathname = (await headers()).get('x-pathname') ?? '';
   const locale = resolveLocale(pathname.split('/')[1]);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);

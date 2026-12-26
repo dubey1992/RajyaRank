@@ -24,7 +24,8 @@ interface RoleRow {
   permissions: { permission: { code: string } }[];
 }
 
-export default async function RolesPage({ params }: { params: { locale: string } }) {
+export default async function RolesPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -38,7 +39,7 @@ export default async function RolesPage({ params }: { params: { locale: string }
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const allRoles = (await apiFetchServer<RoleRow[]>('/admin/roles', cookie)) ?? [];
   // Limit the matrix to the currently-active roles (others kept for data only).
   const roles = allRoles.filter((r) => (ACTIVE_ROLE_KEYS as readonly string[]).includes(r.key));

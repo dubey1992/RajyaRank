@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic';
 
 interface Ref { id: string; code: string; nameHi: string; nameEn: string }
 
-export default async function ExamsPage({ params }: { params: { locale: string } }) {
+export default async function ExamsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -25,7 +26,7 @@ export default async function ExamsPage({ params }: { params: { locale: string }
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [exams, states, examBodies] = await Promise.all([
     // Institution-scoped: an org-scoped actor only gets their own institution's
     // exams here (not the public, platform-wide /exams catalog).

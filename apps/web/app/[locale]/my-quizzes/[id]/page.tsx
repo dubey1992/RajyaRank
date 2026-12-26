@@ -9,11 +9,12 @@ import type { PersonalQuizDetail as PersonalQuizDetailType } from '@rajyarank/co
 
 export const dynamic = 'force-dynamic';
 
-export default async function MyQuizDetailPage({ params }: { params: { locale: string; id: string } }) {
+export default async function MyQuizDetailPage(props: { params: Promise<{ locale: string; id: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/my-quizzes/${params.id}`)}`);

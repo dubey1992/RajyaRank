@@ -1,15 +1,15 @@
 import { z } from 'zod';
-import { localeSchema } from './common';
+import { editSchema, localeSchema } from './common';
 import type { MistakeType } from './test';
 
 export const qualificationSchema = z.enum(['10TH', '12TH', 'GRADUATE', 'POSTGRADUATE', 'TECHNICAL']);
 
 export const onboardingSchema = z
   .object({
-    stateId: z.string().uuid(),
+    stateId: z.guid(),
     // Either a catalog exam or a free-text name a student typed themselves —
     // see customExamName's doc comment on StudentProfile in schema.prisma.
-    targetExamId: z.string().uuid().optional(),
+    targetExamId: z.guid().optional(),
     customExamName: z.string().trim().min(2).max(200).optional(),
     qualification: qualificationSchema,
     locale: localeSchema.optional(),
@@ -25,8 +25,8 @@ export type Onboarding = z.infer<typeof onboardingSchema>;
  *  if onboarding was skipped, fill them in for the first time here instead. */
 export const updateGoalsSchema = z
   .object({
-    stateId: z.string().uuid().optional(),
-    targetExamId: z.string().uuid().nullable().optional(),
+    stateId: z.guid().optional(),
+    targetExamId: z.guid().nullable().optional(),
     customExamName: z.string().trim().min(2).max(200).nullable().optional(),
     qualification: qualificationSchema.optional(),
     // Self-reported reservation category (e.g. General/OBC/SC/ST/EWS) — only
@@ -118,7 +118,7 @@ export const bulkCustomTopicsSchema = z.object({
 });
 export type BulkCustomTopics = z.infer<typeof bulkCustomTopicsSchema>;
 
-export const updateCustomTopicSchema = customTopicInputSchema.partial();
+export const updateCustomTopicSchema = editSchema(customTopicInputSchema);
 export type UpdateCustomTopic = z.infer<typeof updateCustomTopicSchema>;
 
 export interface CustomTopicView {

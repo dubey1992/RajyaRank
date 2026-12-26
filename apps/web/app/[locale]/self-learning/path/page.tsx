@@ -13,11 +13,12 @@ import type { MySubjectsView, PlacementResultView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SelfLearningPathPage({ params }: { params: { locale: string } }) {
+export default async function SelfLearningPathPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/self-learning/path`)}`);

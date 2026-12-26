@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service';
 import { QuestionBankService } from '../question-bank/question-bank.service';
 import { validateAnswerShape } from '../question-bank/answer-shape';
 import { AppError } from '../common/errors/app-error';
+import { notOtherInstitutes, ownOrShared } from '../common/org-scope';
 
 @Injectable()
 export class TestBuilderService {
@@ -47,7 +48,14 @@ export class TestBuilderService {
     if (!allowed) throw AppError.permissionDenied();
   }
 
+  /** A test may only name an exam and a course its institute can see. */
+  private async checkPlace(principal: Principal, dto: { examId: string; courseId?: string | null }) {
+    if (!(await this.prisma.exam.count({ where: { id: dto.examId, ...ownOrShared(principal) } }))) throw AppError.notFound('Exam not found.');
+    if (dto.courseId && !(await this.prisma.course.count({ where: { id: dto.courseId, ...ownOrShared(principal) } }))) throw AppError.notFound('Course not found.');
+  }
+
   async createTest(principal: Principal, dto: CreateTest) {
+    await this.checkPlace(principal, dto);
     const scope = await this.examScope(dto.examId, principal.orgId);
     this.authorize(principal, 'test.create', scope);
     const test = await this.prisma.$transaction(async (tx) => {
@@ -83,11 +91,12 @@ export class TestBuilderService {
    * that up, and 4+N sequential frontend calls would risk exactly that).
    */
   async quickCreate(principal: Principal, dto: QuickCreateQuiz): Promise<QuickCreateQuizResponse> {
+    await this.checkPlace(principal, dto);
     const scope = await this.examScope(dto.examId, principal.orgId);
     this.authorize(principal, 'test.create', scope);
 
     const approvedCount = await this.prisma.questionVersion.count({
-      where: { id: { in: dto.questionVersionIds }, status: { in: ['APPROVED', 'PUBLISHED'] } },
+      where: { id: { in: dto.questionVersionIds }, status: { in: ['APPROVED', 'PUBLISHED'] }, question: { subject: { course: ownOrShared(principal) } } },
     });
     if (approvedCount !== dto.questionVersionIds.length) {
       throw AppError.contentStateInvalid('One or more selected questions are not approved.');
@@ -106,7 +115,7 @@ export class TestBuilderService {
       for (const [i, row] of dto.newQuestions.entries()) {
         try {
           validateAnswerShape(row.type, row.options, row.correctAnswer);
-          const scope = await this.questionBank.subjectScope(row.subjectId); // throws if subject doesn't exist
+          const scope = await this.questionBank.subjectScope(principal, row.subjectId); // throws if subject doesn't exist
           const batchKey = `${scope.subjectId}:${this.questionBank.fingerprint(row)}`;
           if (seenInBatch.has(batchKey)) throw AppError.conflict('Duplicate question within this upload.');
           seenInBatch.add(batchKey);
@@ -200,7 +209,7 @@ export class TestBuilderService {
     const section = await this.prisma.testSection.findUnique({ where: { id: sectionId }, include: { testVersion: true } });
     if (!section) throw AppError.notFound('Section not found.');
     await this.versionForEdit(principal, section.testVersionId);
-    const qv = await this.prisma.questionVersion.findUnique({ where: { id: dto.questionVersionId } });
+    const qv = await this.prisma.questionVersion.findFirst({ where: { id: dto.questionVersionId, question: { subject: { course: ownOrShared(principal) } } } });
     if (!qv) throw AppError.notFound('Question version not found.');
     if (qv.status !== 'APPROVED' && qv.status !== 'PUBLISHED') {
       throw AppError.contentStateInvalid('Only approved questions can be added to a test.');
@@ -333,7 +342,7 @@ export class TestBuilderService {
     const tv = await this.prisma.testVersion.findUnique({
       where: { id: testVersionId },
       include: {
-        test: { select: { titleHi: true, titleEn: true, type: true } },
+        test: { select: { titleHi: true, titleEn: true, type: true, orgId: true } },
         sections: {
           orderBy: { sequence: 'asc' },
           include: {
@@ -346,6 +355,7 @@ export class TestBuilderService {
       },
     });
     if (!tv) throw AppError.notFound('Test version not found.');
+    notOtherInstitutes(principal, tv.test.orgId, 'Test version');
 
     return {
       testVersionId: tv.id,

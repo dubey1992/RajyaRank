@@ -23,7 +23,7 @@ export async function getMeOrRedirect(
   locale: Locale,
   opts?: { skipKycGate?: boolean; skipSubscriptionGate?: boolean },
 ): Promise<MeResponse> {
-  const cookieHeader = cookies().toString();
+  const cookieHeader = (await cookies()).toString();
   const me = await apiFetchServer<MeResponse>('/auth/me', cookieHeader);
   if (!me || me.kind !== 'STAFF') redirect(`/${locale}/admin/login`);
   if (!opts?.skipKycGate && me.roleKeys.includes('ACADEMIC_HEAD') && me.orgId) {

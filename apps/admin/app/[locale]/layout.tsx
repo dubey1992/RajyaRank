@@ -10,13 +10,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }, // staff portal is never indexed
 };
 
-export default function AdminLocaleLayout({
-  children,
-  params,
-}: {
+export default async function AdminLocaleLayout(props: {
   children: ReactNode;
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }) {
+  const params = await props.params;
+  const { children } = props;
   const locale = resolveLocale(params.locale);
   return (
     <html lang={locale} translate="no">

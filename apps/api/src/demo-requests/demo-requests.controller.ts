@@ -36,20 +36,20 @@ export class DemoRequestsController {
   }
 
   @Get('staff/demo-requests')
-  @RequirePermission('support.manage')
-  list() {
-    return this.demoRequests.list();
+  @RequirePermission('support.manage', { roles: ['SUPER_ADMIN', 'SUPPORT_AGENT'] })
+  list(@CurrentPrincipal() p: Principal) {
+    return this.demoRequests.list(p);
   }
 
   @Patch('staff/demo-requests/:id/resolve')
-  @RequirePermission('support.manage')
+  @RequirePermission('support.manage', { roles: ['SUPER_ADMIN', 'SUPPORT_AGENT'] })
   resolve(@CurrentPrincipal() p: Principal, @Param('id') id: string) {
     return this.demoRequests.resolve(p, id);
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('staff/demo-requests/:id/replies')
-  @RequirePermission('support.manage')
+  @RequirePermission('support.manage', { roles: ['SUPER_ADMIN', 'SUPPORT_AGENT'] })
   reply(
     @CurrentPrincipal() p: Principal,
     @Param('id') id: string,
@@ -60,7 +60,7 @@ export class DemoRequestsController {
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('staff/demo-requests/:id/replies/:replyId/retry')
-  @RequirePermission('support.manage')
+  @RequirePermission('support.manage', { roles: ['SUPER_ADMIN', 'SUPPORT_AGENT'] })
   retryReply(@CurrentPrincipal() p: Principal, @Param('id') id: string, @Param('replyId') replyId: string) {
     return this.demoRequests.retryReply(p, id, replyId);
   }

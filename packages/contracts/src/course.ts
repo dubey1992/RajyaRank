@@ -6,8 +6,8 @@ const bilingual = { hi: z.string().min(1), en: z.string().min(1) };
 
 export const createCourseSchema = z.object({
   code: z.string().min(2).max(40).regex(/^[A-Z0-9_]+$/, 'Uppercase letters, digits, underscores'),
-  stateId: z.string().uuid(),
-  examId: z.string().uuid(),
+  stateId: z.guid(),
+  examId: z.guid(),
   titleHi: bilingual.hi,
   titleEn: bilingual.en,
   descHi: z.string().optional(),
@@ -145,7 +145,7 @@ export const createLessonSchema = z.object({
   lessonType: z.enum(['VIDEO', 'PDF', 'TEXT', 'QUIZ', 'MIXED']),
   freePreview: z.boolean().default(false),
   sequence: z.number().int().default(0),
-  batchId: z.string().uuid().optional(),
+  batchId: z.guid().optional(),
   titleHi: bilingual.hi,
   titleEn: bilingual.en,
   summaryHi: z.string().optional(),
@@ -157,5 +157,5 @@ export const createLessonSchema = z.object({
 export type CreateLesson = z.infer<typeof createLessonSchema>;
 
 export const reorderSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1),
+  ids: z.array(z.guid()).min(1),
 });

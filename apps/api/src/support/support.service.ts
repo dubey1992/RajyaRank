@@ -154,6 +154,7 @@ function toView(t: {
   id: string;
   category: string;
   subject: string;
+  bodyText: string;
   status: string;
   createdAt: Date;
   replies: { id: string; authorUserId: string; bodyText: string; internal: boolean; createdAt: Date }[];
@@ -162,6 +163,7 @@ function toView(t: {
     id: t.id,
     category: t.category,
     subject: t.subject,
+    bodyText: t.bodyText,
     status: t.status,
     createdAt: t.createdAt.toISOString(),
     replies: t.replies.map((r) => ({ id: r.id, authorUserId: r.authorUserId, bodyText: r.bodyText, internal: r.internal, createdAt: r.createdAt.toISOString() })),

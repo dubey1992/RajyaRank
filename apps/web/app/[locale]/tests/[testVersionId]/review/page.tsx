@@ -27,17 +27,16 @@ function asKeySet(v: unknown): Set<string> {
   return new Set();
 }
 
-export default async function TestReviewPage({
-  params,
-  searchParams,
-}: {
-  params: { locale: string; testVersionId: string };
-  searchParams: { attemptId?: string };
+export default async function TestReviewPage(props: {
+  params: Promise<{ locale: string; testVersionId: string }>;
+  searchParams: Promise<{ attemptId?: string }>;
 }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);

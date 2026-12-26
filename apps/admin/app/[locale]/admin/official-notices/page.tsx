@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
 
 interface ExamRef { id: string; code: string; nameHi: string; nameEn: string }
 
-export default async function OfficialNoticesPage({ params }: { params: { locale: string } }) {
+export default async function OfficialNoticesPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -28,7 +29,7 @@ export default async function OfficialNoticesPage({ params }: { params: { locale
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const [items, exams] = await Promise.all([
     apiFetchServer<OfficialNoticeView[]>('/admin/official-notices', cookie),
     apiFetchServer<ExamRef[]>('/admin/catalogue/exams', cookie),

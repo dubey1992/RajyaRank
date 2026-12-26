@@ -30,7 +30,8 @@ function formatMinute(minute: number, hi: boolean): string {
 /** Teacher's own weekly timetable (fix-note item 7a) — recurring
  *  BatchSchedule slots grouped by day, not session instances. Same gate as
  *  teacher/today/page.tsx. */
-export default async function TeacherTimetablePage({ params }: { params: { locale: string } }) {
+export default async function TeacherTimetablePage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -45,7 +46,7 @@ export default async function TeacherTimetablePage({ params }: { params: { local
     );
   }
 
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
   const rows = (await apiFetchServer<TeacherTimetableRow[]>('/teacher/timetable', cookie)) ?? [];
   const byDay = new Map<number, TeacherTimetableRow[]>();
   for (const r of rows) byDay.set(r.dayOfWeek, [...(byDay.get(r.dayOfWeek) ?? []), r]);

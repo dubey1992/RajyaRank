@@ -11,7 +11,7 @@ export async function StudentShell({ planNotice = true, ...props }: Omit<Compone
   /** False where the page itself says how the plan stands. */
   planNotice?: boolean;
 }) {
-  const me = await getMe(cookies().toString());
+  const me = await getMe((await cookies()).toString());
   // Only reaches a page while suspended_student_access is on.
   const notice = me?.orgSuspended && !me.orgId ? (
     <p role="status" className="mb-5 rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-navy-900">

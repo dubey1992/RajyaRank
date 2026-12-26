@@ -10,7 +10,8 @@ import type { AtRiskStudentView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AtRiskStudentsPage({ params }: { params: { locale: string } }) {
+export default async function AtRiskStudentsPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -24,7 +25,7 @@ export default async function AtRiskStudentsPage({ params }: { params: { locale:
     );
   }
 
-  const students = (await apiFetchServer<AtRiskStudentView[]>('/admin/analytics/at-risk-students', cookies().toString())) ?? [];
+  const students = (await apiFetchServer<AtRiskStudentView[]>('/admin/analytics/at-risk-students', (await cookies()).toString())) ?? [];
 
   return (
     <Shell me={me} locale={locale} title={title}>

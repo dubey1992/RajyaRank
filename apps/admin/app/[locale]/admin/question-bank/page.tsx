@@ -12,7 +12,8 @@ import { AiQuestionDraftPanel } from '@/components/AiQuestionDraftPanel';
 
 export const dynamic = 'force-dynamic';
 
-export default async function QuestionBankPage({ params }: { params: { locale: string } }) {
+export default async function QuestionBankPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const me = await getMeOrRedirect(locale);
@@ -25,7 +26,7 @@ export default async function QuestionBankPage({ params }: { params: { locale: s
     );
   }
 
-  const questions = (await apiFetchServer<QuestionItem[]>('/staff/questions', cookies().toString())) ?? [];
+  const questions = (await apiFetchServer<QuestionItem[]>('/staff/questions', (await cookies()).toString())) ?? [];
 
   return (
     <Shell me={me} locale={locale} title={hi ? 'प्रश्न बैंक' : 'Question Bank'}>

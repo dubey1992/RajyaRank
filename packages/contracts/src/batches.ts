@@ -57,7 +57,7 @@ export interface BatchView {
   additionalCourses: { courseId: string; courseTitleHi: string; courseTitleEn: string }[];
 }
 
-export const addBatchCourseSchema = z.object({ courseId: z.string().uuid() });
+export const addBatchCourseSchema = z.object({ courseId: z.guid() });
 export type AddBatchCourseInput = z.infer<typeof addBatchCourseSchema>;
 
 export interface BatchScheduleView {
@@ -181,7 +181,7 @@ const scheduleEntrySchema = z
     startMinute: z.number().int().min(0).max(1439),
     endMinute: z.number().int().min(0).max(1439),
     subjectId: z.string().optional(),
-    teacherId: z.string().uuid().optional(),
+    teacherId: z.guid().optional(),
     room: z.string().optional(),
   })
   .refine((v) => v.endMinute > v.startMinute, { message: 'endMinute must be after startMinute', path: ['endMinute'] });
@@ -192,7 +192,7 @@ const scheduleEntrySchema = z
 // mode/capacity/schedules/students). This one is the real Phase-1
 // Create-Batch-wizard payload (basics + timetable + manual student add).
 export const createBatchWizardSchema = z.object({
-  courseId: z.string().uuid(),
+  courseId: z.guid(),
   code: z.string().min(1),
   nameHi: z.string().min(1),
   nameEn: z.string().min(1),
@@ -233,17 +233,17 @@ export const updateScheduleSchema = z.object({
   startMinute: z.number().int().min(0).max(1439).optional(),
   endMinute: z.number().int().min(0).max(1439).optional(),
   subjectId: z.string().nullable().optional(),
-  teacherId: z.string().uuid().nullable().optional(),
+  teacherId: z.guid().nullable().optional(),
   room: z.string().nullable().optional(),
 });
 export type UpdateScheduleInput = z.infer<typeof updateScheduleSchema>;
 
 export const clashCheckSchema = z.object({
-  teacherId: z.string().uuid(),
+  teacherId: z.guid(),
   dayOfWeek: z.number().int().min(0).max(6),
   startMinute: z.number().int().min(0).max(1439),
   endMinute: z.number().int().min(0).max(1439),
-  excludeScheduleId: z.string().uuid().optional(),
+  excludeScheduleId: z.guid().optional(),
 });
 export type ClashCheckInput = z.infer<typeof clashCheckSchema>;
 
@@ -253,7 +253,7 @@ export const addMembersSchema = z.object({
 });
 export type AddMembersInput = z.infer<typeof addMembersSchema>;
 
-export const moveMemberSchema = z.object({ targetBatchId: z.string().uuid() });
+export const moveMemberSchema = z.object({ targetBatchId: z.guid() });
 export type MoveMemberInput = z.infer<typeof moveMemberSchema>;
 
 export const joinByCodeSchema = z.object({ joinCode: z.string().min(1) });
@@ -261,7 +261,7 @@ export type JoinByCodeInput = z.infer<typeof joinByCodeSchema>;
 
 export const markAttendanceSchema = z.object({
   records: z
-    .array(z.object({ studentId: z.string().uuid(), status: attendanceStatusSchema, note: z.string().optional() }))
+    .array(z.object({ studentId: z.guid(), status: attendanceStatusSchema, note: z.string().optional() }))
     .min(1),
   // Required by the service (not here) only when the session is actually
   // locked (>24h past endsAt) — see AttendanceService#mark.
@@ -279,7 +279,7 @@ export const addClassNoteSchema = z.object({
   homeworkEn: z.string().trim().max(1000).optional(),
   // Omitted leaves whatever file is already attached untouched — there's no
   // "remove file" affordance yet, only "attach/replace".
-  noteFileId: z.string().uuid().optional(),
+  noteFileId: z.guid().optional(),
 });
 export type AddClassNoteInput = z.infer<typeof addClassNoteSchema>;
 
@@ -323,7 +323,7 @@ export const applyMatchRuleSchema = batchMatchRuleSchema.extend({
   // re-intersected server-side against a fresh match query (see
   // BatchesService#applyMatchRule), so a stale/tampered list can't add a
   // non-matching student.
-  selectedStudentIds: z.array(z.string().uuid()).optional(),
+  selectedStudentIds: z.array(z.guid()).optional(),
 });
 export type ApplyMatchRuleInput = z.infer<typeof applyMatchRuleSchema>;
 
@@ -355,7 +355,7 @@ export const teacherLeaveRequestStatusSchema = z.enum(['PENDING', 'APPROVED', 'R
 export type TeacherLeaveRequestStatusValue = z.infer<typeof teacherLeaveRequestStatusSchema>;
 
 export const createLeaveRequestSchema = z.object({
-  sessionIds: z.array(z.string().uuid()).min(1).max(10),
+  sessionIds: z.array(z.guid()).min(1).max(10),
   reason: z.string().min(1).max(500),
 });
 export type CreateLeaveRequestInput = z.infer<typeof createLeaveRequestSchema>;
@@ -363,7 +363,7 @@ export type CreateLeaveRequestInput = z.infer<typeof createLeaveRequestSchema>;
 // Approve only — omitting substituteTeacherId means "approve as a plain
 // cancellation" (no swap). Reject takes no body.
 export const reviewLeaveRequestSchema = z.object({
-  substituteTeacherId: z.string().uuid().optional(),
+  substituteTeacherId: z.guid().optional(),
 });
 export type ReviewLeaveRequestInput = z.infer<typeof reviewLeaveRequestSchema>;
 

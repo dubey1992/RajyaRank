@@ -7,6 +7,7 @@ import { NotifierService } from '../notifications/notifier.service';
 import { otpCodeEmail } from '../notifications/email-templates/auth';
 import { numericOtp, safeEqualHex, sha256 } from '../common/crypto.util';
 import { AppError } from '../common/errors/app-error';
+import { SmsLimitsService } from './sms-limits.service';
 
 type Purpose = 'STUDENT_LOGIN' | 'STAFF_LOGIN' | 'EMAIL_VERIFY' | 'PASSWORD_RESET' | 'STEP_UP' | 'PHONE_CHANGE' | 'PARENT_CONSENT';
 
@@ -17,6 +18,7 @@ export class OtpService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly notifier: NotifierService,
+    private readonly smsLimits: SmsLimitsService,
   ) {}
 
   /** Create + dispatch an OTP. Rate-limited per destination and per IP. `email`
@@ -31,6 +33,7 @@ export class OtpService {
     const okDest = await this.redis.allow(`otp:req:${purpose}:${destination}`, 5, 15 * 60);
     const okIp = ip ? await this.redis.allow(`otp:ip:${ip}`, 20, 15 * 60) : true;
     if (!okDest || !okIp) throw AppError.otpTooManyAttempts();
+    if (channel === 'SMS') await this.smsLimits.take(destination);
 
     const code = numericOtp();
     const ttl = email?.ttlSeconds ?? this.env.OTP_TTL;
@@ -62,7 +65,13 @@ export class OtpService {
     });
     if (!challenge) throw AppError.otpInvalid();
     if (challenge.expiresAt.getTime() < Date.now()) throw AppError.otpExpired();
-    if (challenge.attempts >= challenge.maxAttempts) throw AppError.otpTooManyAttempts();
+    // One step in the database, before looking at the code: guesses sent at the
+    // same moment must not all pass a check made first and counted later.
+    const counted = await this.prisma.otpChallenge.updateMany({
+      where: { id: challenge.id, consumedAt: null, attempts: { lt: challenge.maxAttempts } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (!counted.count) throw AppError.otpTooManyAttempts();
 
     // TESTING ONLY: a fixed bypass code accepted on local dev only, so a
     // developer doesn't need to read the dev SMS log. Staging is a real,
@@ -70,16 +79,9 @@ export class OtpService {
     // (or in preproduction/production).
     const devBypass = this.env.APP_ENV === 'local' && code === '555555';
 
-    if (!devBypass && !safeEqualHex(challenge.codeHash, sha256(code))) {
-      await this.prisma.otpChallenge.update({
-        where: { id: challenge.id },
-        data: { attempts: { increment: 1 } },
-      });
-      throw AppError.otpInvalid();
-    }
-    await this.prisma.otpChallenge.update({
-      where: { id: challenge.id },
-      data: { consumedAt: new Date() },
-    });
+    if (!devBypass && !safeEqualHex(challenge.codeHash, sha256(code))) throw AppError.otpInvalid();
+    // A code works once, even when it arrives twice together.
+    const used = await this.prisma.otpChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: new Date() } });
+    if (!used.count) throw AppError.otpInvalid();
   }
 }

@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
  *  (unlike /admin/support, which is the support-ticket queue and requires
  *  support.manage). Every authenticated staff member needs somewhere to land
  *  from the profile menu's "Help & Support" link, regardless of role. */
-export default async function AdminHelpPage({ params }: { params: { locale: string } }) {
+export default async function AdminHelpPage(props: { params: Promise<{ locale: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);

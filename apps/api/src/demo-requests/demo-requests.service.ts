@@ -8,6 +8,7 @@ import { demoRequestNotifyEmail } from '../notifications/email-templates/interna
 import { demoReplyEmail } from '../notifications/email-templates/sales';
 import { ENV } from '../config/config.module';
 import { AppError } from '../common/errors/app-error';
+import { rajyaRankStaffOnly } from '../common/org-scope';
 import { AuditService } from '../audit/audit.service';
 import { readDemoToken, signDemoToken } from './demo-token';
 
@@ -174,7 +175,8 @@ export class DemoRequestsService {
     return { ok: true };
   }
 
-  async list(): Promise<DemoRequestView[]> {
+  async list(principal: Principal): Promise<DemoRequestView[]> {
+    rajyaRankStaffOnly(principal);
     const rows = await this.prisma.demoRequest.findMany({
       orderBy: { createdAt: 'desc' },
       include: { replies: { orderBy: { createdAt: 'asc' } } },
@@ -183,6 +185,7 @@ export class DemoRequestsService {
   }
 
   async resolve(principal: Principal, id: string): Promise<DemoRequestView> {
+    rajyaRankStaffOnly(principal);
     const existing = await this.prisma.demoRequest.findUnique({ where: { id } });
     if (!existing) throw AppError.notFound('Demo request not found.');
     const row = await this.prisma.demoRequest.update({
@@ -199,6 +202,7 @@ export class DemoRequestsService {
    *  CONTACTED (or RESOLVED, if the staff member ticked that box) right
    *  away; the worker updates the reply row to SENT/FAILED once delivered. */
   async reply(principal: Principal, id: string, input: DemoRequestReplyInput): Promise<DemoRequestView> {
+    rajyaRankStaffOnly(principal);
     const demoRequest = await this.prisma.demoRequest.findUnique({ where: { id } });
     if (!demoRequest) throw AppError.notFound('Demo request not found.');
     if (!demoRequest.email) throw AppError.conflict('This lead gave no email address. Call them instead.');
@@ -243,6 +247,7 @@ export class DemoRequestsService {
    *  already recorded why it failed on the reply row, so there's nothing
    *  more to validate here beyond the reply actually being in that state. */
   async retryReply(principal: Principal, id: string, replyId: string): Promise<DemoRequestView> {
+    rajyaRankStaffOnly(principal);
     const demoRequest = await this.prisma.demoRequest.findUnique({ where: { id } });
     if (!demoRequest) throw AppError.notFound('Demo request not found.');
     const reply = await this.prisma.demoRequestReply.findFirst({ where: { id: replyId, demoRequestId: id } });

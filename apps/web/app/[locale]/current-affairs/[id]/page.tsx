@@ -35,7 +35,8 @@ async function getItem(id: string) {
   return apiFetchServer<CurrentAffairDetail>(`/current-affairs/${id}`, '');
 }
 
-export async function generateMetadata({ params }: { params: { locale: string; id: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ locale: string; id: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const item = await getItem(params.id);
@@ -66,11 +67,12 @@ export async function generateMetadata({ params }: { params: { locale: string; i
   };
 }
 
-export default async function CurrentAffairDetailPage({ params }: { params: { locale: string; id: string } }) {
+export default async function CurrentAffairDetailPage(props: { params: Promise<{ locale: string; id: string }> }) {
+  const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const cookie = cookies().toString();
+  const cookie = (await cookies()).toString();
 
   const [me, item] = await Promise.all([getMe(cookie), getItem(params.id)]);
   if (!item) notFound();
