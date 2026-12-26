@@ -179,6 +179,8 @@ export const meResponseSchema = z.object({
   knownFeatures: z.array(z.string()).optional(),
   /** Free days and plan of a student without an institute. */
   planAccess: z.custom<PlanAccessView | null>().optional(),
+  /** What a parent who agreed can see, so the child is told (OL-08). */
+  parentSees: z.enum(['PROGRESS', 'CHATS']).optional(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

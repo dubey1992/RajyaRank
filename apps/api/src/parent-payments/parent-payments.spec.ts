@@ -5,7 +5,8 @@ import { parentPaymentEmail } from '../notifications/email-templates/payments';
 import { PaymentMethodsService } from '../payment-methods/payment-methods.service';
 import { PaymentsService, parentLinkKey } from '../payments/payments.service';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
-import { ParentPaymentsService, firstNameOf } from './parent-payments.service';
+import { firstNameOf } from '../student/parent-consent.util';
+import { ParentPaymentsService } from './parent-payments.service';
 
 const DAY = 86_400_000;
 const CHILD = { isMinor: true, dateOfBirth: new Date(Date.now() - 12 * 365.25 * DAY) };

@@ -72,8 +72,10 @@ export class SelfLearningService {
    *  Phase 9 ParentConsent doc comment deferred to "once there's a
    *  minor-facing feature to gate." Nothing here changes onboarding itself:
    *  a minor can still set their goal/class, they just can't start learning
-   *  until a parent verifies. */
+   *  until a parent verifies. With `parent_link` on (OL-08) only the AI waits
+   *  for the parent, and this test has none. */
   private async requireConsentIfMinor(studentUserId: string): Promise<void> {
+    if (await this.features.isOn('parent_link')) return;
     if (!(await lacksParentConsent(this.prisma, studentUserId))) return;
     throw AppError.parentConsentRequired(await this.prefersHindi(studentUserId));
   }

@@ -12,13 +12,12 @@ function build(opts: { isMinor?: boolean; email?: string | null; locale?: string
     studentProfile: { findUnique: jest.fn().mockResolvedValue(profile) },
     parentConsent: {
       findUnique: jest.fn().mockResolvedValue(opts.consent ?? null),
-      upsert: jest.fn(),
-      update: jest.fn(async ({ data }: { data: object }) => ({ ...contact, ...data })),
+      upsert: jest.fn(async ({ update }: { update: object }) => ({ ...contact, ...update })),
     },
   };
   const otp = { request: jest.fn(), verify: jest.fn() };
   const audit = { record: jest.fn() };
-  return { service: new ParentConsentService(prisma as never, otp as never, audit as never), prisma, otp, audit };
+  return { service: new ParentConsentService(prisma as never, otp as never, audit as never, { isOn: async () => false } as never, {} as never, {} as never, {} as never), prisma, otp, audit };
 }
 
 describe('ParentConsentService', () => {
@@ -48,7 +47,7 @@ describe('ParentConsentService', () => {
   it('a new request cancels consent given by the previous contact, but keeps a withdrawal on record', async () => {
     const { service, prisma } = build();
     await service.request(child, contact);
-    const { update } = prisma.parentConsent.upsert.mock.calls[0][0];
+    const { update } = prisma.parentConsent.upsert.mock.calls[0]![0];
     expect(update).toMatchObject({ otpVerifiedAt: null, verifiedBy: null });
     expect(update).not.toHaveProperty('revokedAt');
   });
@@ -60,14 +59,14 @@ describe('ParentConsentService', () => {
     expect(old.otp.verify).not.toHaveBeenCalled();
     const fresh = build({ consent: { id: 'c1', ...contact, revokedAt, otpSentAt: new Date('2026-12-24T10:10:00Z') } });
     await fresh.service.verify(child, '123456');
-    expect(fresh.prisma.parentConsent.update.mock.calls[0]![0].data).toMatchObject({ revokedAt: null });
+    expect(fresh.prisma.parentConsent.upsert.mock.calls[0]![0].update).toMatchObject({ revokedAt: null });
   });
 
   it('checks the code against the email, records how, and keeps contacts out of the audit log', async () => {
     const { service, otp, prisma, audit } = build({ consent: { id: 'c1', ...contact } });
     expect((await service.verify(child, '123456')).verified).toBe(true);
     expect(otp.verify).toHaveBeenCalledWith('parent@example.com', 'PARENT_CONSENT', '123456');
-    expect(prisma.parentConsent.update.mock.calls[0]![0].data).toMatchObject({ verifiedBy: 'EMAIL' });
+    expect(prisma.parentConsent.upsert.mock.calls[0]![0].update).toMatchObject({ verifiedBy: 'EMAIL' });
     expect(JSON.stringify(audit.record.mock.calls)).not.toMatch(/parent@example|98123/);
   });
 
@@ -75,7 +74,7 @@ describe('ParentConsentService', () => {
     const { service, otp, prisma } = build({ consent: { id: 'c1', ...contact } });
     otp.verify.mockRejectedValue(new Error('wrong'));
     await expect(service.verify(child, '000000')).rejects.toThrow('wrong');
-    expect(prisma.parentConsent.update).not.toHaveBeenCalled();
+    expect(prisma.parentConsent.upsert).not.toHaveBeenCalled();
   });
 
   it('an adult is not asked', async () => {

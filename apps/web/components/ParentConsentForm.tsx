@@ -1,13 +1,27 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button } from '@rajyarank/ui';
+import type { ParentConsentStatus } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { AskParentConsent } from './AskParentConsent';
 
 const inputCls = 'mb-4 w-full rounded-md border border-line bg-white px-3 py-3 outline-none focus:border-orange-500';
 
-/** Asks for the parent's email, sends them a code and checks it. Used before
- *  the placement test and in place of the tutor. */
-export function ParentConsentForm({ locale, onVerified }: { locale: 'hi' | 'en'; onVerified: () => void | Promise<void> }) {
+interface Props { locale: 'hi' | 'en'; onVerified: () => void | Promise<void> }
+
+/** Asks for a parent's consent. Used before the placement test, in place of the
+ *  tutor, and before a payment link. `parent_link` decides which form. */
+export function ParentConsentForm(props: Props) {
+  const [status, setStatus] = useState<ParentConsentStatus | 'old' | null>(null);
+  useEffect(() => {
+    apiFetch<ParentConsentStatus>('/student/parent-consent').then((s) => setStatus(s.canShare ? s : 'old')).catch(() => setStatus('old'));
+  }, []);
+  if (!status) return <p role="status" className="text-sm text-muted">{props.locale === 'hi' ? 'लोड हो रहा है…' : 'Loading…'}</p>;
+  return status === 'old' ? <CodeForm {...props} /> : <AskParentConsent {...props} initial={status} />;
+}
+
+/** The parent's code is typed here, on the child's screen. */
+function CodeForm({ locale, onVerified }: Props) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const [parentPhone, setParentPhone] = useState('');
   const [parentEmail, setParentEmail] = useState('');

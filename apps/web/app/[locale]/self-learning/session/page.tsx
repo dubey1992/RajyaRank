@@ -72,7 +72,7 @@ export default async function SelfLearningSessionPage(props: { params: Promise<{
       ) : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? (
         <AskBirthDate locale={locale} />
       ) : me.parentConsentNeeded ? (
-        <ParentConsentGate locale={locale} />
+        <ParentConsentGate locale={locale} help={isPaused(me, 'parent_link') ? null : offHelp} />
       ) : (
         <SelfLearningSessionClient help={help} steps={offHelp} mySubjects={!isPaused(me, 'my_subjects')} ways={{ photos: !isPaused(me, 'tutor_photos'), voice: !isPaused(me, 'tutor_voice'), readAloud: !isPaused(me, 'tutor_read_aloud') }} />
       )}

@@ -32,6 +32,7 @@ export const FEATURE_KEYS = [
   'topic_sessions',
   'one_student_plan',
   'fair_limits',
+  'parent_link',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -55,6 +56,13 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'एक ही छात्र प्लान', nameEn: 'One student plan',
     descHi: 'Pro और Plus परीक्षा प्लान फिर से बिकेंगे, और सेल्फ़-लर्निंग प्लान पहले की तरह ऑटोपे से चलेंगे। जो भुगतान हो चुका है, वह चलता रहेगा।',
     descEn: 'Pro and Plus exam plans are sold again, and self-learning plans go back to autopay only. Anything already paid for keeps working.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // No limits: a child-safety rule works the same for every child.
+  parent_link: {
+    nameHi: 'अभिभावक का लिंक और प्रगति पेज', nameEn: 'Parent link and progress page',
+    descHi: 'बच्चा अभिभावक को लिंक नहीं भेज सकेगा, "अभिभावक का इंतज़ार" स्क्रीन और अभिभावक का प्रगति पेज बंद हो जाएँगे, और प्लेसमेंट टेस्ट फिर सहमति माँगेगा। ईमेल का कोड बच्चे की स्क्रीन पर भरना पहले जैसा चलेगा। पहले से दी गई सहमति मान्य रहेगी।',
+    descEn: 'Children can’t share a consent link, the “Waiting for your parent” screen and the parent’s progress page close, and the placement test needs consent again. Typing the emailed code on the child’s screen works as before. Consent already given still counts.',
     defaultOn: false, orgs: false, percent: false,
   },
   fair_limits: {
