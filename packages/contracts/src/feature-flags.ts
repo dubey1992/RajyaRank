@@ -31,6 +31,7 @@ export const FEATURE_KEYS = [
   'tutor_read_aloud',
   'topic_sessions',
   'one_student_plan',
+  'fair_limits',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -54,6 +55,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'एक ही छात्र प्लान', nameEn: 'One student plan',
     descHi: 'Pro और Plus परीक्षा प्लान फिर से बिकेंगे, और सेल्फ़-लर्निंग प्लान पहले की तरह ऑटोपे से चलेंगे। जो भुगतान हो चुका है, वह चलता रहेगा।',
     descEn: 'Pro and Plus exam plans are sold again, and self-learning plans go back to autopay only. Anything already paid for keeps working.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  fair_limits: {
+    nameHi: 'साफ़ और उचित सीमाएँ', nameEn: 'Fair, clear limits',
+    descHi: 'पहले वाली सीमाएँ लौट आएँगी: मुफ़्त छात्र को रोज़ 5 सवाल, और हर छात्र को फ़ोटो, आधिकारिक खोज और नए सिलेबस एक जैसे। चालू होने पर हर प्लान की अपनी सीमाएँ लगती हैं (Platform → छात्र प्लान में बदलें), छात्र को दिखता है कि कितना बचा है और कब फिर मिलेगा, और "एक विषय" वाला प्लान उस विषय के RajyaRank पाठ और टेस्ट भी खोलता है। मुफ़्त सीमा बढ़ने से AI का खर्च भी बढ़ेगा।',
+    descEn: 'Goes back to the earlier limits: 5 questions a day on Free, and the same photos, official look-ups and new syllabuses for everyone. When on, each plan has its own limits (change them in Platform → Student Plans), students see what is left and when it comes back, and a one-subject plan also opens RajyaRank’s lessons and tests for that subject. The higher Free limit costs more in AI.',
     defaultOn: false, orgs: false, percent: false,
   },
   student_tutor: {

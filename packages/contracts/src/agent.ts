@@ -61,6 +61,28 @@ export interface TutorStatusView {
   /** Why this student can't ask right now, or null (OL-06). Sent only while the
    *  `tutor_off_help` switch is on. */
   off?: TutorOffReason | null;
+  /** Sent only while the `fair_limits` switch is on (OL-07). */
+  limits?: TutorLimitsView;
+}
+
+export interface TutorAllowance { cap: number; left: number }
+
+/** What the student has left, and when it comes back. */
+export interface TutorLimitsView {
+  /** When the daily numbers start again. */
+  resetsAt: string;
+  /** Questions the student's institute still pays for today, before their own
+   *  plan is used. Null without an institute. */
+  instituteLeft: number | null;
+  /** Each is left out when it has no limit or isn't switched on. */
+  photos?: TutorAllowance;
+  lookups?: TutorAllowance;
+  /** This month, not today. */
+  syllabuses?: TutorAllowance;
+  /** A plan with more questions is on sale. */
+  morePlans: boolean;
+  /** The student is under 18, so a parent pays for it. */
+  parentPays: boolean;
 }
 
 /** GET /tutor-availability, for signed-out visitors: only whether the student

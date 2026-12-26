@@ -42,7 +42,7 @@ Our own code lays out the plan, with no AI: the student's topics, RajyaRank less
 
 ## Cost
 
-A new draft costs about $0.12 (about ₹10) by estimate: it hasn't been measured with real calls. Each student gets 3 new drafts a day (`DAILY_DRAFTS`). A failed one isn't counted. Syllabuses from steps 1 to 3, and plans, cost only the chat message. Usage is counted in the daily spend figures.
+A new draft costs about $0.12 (about ₹10) by estimate: it hasn't been measured with real calls. Each student gets 3 new drafts a day (`DAILY_DRAFTS`). While `fair_limits` is on, students without an institute get their plan's monthly number instead (see [student-plans.md](student-plans.md#limits)). A failed one isn't counted. Syllabuses from steps 1 to 3, and plans, cost only the chat message. Usage is counted in the daily spend figures.
 
 ## Privacy
 

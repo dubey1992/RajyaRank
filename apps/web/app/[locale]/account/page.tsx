@@ -12,6 +12,7 @@ import { StudyGoalsForm } from '@/components/StudyGoalsForm';
 import { JoinInstitutionForm } from '@/components/JoinInstitutionForm';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { MyPlan } from '@/components/MyPlan';
+import { TutorLeft } from '@/components/TutorLimits';
 import { planIsOpen } from '@/lib/plans';
 import { formatDate } from '@rajyarank/ui';
 import { orderStatusLabel, studyLabel } from '@rajyarank/contracts';
@@ -170,15 +171,10 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
             ) : tutorStatus ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted">
-                  {tutorStatus.remainingToday === null
-                    ? L('आज के लिए असीमित सवाल', 'Unlimited questions today')
-                    : L(
-                        `आज ${tutorStatus.remainingToday} / ${tutorStatus.dailyCap} सवाल बचे हैं`,
-                        `${tutorStatus.remainingToday} of ${tutorStatus.dailyCap} questions left today`,
-                      )}
+                  <TutorLeft locale={locale} status={tutorStatus} details />
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <Link href={`/${locale}/${oneList ? 'self-learning/plans' : 'pricing'}`} className="rounded-lg border border-line px-3 py-2 text-xs font-black text-navy-900">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link>
+                  {tutorStatus.limits?.morePlans === false ? null : <Link href={`/${locale}/${oneList || tutorStatus.limits ? 'self-learning/plans' : 'pricing'}`} className="rounded-lg border border-line px-3 py-2 text-xs font-black text-navy-900">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link>}
                   <Link href={`/${locale}/tutor`} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white">{L('ट्यूटर खोलें', 'Open tutor')}</Link>
                 </div>
               </div>

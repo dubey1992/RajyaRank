@@ -28,7 +28,8 @@ export default async function SelfLearningSessionPage(props: { params: Promise<{
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/self-learning/session`)}`);
 
-  const help: TutorHelp | null = isPaused(me, 'tutor_off_help') ? null : { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts'), mySubjects: !isPaused(me, 'my_subjects') };
+  const offHelp: TutorHelp = { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts'), mySubjects: !isPaused(me, 'my_subjects') };
+  const help = isPaused(me, 'tutor_off_help') ? null : offHelp;
   const off = !help || isPaused(me, 'self_learning') ? null : isPaused(me, 'student_tutor') ? 'paused' : (await apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie))?.off;
 
   // Learn, Examples, Practice, Check (OL-05). Without a topic, today's next one.
@@ -47,7 +48,6 @@ export default async function SelfLearningSessionPage(props: { params: Promise<{
     if (next) redirect(topicHref(locale, next));
     if (refs.length) redirect(`/${locale}/study-plan`);
   }
-  const offHelp: TutorHelp = help ?? { hasInstitute: Boolean(me.orgId), expertsPaused: isPaused(me, 'expert_doubts'), mySubjects: !isPaused(me, 'my_subjects') };
   // With a topic open, "off" still shows its RajyaRank lesson and what was
   // written before, but never before a child's parent has agreed.
   const waitsForParent = Boolean(me.parentConsentNeeded || (me.ageUnknown && !isPaused(me, 'tutor_parent_consent')));
@@ -74,7 +74,7 @@ export default async function SelfLearningSessionPage(props: { params: Promise<{
       ) : me.parentConsentNeeded ? (
         <ParentConsentGate locale={locale} />
       ) : (
-        <SelfLearningSessionClient help={help} mySubjects={!isPaused(me, 'my_subjects')} ways={{ photos: !isPaused(me, 'tutor_photos'), voice: !isPaused(me, 'tutor_voice'), readAloud: !isPaused(me, 'tutor_read_aloud') }} />
+        <SelfLearningSessionClient help={help} steps={offHelp} mySubjects={!isPaused(me, 'my_subjects')} ways={{ photos: !isPaused(me, 'tutor_photos'), voice: !isPaused(me, 'tutor_voice'), readAloud: !isPaused(me, 'tutor_read_aloud') }} />
       )}
     </StudentShell>
   );

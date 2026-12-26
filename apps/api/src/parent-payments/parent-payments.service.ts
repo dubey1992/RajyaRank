@@ -164,7 +164,7 @@ export class ParentPaymentsService {
             months: link.months as PlanMonths,
             options: PLAN_MONTHS.flatMap((months) => { const price = planPriceMinor(link.plan!, months); return price ? [{ months, amountMinor: price }] : []; }),
             examAccess: link.plan.examAccess,
-            dailyTutorQuestionCap: link.plan.dailyTutorQuestionCap,
+            ...(await this.plans.shownLimits(link.plan)),
           }
         : null,
     };

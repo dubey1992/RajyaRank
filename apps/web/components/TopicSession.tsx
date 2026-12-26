@@ -5,9 +5,10 @@ import { Alert, Button } from '@rajyarank/ui';
 import type { TopicSessionQuestion, TopicSessionView, TopicSessionWrite, TutorOffReason, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import type { TopicRef } from '@/lib/topic-session';
-import { tutorErrorText } from '@/lib/tutor';
+import { limitReached, tutorErrorText } from '@/lib/tutor';
 import { AskDoubtModal } from './AskDoubtModal';
 import { ReadAloud } from './ReadAloud';
+import { TutorLeft, TutorLimitCard } from './TutorLimits';
 import { TutorNextSteps, type TutorHelp } from './TutorOff';
 import { TutorReply } from './TutorReply';
 
@@ -30,12 +31,13 @@ export function TopicSession({ locale, topic, off, help, readAloud }: { locale: 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [missed, setMissed] = useState(false);
-  const [left, setLeft] = useState<number | null>(null);
+  const [status, setStatus] = useState<TutorStatusView | null>(null);
+  const left = status?.remainingToday ?? null;
+  const used = limitReached(status);
   const heading = useRef<HTMLHeadingElement>(null);
 
   async function countLeft() {
-    const status = await apiFetch<TutorStatusView>('/agent/tutor-status').catch(() => null);
-    setLeft(status?.remainingToday ?? null);
+    setStatus(await apiFetch<TutorStatusView>('/agent/tutor-status').catch(() => null));
   }
 
   async function write(id: string, part: Part) {
@@ -60,7 +62,7 @@ export function TopicSession({ locale, topic, off, help, readAloud }: { locale: 
     setMissed(false);
     setError(null);
     // A re-test needs only its check, not a new practice set.
-    if (!off && !writing && !has(s, PART[to]) && !(to === 'check' && s.check)) void write(s.id, PART[to]);
+    if (!off && !used && !writing && !has(s, PART[to]) && !(to === 'check' && s.check)) void write(s.id, PART[to]);
   }
 
   async function open() {
@@ -126,8 +128,9 @@ export function TopicSession({ locale, topic, off, help, readAloud }: { locale: 
     <div className="mx-auto max-w-2xl">
       <h1 className="break-words text-[24px] font-black leading-tight tracking-tight text-navy-950 md:text-[30px]">{session.title}</h1>
       <p className="mt-1 text-sm text-muted">
-        {[session.subject, left === null ? null : L(`आज ट्यूटर के ${left} सवाल बचे हैं`, `${left} tutor question${left === 1 ? '' : 's'} left today`)].filter(Boolean).join(' · ')}
+        {[session.subject, left === null || status?.limits ? null : L(`आज ट्यूटर के ${left} सवाल बचे हैं`, `${left} tutor question${left === 1 ? '' : 's'} left today`)].filter(Boolean).join(' · ')}
       </p>
+      {status?.limits && !off ? <p className="text-xs text-muted"><TutorLeft locale={locale} status={status} /></p> : null}
 
       <nav aria-label={L('सेशन के चरण', 'Steps')} className="my-4">
         <ol className="grid grid-cols-4 gap-1.5 sm:gap-2">
@@ -164,7 +167,8 @@ export function TopicSession({ locale, topic, off, help, readAloud }: { locale: 
         ) : null}
         {error ? <div className="mb-3"><Alert tone="error">{error}</Alert></div> : null}
 
-        {missing && !off ? (
+        {missing && !off && used ? <p className="text-sm text-muted">{L('नए सवाल मिलने पर आप यहीं से आगे बढ़ सकते हैं।', 'You can carry on from here when you have questions again.')}</p> : null}
+        {missing && !off && !used ? (
           <Button type="button" className={big} onClick={() => void write(session.id, PART[step])}>{error ? L('फिर कोशिश करें', 'Try again') : L('शुरू करें', 'Start')}</Button>
         ) : null}
         {missing && off ? (
@@ -249,7 +253,8 @@ export function TopicSession({ locale, topic, off, help, readAloud }: { locale: 
         {expert ? <AskDoubtModal lessonId={lesson?.id} start={`${session.title}${session.subject ? ` (${session.subject})` : ''}: `} locale={locale} triggerClassName="inline-flex min-h-[48px] items-center text-sm font-extrabold text-orange-700 hover:underline">{expert}</AskDoubtModal> : null}
         {off ? null : <Link href={`/${locale}/tutor`} className="inline-flex min-h-[48px] items-center text-sm font-extrabold text-navy-900 hover:underline">{L('ट्यूटर से सवाल पूछें', 'Ask the tutor a question')}</Link>}
       </div>
-      {error || off ? <TutorNextSteps locale={locale} {...help} /> : null}
+      {used && !off ? <TutorLimitCard locale={locale} status={status} {...help} /> : null}
+      {(error && !used) || off ? <TutorNextSteps locale={locale} {...help} /> : null}
     </div>
   );
 }

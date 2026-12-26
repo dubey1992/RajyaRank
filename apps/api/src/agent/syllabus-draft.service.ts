@@ -6,6 +6,7 @@ import type { Principal } from '@rajyarank/auth';
 import type { ApiEnv } from '@rajyarank/config/env';
 import type { AddMyTopicsResult, SaveSyllabusDraft, SyllabusDraftView, SyllabusSource, SyllabusTopic } from '@rajyarank/contracts';
 import { z } from 'zod';
+import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { examNamed } from '../catalogue/exam-match';
 import { AppError } from '../common/errors/app-error';
 import { ENV } from '../config/config.module';
@@ -89,6 +90,7 @@ export class SyllabusDraftService {
     private readonly ops: TutorOpsService,
     private readonly sites: OfficialSitesService,
     private readonly mySubjects: MySubjectsService,
+    private readonly plans: StudentSubscriptionsService,
   ) {
     this.client = createClaudeClient(env);
   }
@@ -127,9 +129,16 @@ export class SyllabusDraftService {
 
     if (!this.client) throw AppError.conflict('The tutor can’t write a syllabus right now.');
     const askedAt = new Date();
-    if (!(await this.quota.consumeDraft(p.userId))) throw AppError.conflict(`The student has used today’s ${DAILY_DRAFTS} new syllabuses. They can ask again tomorrow, or add topics by typing or a photo on the My subjects page.`);
+    // An institute's students keep the daily limit: their institute, not their
+    // own plan, pays for the question.
+    const limits = p.orgId ? null : await this.plans.getTutorLimits(p.userId);
+    const orElse = 'add topics by typing or a photo on the My subjects page.';
+    if (limits && !(await this.quota.takeMonthlyDraft(p.userId, limits.syllabuses))) {
+      throw AppError.conflict(limits.syllabuses ? `The student has used this month’s ${limits.syllabuses} new syllabus${limits.syllabuses === 1 ? '' : 'es'}. They can ask again next month, or ${orElse}` : `The student’s plan doesn’t include new syllabuses. They can ${orElse}`);
+    }
+    if (!limits && !(await this.quota.consumeDraft(p.userId))) throw AppError.conflict(`The student has used today’s ${DAILY_DRAFTS} new syllabuses. They can ask again tomorrow, or ${orElse}`);
     const draft = await this.prisma.syllabusDraft.create({ data: { ...base, status: 'BUILDING' } });
-    const work = this.build(this.client, p, draft, { title, board, key, hi, askedAt }).finally(() => this.building.delete(work));
+    const work = this.build(this.client, p, draft, { title, board, key, hi, askedAt, planPays: !!limits }).finally(() => this.building.delete(work));
     this.building.add(work);
     return this.view(draft);
   }
@@ -201,7 +210,7 @@ export class SyllabusDraftService {
     return newer ? null : kept;
   }
 
-  private async build(client: Anthropic, p: Principal, draft: SyllabusDraft, input: { title: string; board: string | null; key: string; hi: boolean; askedAt: Date }): Promise<void> {
+  private async build(client: Anthropic, p: Principal, draft: SyllabusDraft, input: { title: string; board: string | null; key: string; hi: boolean; askedAt: Date; planPays: boolean }): Promise<void> {
     try {
       const { topics, official } = await this.write(client, p, input);
       const now = new Date();
@@ -216,16 +225,17 @@ export class SyllabusDraftService {
     } catch (err) {
       const unknown = err instanceof UnknownExam;
       if (!unknown) this.logger.warn(`Could not write a syllabus: ${err instanceof APIError ? describeClaudeError(err) : (err as Error).message}`);
-      // The student got nothing, so it doesn't count towards their day.
-      await this.quota.giveBackDraft(p.userId, input.askedAt).catch(() => undefined);
+      // The student got nothing, so it doesn't count.
+      await (input.planPays ? this.quota.giveBackMonthlyDraft(p.userId, input.askedAt) : this.quota.giveBackDraft(p.userId, input.askedAt)).catch(() => undefined);
       await this.prisma.syllabusDraft
         .updateMany({ where: { id: draft.id }, data: { status: 'FAILED', failReason: unknown ? 'unknown' : 'busy' } })
         .catch((e: Error) => this.logger.error(`Could not mark a syllabus as failed: ${e.message}`));
     }
   }
 
-  private async write(client: Anthropic, p: Principal, { title, board, hi }: { title: string; board: string | null; hi: boolean }): Promise<BuiltSyllabus> {
-    const sites = (await this.features.isOn('official_lookups', p)) && (await this.quota.lookupsLeft(p.userId)) > 0 ? await this.sites.active() : [];
+  private async write(client: Anthropic, p: Principal, { title, board, hi, planPays }: { title: string; board: string | null; hi: boolean; planPays: boolean }): Promise<BuiltSyllabus> {
+    // A syllabus counted by the plan includes its searches (OL-07).
+    const sites = (await this.features.isOn('official_lookups', p)) && (planPays || (await this.quota.lookupsLeft(p.userId)) > 0) ? await this.sites.active() : [];
     let search = sites.length ? searchTool(sites) : null;
     const model = modelFor(this.env, 'syllabus_draft');
     const signal = AbortSignal.timeout(BUILD_DEADLINE_MS);
@@ -258,7 +268,7 @@ export class SyllabusDraftService {
         res = await ask();
       }
       await this.ops.recordUsage(res.usage, model, p);
-      if (search) await this.quota.addLookups(p.userId, searchesIn(res.usage)).catch((e: Error) => this.logger.error(`Could not count look-ups: ${e.message}`));
+      if (search && !planPays) await this.quota.addLookups(p.userId, searchesIn(res.usage)).catch((e: Error) => this.logger.error(`Could not count look-ups: ${e.message}`));
       found.push(...readResponse(res.content, sites).searches.flatMap((s) => s.pages));
       if ((res.stop_reason as string) === 'pause_turn') {
         messages = [...messages, { role: 'assistant', content: res.content }];

@@ -524,6 +524,8 @@ export class StudentService {
       throw AppError.notFound('Course not found.');
     }
     const accessAll = await this.entitlements.hasCourseAccess(userId, courseId);
+    const planSubject = accessAll ? null : await this.entitlements.planSubject(userId);
+    const inPlan = new Set(planSubject ? (await this.prisma.subject.findMany({ where: { AND: [planSubject, { courseId }] }, select: { id: true } })).map((s) => s.id) : []);
     const previews = accessAll || !(await planEnded(this.prisma, this.features, userId));
 
     const subjects = await this.prisma.subject.findMany({
@@ -579,7 +581,7 @@ export class StudentService {
               freePreview: l.freePreview,
               estimatedMinutes: l.currentVersion?.estimatedMinutes ?? null,
               status,
-              accessible: accessAll || (l.freePreview && previews),
+              accessible: accessAll || inPlan.has(s.id) || (l.freePreview && previews),
             };
           }),
         ),

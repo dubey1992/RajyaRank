@@ -1,5 +1,5 @@
 import type { BillingCycle, Prisma, PrismaClient, StudentPlanPurchase, StudentSubscriptionPlan } from '@prisma/client';
-import { planSubjectName } from '@rajyarank/contracts';
+import { PLAN_SUBJECTS, planSubjectName, type PlanSubject } from '@rajyarank/contracts';
 
 /** After a plan bought for 1, 3 or 12 months ends, it stays open this long. */
 export const PLAN_GRACE_MS = 3 * 86_400_000;
@@ -104,6 +104,30 @@ export async function planExams(prisma: Db, userId: string): Promise<PlanExams> 
   if (!sub?.months || !isOpen(sub)) return { all: false, examIds: [] };
   // An exam that was removed leaves examId empty. That must not mean "all".
   return { all: sub.examAccess === 'ALL_EXAMS', examIds: sub.examAccess === 'ONE_EXAM' && sub.examId ? [sub.examId] : [] };
+}
+
+/** Other names a school course may give the subjects a plan is sold for. */
+const ALSO_CALLED: Partial<Record<PlanSubject, string[]>> = {
+  MATHS: ['Mathematics', 'Math'],
+  SCIENCE: ['General Science'],
+  SOCIAL_SCIENCE: ['Social Studies', 'Social Sciences', 'SST'],
+  EVS: ['Environmental Studies'],
+  POLITICAL_SCIENCE: ['Civics'],
+  COMPUTER: ['Computer Science', 'Computers'],
+};
+
+/** The subject of RajyaRank's own school courses that a one-subject plan opens,
+ *  in every class, or null when the plan isn't for a school subject (OL-07). */
+export async function planSubject(prisma: Db, userId: string): Promise<Prisma.SubjectWhereInput | null> {
+  const sub = await readPlan(prisma, userId);
+  if (!sub?.months || !isOpen(sub) || sub.examAccess !== 'ONE_EXAM' || sub.examId || !sub.subject || !(sub.subject in PLAN_SUBJECTS)) return null;
+  const key = sub.subject as PlanSubject;
+  const names = [PLAN_SUBJECTS[key].en, ...(ALSO_CALLED[key] ?? [])];
+  return {
+    deletedAt: null,
+    course: { orgId: null, classLevel: { not: null } },
+    OR: [...names.map((n) => ({ nameEn: { equals: n, mode: 'insensitive' as const } })), { nameHi: PLAN_SUBJECTS[key].hi }],
+  };
 }
 
 export const opensExam = (p: PlanExams, examId: string) => p.all || p.examIds.includes(examId);

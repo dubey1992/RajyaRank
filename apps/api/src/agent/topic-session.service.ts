@@ -139,7 +139,7 @@ export class TopicSessionService {
     return this.claimed(p, id, locale, async (session) => {
       // Another tab may have asked for it while this one waited.
       if (!needs(session, part, locale)) return;
-      const made = await this.agent.runStudentTurn(p, (client) => this.ask(client, p, session, part, locale), session.topicId ?? session.customTopic?.topicId ?? null);
+      const made = await this.agent.runStudentTurn(p, (client) => this.ask(client, p, session, part, locale), { topicId: session.topicId ?? session.customTopic?.topicId });
       if (made.practice) {
         const quizId = await this.keepAsQuiz(p, title, locale, made.practice);
         await this.save(session, locale, { practice: { quizId, questions: made.practice }, check: { questions: made.check! } });

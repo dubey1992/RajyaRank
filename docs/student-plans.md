@@ -59,6 +59,28 @@ The API checks every hour. The same check starts a waiting plan. Several API cop
 
 A student of 18 or over can turn autopay on while a plan is running, except in its last hour. **No plan charge is taken that day.** The first charge is on the day the paid time ends, at that day's price for the plan. A 12-month plan renews each year; 1 and 3 months renew each month. If the plan changes before the approval, the approval is cancelled at Razorpay.
 
+## Limits
+
+**Switch:** `fair_limits`. It starts off, for everyone or no one. Off, the old limits and wording apply: 5 questions a day on Free, 50 on a paid plan, and 40 photos for each student.
+
+| A day | Free | Early Years | Subject | Class or Exam, Family |
+| --- | --- | --- | --- | --- |
+| Questions to the tutor | 15 | 40 | 40 | 80 |
+| Of those, with a photo | 3 | 10 | 10 | 25 |
+| Of those, with an official look-up | 2 | 0 | 5 | 15 |
+| New syllabuses built (a month) | 1 | 0 | 3 | 10 |
+
+- **Super Admins can change them:** Admin portal → Manage Plans → Student Plans → One plan, one price.
+- **A photo, look-up or syllabus is part of its question.** It isn't counted as a second one, and a failed one isn't counted.
+- **Counts start again at 5:30 AM India time.** Students see the time where they are: 4:00 AM in Dubai. Syllabuses start again on the 1st.
+- **The answer in progress is always finished.** Then a card shows when questions come back, what still works, and a bigger plan if there is one. Under 18, the button is **Ask my parent**.
+- **Institute questions are used first**, then the student's own plan. They keep today's photo, look-up and syllabus limits and use none of the plan's.
+- **Pro counts as Class or Exam and Plus as Subject**, never with fewer than the 50 questions they have today.
+- **"Check this" stays at 3 a day** on every plan.
+- **The reply to a student in distress has no limit.**
+
+**Paid plans also open RajyaRank's own lessons and tests.** Class or Exam and Family open every school class. Subject opens its one subject, in every class, and tests made only of that subject. An institute's courses are never included.
+
 ## Launch prices
 
 They apply once, the first time the switch is turned on, not when the code is deployed. Until then, buyers pay the old prices.
@@ -116,6 +138,7 @@ Admin portal → Manage Plans → Student Plans → One plan, one price. Needs `
 | Each purchase | `student_plan_purchases`; the plan in use is in `student_subscriptions` |
 | Student Plans page | `apps/api/src/student-plans/plan-students.*` and `plan-student-actions.service.ts`; `StudentPlansBoard.tsx` and `StudentPlanPanel.tsx` in `apps/admin/components` |
 | Launch prices | `apps/api/src/billing/student-plan-launch.ts` |
+| Limits | `getTutorLimits` in `student-subscriptions.service.ts`; counted in `apps/api/src/agent/agent-quota.service.ts`; shown by `apps/web/components/TutorLimits.tsx` |
 | Pages | `PlanShop.tsx`, `MyPlan.tsx` and `PlanPaused.tsx` in `apps/web/components` |
 
 A refund of the whole payment takes its time away. A paid plan that hasn't started yet is dropped.
@@ -125,6 +148,8 @@ A refund of the whole payment takes its time away. A paid plan that hasn't start
 - `apps/api/test/student-plans.int-spec.ts` covers buying, access, ending, changing and refunds.
 - `apps/api/test/student-plan-reminders.int-spec.ts` covers free days, pausing, reminders and autopay.
 - `apps/api/test/student-plans-admin.int-spec.ts` covers the Student Plans page, its actions, the log and the launch prices.
+- `apps/api/test/fair-limits.int-spec.ts` covers each plan's limits, institute students, and lessons and tests by plan.
+- `e2e/tests/fair-limits.spec.ts` uses up a day's questions, in Hindi and English, and changes a limit in the admin portal.
 - `e2e/tests/student-plans-admin.spec.ts` uses the page and the parent's "Not now", in Hindi and English.
 - `e2e/tests/student-free-days.spec.ts` goes from free days to a paid plan, autopay and its end, in Hindi and English.
 - `e2e/tests/student-plans.spec.ts` buys plans by clicking, in Hindi and English. Its first lines say how to start the API with the made-up Razorpay.

@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Order, Payment, Product } from '@prisma/client';
+import type { Order, Payment, Prisma, Product } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
-import { openExamPlans, opensExam, planExams, type PlanExams } from '../billing/student-plan.util';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { openExamPlans, opensExam, planExams, planSubject, type PlanExams } from '../billing/student-plan.util';
 
 /**
  * Entitlements are the SINGLE source of course access — never a global isPaid
@@ -18,6 +19,7 @@ export class EntitlementService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   /** Idempotently grant/refresh an entitlement from a paid order. A BUNDLE
@@ -170,10 +172,34 @@ export class EntitlementService {
    *  subscription check — a lesson is unlocked by its own course entitlement
    *  or subscription via hasCourseAccess already; this is purely the
    *  individual-purchase path, checked alongside that at the real call site
-   *  (student.service.ts#hasAccess). */
+   *  (student.service.ts#hasAccess). A one-subject student plan counts here
+   *  too, because it opens part of a course and not the whole. */
   async hasLessonAccess(userId: string, lessonId: string): Promise<boolean> {
     const direct = await this.prisma.entitlement.findFirst({ where: { userId, lessonId, ...this.activeWhere() } });
-    return Boolean(direct);
+    if (direct) return true;
+    const subject = await this.planSubject(userId);
+    return subject !== null && (await this.prisma.lesson.count({ where: { id: lessonId, topic: { chapter: { subject } } } })) > 0;
+  }
+
+  /** The school subject a one-subject plan opens, as a filter, or null. */
+  async planSubject(userId: string): Promise<Prisma.SubjectWhereInput | null> {
+    return (await this.features.isOn('fair_limits')) ? planSubject(this.prisma, userId) : null;
+  }
+
+  /** Which of these tests a one-subject plan opens: RajyaRank's own, with every
+   *  question from that subject. A test has no subject of its own. */
+  async testsOfPlanSubject(userId: string, testVersionIds: string[]): Promise<Set<string>> {
+    const subject = testVersionIds.length ? await this.planSubject(userId) : null;
+    if (!subject) return new Set();
+    const rows = await this.prisma.testVersion.findMany({
+      where: {
+        id: { in: testVersionIds },
+        test: { orgId: null },
+        sections: { some: { questions: { some: {} } }, every: { questions: { every: { questionVersion: { question: { subject } } } } } },
+      },
+      select: { id: true },
+    });
+    return new Set(rows.map((r) => r.id));
   }
 
   /** Same shape as hasLessonAccess, for a standalone test bought on its own. */

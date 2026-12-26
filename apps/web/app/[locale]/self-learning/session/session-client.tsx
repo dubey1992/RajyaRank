@@ -6,7 +6,8 @@ import { Alert, Button, Card } from '@rajyarank/ui';
 import type { PlanItemView, StudyPlanDay, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
-import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, photoQuestion, steerMessage, tutorErrorText, type AskWays, type TutorLang } from '@/lib/tutor';
+import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, limitReached, photoQuestion, steerMessage, tutorErrorText, type AskWays, type TutorLang } from '@/lib/tutor';
+import { TutorLeft, TutorLimitCard } from '@/components/TutorLimits';
 import { TutorNextSteps, type TutorHelp } from '@/components/TutorOff';
 import { ReadAloud } from '@/components/ReadAloud';
 import { SentPhoto, TutorAskTools, type AskPhoto } from '@/components/TutorAskTools';
@@ -15,7 +16,7 @@ import { TutorReply } from '@/components/TutorReply';
 type Step = 'loading' | 'chat' | 'complete' | 'done-for-today' | 'empty';
 type ChatMessage = { role: 'user' | 'assistant'; text: string; photo?: AskPhoto | null };
 
-export default function SelfLearningSessionClient({ help, mySubjects, ways }: { help: TutorHelp | null; mySubjects: boolean; ways: AskWays }) {
+export default function SelfLearningSessionClient({ help, steps, mySubjects, ways }: { help: TutorHelp | null; steps: TutorHelp; mySubjects: boolean; ways: AskWays }) {
   const params = useParams<{ locale: string }>();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
@@ -94,7 +95,6 @@ export default function SelfLearningSessionClient({ help, mySubjects, ways }: { 
       });
       setChatId(res.chatId);
       setMessages((m) => (silent ? [...m, { role: 'assistant', text: res.reply }] : [...m, { role: 'user', text: message, photo: sent }, { role: 'assistant', text: res.reply }]));
-      void apiFetch<TutorStatusView>('/agent/tutor-status').then(setTutorStatus).catch(() => undefined);
     } catch (e) {
       // Back in the box, so nothing has to be typed again.
       setDraft(message);
@@ -104,6 +104,7 @@ export default function SelfLearningSessionClient({ help, mySubjects, ways }: { 
     } finally {
       setSending(false);
     }
+    void apiFetch<TutorStatusView>('/agent/tutor-status').then(setTutorStatus).catch(() => undefined);
   }
 
   function send() {
@@ -218,9 +219,7 @@ export default function SelfLearningSessionClient({ help, mySubjects, ways }: { 
 
       {tutorStatus ? (
         <p className="mb-2 text-xs text-muted">
-          {tutorStatus.remainingToday === null
-            ? L('आज के लिए असीमित सवाल', 'Unlimited questions today')
-            : L(`आज ${tutorStatus.remainingToday} / ${tutorStatus.dailyCap} सवाल बचे हैं`, `${tutorStatus.remainingToday} of ${tutorStatus.dailyCap} questions left today`)}
+          <TutorLeft locale={locale} status={tutorStatus} />
         </p>
       ) : null}
 
@@ -250,6 +249,7 @@ export default function SelfLearningSessionClient({ help, mySubjects, ways }: { 
         {sending ? <p className="text-xs text-muted">{L('ट्यूटर लिख रहा है…', 'Tutor is typing…')}</p> : null}
         <div ref={transcriptEnd} />
       </div>
+      {limitReached(tutorStatus) ? <TutorLimitCard locale={locale} status={tutorStatus} {...steps} /> : null}
 
       {ways.photos || ways.voice ? (
         <TutorAskTools locale={locale} lang={chatLang} photos={ways.photos} voice={ways.voice} photo={photo} onPhoto={setPhoto} onError={setError} uploading={uploading} onUploading={setUploading} disabled={sending} onHeard={(heard) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${heard}` : heard).slice(0, TUTOR_MESSAGE_MAX))} />
@@ -282,7 +282,7 @@ export default function SelfLearningSessionClient({ help, mySubjects, ways }: { 
       <Button type="button" loading={marking} className="w-full" onClick={() => void markDone()}>
         {L('मुझे यह समझ आ गया — पूरा करें', 'I understand this now — mark done')}
       </Button>
-      {help && tutorFailed ? <TutorNextSteps locale={locale} {...help} /> : null}
+      {help && tutorFailed && !limitReached(tutorStatus) ? <TutorNextSteps locale={locale} {...help} /> : null}
     </div>
   );
 }
