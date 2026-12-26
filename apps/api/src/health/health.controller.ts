@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Logger } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator';
 import { PrismaService } from '../prisma/prisma.service';
@@ -6,6 +6,8 @@ import { RedisService } from '../redis/redis.service';
 
 @Controller()
 export class HealthController {
+  private readonly logger = new Logger(HealthController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
@@ -19,6 +21,7 @@ export class HealthController {
     return { status: 'ok' };
   }
 
+  /** Public, so it says only whether all is well. Which part is down goes to the log. */
   @Public()
   @Get('readyz')
   async readiness() {
@@ -26,11 +29,8 @@ export class HealthController {
       this.prisma.$queryRaw`SELECT 1`,
       this.redis.client.ping(),
     ]);
-    const checks = {
-      db: db.status === 'fulfilled' ? 'ok' : 'down',
-      redis: redis.status === 'fulfilled' ? 'ok' : 'down',
-    };
-    const ok = Object.values(checks).every((v) => v === 'ok');
-    return { status: ok ? 'ok' : 'degraded', checks };
+    const down = [db.status === 'rejected' && 'database', redis.status === 'rejected' && 'redis'].filter(Boolean);
+    if (down.length) this.logger.error(`Not ready: ${down.join(' and ')} down`);
+    return { status: down.length ? 'degraded' : 'ok' };
   }
 }

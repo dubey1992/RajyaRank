@@ -19,8 +19,9 @@ export class WebhookController {
     @Headers('x-razorpay-signature') signature: string,
     @Headers('x-razorpay-event-id') eventId: string,
   ) {
-    const raw = req.rawBody?.toString('utf8') ?? JSON.stringify(req.body ?? {});
     if (!signature) throw AppError.paymentSignatureInvalid('Missing webhook signature.');
-    return this.payments.handleWebhook(raw, signature, eventId || signature);
+    // Only the exact bytes Razorpay sent can be checked, never a rebuilt body.
+    if (!req.rawBody) throw AppError.paymentSignatureInvalid('Webhook body could not be read.');
+    return this.payments.handleWebhook(req.rawBody.toString('utf8'), signature, eventId || signature);
   }
 }

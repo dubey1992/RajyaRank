@@ -52,7 +52,7 @@ export class MobileReleasesService {
     const storageKey = `app-releases/${release.id}/${safeName}`;
     await this.prisma.mobileAppRelease.update({ where: { id: release.id }, data: { storageKey } });
 
-    const uploadUrl = await this.s3.presignPut(storageKey, dto.mimeType, 900);
+    const uploadUrl = await this.s3.presignPut(storageKey, dto.mimeType, dto.sizeBytes, 900);
     await this.audit.record({
       actorUserId: principal.userId,
       action: 'mobile_release.upload_started',

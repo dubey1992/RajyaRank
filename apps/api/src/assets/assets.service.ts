@@ -78,7 +78,7 @@ export class AssetsService {
     const storageKey = `uploads/${asset.id}/${safeName}`;
     await this.prisma.mediaAsset.update({ where: { id: asset.id }, data: { storageKey } });
 
-    const uploadUrl = await this.s3.presignPut(storageKey, dto.mimeType, 900);
+    const uploadUrl = await this.s3.presignPut(storageKey, dto.mimeType, dto.sizeBytes, 900);
     return { assetId: asset.id, uploadUrl, storageKey, expiresInSeconds: 900 };
   }
 
