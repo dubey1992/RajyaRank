@@ -2,7 +2,8 @@
 
 ## Health
 - `GET /healthz` — liveness (process up).
-- `GET /readyz` — readiness (Postgres + Redis reachable). Wire both to the orchestrator.
+- `GET /readyz` — readiness (Postgres + Redis reachable). Wire both to the orchestrator. It is public, so it
+  answers only `ok` or `degraded`; the API log says which part is down (`Not ready: …`).
 
 ## Metrics
 - `GET /metrics` — Prometheus exposition (`apps/api/src/monitoring`). Currently: requests by status
