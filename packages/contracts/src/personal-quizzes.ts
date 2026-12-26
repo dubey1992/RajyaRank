@@ -92,6 +92,15 @@ export interface PersonalQuizView {
 
 export interface PersonalQuizDetail extends PersonalQuizView {
   questions: PersonalQuizQuestionEditView[];
+  /** How the latest finished attempt went. Missing from an older API. */
+  lastResult?: PersonalQuizLastResult | null;
+}
+
+export interface PersonalQuizLastResult {
+  score: number;
+  maxScore: number;
+  submittedAt: string;
+  answers: { questionId: string; response: unknown; correct: boolean }[];
 }
 
 export interface PersonalQuizAttemptResult {

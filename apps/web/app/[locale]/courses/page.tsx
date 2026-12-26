@@ -32,8 +32,9 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
   };
 }
 
-export default async function AllCoursesPage(props: { params: Promise<{ locale: string }> }) {
+export default async function AllCoursesPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ live?: string }> }) {
   const params = await props.params;
+  const { live } = await props.searchParams;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -51,15 +52,24 @@ export default async function AllCoursesPage(props: { params: Promise<{ locale: 
   const isStudent = !!me && me.kind === 'STUDENT';
 
   const heading = L('सभी कोर्स', 'All courses');
-  const grid = <CoursesFilterGrid courses={courses} states={states ?? []} exams={exams ?? []} locale={locale} mode="buy" isStudent={isStudent} />;
+  // From an empty Live Classes page: courses with a class coming up, or all of them when none has one.
+  const withLive = live ? courses.filter((c) => c.upcomingLiveClasses > 0) : [];
+  const grid = <CoursesFilterGrid courses={withLive.length ? withLive : courses} states={states ?? []} exams={exams ?? []} locale={locale} mode="buy" isStudent={isStudent} />;
 
   if (me && me.kind === 'STUDENT') {
     return (
-      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={heading} hasInstitute={Boolean(me.orgId)}>
+      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={heading}>
         <div className="mb-6">
           <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{heading}</h1>
           <p className="mt-1 text-sm text-muted">{L('फ़िल्टर करें और सीधे खरीदें।', 'Filter and buy directly.')}</p>
         </div>
+        {live ? (
+          <p role="status" className="mb-4 rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-navy-900">
+            {withLive.length ? (
+              <>{L('इन कोर्स में लाइव क्लास होने वाली हैं।', 'These courses have live classes coming up.')} <Link href={`/${locale}/courses`} className="text-orange-600 underline">{L('सभी कोर्स देखें', 'See all courses')}</Link></>
+            ) : L('अभी किसी कोर्स में लाइव क्लास तय नहीं है। ये सभी कोर्स हैं।', 'No course has a live class planned right now. These are all the courses.')}
+          </p>
+        ) : null}
         {grid}
       </StudentShell>
     );

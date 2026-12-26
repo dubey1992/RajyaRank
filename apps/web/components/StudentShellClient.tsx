@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogoMark, SidebarItem, SidebarSection, formatDate } from '@rajyarank/ui';
-import type { FeatureKey, PlanAccessView } from '@rajyarank/contracts';
+import type { FeatureKey, PlanAccessView, StudentMenu } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import { planDate } from '@/lib/plans';
 
@@ -45,7 +45,7 @@ export function StudentShellClient({
   notifCount,
   hasActivePlan,
   activeEntitlementEndsAt,
-  hasInstitute,
+  menu,
   paused,
   planAccess,
   children,
@@ -63,11 +63,8 @@ export function StudentShellClient({
   /** ISO expiry of the student's active plan, when it has one (null for none
    *  active, or for an active lifetime plan — check hasActivePlan). */
   activeEntitlementEndsAt?: string | null;
-  /** Whether the student is an actual member of an institute (User.orgId
-   *  set). Tests are institute-only content — student-tests.service.ts's
-   *  orgScopeFilter already returns none for a non-member, so this just
-   *  hides the nav link rather than inviting a click into an empty page. */
-  hasInstitute?: boolean;
+  /** Which institute-only items this student sees (studentMenu in contracts). */
+  menu: StudentMenu;
   /** Features switched off for this student; their menu items are hidden. */
   paused: string[];
   /** How the one student plan stands. Missing while its switch is off. */
@@ -111,7 +108,7 @@ export function StudentShellClient({
     { href: '/dashboard', label: L('डैशबोर्ड', 'Dashboard'), icon: 'home' },
     { href: '/tutor', label: L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor'), icon: 'chat', feature: 'student_tutor' },
     { href: '/live-classes', label: L('लाइव क्लासेस', 'Live Classes'), icon: 'video' },
-    { href: '/my-batch', label: L('मेरा बैच', 'My Batch'), icon: 'users' },
+    ...(menu.myBatch ? [{ href: '/my-batch', label: L('मेरा बैच', 'My Batch'), icon: 'users' as const }] : []),
     { href: '/my-subjects', label: L('मेरे विषय', 'My subjects'), icon: 'book', feature: 'my_subjects' },
     { href: '/study-plan', label: L('स्टडी प्लान', 'Study Plan'), icon: 'clipboard' },
     // Same gap as the two below: Phase 10 shipped this whole flow with no
@@ -126,8 +123,8 @@ export function StudentShellClient({
     { href: '/my-papers', label: L('मेरे पेपर', 'My Papers'), icon: 'newspaper' },
     { href: '/my-courses', label: L('मेरे कोर्स', 'My Courses'), icon: 'book' },
     { href: '/wishlist', label: L('विशलिस्ट', 'Wishlist'), icon: 'heart' },
-    ...(hasInstitute ? [{ href: '/tests', label: L('टेस्ट और अभ्यास', 'Tests & Practice'), icon: 'clipboard' as const }] : []),
-    // Not gated on hasInstitute (unlike /tests) — real past exam papers are
+    ...(menu.tests ? [{ href: '/tests', label: L('टेस्ट और अभ्यास', 'Tests & Practice'), icon: 'clipboard' as const }] : []),
+    // Not for institute students only (unlike /tests) — real past exam papers are
     // expected to often be platform-wide content useful to every student
     // regardless of institute, not institute-private.
     { href: '/pyq', label: L('पिछले वर्ष के प्रश्न', 'Previous Year Questions'), icon: 'newspaper' },
@@ -145,7 +142,7 @@ export function StudentShellClient({
     { href: '/dashboard', label: L('डैशबोर्ड', 'Dashboard'), icon: 'home' },
     { href: '/my-courses', label: L('कोर्स', 'Courses'), icon: 'book' },
     { href: '/live-classes', label: L('लाइव', 'Live'), icon: 'video' },
-    ...(hasInstitute ? [{ href: '/tests', label: L('टेस्ट', 'Tests'), icon: 'clipboard' as const }] : []),
+    ...(menu.tests ? [{ href: '/tests', label: L('टेस्ट', 'Tests'), icon: 'clipboard' as const }] : []),
     { href: '/revision', label: L('रिवीज़न', 'Revision'), icon: 'bookmark' },
     { href: '/account', label: L('प्रोफ़ाइल', 'Profile'), icon: 'user' },
   ];

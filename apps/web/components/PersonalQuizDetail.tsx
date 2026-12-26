@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Button } from '@rajyarank/ui';
-import type { BulkImportResult, PersonalQuizAttemptResult, PersonalQuizDetail as PersonalQuizDetailType, PersonalQuizQuestionEditView } from '@rajyarank/contracts';
+import type { BulkImportResult, PersonalQuizLastResult, PersonalQuizAttemptResult, PersonalQuizDetail as PersonalQuizDetailType, PersonalQuizQuestionEditView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { SeePlans } from './PlanPaused';
 
@@ -16,6 +16,39 @@ const TYPE_LABELS: Record<UiType, { hi: string; en: string }> = {
 };
 
 interface TakeQuestion { id: string; type: string; text: string; options: { key: string; text: string }[]; sequence: number }
+
+/** The options picked, or a number, in words. */
+function answerText(q: PersonalQuizQuestionEditView, answer: unknown): string {
+  if (Array.isArray(answer)) return answer.map((k) => q.options.find((o) => o.key === k)?.text ?? String(k)).join(', ');
+  if (answer && typeof answer === 'object' && 'value' in answer) return String(answer.value);
+  return answer == null ? '' : String(answer);
+}
+
+/** How the latest attempt went, question by question. */
+function LastResult({ last, questions, locale }: { last: PersonalQuizLastResult; questions: PersonalQuizQuestionEditView[]; locale: 'hi' | 'en' }) {
+  const L = (h: string, e: string) => (locale === 'hi' ? h : e);
+  return (
+    <section aria-labelledby="last-result" className="rounded-[15px] border border-line bg-white p-4">
+      <h2 id="last-result" className="text-sm font-black text-navy-950">{L('पिछला नतीजा', 'Your last result')}: {last.score}/{last.maxScore}</h2>
+      <p className="mt-0.5 text-xs text-muted">{new Date(last.submittedAt).toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+      <ol className="mt-3 grid gap-2">
+        {questions.map((q, i) => {
+          const a = last.answers.find((x) => x.questionId === q.id);
+          if (!a) return null;
+          return (
+            <li key={q.id} className={`rounded-xl border p-3 text-sm ${a.correct ? 'border-teal-200 bg-teal-50/40' : 'border-[#fde8e8] bg-[#fff8f8]'}`}>
+              <div className="font-extrabold text-ink">{i + 1}. {q.text}</div>
+              <div className="mt-1 font-bold text-muted">{a.correct ? `✓ ${L('सही', 'Correct')}` : `✗ ${L('गलत', 'Incorrect')}`}</div>
+              <div className="text-ink">{L('आपका जवाब', 'Your answer')}: {answerText(q, a.response) || L('जवाब नहीं दिया', 'Not answered')}</div>
+              {a.correct ? null : <div className="text-ink">{L('सही जवाब', 'Right answer')}: {answerText(q, q.correctAnswer)}</div>}
+              {q.explanation ? <div className="mt-1 text-muted">{q.explanation}</div> : null}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizDetailType; locale: 'hi' | 'en' }) {
   const hi = locale === 'hi';
@@ -147,6 +180,10 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
       });
       setResult(res);
       setMode('result');
+      setQuiz((prev) => ({
+        ...prev,
+        lastResult: { score: res.score, maxScore: res.maxScore, submittedAt: res.submittedAt, answers: res.breakdown.map((b) => ({ questionId: b.questionId, response: answers[b.questionId] ?? null, correct: b.correct })) },
+      }));
     } catch (e) {
       setTakeError((e as ApiError).message);
     } finally {
@@ -236,6 +273,7 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
 
   return (
     <div className="grid gap-4">
+      {quiz.lastResult ? <LastResult last={quiz.lastResult} questions={quiz.questions} locale={locale} /> : null}
       <div className="rounded-[15px] border border-line bg-white p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-black text-navy-950">{L('सवाल', 'Questions')} ({quiz.questionCount})</h2>

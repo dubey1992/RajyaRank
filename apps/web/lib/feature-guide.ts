@@ -36,7 +36,7 @@ export const FEATURE_GUIDES: Record<ExploreHref, FeatureGuide> = {
     related: ['/dashboard', '/revision'],
   },
   '/live-classes': {
-    summary: { hi: 'अपने संस्थान की शेड्यूल्ड लाइव क्लास में शामिल हों।', en: "Join your institute's scheduled live sessions." },
+    summary: { hi: 'अपने कोर्स की लाइव क्लास में शामिल हों।', en: 'Join the live classes of your courses.' },
     whatYouCanDo: {
       hi: ['आने वाली लाइव क्लास की सूची देखें।', 'क्लास शुरू होते ही सीधे शामिल हों।'],
       en: ['See the list of upcoming live classes.', 'Join directly the moment a class goes live.'],
@@ -45,7 +45,7 @@ export const FEATURE_GUIDES: Record<ExploreHref, FeatureGuide> = {
       hi: ['आने वाली क्लास पर क्लिक करें।', 'निर्धारित समय पर वापस आकर शामिल हों।'],
       en: ['Click an upcoming class.', 'Come back at the scheduled time to join.'],
     },
-    goodToKnow: { hi: 'केवल आपके संस्थान से जुड़े छात्र ही लाइव क्लास देख सकते हैं।', en: 'Only students affiliated with an institute can see live classes.' },
+    goodToKnow: { hi: 'लाइव क्लास कुछ कोर्स के साथ मिलती हैं, आपके संस्थान के या खरीदे हुए।', en: 'Live classes come with some courses, from your institute or ones you buy.' },
   },
   '/my-quizzes': {
     summary: { hi: 'अपने नोट्स से खुद के सवाल बनाएँ और तुरंत स्कोर पाएँ।', en: 'Build your own questions from your notes and get scored instantly.' },

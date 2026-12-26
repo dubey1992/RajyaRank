@@ -1,13 +1,13 @@
 import type { ComponentProps } from 'react';
 import { cookies } from 'next/headers';
-import { offFeatures } from '@rajyarank/contracts';
+import { offFeatures, studentMenu } from '@rajyarank/contracts';
 import { getMe } from '@/lib/student';
 import { PlanNotice } from './PlanPaused';
 import { StudentShellClient } from './StudentShellClient';
 
-/** Adds the features paused for this student, so every page's menu hides them
- *  without each page having to pass the list. */
-export async function StudentShell({ planNotice = true, ...props }: Omit<ComponentProps<typeof StudentShellClient>, 'paused' | 'planAccess'> & {
+/** Adds the features paused for this student and the menu for their kind of
+ *  student, without each page having to pass them. */
+export async function StudentShell({ planNotice = true, ...props }: Omit<ComponentProps<typeof StudentShellClient>, 'paused' | 'planAccess' | 'menu'> & {
   /** False where the page itself says how the plan stands. */
   planNotice?: boolean;
 }) {
@@ -21,7 +21,7 @@ export async function StudentShell({ planNotice = true, ...props }: Omit<Compone
     </p>
   ) : null;
   return (
-    <StudentShellClient {...props} paused={offFeatures(me)} planAccess={me?.planAccess}>
+    <StudentShellClient {...props} paused={offFeatures(me)} menu={studentMenu(me)} planAccess={me?.planAccess}>
       {notice}
       {planNotice && me?.planAccess ? <PlanNotice access={me.planAccess} locale={props.locale} /> : null}
       {props.children}

@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { BatchView } from '@rajyarank/contracts';
+import { studentMenu, type BatchView } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
@@ -18,10 +18,11 @@ export default async function MyBatchPage(props: { params: Promise<{ locale: str
 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);
+  if (!studentMenu(me).myBatch) redirect(`/${locale}/dashboard`);
   const batches = (await apiFetchServer<BatchView[]>('/student/batches/mine', cookie)) ?? [];
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरा बैच', 'My Batch')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरा बैच', 'My Batch')}>
       <div className="mb-6">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('मेरा बैच', 'My Batch')}</h1>
         <p className="mt-1 text-sm text-muted">{L('अपने बैच, जॉइन कोड और उपस्थिति की जानकारी यहाँ देखें।', 'See your batch, join code, and attendance here.')}</p>

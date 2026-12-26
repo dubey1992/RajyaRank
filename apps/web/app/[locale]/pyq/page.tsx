@@ -27,7 +27,6 @@ export default async function PyqPage(props: { params: Promise<{ locale: string 
       name={me.displayName ?? L('विद्यार्थी', 'Student')}
       initials={initialsOf(me.displayName)}
       target={L('पिछले वर्ष के प्रश्न', 'Previous Year Questions')}
-      hasInstitute={Boolean(me.orgId)}
     >
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>

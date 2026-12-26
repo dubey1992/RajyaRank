@@ -202,7 +202,10 @@ export function TopicSession({ locale, topic, off, help, readAloud }: { locale: 
             {practised ? (
               <>
                 <p role="status" className="mt-4 font-bold text-navy-950">{L(`${practice.questions.length} में से ${practice.questions.filter((q) => q.result?.correct).length} सही।`, `${practice.questions.filter((q) => q.result?.correct).length} of ${practice.questions.length} right.`)}</p>
-                <p className="mb-3 text-sm text-muted">{L('यह "मेरे प्रैक्टिस टेस्ट" में भी सेव है।', 'It’s also saved in My practice tests.')}</p>
+                <p className="mb-3 text-sm text-muted">
+                  {L('यह "मेरे प्रैक्टिस टेस्ट" में भी सेव है।', 'It’s also saved in My Practice Tests.')}{' '}
+                  <Link href={`/${locale}/my-quizzes/${practice.quizId}`} className="inline-flex min-h-[44px] items-center font-bold text-orange-600 underline">{L('सेव किया टेस्ट और नतीजा देखें', 'See the saved test and your results')}</Link>
+                </p>
                 <Button type="button" className={big} onClick={() => go('check')}>{L('आगे: जाँच', 'Next: check')}</Button>
               </>
             ) : <Submit missed={missed} loading={marking} className={big} onClick={() => void submit('practice')} L={L} />}

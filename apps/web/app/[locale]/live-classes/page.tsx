@@ -21,14 +21,14 @@ export default async function LiveClassesPage(props: { params: Promise<{ locale:
   if (classes === null) notFound();
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? ''} initials="S" target="" hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? ''} initials="S" target="">
       <div className="mb-6">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{hi ? 'लाइव क्लासेस' : 'Live Classes'}</h1>
         <p className="mt-1 text-sm text-muted">
           {hi ? 'आपके कोर्स की सभी लाइव और आगामी कक्षाएँ यहाँ दिखाई देती हैं।' : "Every live and upcoming class across your courses shows up here."}
         </p>
       </div>
-      <LiveClassesList classes={classes} locale={locale} />
+      <LiveClassesList classes={classes} locale={locale} hasInstitute={Boolean(me.orgId)} />
     </StudentShell>
   );
 }

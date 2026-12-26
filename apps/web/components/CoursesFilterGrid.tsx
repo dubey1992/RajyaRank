@@ -164,6 +164,9 @@ export function CoursesFilterGrid({
                 ) : (
                   <span className="rounded-full bg-teal-100 px-2 py-1 text-[10px] font-extrabold text-site-mint-ink">{hi ? 'सार्वजनिक' : 'Public'}</span>
                 )}
+                {c.upcomingLiveClasses > 0 ? (
+                  <span className="rounded-full bg-navy-100 px-2 py-1 text-[10px] font-extrabold text-navy-800">{hi ? 'लाइव क्लास' : 'Live classes'}</span>
+                ) : null}
                 {isNew(c.createdAt) ? (
                   <span className="rounded-full bg-navy-100 px-2 py-1 text-[10px] font-extrabold text-navy-800">{hi ? 'नया' : 'New'}</span>
                 ) : null}

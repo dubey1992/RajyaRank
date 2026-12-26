@@ -166,7 +166,7 @@ export default async function ExamDetailPage(props: { params: Promise<{ locale: 
 
   if (isStudent) {
     return (
-      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={nm(exam)} hasInstitute={Boolean(me.orgId)}>
+      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={nm(exam)}>
         {content}
       </StudentShell>
     );

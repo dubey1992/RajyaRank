@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import type { LiveClassView, JoinLiveClassResponse } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 
@@ -65,7 +66,7 @@ function ClassCard({ c, locale, onJoined }: { c: LiveClassView; locale: 'hi' | '
   );
 }
 
-export function LiveClassesList({ classes, locale }: { classes: LiveClassView[]; locale: 'hi' | 'en' }) {
+export function LiveClassesList({ classes, locale, hasInstitute }: { classes: LiveClassView[]; locale: 'hi' | 'en'; hasInstitute: boolean }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [activeEmbed, setActiveEmbed] = useState<{ id: string; url: string } | null>(null);
@@ -112,7 +113,17 @@ export function LiveClassesList({ classes, locale }: { classes: LiveClassView[];
   }
 
   if (classes.length === 0) {
-    return <p className="text-sm text-muted">{L('अभी कोई लाइव क्लास शेड्यूल नहीं है। बाद में फिर से देखें।', 'No live classes scheduled right now. Check back later.')}</p>;
+    return (
+      <div className="rounded-[20px] border border-line bg-white p-8 text-center">
+        <h2 className="text-lg font-black text-navy-950">{L('अभी कोई लाइव क्लास नहीं है', 'No live classes right now')}</h2>
+        <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
+          {hasInstitute
+            ? L('आपके संस्थान ने अभी कोई लाइव क्लास तय नहीं की है। तय होते ही वह यहाँ दिखेगी।', 'Your institute hasn’t scheduled one yet. It will show here as soon as it does.')
+            : L('लाइव क्लास कुछ कोर्स के साथ मिलती हैं। ऐसा कोर्स लेने पर उसकी क्लास यहाँ दिखेंगी।', 'Live classes come with some courses. Once you have one of those courses, its classes show here.')}
+        </p>
+        {hasInstitute ? null : <Link href={`/${locale}/courses?live=1`} className="mt-4 inline-flex min-h-[44px] items-center rounded-xl bg-orange-500 px-5 text-sm font-black text-white">{L('लाइव क्लास वाले कोर्स देखें', 'See courses with live classes')}</Link>}
+      </div>
+    );
   }
 
   return (

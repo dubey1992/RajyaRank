@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { offFeatures } from '@rajyarank/contracts';
+import { offFeatures, studentMenu } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
@@ -21,7 +21,7 @@ export default async function ExploreAllPage(props: { params: Promise<{ locale: 
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/explore/all`)}`);
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सभी सुविधाएँ', 'All features')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सभी सुविधाएँ', 'All features')}>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('सभी सुविधाएँ', 'All features')}</h1>
@@ -31,7 +31,7 @@ export default async function ExploreAllPage(props: { params: Promise<{ locale: 
           {L('← वापस', '← Back')}
         </Link>
       </div>
-      <ExploreAllBrowser groups={visibleGroups(offFeatures(me))} locale={locale} />
+      <ExploreAllBrowser groups={visibleGroups(offFeatures(me), studentMenu(me))} locale={locale} />
     </StudentShell>
   );
 }

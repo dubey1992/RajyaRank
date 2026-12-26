@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/navigation/home_shell.dart';
+import '../../../core/navigation/student_menu.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Features a Super Admin has switched off for this student. Empty on any
@@ -36,14 +37,16 @@ class AllFeaturesScreen extends ConsumerWidget {
     }
 
     final paused = ref.watch(pausedFeaturesProvider).valueOrNull ?? const <String>{};
+    final menu = ref.watch(studentMenuProvider).valueOrNull;
 
     final groups = <(String, List<_Feature>)>[
       (
         tr('Plan your prep'),
         [
           _Feature('🗺', tr('Study Plan'), tr('Type your own topics or pick a course for a day-by-day schedule — mark tasks done or reschedule anytime.'), onTap: () => openTab(3)),
-          _Feature('📹', tr('Live Classes'), tr("Join your institute's scheduled live sessions."), onTap: () => context.push('/live-classes')),
-          _Feature('🏫', tr('My Batch'), tr('Your enrolled batch, attendance, and join-by-code.'), onTap: () => context.push('/my-batch')),
+          _Feature('📹', tr('Live Classes'), tr('Join the live classes of your courses.'), onTap: () => context.push('/live-classes')),
+          if (menu?.myBatch ?? false)
+            _Feature('🏫', tr('My Batch'), tr('Your enrolled batch, attendance, and join-by-code.'), onTap: () => context.push('/my-batch')),
         ],
       ),
       (
@@ -52,7 +55,8 @@ class AllFeaturesScreen extends ConsumerWidget {
           _Feature('📝', tr('My Practice Tests'), tr('Type questions or bulk-paste many at once, then take your test for an instant score with explanations.'), onTap: () => context.push('/my-quizzes')),
           _Feature('📄', tr('My Papers'), tr('Upload a PDF paper you already have, answer alongside it, and get auto-scored if you add an answer key.'), onTap: () => context.push('/my-papers')),
           _Feature('🕘', tr('Previous Year Questions'), tr("RajyaRank's verified library of real past exam papers."), onTap: () => context.push('/pyq')),
-          _Feature('✅', tr('Tests & Practice'), tr('Mock tests published by your institute.'), onTap: () => openTab(2)),
+          if (menu?.tests ?? false)
+            _Feature('✅', tr('Tests & Practice'), tr('Mock tests published by your institute.'), onTap: () => openTab(2)),
         ],
       ),
       (

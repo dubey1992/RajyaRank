@@ -170,7 +170,7 @@ export default async function ExamSyllabusPage(props: { params: Promise<{ locale
 
   if (isStudent) {
     return (
-      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सिलेबस', 'Syllabus')} hasInstitute={Boolean(me.orgId)}>
+      <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सिलेबस', 'Syllabus')}>
         {content}
       </StudentShell>
     );

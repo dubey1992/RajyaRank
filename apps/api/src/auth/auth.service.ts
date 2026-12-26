@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import * as argon2 from 'argon2';
 import { Prisma, type User } from '@prisma/client';
 import { ROLE_HOME_ROUTE, type RoleKey } from '@rajyarank/auth';
-import { FEATURE_KEYS, isIndianPhone, type MeResponse, type StaffLoginResult } from '@rajyarank/contracts';
+import { FEATURE_KEYS, isIndianPhone, studentMenu, type MeResponse, type StaffLoginResult } from '@rajyarank/contracts';
 import { ENV } from '../config/config.module';
 import type { ApiEnv } from '@rajyarank/config/env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -655,6 +655,7 @@ export class AuthService {
       ageUnknown: !!student && !isMinor && !student.dateOfBirth && !pausedFeatures.includes('simple_start'),
       knownFeatures: [...FEATURE_KEYS],
       pausedFeatures,
+      studentMenu: user.kind === 'STUDENT' ? studentMenu({ orgId: detached ? null : user.orgId }) : undefined,
       planAccess: await studentPlanAccess(this.prisma, this.features, user.id),
     };
   }

@@ -34,7 +34,7 @@ export default async function MySubjectsPage(props: { params: Promise<{ locale: 
   const add = searchParams.add === 'photo' || searchParams.add === 'type' ? searchParams.add : null;
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे विषय', 'My subjects')} hasInstitute={Boolean(me.orgId)}>
+    <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे विषय', 'My subjects')}>
       {saved ? (
         <MySubjects locale={locale} initial={saved} gate={gate} voice={!isPaused(me, 'voice_typing')} first={add} sessions={!isPaused(me, 'topic_sessions') && !isPaused(me, 'self_learning')} />
       ) : (
