@@ -1,0 +1,76 @@
+# Raises a pull request when a package this project uses has an update.
+#
+# Weekly updates are small ones only (minor and patch), one pull request per
+# group, so they stay easy to review. Big (major) updates are left out on
+# purpose: plan those by hand. Security updates are separate. They come as soon
+# as GitHub knows of a hole, big updates included, once the repository owner
+# has turned on "Dependabot alerts" and "Dependabot security updates" under
+# Settings > Advanced Security.
+version: 2
+updates:
+  # The website, admin portal, API and worker (pnpm workspace).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  # The Android app: Dart packages, then the native build.
+  - package-ecosystem: pub
+    directory: /apps/mobile
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: gradle
+    directory: /apps/mobile/android
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  # The actions our workflows run.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      small-updates:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
