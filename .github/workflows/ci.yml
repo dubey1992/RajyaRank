@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the secret scan below reads the new commits
 
       - uses: pnpm/action-setup@v4
         with:
@@ -50,6 +52,22 @@ jobs:
           fi
           echo "No tracked .env files found."
 
+      # Reads only the commits this run brings in, so an old find can't block a
+      # new change. Values are hidden in the log. If it stops you: take the
+      # secret out, and change it at the service it opens, because it has
+      # already left your computer.
+      - name: Check new commits for secrets
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then range="$BASE..$HEAD"; else range="-1 $HEAD"; fi
+          "$(go env GOPATH)/bin/gitleaks" git --no-banner --redact -v --log-opts="$range" .
+
+      - name: Check that refund money stays manual
+        run: scripts/check-refunds-manual.sh
+
       - name: Lint
         run: pnpm lint
 
@@ -61,3 +79,52 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  # Tests that need a real database: one institute can't reach another's data,
+  # RajyaRank's own leads stay with its own staff, and money and text-message
+  # limits hold. They ran only by hand before.
+  security:
+    name: Security tests (database)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rajyarank
+          POSTGRES_PASSWORD: rajyarank
+          POSTGRES_DB: rajyarank
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U rajyarank" --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies (locked)
+        run: pnpm install --frozen-lockfile
+
+      - name: Set up the test database
+        working-directory: apps/api
+        run: |
+          set -a; . ../../.env.example; set +a
+          pnpm exec prisma generate
+          pnpm exec prisma migrate deploy
+          pnpm exec prisma db execute --file prisma/constraints.sql --schema prisma/schema.prisma
+          pnpm exec prisma db seed
+
+      - name: Security tests
+        working-directory: apps/api
+        run: |
+          set -a; . ../../.env.example; set +a
+          pnpm test:integration other-institutes leads-own-staff refunds payments-race payout-once rate-limits sms-limits
