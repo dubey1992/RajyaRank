@@ -10,7 +10,8 @@ const JOBS = {
   topic_questions: 'everyday',
   check_this: 'strong',
   syllabus_draft: 'strong',
-  // Not built yet. The task that adds it asks here, so the choice stays in one place.
+  // The second model pass that checks a practice or check question before
+  // the student sees it (OL-13 part 3, answer-check.service.ts).
   answer_check: 'strong',
 } as const;
 export type TutorJob = keyof typeof JOBS;

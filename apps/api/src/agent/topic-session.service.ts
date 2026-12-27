@@ -17,6 +17,7 @@ import { StudyPlanService } from '../student/study-plan.service';
 import { openTopics, topicMatcher } from '../student/topic-match';
 import { MistakeRetestService } from '../student-tests/mistake-retest.service';
 import { AgentService } from './agent.service';
+import { AnswerCheckService } from './answer-check.service';
 import { LONG_TIMEOUT_MS, TURN_DEADLINE_MS } from './claude-client';
 import { modelFor } from './models';
 import { CRISIS_RESPONSE_EN, CRISIS_RESPONSE_HI, isCrisisMessage } from './self-harm.util';
@@ -105,6 +106,7 @@ export class TopicSessionService {
     private readonly studyPlan: StudyPlanService,
     private readonly retests: MistakeRetestService,
     private readonly entitlements: EntitlementService,
+    private readonly answerCheck: AnswerCheckService,
   ) {}
 
   /** Opens the topic without asking the tutor, so it works while the AI is off. */
@@ -227,49 +229,96 @@ export class TopicSessionService {
   private async ask(client: Anthropic, p: Principal, session: Session, part: Part, locale: Locale): Promise<{ teaching?: Written['teaching']; practice?: Question[]; check?: Question[] }> {
     const [facts, lesson] = await Promise.all([this.facts(p, session, locale), this.lesson(p, session, locale)]);
     const written = (session.content as Content)[locale] ?? {};
-    const asked = [...(written.practice?.questions ?? []), ...(written.check?.questions ?? [])].map((q) => `- ${q.text}`);
-    const lines = [
-      `Topic: ${this.title(session, locale)}`,
-      `Subject: ${facts.subject ?? 'not given'}`,
-      `Level: ${facts.level ?? 'not given'}`,
-      ...(lesson ? [`RajyaRank lesson: ${lesson.title}`, ...(lesson.summary ? [`Lesson summary: ${lesson.summary}`] : [])] : []),
-      ...(part !== 'lesson' && written.teaching ? [`What the student has just read:\n${written.teaching.explanation}`] : []),
-      ...(part === 'check' && asked.length ? [`Questions already asked:\n${asked.join('\n')}`] : []),
-    ];
+    const askedBefore = [...(written.practice?.questions ?? []), ...(written.check?.questions ?? [])].map((q) => `- ${q.text}`);
     const model = modelFor(this.env, part === 'lesson' ? 'topic_lesson' : 'topic_questions');
     const schema = part === 'lesson' ? LESSON_SCHEMA : object(part === 'check' ? { check: QUESTIONS } : { practice: QUESTIONS, check: QUESTIONS });
-    const body = {
-      model,
-      max_tokens: 8000,
-      system: part === 'lesson' ? PROMPTS.lesson(facts.mode, locale) : PROMPTS.questions(facts.mode, locale, part === 'questions'),
-      messages: [{ role: 'user' as const, content: lines.join('\n') }],
-      // Newer than this SDK version's types. The SDK sends it unchanged.
-      output_config: { effort: part === 'lesson' ? 'low' : 'medium', format: { type: 'json_schema', schema } },
-    };
-    const res = await client.messages.create(body as Anthropic.MessageCreateParamsNonStreaming, { signal: AbortSignal.timeout(TURN_DEADLINE_MS), timeout: LONG_TIMEOUT_MS });
-    await this.ops.recordUsage(res.usage, model, p);
+    const system = part === 'lesson' ? PROMPTS.lesson(facts.mode, locale) : PROMPTS.questions(facts.mode, locale, part === 'questions');
 
-    const answer = parseJson(res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').at(-1)?.text);
-    const unusable = () => {
-      this.logger.warn(`Unusable ${part} for a topic session (stopped: ${res.stop_reason})`);
-      return AppError.conflict(MESSAGES.unusable[locale]);
+    const round = async (asked: string[]): Promise<{ teaching?: Written['teaching']; practice?: Question[]; check?: Question[] }> => {
+      const lines = [
+        `Topic: ${this.title(session, locale)}`,
+        `Subject: ${facts.subject ?? 'not given'}`,
+        `Level: ${facts.level ?? 'not given'}`,
+        ...(lesson ? [`RajyaRank lesson: ${lesson.title}`, ...(lesson.summary ? [`Lesson summary: ${lesson.summary}`] : [])] : []),
+        ...(part !== 'lesson' && written.teaching ? [`What the student has just read:\n${written.teaching.explanation}`] : []),
+        ...(part === 'check' && asked.length ? [`Questions already asked:\n${asked.join('\n')}`] : []),
+      ];
+      const body = {
+        model,
+        max_tokens: 8000,
+        system,
+        messages: [{ role: 'user' as const, content: lines.join('\n') }],
+        // Newer than this SDK version's types. The SDK sends it unchanged.
+        output_config: { effort: part === 'lesson' ? 'low' : 'medium', format: { type: 'json_schema', schema } },
+      };
+      const res = await client.messages.create(body as Anthropic.MessageCreateParamsNonStreaming, { signal: AbortSignal.timeout(TURN_DEADLINE_MS), timeout: LONG_TIMEOUT_MS });
+      await this.ops.recordUsage(res.usage, model, p);
+
+      const answer = parseJson(res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').at(-1)?.text);
+      const unusable = () => {
+        this.logger.warn(`Unusable ${part} for a topic session (stopped: ${res.stop_reason})`);
+        return AppError.conflict(MESSAGES.unusable[locale]);
+      };
+      if (part === 'lesson') {
+        const read = lessonSchema.safeParse(answer);
+        if (!read.success) throw unusable();
+        if (!read.data.known) throw AppError.conflict(MESSAGES.notStudy[locale]);
+        const explanation = tidy(read.data.explanation, 6000);
+        const examples = read.data.examples.map((e) => ({ question: tidy(e.question, 1000), steps: tidy(e.steps, 3000), answer: oneLine(e.answer, 500) })).filter((e) => e.question && e.steps).slice(0, 3);
+        if (!explanation || !examples.length) throw unusable();
+        return { teaching: { explanation, examples, fromLesson: !!lesson } };
+      }
+      const read = setSchema.safeParse(answer);
+      if (!read.success || (part === 'questions' && !read.data.practice)) throw unusable();
+      const seen = new Set<string>(asked);
+      const practice = part === 'questions' && read.data.practice ? usable(read.data.practice, seen).slice(0, PRACTICE.max) : undefined;
+      const check = usable(read.data.check, seen).slice(0, CHECK.max);
+      return { practice, check };
     };
-    if (part === 'lesson') {
-      const read = lessonSchema.safeParse(answer);
-      if (!read.success) throw unusable();
-      if (!read.data.known) throw AppError.conflict(MESSAGES.notStudy[locale]);
-      const explanation = tidy(read.data.explanation, 6000);
-      const examples = read.data.examples.map((e) => ({ question: tidy(e.question, 1000), steps: tidy(e.steps, 3000), answer: oneLine(e.answer, 500) })).filter((e) => e.question && e.steps).slice(0, 3);
-      if (!explanation || !examples.length) throw unusable();
-      return { teaching: { explanation, examples, fromLesson: !!lesson } };
+
+    const made = await round(askedBefore);
+    if (part === 'lesson') return made;
+
+    // Check before showing (OL-13 part 3): a second, stronger model pass
+    // solves each question itself, rather than trust the one that just
+    // wrote it. A question it can't confirm is dropped; if too few are left,
+    // one remake round asks for fresh ones instead of the dropped questions.
+    if (await this.features.isOn('tutor_answer_check', p)) {
+      const practiceOk = part === 'questions' ? await this.checked(made.practice ?? [], p) : undefined;
+      const checkOk = await this.checked(made.check ?? [], p);
+      const short = (part === 'questions' && practiceOk!.length < PRACTICE.min) || checkOk.length < CHECK.min;
+      if (short) {
+        const askedNow = [...askedBefore, ...(made.practice ?? []).map((q) => `- ${q.text}`), ...(made.check ?? []).map((q) => `- ${q.text}`)];
+        let again: { practice?: Question[]; check?: Question[] } = {};
+        try {
+          again = await round(askedNow);
+        } catch (err) {
+          this.logger.warn(`A remake round did not produce usable ${part} questions: ${(err as Error).message}`);
+        }
+        const morePractice = part === 'questions' ? await this.checked(again.practice ?? [], p) : [];
+        const moreCheck = await this.checked(again.check ?? [], p);
+        made.practice = part === 'questions' ? [...practiceOk!, ...morePractice].slice(0, PRACTICE.max) : undefined;
+        made.check = [...checkOk, ...moreCheck].slice(0, CHECK.max);
+      } else {
+        made.practice = practiceOk;
+        made.check = checkOk;
+      }
     }
-    const read = setSchema.safeParse(answer);
-    if (!read.success || (part === 'questions' && !read.data.practice)) throw unusable();
-    const seen = new Set<string>(asked);
-    const practice = part === 'questions' && read.data.practice ? usable(read.data.practice, seen).slice(0, PRACTICE.max) : undefined;
-    const check = usable(read.data.check, seen).slice(0, CHECK.max);
-    if (check.length < CHECK.min || (practice && practice.length < PRACTICE.min)) throw unusable();
-    return { practice, check };
+    if (!made.check || made.check.length < CHECK.min || (part === 'questions' && (!made.practice || made.practice.length < PRACTICE.min))) {
+      this.logger.warn(`Too few usable ${part} questions for a topic session, even after a remake`);
+      throw AppError.conflict(MESSAGES.unusable[locale]);
+    }
+    return made;
+  }
+
+  /** Drops a question the answer-check model can't confirm is right. Fails
+   *  open (keeps every question) if the checker itself can't be reached —
+   *  see AnswerCheckService's own comment on why. */
+  private async checked(questions: Question[], p: Principal): Promise<Question[]> {
+    if (!questions.length) return questions;
+    const checkable = questions.map((q) => ({ text: `${q.text}\nOptions: ${q.options.map((o) => `${o.key}) ${o.text}`).join('; ')}`, correctAnswer: q.options.find((o) => o.key === q.correctKey)?.text ?? '' }));
+    const keep = await this.answerCheck.checkQuestions(checkable, p);
+    return questions.filter((_, i) => keep[i] !== false);
   }
 
   /** The class of a RajyaRank school topic is the topic's own, which can be

@@ -98,6 +98,9 @@ function buildRegistry(paused: readonly FeatureKey[] = []) {
   const mistakeRetests = { dueForStudent: jest.fn().mockResolvedValue([]), advanceDue: jest.fn() };
 
   const drafts = { start: jest.fn().mockResolvedValue({ id: 'draft-1', title: 'SBI PO', status: 'BUILDING', source: null, topics: [] }) };
+  // Default: keeps every question, same as the real service fails open with
+  // (shorter than the question list -> every index reads as "not false").
+  const answerCheck = { checkQuestions: jest.fn().mockResolvedValue([]) };
   const registry = new ToolRegistryService(
     authz as never,
     prisma as never,
@@ -115,9 +118,10 @@ function buildRegistry(paused: readonly FeatureKey[] = []) {
     mistakeRetests as never,
     { isOn: jest.fn(async (key: FeatureKey) => !paused.includes(key)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue([]) } as never,
     drafts as never,
+    answerCheck as never,
   );
 
-  return { drafts, registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService, attendance, personalQuizzes, mistakeRetests };
+  return { drafts, registry, authz, analytics, questionBank, prisma, entitlements, doubts, studentService, attendance, personalQuizzes, mistakeRetests, answerCheck };
 }
 
 describe('ToolRegistryService — every tool is gated (Phase 9 standing test)', () => {
@@ -519,5 +523,39 @@ describe('get_due_retests / create_practice_quiz — AT-07', () => {
     const principal = studentPrincipal();
     await registry.execute('create_practice_quiz', principal, 'STUDENT_TUTOR', { title: 'Re-test', questions: [] });
     expect(mistakeRetests.advanceDue).toHaveBeenCalledWith(principal);
+  });
+});
+
+describe('create_practice_quiz — check before showing (OL-13 part 3)', () => {
+  const QUESTIONS = [
+    { type: 'SINGLE_CHOICE' as const, text: '2 + 2 = ?', options: [{ key: 'A', text: '4' }, { key: 'B', text: '5' }], correctAnswer: ['A'] },
+    { type: 'SINGLE_CHOICE' as const, text: '3 + 3 = ?', options: [{ key: 'A', text: '6' }, { key: 'B', text: '7' }], correctAnswer: ['B'] },
+  ];
+
+  it('with the switch off, every question is added without calling the checker', async () => {
+    const { registry, personalQuizzes, answerCheck } = buildRegistry(['tutor_answer_check']);
+    personalQuizzes.create.mockResolvedValue({ id: 'quiz-1' });
+    const result = await registry.execute('create_practice_quiz', studentPrincipal(), 'STUDENT_TUTOR', { title: 'Practice', questions: QUESTIONS });
+    expect(answerCheck.checkQuestions).not.toHaveBeenCalled();
+    expect(personalQuizzes.addQuestion).toHaveBeenCalledTimes(2);
+    expect(result.result).toEqual({ quizId: 'quiz-1', questionsAdded: 2 });
+  });
+
+  it('with the switch on, a question the checker flags as wrong is dropped', async () => {
+    const { registry, personalQuizzes, answerCheck } = buildRegistry();
+    personalQuizzes.create.mockResolvedValue({ id: 'quiz-1' });
+    answerCheck.checkQuestions.mockResolvedValue([true, false]);
+    const result = await registry.execute('create_practice_quiz', studentPrincipal(), 'STUDENT_TUTOR', { title: 'Practice', questions: QUESTIONS });
+    expect(personalQuizzes.addQuestion).toHaveBeenCalledTimes(1);
+    expect(personalQuizzes.addQuestion).toHaveBeenCalledWith(expect.anything(), 'quiz-1', QUESTIONS[0]);
+    expect(result.result).toEqual({ quizId: 'quiz-1', questionsAdded: 1 });
+  });
+
+  it('gives the checker the right-answer text, not just the option key', async () => {
+    const { registry, personalQuizzes, answerCheck } = buildRegistry();
+    personalQuizzes.create.mockResolvedValue({ id: 'quiz-1' });
+    answerCheck.checkQuestions.mockResolvedValue([true]);
+    await registry.execute('create_practice_quiz', studentPrincipal(), 'STUDENT_TUTOR', { title: 'Practice', questions: [QUESTIONS[0]] });
+    expect(answerCheck.checkQuestions).toHaveBeenCalledWith([{ text: '2 + 2 = ?\nOptions: A) 4; B) 5', correctAnswer: '4' }], expect.anything());
   });
 });

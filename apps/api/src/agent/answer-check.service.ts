@@ -1,0 +1,93 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type Anthropic from '@anthropic-ai/sdk';
+import type { Principal } from '@rajyarank/auth';
+import type { ApiEnv } from '@rajyarank/config/env';
+import { z } from 'zod';
+import { ENV } from '../config/config.module';
+import { LONG_TIMEOUT_MS, createClaudeClient, describeClaudeError } from './claude-client';
+import { modelFor } from './models';
+import { TutorOpsService } from './tutor-ops.service';
+
+/** One question as the student is about to see it, and the answer the tutor
+ *  is about to show as right. */
+export interface CheckableQuestion {
+  text: string;
+  correctAnswer: string;
+}
+
+const SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['results'],
+  properties: {
+    results: {
+      type: 'array',
+      items: { type: 'object', additionalProperties: false, required: ['ok'], properties: { ok: { type: 'boolean' }, reason: { type: 'string' } } },
+    },
+  },
+};
+const resultSchema = z.object({ results: z.array(z.object({ ok: z.boolean(), reason: z.string().optional() })) });
+
+/** Claude's code-execution tool would also re-run any arithmetic itself,
+ *  rather than trust this pass's own working. apps/api's pinned SDK
+ *  (@anthropic-ai/sdk 0.32.1) predates it — that tool shipped mid-2025 and
+ *  needs a beta header and client surface this version doesn't have. Until
+ *  the SDK is upgraded, arithmetic is re-derived by this same model pass
+ *  instead, same as every other question here. */
+const PROMPT = `You check practice questions before a student sees them, including maths and science ones with worked arithmetic.
+For each one, solve it yourself from first principles — never trust the given answer — and for any calculation, work it out and check it a second way before deciding.
+Mark "ok": true only when the given answer is the one right answer to the question as written. If the question has no single right answer, is unclear, or you aren't confident, mark it false and say why in "reason".
+Reply with exactly one result for each question, in the same order they were given.`;
+
+/**
+ * A second, stronger model pass before a practice or check question reaches
+ * a student (OL-13 part 3) — it solves the question itself rather than
+ * trusting the model that just wrote it. Used from TopicSessionService
+ * (Practice/Check) and the create_practice_quiz tool: the two places the
+ * tutor makes its own questions.
+ */
+@Injectable()
+export class AnswerCheckService {
+  private readonly logger = new Logger('AnswerCheck');
+  private readonly client: Anthropic | null;
+
+  constructor(
+    @Inject(ENV) private readonly env: ApiEnv,
+    private readonly ops: TutorOpsService,
+  ) {
+    this.client = createClaudeClient(env);
+  }
+
+  /** One entry per question, true to keep it. Fails open — keeps every
+   *  question — when the checker itself can't be reached: a safety net that
+   *  can't run must never be the reason a student sees nothing. */
+  async checkQuestions(questions: CheckableQuestion[], asker?: Pick<Principal, 'kind' | 'userId'>): Promise<boolean[]> {
+    if (!questions.length) return [];
+    if (!this.client) return questions.map(() => true);
+    const model = modelFor(this.env, 'answer_check');
+    try {
+      const res = await this.client.messages.create(
+        {
+          model,
+          max_tokens: 4000,
+          system: PROMPT,
+          messages: [{ role: 'user', content: questions.map((q, i) => `${i + 1}. ${q.text}\nGiven answer: ${q.correctAnswer}`).join('\n\n') }],
+          // Newer than this SDK version's types. The SDK sends it unchanged.
+          output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
+        } as Anthropic.MessageCreateParamsNonStreaming,
+        { signal: AbortSignal.timeout(LONG_TIMEOUT_MS), timeout: LONG_TIMEOUT_MS },
+      );
+      await this.ops.recordUsage(res.usage, model, asker);
+      const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').at(-1)?.text;
+      const parsed = resultSchema.safeParse(JSON.parse(text ?? ''));
+      if (!parsed.success || parsed.data.results.length !== questions.length) {
+        this.logger.warn(`Answer check gave an unusable reply (stopped: ${res.stop_reason})`);
+        return questions.map(() => true);
+      }
+      return parsed.data.results.map((r) => r.ok);
+    } catch (err) {
+      this.logger.warn(`Answer check did not run: ${describeClaudeError(err)}`);
+      return questions.map(() => true);
+    }
+  }
+}
