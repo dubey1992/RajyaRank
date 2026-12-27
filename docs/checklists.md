@@ -29,6 +29,17 @@
 - [ ] Mobile-first at 360px; keyboard navigable; visible focus; AA contrast
 - [ ] No hardcoded roles/prices; no mock payment success; no exposed protected URLs
 
+## Before every production deploy
+CI checks the first five on every pull request. Don't deploy a commit whose CI is red.
+- [ ] `pnpm audit --prod --audit-level high` is clean
+- [ ] `apps/api/test/other-institutes.int-spec.ts` passes: no institute can reach another's data. Don't remove it from CI
+- [ ] The other security tests pass: `leads-own-staff`, `refunds`, `payments-race`, `payout-once`, `rate-limits`, `sms-limits`
+- [ ] No secret is in the new commits (gitleaks)
+- [ ] Refund money stays manual: `scripts/check-refunds-manual.sh` finds no code that sends it through Razorpay
+
+For a new Android release, by hand on the machine that has the release key:
+- [ ] `apps/mobile/scripts/check-apk.sh <apk>` passes: the APK is signed with RajyaRank's release key, and every phone type it installs on has the app inside
+
 ## Production-launch checklist
 - [ ] Separate dev/staging/prod env + secrets (no shared prod credentials)
 - [ ] `COOKIE_SECURE=true`, real `FIELD_ENCRYPTION_KEY` (KMS), real SMS/OAuth/SMTP providers
