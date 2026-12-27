@@ -174,7 +174,7 @@ jobs:
       ADMIN_PORT: 3001
       JWT_ACCESS_SECRET: ci-e2e-access-secret-min-32-bytes-please-x
       JWT_REFRESH_SECRET: ci-e2e-refresh-secret-min-32-bytes-please
-      FIELD_ENCRYPTION_KEY: 0deEaAQmEwOcFM5MvpHJN127dRfx3ldeVV+Dlh2ozG4=
+      FIELD_ENCRYPTION_KEY: ci-e2e-field-encryption-key-min-32-chars
       COOKIE_DOMAIN: localhost
       COOKIE_SECURE: 'false'
       SMS_PROVIDER: log
