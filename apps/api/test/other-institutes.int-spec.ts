@@ -303,7 +303,7 @@ it('refuses an institute a coupon that works everywhere', async () => {
 /** Lists a Head may ask for but never gets, and lists that belong to nobody's institute. */
 const NOT_LISTS: [RegExp, string][] = [
   [/^GET (student|self-learning|agent)\//, 'for students only'],
-  [/^GET admin\/(students\/independent|analytics\/institution-leaderboard)$/, 'Super Admin only'],
+  [/^GET admin\/(students\/independent|analytics\/institution-leaderboard|asked-exams)$/, 'Super Admin only'],
   [/^GET staff\/support-tickets$/, 'support agents only'],
   [/^GET academic\/ai-credits\/top-up-packs$/, 'RajyaRank’s own price list'],
 ];
