@@ -1,6 +1,6 @@
-import http from 'node:http';
 import path from 'node:path';
 import { expect, request, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { createClaudeStandIn, isStructured, hasToolResult, toolUse, webSearch, text, json } from '../support/claude-stand-in';
 
 /** OL-12: the tutor shows a syllabus and a plan as cards, and the student saves
  *  them. Claude is this file's own small server, so nothing is ever sent out:
@@ -28,34 +28,18 @@ let before: { key: string; enabled: boolean }[];
 let tools: [string, object][] = [];
 let lang: 'hi' | 'en' = 'en';
 let writer: 'ok' | 'slow' | 'fails' | 'unknown' = 'ok';
-let calls: any[] = [];
-const claude = http.createServer((req, res) => {
-  let raw = '';
-  req.on('data', (d) => (raw += d));
-  req.on('end', () => {
-    const body = JSON.parse(raw);
-    calls.push(body);
-    const send = (content: object[], stop_reason = 'end_turn') => {
-      res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'fake', stop_reason, usage: { input_tokens: 10, output_tokens: 10 }, content }));
-    };
-    if (body.output_config?.format) {
-      if (writer === 'fails') {
-        res.statusCode = 400;
-        return res.end('{"type":"error","error":{"type":"invalid_request_error","message":"no"}}');
-      }
-      const topics = SUBJECTS[lang].flatMap(([subject, ...names]) => names.map((topic) => ({ subject, chapter: '', topic, minutes: 45 })));
-      const found = [
-        { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: EXAM } },
-        { type: 'web_search_tool_result', tool_use_id: 's1', content: [{ type: 'web_search_result', ...PAGE, encrypted_content: 'x' }] },
-      ];
-      const answer = writer === 'unknown' ? { known: false, sourceUrl: '', topics: [] } : { known: true, sourceUrl: PAGE.url, topics };
-      return void setTimeout(() => send([...(writer === 'unknown' ? [] : found), { type: 'text', text: JSON.stringify(answer) }]), writer === 'slow' ? 5000 : 0);
-    }
-    const asked = JSON.stringify(body.messages.at(-1)).includes('tool_result');
-    if (tools.length && !asked) return send(tools.map(([name, input], i) => ({ type: 'tool_use', id: `t${i}`, name, input })), 'tool_use');
-    send([{ type: 'text', text: lang === 'hi' ? 'यह रहा सिलेबस। जो न चाहिए उसका टिक हटाएँ, फिर सेव करें।' : 'Here’s the syllabus and your plan. Untick anything you don’t need, then save it.' }]);
-  });
+const claude = createClaudeStandIn();
+const calls = claude.calls;
+claude.respond((body) => {
+  if (isStructured(body)) {
+    if (writer === 'fails') return { status: 400, body: '{"type":"error","error":{"type":"invalid_request_error","message":"no"}}' };
+    const topics = SUBJECTS[lang].flatMap(([subject, ...names]) => names.map((topic) => ({ subject, chapter: '', topic, minutes: 45 })));
+    const found = webSearch('s1', EXAM, [PAGE]);
+    const answer = writer === 'unknown' ? { known: false, sourceUrl: '', topics: [] } : { known: true, sourceUrl: PAGE.url, topics };
+    return { content: [...(writer === 'unknown' ? [] : found), json(answer)], delayMs: writer === 'slow' ? 5000 : 0 };
+  }
+  if (tools.length && !hasToolResult(body)) return { content: tools.map(([name, input], i) => toolUse(`t${i}`, name, input)), stopReason: 'tool_use' };
+  return { content: [text(lang === 'hi' ? 'यह रहा सिलेबस। जो न चाहिए उसका टिक हटाएँ, फिर सेव करें।' : 'Here’s the syllabus and your plan. Untick anything you don’t need, then save it.')] };
 });
 
 async function post(ctx: APIRequestContext, method: 'post' | 'put', url: string, data?: object) {
@@ -97,7 +81,7 @@ async function ask(page: Page, question: string) {
 test.describe.configure({ mode: 'serial' });
 test.use({ actionTimeout: 15_000, viewport: { width: 390, height: 844 } });
 test.beforeAll(async () => {
-  await new Promise<void>((ok, no) => claude.once('error', no).listen(4556, '127.0.0.1', ok));
+  await claude.listen(4556);
   admin = await request.newContext();
   await post(admin, 'post', 'auth/staff/login', { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' });
   before = ((await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as typeof before).filter((f) => KEYS.includes(f.key));
@@ -109,11 +93,11 @@ test.afterAll(async () => {
   await prisma.syllabusLibrary.deleteMany({ where: { title: { contains: word } } });
   await admin?.dispose();
   await prisma.$disconnect();
-  await new Promise((done) => claude.close(done));
+  await claude.close();
 });
 test.beforeEach(() => {
   test.setTimeout(90_000);
-  calls = [];
+  claude.reset();
   writer = 'ok';
 });
 
