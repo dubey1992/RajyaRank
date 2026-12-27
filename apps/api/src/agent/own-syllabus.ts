@@ -22,8 +22,9 @@ export function classIn(title: string): number | null {
   return level >= 1 && level <= 12 ? level : null;
 }
 
-/** The syllabus the student's institute has for this, or else RajyaRank's. */
-export async function ownSyllabus(prisma: PrismaService, p: Pick<Principal, 'orgId' | 'suspendedOrgId'>, title: string, board: string | null, hi: boolean): Promise<FoundSyllabus | null> {
+/** The syllabus the student's institute has for this, or else RajyaRank's.
+ *  `examId`: they picked this exam from the list, so there's no name to match. */
+export async function ownSyllabus(prisma: PrismaService, p: Pick<Principal, 'orgId' | 'suspendedOrgId'>, title: string, board: string | null, hi: boolean, examId?: string | null): Promise<FoundSyllabus | null> {
   const orgId = p.orgId && p.orgId !== p.suspendedOrgId ? p.orgId : null;
   const institute = async () => (orgId ? ((await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } }))?.name ?? null) : null);
   const name = (x: { nameHi: string; nameEn: string }) => (hi ? x.nameHi || x.nameEn : x.nameEn || x.nameHi);
@@ -40,7 +41,7 @@ export async function ownSyllabus(prisma: PrismaService, p: Pick<Principal, 'org
   };
   const enough = (topics: SyllabusTopic[]) => topics.length >= MIN_TOPICS;
 
-  const level = classIn(title);
+  const level = examId ? null : classIn(title);
   if (level) {
     // "Class 8 Science": only that subject. "Maths" also finds "Mathematics".
     const asked = title.replace(CLASS, ' ').toLowerCase().split(/[^\p{L}\p{M}]+/u).filter((w) => w.length > 2 && !NOT_A_SUBJECT.has(w) && w !== board?.toLowerCase());
@@ -56,7 +57,7 @@ export async function ownSyllabus(prisma: PrismaService, p: Pick<Principal, 'org
     return enough(ours) && whole ? { source: 'RAJYARANK', sourceName: null, topics: ours } : null;
   }
 
-  const exam = await examNamed(prisma, title, orgId);
+  const exam = examId ? await prisma.exam.findUnique({ where: { id: examId }, select: { id: true, orgId: true } }) : await examNamed(prisma, title, orgId);
   if (!exam) return null;
   const theirs = orgId ? await fromCourses({ examId: exam.id, orgId }) : [];
   if (enough(theirs)) return { source: 'INSTITUTE', sourceName: await institute(), topics: theirs };

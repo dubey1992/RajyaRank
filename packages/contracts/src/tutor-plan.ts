@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localeSchema } from './common';
 import { MAX_TOPICS_PER_SAVE, topicToSaveSchema } from './my-subjects';
 
 /** Syllabuses and study plans made by the tutor (OL-12). */
@@ -91,3 +92,41 @@ export interface SyllabusLibraryView {
 }
 export const checkSyllabusSchema = z.object({ checked: z.boolean() });
 export type CheckSyllabus = z.infer<typeof checkSyllabusSchema>;
+
+/** The "My exam" page (OL-09): any exam, whether or not RajyaRank has it. */
+export interface MyExamView {
+  /** Null when the student has no exam goal. Never a school class. */
+  exam: { id: string | null; nameHi: string; nameEn: string } | null;
+  /** The day the student gave. RajyaRank never fills it in. */
+  examDate: string | null;
+  minutesPerDay: number;
+  /** A syllabus asked for in the last two days and not saved yet. */
+  draftId: string | null;
+  /** The student's own topics, for any subject. */
+  topics: number;
+  /** What RajyaRank has for this exam. */
+  rajyarank: { syllabus: boolean; notices: number };
+}
+export const askSyllabusSchema = z.object({
+  locale: localeSchema,
+  /** The student has seen RajyaRank's or their institute's own and wants another. */
+  fresh: z.boolean().optional(),
+});
+export type AskSyllabus = z.infer<typeof askSyllabusSchema>;
+
+/** One exam students want that has no RajyaRank syllabus (OL-09). */
+export interface AskedExam {
+  /** As most students write it, or RajyaRank's own name for it. */
+  name: string;
+  /** Each student once, however many ways they asked. */
+  students: number;
+  /** Set when RajyaRank has the exam but no syllabus for it. */
+  examId: string | null;
+  /** A syllabus the tutor read on an official page and kept. */
+  kept: { sourceUrl: string; checked: boolean } | null;
+}
+export interface AskedExamsView {
+  exams: AskedExam[];
+  /** Exams left out of `exams` because the list is full. */
+  more: number;
+}

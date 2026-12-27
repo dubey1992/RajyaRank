@@ -24,6 +24,16 @@ export function studyLabel(s: { classLevel?: string | null; board?: string | nul
   return [classLabel(s.classLevel, hi), more].filter(Boolean).join(' · ');
 }
 
+/** An exam with its body, "SBI Probationary Officer (PO)": two bodies can hold
+ *  exams with one name, and "Clerk" alone says nothing. */
+export function examTitle(exam: { nameHi: string; nameEn: string; examBody?: { code: string; nameHi: string; nameEn: string } | null }, hi: boolean): string {
+  const name = hi ? exam.nameHi : exam.nameEn;
+  if (!exam.examBody) return name;
+  const { code, nameHi, nameEn } = exam.examBody;
+  const body = /^[A-Z]{2,8}$/.test(code) ? code : hi ? nameHi : nameEn;
+  return ` ${name} `.toLowerCase().includes(` ${body.toLowerCase()} `) ? name : `${body} ${name}`;
+}
+
 const base = {
   dateOfBirth: z.string().date().refine((d) => d >= '1920-01-01' && new Date(d) <= new Date(), 'Check the date of birth.'),
   locale: localeSchema.optional(),

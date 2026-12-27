@@ -67,6 +67,16 @@ ${searching ? '- First search the official sites for its current syllabus, at mo
 - "minutes" is how long a typical student needs to study the topic once: 20 to 90.
 - Never write exam dates, fees, numbers of posts, marks, age limits or who can apply.`;
 
+interface Asked {
+  title: string;
+  board?: string;
+  hi: boolean;
+  /** The student has seen RajyaRank's or their institute's own syllabus and
+   *  asked for another. */
+  fresh?: boolean;
+  /** Picked from RajyaRank's list, so there is no name to match. */
+  examId?: string | null;
+}
 interface BuiltSyllabus { topics: SyllabusTopic[]; official: Page | null }
 class UnknownExam extends Error {}
 
@@ -95,18 +105,26 @@ export class SyllabusDraftService {
     this.client = createClaudeClient(env);
   }
 
-  /** `fresh`: the student has seen RajyaRank's or their institute's own
-   *  syllabus and asked for another. */
-  async start(p: Principal, input: { title: string; board?: string; hi: boolean; fresh?: boolean }): Promise<SyllabusDraftView> {
-    await this.assertStudent(p);
+  async start(p: Principal, input: Asked): Promise<SyllabusDraftView> {
+    return (await this.ready(p, input)) ?? this.begin(p, input);
+  }
+
+  private naming(input: Asked) {
     const title = tidy(input.title, 100);
     const board = tidy(input.board ?? '', 40) || null;
     // It is sent to Claude and may be kept for others, so nothing personal.
     if (title.length < 2 || /@|\p{Nd}{6,}/u.test(`${title} ${board ?? ''}`)) throw AppError.conflict('Give only the name of the exam or class.');
-    const { hi } = input;
-    const base = { studentId: p.userId, title: board && !title.toLowerCase().includes(board.toLowerCase()) ? `${title} (${board})` : title, locale: hi ? 'hi' : 'en' };
+    return { title, board, locale: input.hi ? 'hi' : 'en', shown: board && !title.toLowerCase().includes(board.toLowerCase()) ? `${title} (${board})` : title, key: `${nameKey(`${title} ${board ?? ''}`)}|${input.hi ? 'hi' : 'en'}` };
+  }
 
-    const own = input.fresh ? null : await ownSyllabus(this.prisma, p, title, board, hi);
+  /** A syllabus that needs no AI now: RajyaRank's own, one this student already
+   *  asked for, or one kept from an official page. */
+  async ready(p: Principal, input: Asked): Promise<SyllabusDraftView | null> {
+    await this.assertStudent(p);
+    const { title, board, locale, shown, key } = this.naming(input);
+    const base = { studentId: p.userId, title: shown, locale };
+
+    const own = input.fresh ? null : await ownSyllabus(this.prisma, p, title, board, input.hi, input.examId);
     if (own) return this.view(await this.prisma.syllabusDraft.create({ data: { ...base, status: 'READY', source: own.source, sourceName: own.sourceName, topics: own.topics as unknown as Prisma.InputJsonValue } }));
 
     // Asked for again: the same draft, not a second one to wait and pay for.
@@ -117,28 +135,40 @@ export class SyllabusDraftService {
     const before = same && (await this.view(same));
     if (before && before.status !== 'FAILED') return before;
 
-    const key = `${nameKey(`${title} ${board ?? ''}`)}|${base.locale}`;
     const kept = await this.fromLibrary(key, title);
-    if (kept) {
-      return this.view(
-        await this.prisma.syllabusDraft.create({
-          data: { ...base, status: 'READY', source: 'OFFICIAL', sourceName: kept.sourceTitle, sourceUrl: kept.sourceUrl, readAt: kept.builtAt, checkedAt: kept.checkedAt, topics: kept.topics as Prisma.InputJsonValue },
-        }),
-      );
-    }
+    if (!kept) return null;
+    return this.view(
+      await this.prisma.syllabusDraft.create({
+        data: { ...base, status: 'READY', source: 'OFFICIAL', sourceName: kept.sourceTitle, sourceUrl: kept.sourceUrl, readAt: kept.builtAt, checkedAt: kept.checkedAt, topics: kept.topics as Prisma.InputJsonValue },
+      }),
+    );
+  }
 
-    if (!this.client) throw AppError.conflict('The tutor can’t write a syllabus right now.');
+  /** Starts writing a new one. `page`: asked for with a button, so a refusal
+   *  speaks to the student and not to the tutor, and `giveBack` returns the
+   *  question they paid if the writing fails later. */
+  async begin(p: Principal, input: Asked, page?: { giveBack: () => Promise<void> }): Promise<SyllabusDraftView> {
+    await this.assertStudent(p);
+    const { title, board, locale, shown, key } = this.naming(input);
+    const { hi } = input;
+    const refuse = (toTutor: string, inHindi: string, inEnglish: string) => AppError.conflict(page ? (hi ? inHindi : inEnglish) : toTutor);
+    if (!this.client) throw refuse('The tutor can’t write a syllabus right now.', 'सिलेबस अभी नहीं बन सकता। टॉपिक लिखें या फ़ोटो से जोड़ें।', 'A syllabus can’t be written right now. Type the topics or use a photo.');
     const askedAt = new Date();
     // An institute's students keep the daily limit: their institute, not their
     // own plan, pays for the question.
     const limits = p.orgId ? null : await this.plans.getTutorLimits(p.userId);
     const orElse = 'add topics by typing or a photo on the My subjects page.';
     if (limits && !(await this.quota.takeMonthlyDraft(p.userId, limits.syllabuses))) {
-      throw AppError.conflict(limits.syllabuses ? `The student has used this month’s ${limits.syllabuses} new syllabus${limits.syllabuses === 1 ? '' : 'es'}. They can ask again next month, or ${orElse}` : `The student’s plan doesn’t include new syllabuses. They can ${orElse}`);
+      const n = limits.syllabuses;
+      throw n
+        ? refuse(`The student has used this month’s ${n} new syllabus${n === 1 ? '' : 'es'}. They can ask again next month, or ${orElse}`, `इस महीने के ${n} नए सिलेबस पूरे हो गए। अगले महीने फिर मिलेंगे। तब तक टॉपिक लिखें या फ़ोटो से जोड़ें।`, `You’ve used this month’s ${n} new syllabus${n === 1 ? '' : 'es'}. You get more next month. Until then, type the topics or use a photo.`)
+        : refuse(`The student’s plan doesn’t include new syllabuses. They can ${orElse}`, 'आपके प्लान में नए सिलेबस नहीं हैं। टॉपिक लिखें या फ़ोटो से जोड़ें।', 'Your plan doesn’t include new syllabuses. Type the topics or use a photo.');
     }
-    if (!limits && !(await this.quota.consumeDraft(p.userId))) throw AppError.conflict(`The student has used today’s ${DAILY_DRAFTS} new syllabuses. They can ask again tomorrow, or ${orElse}`);
-    const draft = await this.prisma.syllabusDraft.create({ data: { ...base, status: 'BUILDING' } });
-    const work = this.build(this.client, p, draft, { title, board, key, hi, askedAt, planPays: !!limits }).finally(() => this.building.delete(work));
+    if (!limits && !(await this.quota.consumeDraft(p.userId))) {
+      throw refuse(`The student has used today’s ${DAILY_DRAFTS} new syllabuses. They can ask again tomorrow, or ${orElse}`, `आज के ${DAILY_DRAFTS} नए सिलेबस पूरे हो गए। कल फिर कोशिश करें, या टॉपिक लिखें या फ़ोटो से जोड़ें।`, `You’ve used today’s ${DAILY_DRAFTS} new syllabuses. Try again tomorrow, or type the topics or use a photo.`);
+    }
+    const draft = await this.prisma.syllabusDraft.create({ data: { studentId: p.userId, title: shown, locale, status: 'BUILDING' } });
+    const work = this.build(this.client, p, draft, { title, board, key, hi, askedAt, planPays: !!limits, giveBack: page?.giveBack }).finally(() => this.building.delete(work));
     this.building.add(work);
     return this.view(draft);
   }
@@ -210,7 +240,7 @@ export class SyllabusDraftService {
     return newer ? null : kept;
   }
 
-  private async build(client: Anthropic, p: Principal, draft: SyllabusDraft, input: { title: string; board: string | null; key: string; hi: boolean; askedAt: Date; planPays: boolean }): Promise<void> {
+  private async build(client: Anthropic, p: Principal, draft: SyllabusDraft, input: { title: string; board: string | null; key: string; hi: boolean; askedAt: Date; planPays: boolean; giveBack?: () => Promise<void> }): Promise<void> {
     try {
       const { topics, official } = await this.write(client, p, input);
       const now = new Date();
@@ -227,6 +257,8 @@ export class SyllabusDraftService {
       if (!unknown) this.logger.warn(`Could not write a syllabus: ${err instanceof APIError ? describeClaudeError(err) : (err as Error).message}`);
       // The student got nothing, so it doesn't count.
       await (input.planPays ? this.quota.giveBackMonthlyDraft(p.userId, input.askedAt) : this.quota.giveBackDraft(p.userId, input.askedAt)).catch(() => undefined);
+      // An unknown name still cost a search, and free tries would have no end.
+      if (!unknown) await input.giveBack?.().catch((e: Error) => this.logger.error(`Could not give a question back: ${e.message}`));
       await this.prisma.syllabusDraft
         .updateMany({ where: { id: draft.id }, data: { status: 'FAILED', failReason: unknown ? 'unknown' : 'busy' } })
         .catch((e: Error) => this.logger.error(`Could not mark a syllabus as failed: ${e.message}`));
