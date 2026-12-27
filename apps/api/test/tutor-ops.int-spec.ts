@@ -12,7 +12,8 @@ let on: Set<string>;
 function build() {
   const sendEmail = jest.fn(async (_job: { to: string; subject: string }) => undefined);
   const features = { isOn: async (k: string) => on.has(k), list: async () => [...on].map((key) => ({ key, enabled: true })) };
-  const ops = new TutorOpsService({ ANTHROPIC_API_KEY: 'k', ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5' } as never, db as never, { record: jest.fn() } as never, features as never, { sendEmail } as never);
+  const accuracySet = { latestRun: async () => null };
+  const ops = new TutorOpsService({ ANTHROPIC_API_KEY: 'k', ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5' } as never, db as never, { record: jest.fn() } as never, features as never, { sendEmail } as never, accuracySet as never);
   const create = jest.fn(async () => ({ usage: { input_tokens: 20, output_tokens: 5 } }));
   (ops as unknown as { client: unknown }).client = { messages: { create } };
   const subjects = () => [...new Set(sendEmail.mock.calls.map(([j]) => j.subject))];

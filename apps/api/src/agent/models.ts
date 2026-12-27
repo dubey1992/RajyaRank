@@ -13,6 +13,9 @@ const JOBS = {
   // The second model pass that checks a practice or check question before
   // the student sees it (OL-13 part 3, answer-check.service.ts).
   answer_check: 'strong',
+  // The AI accuracy test set, run by a Super Admin, never automatically
+  // (OL-13 part 7, accuracy-set.service.ts).
+  accuracy_run: 'strong',
 } as const;
 export type TutorJob = keyof typeof JOBS;
 

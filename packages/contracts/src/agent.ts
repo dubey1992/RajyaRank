@@ -95,6 +95,21 @@ export interface TutorAvailabilityView {
  *  spending guard was reached, until 6 AM Indian time. */
 export type TutorOffReason = 'not_set_up' | 'paused' | 'resting';
 
+/** The accuracy targets a run is measured against (OL-13 part 7). A change
+ *  that brings a score below its target shouldn't go live — checked by eye
+ *  against this panel for now, not a CI gate. */
+export const ACCURACY_TARGETS = { mathsScience: 95, examFact: 100, syllabusDraft: 90 } as const;
+
+/** One run of the AI accuracy test set (OL-13 part 7). Scores are 0 to 100.
+ *  Null until the set has been run for the first time. */
+export interface AccuracyRunView {
+  runAt: string;
+  casesRun: number;
+  mathsScienceScore: number;
+  examFactScore: number;
+  syllabusDraftScore: number;
+}
+
 /** The Super Admin's "Tutor health" panel (OL-06). */
 export interface TutorHealthView {
   tutorOn: boolean;
@@ -104,6 +119,19 @@ export interface TutorHealthView {
   spentTodayUsd: number;
   dailyLimitUsd: number;
   lastCheck: { at: string; ok: boolean; error: string | null } | null;
+  lastAccuracyRun: AccuracyRunView | null;
+}
+
+export const runAccuracySetSchema = z.object({ confirm: z.boolean().default(false) });
+export type RunAccuracySet = z.infer<typeof runAccuracySetSchema>;
+
+/** What POST /admin/tutor-health/accuracy-run returns. Without confirm it
+ *  only prices the run; with confirm it also runs it and stores the result. */
+export interface AccuracyRunResult {
+  ran: boolean;
+  estimateUsd: number;
+  casesTotal: number;
+  run: AccuracyRunView | null;
 }
 
 /** A site the tutor may read exam facts from (OL-13). */

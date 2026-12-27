@@ -10,7 +10,7 @@ Five switches, all off to start with, in admin portal → Platform → Feature S
 | `tutor_quotes_material` | An answer that uses a fact, rule or line from a photo the student sent quotes it exactly, and says it's from the photo |
 | `tutor_confidence` | When the tutor isn't confident an answer is right, it says so and suggests the textbook or a RajyaRank expert, instead of guessing |
 
-Still to come (OL-13 parts 6 and 7): "This looks wrong", and measuring accuracy every week.
+Still to come (OL-13 part 6): "This looks wrong".
 
 ## Checking a question before it's shown (part 3)
 
@@ -35,12 +35,28 @@ This only ever applies to a photo already in the conversation (`tutor_photos`) �
 
 This is a prompt-level instruction, not a measured confidence score — there's nothing in the code that stops an overconfident wrong answer from going out without the phrase "I'm not sure". The accuracy set (part 7, below) is how that gets measured over time.
 
+## Measuring accuracy (part 7)
+
+A small, fixed set of test cases, in `accuracy-set.fixtures.ts`, with a known right answer for each — this is a seed, not the full set:
+
+| Category | Seed size | Target | What a case checks |
+| --- | --- | --- | --- |
+| Maths/science | 10 | 95% | A question with one correct numeric or short-text answer, across a few classes |
+| Exam facts | 5 | 100% | A question with one correct answer and a named official source |
+| Syllabus drafts | 3 | 90% | Asking the tutor to list a syllabus's main topics, checked against a fixed list of expected keywords |
+
+Grow each list over time — especially from fixed "This looks wrong" reports (part 6) — towards the task's eventual 100/50/20-case set. A change that brings a score below its target shouldn't go live; for now that's a Super Admin reading the Tutor health panel before and after a prompt change, not an automated CI gate.
+
+A Super Admin runs the set from the Tutor health panel, in two steps: "See cost estimate" prices the run (`AccuracySetService.estimateCostUsd`, using the same per-model rates as everywhere else in `claude-client.ts`) without calling Claude at all, and only "Confirm and run" (`POST /admin/tutor-health/accuracy-run` with `confirm: true`, AAL2 — the same step-up as the daily spending limit) actually calls Claude once per case and stores the scored result in `AgentAccuracyRun`. The panel always shows the most recent run's scores against the targets above, or "Not run yet".
+
+`AccuracySetService`'s own automated tests (`accuracy-set.service.spec.ts`) mock the Anthropic SDK entirely, the same way `answer-check.service.spec.ts` does — `run(false)`, the default, is asserted to never call Claude; only `run(true)`, against the mock, exercises the scoring and storage paths. No test in this codebase calls a real, billed Claude endpoint, and this run doesn't count towards the daily spending guard (a rare, person-priced-up-front action, unlike the jobs that run on their own).
+
 ## Which model does which job
 
 | Setting | Default | Jobs |
 | --- | --- | --- |
 | `ANTHROPIC_AGENT_MODEL` | `claude-haiku-5-5` | Everyday chat, staff assistant, reading a syllabus photo, health check |
-| `ANTHROPIC_STRONG_MODEL` | `claude-sonnet-5-6` | Check this, [syllabus drafts](tutor-syllabus-and-plan.md), checking a practice or check question before it's shown |
+| `ANTHROPIC_STRONG_MODEL` | `claude-sonnet-5-6` | Check this, [syllabus drafts](tutor-syllabus-and-plan.md), checking a practice or check question before it's shown, the accuracy set |
 
 The list is in `apps/api/src/agent/models.ts`. New code asks `modelFor(env, job)` and never names a model. When you change either setting, add its price to `claude-client.ts`.
 
