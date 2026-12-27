@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+# Known false positives only: fake, test-only values that happen to look like
+# real secrets to gitleaks' entropy-based rules. Never a real credential.
+[allowlist]
+description = "CI-only fake secrets, not real credentials"
+regexes = [
+  # apps/api/src/common/crypto.util.ts SHA-256-hashes FIELD_ENCRYPTION_KEY,
+  # so any string of 32+ chars works; this base64-looking dev value (used
+  # once, in .github/workflows/ci.yml's e2e job, commit b31ef37) tripped
+  # gitleaks' generic-api-key rule on entropy alone.
+  '''0deEaAQmEwOcFM5MvpHJN127dRfx3ldeVV\+Dlh2ozG4=''',
+]
