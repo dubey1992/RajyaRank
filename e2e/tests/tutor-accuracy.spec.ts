@@ -53,7 +53,7 @@ async function ask(page: Page, question: string) {
 }
 
 test.describe.configure({ mode: 'serial' });
-test.use({ actionTimeout: 15_000 });
+test.use({ actionTimeout: 15_000, viewport: { width: 390, height: 844 } });
 test.beforeAll(async () => {
   await claude.listen(4556);
   admin = await request.newContext();
