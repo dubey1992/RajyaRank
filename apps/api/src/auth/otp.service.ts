@@ -30,8 +30,11 @@ export class OtpService {
     ip?: string,
     email?: { ttlSeconds: number; locale: 'hi' | 'en'; build: (code: string, ttlMinutes: number) => { subject: string; html: string } },
   ): Promise<void> {
-    const okDest = await this.redis.allow(`otp:req:${purpose}:${destination}`, 5, 15 * 60);
-    const okIp = ip ? await this.redis.allow(`otp:ip:${ip}`, 20, 15 * 60) : true;
+    // TESTING ONLY: see AUTH_DEV_SKIP_RATE_LIMIT's definition in env.ts —
+    // every e2e spec's sign-ins share one address (the test runner).
+    const skipRateLimit = this.env.APP_ENV === 'local' && this.env.AUTH_DEV_SKIP_RATE_LIMIT;
+    const okDest = skipRateLimit || (await this.redis.allow(`otp:req:${purpose}:${destination}`, 5, 15 * 60));
+    const okIp = skipRateLimit || !ip || (await this.redis.allow(`otp:ip:${ip}`, 20, 15 * 60));
     if (!okDest || !okIp) throw AppError.otpTooManyAttempts();
     if (channel === 'SMS') await this.smsLimits.take(destination);
 

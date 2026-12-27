@@ -182,6 +182,10 @@ jobs:
       # Lets a seeded staff account (MFA-enrolled in seed data) straight
       # through login as AAL2, same trick apps/api's own e2e specs document.
       AUTH_DEV_SKIP_MFA: 'true'
+      # Every spec's sign-ins share this runner's one address — without this,
+      # the real per-route throttles (10/min on login and email-code/verify,
+      # for example) are exhausted partway through a full suite run.
+      AUTH_DEV_SKIP_RATE_LIMIT: 'true'
       # Never real: a local stand-in server, started by each spec itself
       # (e2e/support/claude-stand-in.ts), answers every call on this port.
       ANTHROPIC_API_KEY: local
