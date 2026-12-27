@@ -497,6 +497,11 @@ export class AgentService {
     };
   }
 
+  private async returnCharge(charge: TurnCharge): Promise<void> {
+    if (charge.creditTxId) await this.aiCredits.refundFailedTurn(charge.creditTxId);
+    await charge.giveBack?.().catch((e: Error) => this.logger.error(`Could not give a daily question back: ${e.message}`));
+  }
+
   /** Runs the paid part. If it fails, gives back the credit (CL-01) and the
    *  daily question (OL-06), and explains why. */
   private async settle<T>(principal: Principal, message: string, charge: TurnCharge, work: () => Promise<T>): Promise<T> {
@@ -505,16 +510,16 @@ export class AgentService {
       await this.ops.countQuestion(principal);
       return done;
     } catch (err) {
-      if (charge.creditTxId) await this.aiCredits.refundFailedTurn(charge.creditTxId);
-      await charge.giveBack?.().catch((e: Error) => this.logger.error(`Could not give a daily question back: ${e.message}`));
+      await this.returnCharge(charge);
       throw await this.explainFailure(err, principal, message);
     }
   }
 
   /** One paid question outside the chat, such as reading a photo. It has the
    *  same rules, price and refunds as a chat message. `topicId` goes in the
-   *  institute's credit log. */
-  async runStudentTurn<T>(principal: Principal, work: (client: Anthropic) => Promise<T>, { topicId = null, photo = false }: { topicId?: string | null; photo?: boolean } = {}): Promise<T> {
+   *  institute's credit log. Work that goes on after it returns calls
+   *  `giveBack` if it fails later. */
+  async runStudentTurn<T>(principal: Principal, work: (client: Anthropic, giveBack: () => Promise<void>) => Promise<T>, { topicId = null, photo = false }: { topicId?: string | null; photo?: boolean } = {}): Promise<T> {
     await this.assertParentConsent(principal, '');
     await this.assertPlan(principal);
     await this.features.assertOn('student_tutor', principal);
@@ -522,7 +527,7 @@ export class AgentService {
     const hi = await this.wantsHindi(principal, '');
     if (!client) throw AppError.tutor('TUTOR_OFF', STUDENT_MESSAGES.notSetUp[hi ? 'hi' : 'en']);
     const charge = await this.chargeStudent(principal, '', null, { photoHi: hi, photo });
-    const done = await this.settle(principal, '', charge, () => work(client));
+    const done = await this.settle(principal, '', charge, () => work(client, () => this.returnCharge(charge)));
     if (charge.creditTxId && topicId) await this.aiCredits.annotateTransaction(charge.creditTxId, { topicId });
     return done;
   }

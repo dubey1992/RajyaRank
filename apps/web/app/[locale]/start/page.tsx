@@ -41,6 +41,7 @@ export default async function StartPage(props: { params: Promise<{ locale: strin
         placementOpen={!isPaused(me, 'self_learning')}
         tutorOpen={!isPaused(me, 'student_tutor')}
         mySubjects={!isPaused(me, 'my_subjects')}
+        anyExam={!isPaused(me, 'any_exam') && !isPaused(me, 'my_subjects')}
         hasInstitute={Boolean(me.orgId)}
       />
     </StudentShell>

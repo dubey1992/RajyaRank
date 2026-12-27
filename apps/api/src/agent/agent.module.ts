@@ -11,6 +11,10 @@ import { SyllabusPhotoController } from './syllabus-photo.controller';
 import { SyllabusPhotoService } from './syllabus-photo.service';
 import { SyllabusDraftController } from './syllabus-draft.controller';
 import { SyllabusDraftService } from './syllabus-draft.service';
+import { AskedExamsController } from './asked-exams.controller';
+import { AskedExamsService } from './asked-exams.service';
+import { MyExamController } from './my-exam.controller';
+import { MyExamService } from './my-exam.service';
 import { SyllabusLibraryController } from './syllabus-library.controller';
 import { TutorPhotosController } from './tutor-photos.controller';
 import { TutorPhotosService } from './tutor-photos.service';
@@ -38,7 +42,7 @@ import { BatchesModule } from '../batches/batches.module';
 // @Global() modules already — no explicit import needed for those.
 @Module({
   imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule],
-  controllers: [AgentController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController],
-  providers: [AgentService, AgentQuotaService, TutorOpsService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService],
+  controllers: [AgentController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController],
+  providers: [AgentService, AgentQuotaService, TutorOpsService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService],
 })
 export class AgentModule {}

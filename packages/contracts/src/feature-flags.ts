@@ -33,6 +33,7 @@ export const FEATURE_KEYS = [
   'one_student_plan',
   'fair_limits',
   'parent_link',
+  'any_exam',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -59,6 +60,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     defaultOn: false, orgs: false, percent: false,
   },
   // No limits: a child-safety rule works the same for every child.
+  any_exam: {
+    nameHi: 'किसी भी परीक्षा की तैयारी', nameEn: 'Study for any exam',
+    descHi: '"मेरी परीक्षा" पेज बंद हो जाएगा, जहाँ छात्र अपनी परीक्षा का सिलेबस पाते हैं और परीक्षा की तारीख तक का प्लान बनाते हैं। सेव किए टॉपिक और प्लान बने रहेंगे। "मेरे विषय" और "ट्यूटर: सिलेबस और स्टडी प्लान" चालू होने चाहिए।',
+    descEn: 'The “My exam” page closes, where students get the syllabus for their exam and a plan up to its date. Saved topics and plans stay. Needs “My subjects” and “Tutor: syllabus and study plan”.',
+    defaultOn: false, orgs: true, percent: true,
+  },
   parent_link: {
     nameHi: 'अभिभावक का लिंक और प्रगति पेज', nameEn: 'Parent link and progress page',
     descHi: 'बच्चा अभिभावक को लिंक नहीं भेज सकेगा, "अभिभावक का इंतज़ार" स्क्रीन और अभिभावक का प्रगति पेज बंद हो जाएँगे, और प्लेसमेंट टेस्ट फिर सहमति माँगेगा। ईमेल का कोड बच्चे की स्क्रीन पर भरना पहले जैसा चलेगा। पहले से दी गई सहमति मान्य रहेगी।',

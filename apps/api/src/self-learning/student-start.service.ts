@@ -1,15 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import type { Board, ClassLevel, StudentStart, StudentStartView } from '@rajyarank/contracts';
+import { examTitle, type Board, type ClassLevel, type StudentStart, type StudentStartView } from '@rajyarank/contracts';
+import { sameExam } from '../catalogue/exam-match';
 import { NOT_SCHOOL_EXAM } from '../catalogue/school-courses';
 import { AppError } from '../common/errors/app-error';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertBirthDateAllowed, isUnder18 } from '../student/parent-consent.util';
 import { StudyPlanService } from '../student/study-plan.service';
 import { SelfLearningService } from './self-learning.service';
 
 const PROFILE = {
-  include: { targetExam: { include: { courses: { where: { classLevel: { not: null } }, take: 1, select: { id: true } } } } },
+  include: { targetExam: { include: { examBody: true, courses: { where: { classLevel: { not: null } }, take: 1, select: { id: true } } } } },
 } as const;
 
 /** The start screen (OL-02): what a student wants to do, and the same answers
@@ -20,6 +22,7 @@ export class StudentStartService {
     private readonly prisma: PrismaService,
     private readonly studyPlan: StudyPlanService,
     private readonly selfLearning: SelfLearningService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -37,6 +40,7 @@ export class StudentStartService {
     const ready = level ? (await this.selfLearning.examOptions()).find((o) => o.classLevel === level && o.ready) : undefined;
     const target = profile?.targetExam && !profile.targetExam.courses.length ? profile.targetExam : null;
     const own = profile?.customExamName;
+    const full = !!target && (await this.features.isOn('any_exam', p));
     return {
       onboarded: !!profile?.onboardedAt,
       dateOfBirth: profile?.dateOfBirth?.toISOString().slice(0, 10) ?? null,
@@ -44,7 +48,7 @@ export class StudentStartService {
       board: (profile?.board as Board | null) ?? null,
       stateId: profile?.stateId ?? null,
       collegeCourse: profile?.collegeCourse ?? null,
-      exam: target ? { id: target.id, nameHi: target.nameHi, nameEn: target.nameEn } : own ? { id: null, nameHi: own, nameEn: own } : null,
+      exam: target ? { id: target.id, nameHi: full ? examTitle(target, true) : target.nameHi, nameEn: full ? examTitle(target, false) : target.nameEn } : own ? { id: null, nameHi: own, nameEn: own } : null,
       placementExamId: ready?.examId ?? null,
       hasPath: !!path,
     };
@@ -57,7 +61,7 @@ export class StudentStartService {
     const now = await this.prisma.studentProfile.findUnique({ where: { userId }, ...PROFILE });
     if (!now) throw AppError.notFound('Student profile not found.');
 
-    const goal = dto.path === 'school' ? await this.schoolGoal(now, dto) : dto.path === 'exam' ? await this.examGoal(dto) : {};
+    const goal = dto.path === 'school' ? await this.schoolGoal(now, dto) : dto.path === 'exam' ? await this.examGoal(p, now, dto) : {};
     await this.prisma.$transaction([
       this.prisma.studentProfile.update({
         where: { userId },
@@ -70,14 +74,22 @@ export class StudentStartService {
     return this.get(p);
   }
 
-  private async examGoal(dto: Extract<StudentStart, { path: 'exam' }>) {
+  private async examGoal(p: Principal, now: { targetExamId: string | null; customExamName: string | null }, dto: Extract<StudentStart, { path: 'exam' }>) {
     if (dto.targetExamId && !(await this.prisma.exam.findFirst({ where: { id: dto.targetExamId, ...NOT_SCHOOL_EXAM }, select: { id: true } }))) {
       throw AppError.notFound('Select a valid exam.');
     }
+    const anyExam = await this.features.isOn('any_exam', p);
+    // Typed, but RajyaRank has it: its syllabus and notices are then linked.
+    const typed = anyExam && !dto.targetExamId ? await sameExam(this.prisma, dto.customExamName!, p.orgId && p.orgId !== p.suspendedOrgId ? p.orgId : null) : null;
+    const targetExamId = dto.targetExamId ?? typed?.id ?? null;
+    const customExamName = targetExamId ? null : dto.customExamName!;
+    const changed = targetExamId !== now.targetExamId || customExamName !== now.customExamName;
     return {
-      targetExamId: dto.targetExamId ?? null,
-      customExamName: dto.targetExamId ? null : dto.customExamName,
+      targetExamId,
+      customExamName,
       learningGoal: 'EXAM_PREP' as const,
+      // The old date was for the old exam.
+      ...(anyExam && changed ? { targetDate: null } : {}),
     };
   }
 

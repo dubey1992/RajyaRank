@@ -15,7 +15,7 @@ export const dayText = (date: string, hi: boolean) => new Intl.DateTimeFormat(hi
 
 /** A syllabus the student looks through and saves (OL-12). Nothing is added to
  *  My subjects until they press Save. */
-export function SyllabusCard({ locale, draftId, onSaved, onAsk }: { locale: 'hi' | 'en'; draftId: string; onSaved: () => void; onAsk: (text: string) => void }) {
+export function SyllabusCard({ locale, draftId, onSaved, onAsk }: { locale: 'hi' | 'en'; draftId: string; onSaved: (added: number) => void; onAsk: (text: string) => void }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [draft, setDraft] = useState<SyllabusDraftView | null>(null);
@@ -98,7 +98,7 @@ export function SyllabusCard({ locale, draftId, onSaved, onAsk }: { locale: 'hi'
       const res = await apiFetch<AddMyTopicsResult>(`/student/syllabus-drafts/${draftId}/save`, { method: 'POST', body: JSON.stringify({ topics: kept }) });
       setResult({ added: res.added, skipped: res.skipped });
       setEditing(false);
-      onSaved();
+      onSaved(res.added);
     } catch (e) {
       setError(saveErrorText(e, hi));
     } finally {

@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { MySubjectsView, TutorStatusView } from '@rajyarank/contracts';
+import type { MyExamView, MySubjectsView, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetchServer } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
-import { getMe, initialsOf, isPaused } from '@/lib/student';
+import { getMe, initialsOf, isPaused, photoGate } from '@/lib/student';
+import { ExamLink } from '@/components/ExamLink';
 import { StudentShell } from '@/components/StudentShell';
-import { MySubjects, type PhotoGate } from '@/components/MySubjects';
+import { MySubjects } from '@/components/MySubjects';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,15 +27,15 @@ export default async function MySubjectsPage(props: { params: Promise<{ locale: 
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/my-subjects`)}`);
   if (isPaused(me, 'my_subjects')) redirect(`/${locale}/study-plan`);
-  const [saved, tutor] = await Promise.all([apiFetchServer<MySubjectsView>('/student/my-subjects', cookie), apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie)]);
+  const [saved, tutor, goal] = await Promise.all([apiFetchServer<MySubjectsView>('/student/my-subjects', cookie), apiFetchServer<TutorStatusView>('/agent/tutor-status', cookie), isPaused(me, 'any_exam') ? null : apiFetchServer<MyExamView>('/student/my-exam', cookie)]);
 
   // Only the photo uses the AI, so only the photo waits for any of these.
-  const gate: PhotoGate =
-    isPaused(me, 'student_tutor') || tutor?.off ? 'off' : me.ageUnknown && !isPaused(me, 'tutor_parent_consent') ? 'age' : me.parentConsentNeeded ? 'consent' : null;
+  const gate = photoGate(me, tutor);
   const add = searchParams.add === 'photo' || searchParams.add === 'type' ? searchParams.add : null;
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे विषय', 'My subjects')}>
+      <ExamLink locale={locale} exam={goal?.exam} />
       {saved ? (
         <MySubjects locale={locale} initial={saved} gate={gate} voice={!isPaused(me, 'voice_typing')} first={add} sessions={!isPaused(me, 'topic_sessions') && !isPaused(me, 'self_learning')} />
       ) : (
