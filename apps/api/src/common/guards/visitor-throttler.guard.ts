@@ -40,6 +40,8 @@ export class VisitorThrottlerGuard extends ThrottlerGuard {
   }
 
   protected override async handleRequest(props: ThrottlerRequest): Promise<boolean> {
+    // TESTING ONLY: see AUTH_DEV_SKIP_RATE_LIMIT's definition in env.ts.
+    if (this.env.APP_ENV === 'local' && this.env.AUTH_DEV_SKIP_RATE_LIMIT) return true;
     const publicPage = this.reflector.get<boolean>(PUBLIC_PAGE_KEY, props.context.getHandler());
     if (publicPage) {
       const { req } = this.getRequestResponse(props.context);

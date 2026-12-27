@@ -472,7 +472,13 @@ async function seedDemoCourse(ref: Awaited<ReturnType<typeof seedReference>>) {
       data: {
         lessonId: lesson.id,
         versionNumber: 1,
-        status: 'DRAFT',
+        // PUBLISHED (not DRAFT): freePreview above already says a student can
+        // open this for free, and e2e/tests/topic-session.spec.ts looks up
+        // the first PUBLISHED lesson under an orgId-null ACTIVE course.
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        approvedBy: admin?.id ?? 'seed',
+        approvedAt: new Date(),
         titleHi: 'मौलिक अधिकार — भाग 1',
         titleEn: 'Fundamental Rights — Part 1',
         createdBy: admin?.id ?? 'seed',

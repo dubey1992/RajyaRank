@@ -1,6 +1,6 @@
-import http from 'node:http';
 import path from 'node:path';
 import { expect, request, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { createClaudeStandIn, isStructured, isHindi, wantsFields, text, json } from '../support/claude-stand-in';
 
 /** OL-05: a topic opens a session with Learn, Examples, Practice and Check.
  *  Claude is this file's own small server, so nothing is ever sent out: start
@@ -15,7 +15,6 @@ const OURS = ['topic_sessions', 'self_learning', 'my_subjects', 'sign_in_options
 const KEYS = [...OURS, 'tutor_spend_guard'];
 let admin: APIRequestContext;
 let before: { key: string; enabled: boolean }[];
-let calls: any[] = [];
 let fail = false;
 const CHAT = 'Hello from the ordinary tutor chat.';
 
@@ -35,24 +34,17 @@ const TEXT = {
 const RIGHT = '5/9';
 const sums = (lang: 'hi' | 'en', name: string, count: number) =>
   Array.from({ length: count }, (_, i) => ({ working: 'x', question: `${name} ${calls.length}.${i + 1}: 2/9 + 3/9 ${lang === 'hi' ? 'कितना होगा?' : '= ?'}`, options: [RIGHT, '5/18', '6/9', '1/9'], correct: 0, explanation: TEXT[lang].why }));
-const claude = http.createServer((req, res) => {
-  let raw = '';
-  req.on('data', (d) => (raw += d));
-  req.on('end', () => {
-    const body = JSON.parse(raw);
-    calls.push(body);
-    const answer = (text: string) => {
-      res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'fake', stop_reason: fail ? 'max_tokens' : 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text }] }));
-    };
-    if (!body.output_config?.format) return answer(CHAT); // the ordinary tutor chat
-    const lang = body.system.includes('Devanagari') ? 'hi' : 'en';
-    const wants = Object.keys(body.output_config.format.schema.properties);
-    const made = wants.includes('explanation')
-      ? { known: true, explanation: TEXT[lang].explanation, examples: TEXT[lang].examples }
-      : { ...(wants.includes('practice') ? { practice: sums(lang, lang === 'hi' ? 'अभ्यास' : 'Practice', 4) } : {}), check: sums(lang, lang === 'hi' ? 'जाँच' : 'Check', 2) };
-    answer(fail ? '{"kno' : JSON.stringify(made));
-  });
+const claude = createClaudeStandIn();
+const calls = claude.calls;
+claude.respond((body) => {
+  const stopReason = fail ? 'max_tokens' : 'end_turn';
+  if (!isStructured(body)) return { content: [text(CHAT)], stopReason }; // the ordinary tutor chat
+  const lang = isHindi(body) ? 'hi' : 'en';
+  const wants = wantsFields(body);
+  const made = wants.includes('explanation')
+    ? { known: true, explanation: TEXT[lang].explanation, examples: TEXT[lang].examples }
+    : { ...(wants.includes('practice') ? { practice: sums(lang, lang === 'hi' ? 'अभ्यास' : 'Practice', 4) } : {}), check: sums(lang, lang === 'hi' ? 'जाँच' : 'Check', 2) };
+  return { content: [fail ? text('{"kno') : json(made)], stopReason };
 });
 
 async function send(ctx: APIRequestContext, method: 'post' | 'put', url: string, data?: object) {
@@ -97,7 +89,7 @@ const bank = () => Promise.all([prisma.question.count(), prisma.questionVersion.
 test.describe.configure({ mode: 'serial' });
 test.use({ actionTimeout: 15_000, viewport: { width: 390, height: 844 } });
 test.beforeAll(async () => {
-  await new Promise<void>((ok, no) => claude.once('error', no).listen(4556, '127.0.0.1', ok));
+  await claude.listen(4556);
   admin = await request.newContext();
   await send(admin, 'post', 'auth/staff/login', { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' });
   before = ((await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as typeof before).filter((f) => KEYS.includes(f.key));
@@ -109,10 +101,10 @@ test.afterAll(async () => {
   await admin?.dispose();
   for (const s of students.values()) await s.ctx.dispose();
   await prisma.$disconnect();
-  await new Promise((done) => claude.close(done));
+  await claude.close();
 });
 test.beforeEach(() => {
-  calls = [];
+  claude.reset();
   fail = false;
 });
 

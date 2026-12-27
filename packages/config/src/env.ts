@@ -105,6 +105,16 @@ export const apiEnvSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
 
+  // TESTING ONLY: skip per-IP request throttling. Every e2e spec's sign-ins
+  // share one address (the test runner), so the real per-route limits
+  // (e.g. 10/min on email-code/verify) are exhausted well before a full CI
+  // run finishes — this isn't a limit any real visitor would ever hit, so
+  // raising it for everyone isn't the fix. Only honored when APP_ENV=local.
+  AUTH_DEV_SKIP_RATE_LIMIT: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+
   SENTRY_DSN: z.string().optional().default(''),
 
   // Web Push (VAPID). Empty → push disabled; the endpoints degrade gracefully.

@@ -1,6 +1,6 @@
-import http from 'node:http';
 import path from 'node:path';
 import { expect, request, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { createClaudeStandIn } from '../support/claude-stand-in';
 
 /** OL-13: "Check this", and exam facts that come with their source. Claude is
  *  this file's own small server, so nothing is ever sent out: start the API with
@@ -17,16 +17,9 @@ const SITE = `e2e-${Date.now()}.gov.in`;
 let admin: APIRequestContext;
 let before: { key: string; enabled: boolean }[];
 let answer: object[] = [];
-let calls: any[] = [];
-const claude = http.createServer((req, res) => {
-  let body = '';
-  req.on('data', (d) => (body += d));
-  req.on('end', () => {
-    calls.push(JSON.parse(body));
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'fake', stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: answer }));
-  });
-});
+const claude = createClaudeStandIn();
+const calls = claude.calls;
+claude.respond(() => ({ content: answer }));
 
 async function post(ctx: APIRequestContext, method: 'post' | 'put', url: string, data?: object) {
   const token = (await ctx.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
@@ -60,9 +53,9 @@ async function ask(page: Page, question: string) {
 }
 
 test.describe.configure({ mode: 'serial' });
-test.use({ actionTimeout: 15_000 });
+test.use({ actionTimeout: 15_000, viewport: { width: 390, height: 844 } });
 test.beforeAll(async () => {
-  await new Promise<void>((ok, no) => claude.once('error', no).listen(4556, '127.0.0.1', ok));
+  await claude.listen(4556);
   admin = await request.newContext();
   await post(admin, 'post', 'auth/staff/login', { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' });
   before = ((await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as typeof before).filter((f) => KEYS.includes(f.key));
@@ -75,11 +68,11 @@ test.afterAll(async () => {
   await prisma.officialSite.deleteMany({ where: { domain: SITE } });
   await admin?.dispose();
   await prisma.$disconnect();
-  await new Promise((done) => claude.close(done));
+  await claude.close();
 });
 test.beforeEach(() => {
   test.setTimeout(90_000);
-  calls = [];
+  claude.reset();
 });
 
 test('"Check this" sends one question to the stronger model, then clears', async ({ page }) => {

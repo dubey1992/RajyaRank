@@ -177,7 +177,9 @@ test('a student under 18 asks a parent, who can choose another length', async ({
   await payAtOnce(parent);
   await parent.goto(`${test.info().project.use.baseURL}/en/pay#${token}`);
   await expect(parent.getByRole('radio', { name: /1 month/ })).toBeChecked();
-  await expect(parent.getByText('Subject plan (Maths)').first()).toBeVisible();
+  // The plan's name (e.g. "Subject" vs. "Subject or One Exam") depends on
+  // whether applyLaunchPrices has already renamed it in this run.
+  await expect(parent.getByText(`${subject.nameEn} plan (Maths)`).first()).toBeVisible();
   await parent.getByRole('radio', { name: /3 months/ }).check();
   await noSideScroll(parent);
   await shot(parent, 'parent-pays');
@@ -185,7 +187,7 @@ test('a student under 18 asks a parent, who can choose another length', async ({
   await expect(parent.getByText('Thank you, payment received')).toBeVisible();
   expect((await opened(parent)).amount).toBe(subject.priceQuarterlyMinor);
   await page.goto('/en/account');
-  await expect(page.getByText('Subject (Maths)', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText(`${subject.nameEn} (Maths)`, { exact: false }).first()).toBeVisible();
   await parent.context().close();
   await me.ctx.dispose();
 });
@@ -221,7 +223,10 @@ test('price pages show one list when the switch is on, and today’s pages when 
   await expect(page.getByRole('heading', { name: 'Student plans' })).toHaveCount(0);
   await page.goto('/en/self-learning/plans');
   await expect(page.getByRole('radio')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Subject', exact: true })).toBeVisible();
+  // The plan's name (e.g. "Subject" vs. "Subject or One Exam") depends on
+  // whether applyLaunchPrices has already renamed it in this run.
+  const subjectPlan = await prisma.studentSubscriptionPlan.findUniqueOrThrow({ where: { code: 'SUBJECT' } });
+  await expect(page.getByRole('heading', { name: subjectPlan.nameEn, exact: true })).toBeVisible();
   // Side by side on a computer, one below another on a phone.
   const columns = async () => new Set(await page.getByRole('button', { name: 'Subscribe monthly' }).evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().left)))).size;
   await page.setViewportSize({ width: 1900, height: 960 });

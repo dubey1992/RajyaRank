@@ -3,6 +3,15 @@ import { defineConfig, devices } from '@playwright/test';
 const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
 const ADMIN = process.env.ADMIN_URL ?? 'http://localhost:3001';
 
+// Each spec targets one real app (student web or staff admin) — scoping
+// testMatch per project stops every file running twice (once per project)
+// against the wrong app's baseURL, which was both wasteful and, for specs
+// that mutate shared seed/DB state (bulk-mock-test.spec.ts), actively racy:
+// two workers touching the same rows concurrently caused real timeouts, not
+// just slow runs.
+const WEB_SPECS = /(student-login|student-sign-in|student-start|my-subjects|feature-switches|marketing-site|sitemap|tutor-accuracy|tutor-syllabus|tutor-photos-voice|topic-session|student-menu|student-plans|student-free-days|fair-limits|parent-link|any-exam)\.spec\.ts$/;
+const ADMIN_SPECS = /(staff-login|bulk-mock-test|support-tickets|student-plans-admin)\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './tests',
   timeout: 30_000,
@@ -10,6 +19,9 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     trace: 'on-first-retry',
+    // So a failed CI run's uploaded artifacts show what the page looked like,
+    // not just logs — on-failure only, to keep the upload small.
+    screenshot: 'only-on-failure',
     // Emulate a mid-range Android to honor the mobile-first requirement.
     ...devices['Pixel 5'],
     // Use the system-installed Chrome rather than a Playwright-managed
@@ -19,13 +31,16 @@ export default defineConfig({
     channel: 'chrome',
   },
   projects: [
-    // Each spec targets one real app (student web or staff admin) — scoping
-    // testMatch per project stops every file running twice (once per
-    // project) against the wrong app's baseURL, which was both wasteful and,
-    // for specs that mutate shared seed/DB state (bulk-mock-test.spec.ts),
-    // actively racy: two workers touching the same rows concurrently caused
-    // real timeouts, not just slow runs.
-    { name: 'web', testMatch: /(student-login|student-sign-in|student-start|my-subjects|feature-switches|marketing-site|sitemap|tutor-accuracy|tutor-syllabus|tutor-photos-voice|topic-session|student-menu|student-plans|student-free-days|fair-limits|parent-link|any-exam)\.spec\.ts$/, use: { baseURL: WEB } },
-    { name: 'admin', testMatch: /(staff-login|bulk-mock-test|support-tickets|student-plans-admin)\.spec\.ts$/, use: { baseURL: ADMIN } },
+    { name: 'web', testMatch: WEB_SPECS, use: { baseURL: WEB } },
+    { name: 'admin', testMatch: ADMIN_SPECS, use: { baseURL: ADMIN } },
+    // A second, desktop-width pass of the very same specs (CI's e2e job runs
+    // all four projects). A spec that pins its own viewport with test.use
+    // (most of the ones with a Claude stand-in do, at 390×844) is
+    // unaffected — a spec's own test.use always wins over its project's —
+    // but a page that never calls test.use for a phone size (most don't;
+    // they rely on the Pixel 5 default above) is now also checked at a wide
+    // desktop width.
+    { name: 'web-desktop', testMatch: WEB_SPECS, use: { ...devices['Desktop Chrome'], channel: 'chrome', baseURL: WEB, viewport: { width: 1440, height: 900 } } },
+    { name: 'admin-desktop', testMatch: ADMIN_SPECS, use: { ...devices['Desktop Chrome'], channel: 'chrome', baseURL: ADMIN, viewport: { width: 1440, height: 900 } } },
   ],
 });

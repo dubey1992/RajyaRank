@@ -1,6 +1,6 @@
-import http from 'node:http';
 import path from 'node:path';
 import { expect, request, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { createClaudeStandIn, text } from '../support/claude-stand-in';
 
 /** OL-04: ask the tutor with a photo or by speaking, and have answers read out.
  *  Claude is this file's own small server, so nothing is ever sent out: start
@@ -21,16 +21,9 @@ const HINT = {
 let admin: APIRequestContext;
 let before: { key: string; enabled: boolean }[];
 let lang: 'hi' | 'en' = 'en';
-let calls: any[] = [];
-const claude = http.createServer((req, res) => {
-  let raw = '';
-  req.on('data', (d) => (raw += d));
-  req.on('end', () => {
-    calls.push(JSON.parse(raw));
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'fake', stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: HINT[lang] }] }));
-  });
-});
+const claude = createClaudeStandIn();
+const calls = claude.calls;
+claude.respond(() => ({ content: [text(HINT[lang])] }));
 
 async function post(ctx: APIRequestContext, method: 'post' | 'put', url: string, data?: object) {
   const token = (await ctx.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
@@ -106,7 +99,7 @@ const photosOf = (ownerUserId: string) => prisma.mediaAsset.count({ where: { own
 test.describe.configure({ mode: 'serial' });
 test.use({ actionTimeout: 15_000, viewport: { width: 390, height: 844 } });
 test.beforeAll(async () => {
-  await new Promise<void>((ok, no) => claude.once('error', no).listen(4556, '127.0.0.1', ok));
+  await claude.listen(4556);
   admin = await request.newContext();
   await post(admin, 'post', 'auth/staff/login', { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' });
   before = ((await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as typeof before).filter((f) => KEYS.includes(f.key));
@@ -117,10 +110,10 @@ test.afterAll(async () => {
   for (const f of before ?? []) await setSwitch(f.key, f.enabled);
   await admin?.dispose();
   await prisma.$disconnect();
-  await new Promise((done) => claude.close(done));
+  await claude.close();
 });
 test.beforeEach(() => {
-  calls = [];
+  claude.reset();
 });
 
 test('photograph a sum, get a hint, then delete the photo', async ({ page }) => {

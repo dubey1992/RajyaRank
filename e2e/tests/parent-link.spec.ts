@@ -1,6 +1,6 @@
-import http from 'node:http';
 import path from 'node:path';
 import { expect, request, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { createClaudeStandIn, text } from '../support/claude-stand-in';
 
 /** OL-08: a child is never only told to wait, and a parent agrees from their own
  *  phone and sees the child's progress. Needs the website and the API as
@@ -14,13 +14,8 @@ const OURS: Record<string, boolean> = { parent_link: true, tutor_parent_consent:
 const PHONE = { viewport: { width: 390, height: 844 } };
 let admin: APIRequestContext;
 let before: { key: string; enabled: boolean }[];
-const claude = http.createServer((req, res) => {
-  req.resume();
-  req.on('end', () => {
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'fake', stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: 'A half is one of two equal parts.' }] }));
-  });
-});
+const claude = createClaudeStandIn();
+claude.respond(() => ({ content: [text('A half is one of two equal parts.')] }));
 
 async function send(ctx: APIRequestContext, method: 'post' | 'put', url: string, data?: object) {
   const token = (await ctx.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
@@ -56,7 +51,7 @@ test.describe.configure({ mode: 'serial' });
 test.use({ actionTimeout: 15_000, ...PHONE });
 test.beforeEach(() => test.setTimeout(60_000));
 test.beforeAll(async () => {
-  await new Promise<void>((ok, no) => claude.once('error', no).listen(4556, '127.0.0.1', ok));
+  await claude.listen(4556);
   admin = await request.newContext();
   await send(admin, 'post', 'auth/staff/login', { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' });
   before = ((await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as typeof before).filter((f) => f.key in OURS);
@@ -66,7 +61,7 @@ test.afterAll(async () => {
   for (const f of before ?? []) await setSwitch(f.key, f.enabled);
   await admin?.dispose();
   await prisma.$disconnect();
-  await new Promise((done) => claude.close(done));
+  await claude.close();
 });
 
 test('a shared link: the child keeps learning, the parent agrees elsewhere, and the tutor opens', async ({ page, context, browser }) => {
