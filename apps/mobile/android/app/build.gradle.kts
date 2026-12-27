@@ -71,6 +71,17 @@ android {
     }
 }
 
+// The release runs on real phones, 32-bit and 64-bit. Emulators use x86_64, so
+// leave its files out of the release to keep the download small. An APK with
+// only part of a phone type's files installs and then crashes on opening, so
+// build with a plain `flutter build apk --release` (no --target-platform) and
+// run scripts/check-apk.sh on the result. Debug builds keep every type.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.add("lib/x86_64/**")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

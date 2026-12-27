@@ -1,17 +1,23 @@
-# rajyarank_student
+# RajyaRank student app (Flutter)
 
-A new Flutter project.
+## Release a new version
 
-## Getting Started
+Only on the machine that has RajyaRank's release key. From `apps/mobile`, in Git Bash:
 
-This project is a starting point for a Flutter application.
+1. Raise `version` in `pubspec.yaml`. Both parts go up, for example `1.3.0+6` to `1.3.1+7`.
+2. Build one APK for 32-bit and 64-bit phones. Don't add `--target-platform`: v1.1.1 held the app for 64-bit phones only, and it crashes on 32-bit ones.
 
-A few resources to get you started if this is your first Flutter project:
+   ```
+   flutter build apk --release
+   ```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+3. Check it. Publish only if this ends with "All checks passed."
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+   ```
+   scripts/check-apk.sh build/app/outputs/flutter-apk/app-release.apk
+   ```
+
+4. Install it on a real phone over the version that is live, sign in, and open a lesson.
+5. Upload and publish it in the admin portal, under Mobile Releases.
+
+The release key and `key.properties` stay outside this repo. Without them a release build stops.

@@ -75,7 +75,7 @@ jobs:
         run: flutter test || echo "::warning::flutter test failed — known non-blocking issue, see workflow comment"
         continue-on-error: true
 
-      # Debug build only — CI has no access to the release signing key
+      # A debug build first — CI has no access to the release signing key
       # (deliberately kept outside the repo entirely, see
       # C:\Users\abhis\RajyaRank-release-keys\README.txt on the dev machine).
       # This still catches every real build-breaking change; producing an
@@ -95,3 +95,19 @@ jobs:
             sleep 10
           done
           exit 1
+
+      - name: Check the debug APK
+        run: scripts/check-apk.sh --any-key build/app/outputs/flutter-apk/app-debug.apk
+
+      # Proves that a release holds the app for 32-bit and 64-bit phones, and
+      # that the minified build works. The key is made here and thrown away, so
+      # this APK can't update the real app. Never publish it.
+      - name: Build and check a release with a throwaway key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway -keypass throwaway \
+            -alias ci -keyalg RSA -keysize 2048 -validity 1 -dname CN=ci-throwaway
+          printf 'storeFile=%s\nstorePassword=throwaway\nkeyAlias=ci\nkeyPassword=throwaway\n' \
+            "$RUNNER_TEMP/throwaway.jks" > "$RUNNER_TEMP/key.properties"
+          export RAJYARANK_KEYSTORE_PROPERTIES="$RUNNER_TEMP/key.properties"
+          flutter build apk --release
+          scripts/check-apk.sh --any-key build/app/outputs/flutter-apk/app-release.apk
