@@ -676,4 +676,43 @@ describe('AgentService.chat — photos (OL-04)', () => {
     expect(lastCall().messages).toEqual([{ role: 'user', content: 'hello' }]);
     expect(lastCall().system).not.toMatch(/photo/);
   });
+
+  it('with `tutor_quotes_material` on, a photo answer is told to quote the photo (OL-13 part 4)', async () => {
+    const { service, prisma } = buildService({});
+    prisma.agentChatMessage.findMany.mockResolvedValue([sum]);
+    await service.chat(studentPrincipal(null), { message: sum.bodyText, photoId: 'p1' });
+    expect(lastCall().system).toMatch(/quote those exact words/);
+  });
+
+  it('with `tutor_quotes_material` off, the quoting instruction is left out (unchanged behaviour)', async () => {
+    const { service, prisma } = buildService({ off: ['tutor_check_this', 'official_lookups', 'tutor_quotes_material'] });
+    prisma.agentChatMessage.findMany.mockResolvedValue([sum]);
+    await service.chat(studentPrincipal(null), { message: sum.bodyText, photoId: 'p1' });
+    expect(lastCall().system).not.toMatch(/quote those exact words/);
+  });
+});
+
+describe('AgentService.chat — says when it isn’t sure (OL-13 part 5)', () => {
+  const lastCall = () => mockMessagesCreate.mock.calls.at(-1)![0] as { system: string };
+
+  it('with `tutor_confidence` on, the tutor is told to say so rather than guess', async () => {
+    const { service, prisma } = buildService({});
+    prisma.agentChatMessage.findMany.mockResolvedValue([]);
+    await service.chat(studentPrincipal(null), { message: 'hello' });
+    expect(lastCall().system).toMatch(/aren't confident an answer is right/);
+  });
+
+  it('with `tutor_confidence` off, the instruction is left out (unchanged behaviour)', async () => {
+    const { service, prisma } = buildService({ off: ['tutor_check_this', 'official_lookups', 'tutor_confidence'] });
+    prisma.agentChatMessage.findMany.mockResolvedValue([]);
+    await service.chat(studentPrincipal(null), { message: 'hello' });
+    expect(lastCall().system).not.toMatch(/aren't confident an answer is right/);
+  });
+
+  it('staff never get the confidence instruction — it names a student-only tool', async () => {
+    const { service, prisma } = buildService({ off: [] });
+    prisma.agentChatMessage.findMany.mockResolvedValue([]);
+    await service.chat({ ...studentPrincipal(null), kind: 'STAFF', orgId: 'org-1' } as never, { message: 'hello' });
+    expect(lastCall().system).not.toMatch(/aren't confident an answer is right/);
+  });
 });

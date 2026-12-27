@@ -35,6 +35,8 @@ export const FEATURE_KEYS = [
   'parent_link',
   'any_exam',
   'tutor_answer_check',
+  'tutor_quotes_material',
+  'tutor_confidence',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -264,6 +266,18 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'ट्यूटर: सवाल दिखाने से पहले दोबारा जाँच', nameEn: 'Tutor: check a question before it is shown',
     descHi: 'ट्यूटर का बनाया हर अभ्यास और जाँच वाला सवाल बिना दोबारा जाँचे दिखेगा, जैसा पहले होता था। चालू होने पर एक दूसरा, ज़्यादा सटीक मॉडल हर सवाल खुद हल करके देखता है; जो सवाल सही नहीं लगता वह हटा दिया जाता है और उसकी जगह नया बनाया जाता है।',
     descEn: 'Every practice and check question the tutor makes is shown without a second look, as before. When on, a second, more accurate model solves each one itself; a question it can’t confirm is dropped and a fresh one is made instead.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_quotes_material: {
+    nameHi: 'ट्यूटर: फ़ोटो से उद्धरण', nameEn: 'Tutor: quotes the photo',
+    descHi: 'ट्यूटर फ़ोटो के तथ्य या पंक्ति को अपने शब्दों में बदलकर बताता है, जैसा पहले होता था। चालू होने पर जवाब में फ़ोटो से लिया गया तथ्य, नियम या पंक्ति ज्यों का त्यों उद्धृत होगा और बताया जाएगा कि यह फ़ोटो से है।',
+    descEn: 'The tutor states a fact or line from the photo in its own words, as before. When on, an answer that uses a fact, rule or line from the photo quotes it exactly and says it’s from the photo.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_confidence: {
+    nameHi: 'ट्यूटर: भरोसा न हो तो बताए', nameEn: 'Tutor: says when it isn’t sure',
+    descHi: 'ट्यूटर अनिश्चित होने पर भी जवाब देता रहता है, जैसा पहले होता था। चालू होने पर भरोसा न होने पर यह साफ़ कहेगा और किताब देखने या RajyaRank विशेषज्ञ से पूछने का सुझाव देगा, अंदाज़ा लगाने के बजाय।',
+    descEn: 'The tutor keeps answering even when it isn’t sure, as before. When on, it says plainly when it isn’t confident and suggests checking the textbook or asking a RajyaRank expert, instead of guessing.',
     defaultOn: false, orgs: true, percent: true,
   },
 };
