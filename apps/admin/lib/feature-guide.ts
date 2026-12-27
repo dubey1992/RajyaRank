@@ -558,6 +558,14 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     whatYouCanDo: { hi: ['बिना संस्थान वाले छात्रों की सूची देखें।'], en: ['Browse the list of students with no institute affiliation.'] },
     firstSteps: { hi: ['सूची स्क्रॉल करें या खोजें।'], en: ['Scroll or search the list.'] },
   },
+  '/admin/asked-exams': {
+    summary: { hi: 'वे परीक्षाएँ जिनकी तैयारी छात्र कर रहे हैं, पर RajyaRank पर उनका सिलेबस नहीं है।', en: 'Exams students are studying for that have no RajyaRank syllabus.' },
+    whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },
+    whatYouCanDo: { hi: ['देखें कि कौन सी परीक्षा कितने छात्र माँग रहे हैं।', 'देखें कि ट्यूटर ने किस परीक्षा का सिलेबस आधिकारिक पेज से पढ़ लिया है।'], en: ['See how many students want each exam.', 'See which ones the tutor has already read from an official page.'] },
+    firstSteps: { hi: ['सबसे ऊपर की परीक्षा से शुरू करें।', 'कंटेंट टीम से उसका सिलेबस पेज बनवाएँ।'], en: ['Start with the exam at the top.', 'Ask the content team to publish its syllabus page.'] },
+    goodToKnow: { hi: 'हर छात्र एक परीक्षा के लिए एक ही बार गिना जाता है। छात्रों के नाम यहाँ नहीं दिखते।', en: 'Each student counts once for an exam. Students are never named here.' },
+    related: ['/admin/independent-students'],
+  },
   '/admin/ratings': {
     summary: { hi: 'कोर्स रेटिंग और रिव्यू को मॉडरेट करें।', en: 'Moderate course ratings and reviews.' },
     whoUses: { hi: 'support.manage वाला स्टाफ़।', en: 'Staff holding support.manage.' },

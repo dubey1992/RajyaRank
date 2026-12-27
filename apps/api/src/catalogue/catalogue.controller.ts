@@ -57,7 +57,7 @@ export class CatalogueController {
   @Get('exams')
   /** `?school=1` adds the school classes, for staff screens that manage them. */
   exams(@Query('school') school?: string) {
-    return this.prisma.exam.findMany({ where: school === '1' ? {} : NOT_SCHOOL_EXAM, orderBy: { code: 'asc' } });
+    return this.prisma.exam.findMany({ where: school === '1' ? {} : NOT_SCHOOL_EXAM, orderBy: { code: 'asc' }, include: { examBody: { select: { code: true, nameHi: true, nameEn: true } } } });
   }
 
   /** Public syllabus page (AT-01) — SEO surface, no auth, no per-student data. */

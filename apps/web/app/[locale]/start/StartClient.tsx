@@ -2,24 +2,26 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, Button, Field } from '@rajyarank/ui';
-import { BOARDS, CLASS_LEVELS, boardLabel, classLabel, studyLabel, type Board, type ClassLevel, type StudentStartView } from '@rajyarank/contracts';
+import { BOARDS, CLASS_LEVELS, boardLabel, classLabel, examTitle, studyLabel, type Board, type ClassLevel, type StudentStartView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { isUnder18, stopTracking } from '@/lib/analytics';
 
 type Path = 'school' | 'exam' | 'doubt';
 export type StartStep = 'choose' | Path | 'next';
-interface Named { id: string; nameHi: string; nameEn: string; code?: string }
+interface Named { id: string; nameHi: string; nameEn: string; code?: string; examBody?: { code: string; nameHi: string; nameEn: string } }
 
 const inputCls = 'mb-4 w-full rounded-md border border-line bg-white px-3 py-3 outline-none focus:border-orange-500';
 const YOUNG: ClassLevel[] = ['NURSERY', 'LKG', 'UKG', '1', '2'];
 
-export function StartClient({ locale, first, initial, placementOpen, tutorOpen, mySubjects, hasInstitute }: {
+export function StartClient({ locale, first, initial, placementOpen, tutorOpen, mySubjects, anyExam, hasInstitute }: {
   locale: 'hi' | 'en';
   first: StartStep;
   initial: StudentStartView;
   placementOpen: boolean;
   tutorOpen: boolean;
   mySubjects: boolean;
+  /** "My exam" (OL-09). */
+  anyExam: boolean;
   hasInstitute: boolean;
 }) {
   const hi = locale === 'hi';
@@ -212,7 +214,7 @@ export function StartClient({ locale, first, initial, placementOpen, tutorOpen, 
             <span className="mb-1 block text-sm font-extrabold text-ink">{L('परीक्षा', 'Exam')}</span>
             <select className={inputCls} value={examId} onChange={(e) => setExamId(e.target.value)}>
               <option value="">{L('चुनें', 'Select')}</option>
-              {exams.map((x) => <option key={x.id} value={x.id}>{hi ? x.nameHi : x.nameEn}</option>)}
+              {exams.map((x) => <option key={x.id} value={x.id}>{anyExam ? examTitle(x, hi) : hi ? x.nameHi : x.nameEn}</option>)}
             </select>
           </label>
         )}
@@ -241,6 +243,7 @@ export function StartClient({ locale, first, initial, placementOpen, tutorOpen, 
   const child = Boolean(saved.dateOfBirth && isUnder18(saved.dateOfBirth));
   const placement = placementOpen && saved.placementExamId && !saved.hasPath;
   const next: [string, string, string][] = [
+    ...(anyExam && exam ? [['/my-exam', L(`${exam}: सिलेबस और प्लान`, `${exam}: syllabus and plan`), L('टॉपिक की सूची और परीक्षा की तारीख तक का स्टडी प्लान पाएँ।', 'Get a list of topics, and a study plan up to your exam date.')] as [string, string, string]] : []),
     ...(tutorOpen ? [['/tutor', L('RajyaRank AI ट्यूटर से पढ़ें', 'Learn with RajyaRank AI Tutor'), child ? L('कोई भी टॉपिक पूछें। पहले एक बार माता-पिता की सहमति चाहिए।', 'Ask about any topic. A parent agrees once first.') : L('कोई भी टॉपिक पूछें और तुरंत जवाब पाएँ।', 'Ask about any topic and get an answer right away.')] as [string, string, string]] : []),
     ...(placementOpen && saved.hasPath ? [['/self-learning/path', L('अपना रास्ता जारी रखें', 'Carry on with your path'), L('प्लेसमेंट टेस्ट से बने टॉपिक।', 'The topics from your placement test.')] as [string, string, string]] : []),
     mySubjects

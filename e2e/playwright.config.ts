@@ -25,7 +25,7 @@ export default defineConfig({
     // for specs that mutate shared seed/DB state (bulk-mock-test.spec.ts),
     // actively racy: two workers touching the same rows concurrently caused
     // real timeouts, not just slow runs.
-    { name: 'web', testMatch: /(student-login|student-sign-in|student-start|my-subjects|feature-switches|marketing-site|sitemap|tutor-accuracy|tutor-syllabus|tutor-photos-voice|topic-session|student-menu|student-plans|student-free-days|fair-limits|parent-link)\.spec\.ts$/, use: { baseURL: WEB } },
+    { name: 'web', testMatch: /(student-login|student-sign-in|student-start|my-subjects|feature-switches|marketing-site|sitemap|tutor-accuracy|tutor-syllabus|tutor-photos-voice|topic-session|student-menu|student-plans|student-free-days|fair-limits|parent-link|any-exam)\.spec\.ts$/, use: { baseURL: WEB } },
     { name: 'admin', testMatch: /(staff-login|bulk-mock-test|support-tickets|student-plans-admin)\.spec\.ts$/, use: { baseURL: ADMIN } },
   ],
 });
