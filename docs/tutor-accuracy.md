@@ -1,14 +1,16 @@
 # How the tutor stays accurate
 
-Three switches, all off to start with, in admin portal → Platform → Feature Switches. With all off, RajyaRank AI Tutor works as it did before.
+Five switches, all off to start with, in admin portal → Platform → Feature Switches. With all off, RajyaRank AI Tutor works as it did before.
 
 | Switch | When on |
 | --- | --- |
 | `tutor_check_this` | A **Check this** tick box on the website's tutor page. The question goes to the more accurate model |
 | `official_lookups` | For exam dates, fees, vacancies and eligibility, the tutor can also read official sites. It links its source and says when it was read |
 | `tutor_answer_check` | Every practice and check question a topic session or `create_practice_quiz` makes is solved again by a second, stronger model pass before the student sees it |
+| `tutor_quotes_material` | An answer that uses a fact, rule or line from a photo the student sent quotes it exactly, and says it's from the photo |
+| `tutor_confidence` | When the tutor isn't confident an answer is right, it says so and suggests the textbook or a RajyaRank expert, instead of guessing |
 
-Still to come (OL-13 parts 4 to 7): using the student's own material, saying how sure it is, "This looks wrong", and measuring accuracy every week.
+Still to come (OL-13 parts 6 and 7): "This looks wrong", and measuring accuracy every week.
 
 ## Checking a question before it's shown (part 3)
 
@@ -20,6 +22,18 @@ Still to come (OL-13 parts 4 to 7): using the student's own material, saying how
 4. If the checker itself can't be reached (no key, a network error, an unusable reply), every question is kept and the gap is logged — a safety net that can't run must never be the reason a student sees nothing.
 
 Claude's code-execution tool would also re-run any arithmetic itself, rather than trust this pass's own working, which is a cleaner check for a maths slip. apps/api is pinned to `@anthropic-ai/sdk` 0.32.1, which predates that tool (it needs a beta header and client surface that shipped mid-2025) — until the SDK is upgraded, this second model pass stands in for that half on its own, the same way it checks everything else here.
+
+## Grounding an answer in the student's own material (part 4)
+
+`tutor_quotes_material`, when on, adds one line to the system prompt used while a photo is part of the conversation (`PHOTO_PROMPT`, `agent.service.ts`): when the answer uses a fact, rule, number or line from the photo, it must quote those exact words and say they're from the photo, rather than restate them in its own words. This sits beside the existing rule that the tutor echoes back the question it read from the photo before answering (OL-04) — that already happens with the switch off; this switch is about everything the answer goes on to say afterwards.
+
+This only ever applies to a photo already in the conversation (`tutor_photos`) — there's nothing to quote without one. It doesn't reach a RajyaRank notice's own facts, which are already sourced and dated by the server, never the model (`official-lookup.ts`, above).
+
+## Saying how sure it is (part 5)
+
+`tutor_confidence`, when on, adds one line to every student turn: when the tutor isn't confident an answer is right, it says so plainly and suggests the student check their textbook or ask a RajyaRank expert (the `send_to_teacher` tool) — instead of stating a guess as fact. It's a student-only instruction: a staff turn never gets it, since `send_to_teacher` doesn't exist in that tool set.
+
+This is a prompt-level instruction, not a measured confidence score — there's nothing in the code that stops an overconfident wrong answer from going out without the phrase "I'm not sure". The accuracy set (part 7, below) is how that gets measured over time.
 
 ## Which model does which job
 
