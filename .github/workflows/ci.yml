@@ -128,3 +128,165 @@ jobs:
         run: |
           set -a; . ../../.env.example; set +a
           pnpm test:integration other-institutes leads-own-staff refunds payments-race payout-once rate-limits sms-limits
+
+  # Every real page, end to end, in a real browser: the API, the student site
+  # and the staff admin, all built from this PR's own code, against a real
+  # (throwaway) database. Nothing real is ever called — Claude and Razorpay
+  # are both small local stand-ins, same as every e2e spec already uses by
+  # hand; see CLAUDE.md and e2e/support/claude-stand-in.ts.
+  e2e:
+    name: End-to-end (desktop + phone)
+    runs-on: ubuntu-latest
+    services:
+      # Mirrors infra/docker/docker-compose.ci.yml, which GitHub Actions'
+      # `services:` can't reference directly — same images, users and
+      # database name, so a dev reproducing this locally with
+      # `docker compose -f infra/docker/docker-compose.ci.yml up` gets the
+      # same thing this job gets.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rajyarank
+          POSTGRES_PASSWORD: rajyarank
+          POSTGRES_DB: rajyarank_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U rajyarank -d rajyarank_test" --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      # NODE_ENV stays 'development' (matching scripts/dev-up.sh), not
+      # 'production' — prisma/seed.ts only creates its demo staff, students
+      # and institute (Green Valley) when NODE_ENV isn't 'production', and
+      # the whole e2e suite signs in as those seeded accounts.
+      NODE_ENV: development
+      APP_ENV: local
+      DATABASE_URL: postgresql://rajyarank:rajyarank@localhost:5432/rajyarank_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      API_PORT: 4000
+      API_PUBLIC_URL: http://localhost:4000
+      WEB_PUBLIC_URL: http://localhost:3000
+      ADMIN_PUBLIC_URL: http://localhost:3001
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      WEB_PORT: 3000
+      ADMIN_PORT: 3001
+      JWT_ACCESS_SECRET: ci-e2e-access-secret-min-32-bytes-please-x
+      JWT_REFRESH_SECRET: ci-e2e-refresh-secret-min-32-bytes-please
+      FIELD_ENCRYPTION_KEY: 0deEaAQmEwOcFM5MvpHJN127dRfx3ldeVV+Dlh2ozG4=
+      COOKIE_DOMAIN: localhost
+      COOKIE_SECURE: 'false'
+      SMS_PROVIDER: log
+      # Lets a seeded staff account (MFA-enrolled in seed data) straight
+      # through login as AAL2, same trick apps/api's own e2e specs document.
+      AUTH_DEV_SKIP_MFA: 'true'
+      # Never real: a local stand-in server, started by each spec itself
+      # (e2e/support/claude-stand-in.ts), answers every call on this port.
+      ANTHROPIC_API_KEY: local
+      ANTHROPIC_BASE_URL: http://127.0.0.1:4556
+      # Never real: e2e/razorpay-stand-in.cjs answers every call instead,
+      # loaded into the API process below with `node -r`.
+      RAZORPAY_KEY_ID: rzp_test_local
+      RAZORPAY_KEY_SECRET: local
+      RAZORPAY_WEBHOOK_SECRET: ci-e2e-local-webhook-secret
+      # A local S3-compatible store (s3rver, started below) — tutor photo
+      # upload specs need this set or the API falls through to the real AWS
+      # SDK credential chain, which has nothing to find in CI.
+      S3_ENDPOINT: http://localhost:9000
+      S3_ACCESS_KEY: S3RVER
+      S3_SECRET_KEY: S3RVER
+      S3_BUCKET_PRIVATE: rajyarank-private
+      # Read by the Playwright specs themselves (see e2e/tests/*.spec.ts).
+      API_URL: http://localhost:4000
+      WEB_URL: http://localhost:3000
+      ADMIN_URL: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies (locked)
+        run: pnpm install --frozen-lockfile
+
+      - name: "Install the Chrome browser Playwright drives (channel: chrome)"
+        run: pnpm --filter @rajyarank/e2e exec playwright install --with-deps chrome
+
+      - name: Generate Prisma client
+        run: pnpm --filter @rajyarank/api exec prisma generate
+
+      - name: Set up the test database
+        working-directory: apps/api
+        run: |
+          pnpm exec prisma migrate deploy
+          pnpm exec prisma db execute --file prisma/constraints.sql --schema prisma/schema.prisma
+          pnpm exec prisma db seed
+
+      - name: Build the API, web and admin apps from this PR's code
+        run: pnpm exec turbo run build --filter=@rajyarank/api --filter=@rajyarank/web --filter=@rajyarank/admin
+
+      - name: Start a local S3-compatible store (s3rver, same as scripts/dev-up.sh)
+        run: |
+          mkdir -p /tmp/s3data
+          cat > /tmp/s3-cors.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <CORSConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+            <CORSRule>
+              <AllowedOrigin>*</AllowedOrigin>
+              <AllowedMethod>GET</AllowedMethod>
+              <AllowedMethod>PUT</AllowedMethod>
+              <AllowedMethod>POST</AllowedMethod>
+              <AllowedMethod>HEAD</AllowedMethod>
+              <AllowedHeader>*</AllowedHeader>
+            </CORSRule>
+          </CORSConfiguration>
+          XML
+          nohup npx s3rver -d /tmp/s3data -a 0.0.0.0 -p 9000 --allow-mismatched-signatures --configure-bucket rajyarank-private /tmp/s3-cors.xml > s3.log 2>&1 &
+          disown
+          for i in $(seq 1 30); do curl -sf http://localhost:9000 >/dev/null 2>&1 && exit 0; sleep 1; done
+          echo "::error::s3rver did not start in time"; cat s3.log; exit 1
+
+      - name: Start the API (Razorpay stand-in loaded — nothing real is called)
+        working-directory: apps/api
+        run: |
+          nohup node -r ../../e2e/razorpay-stand-in.cjs dist/main.js > api.log 2>&1 &
+          disown
+          for i in $(seq 1 60); do curl -sf http://localhost:4000/healthz >/dev/null 2>&1 && exit 0; sleep 1; done
+          echo "::error::The API did not become healthy in time"; cat api.log; exit 1
+
+      - name: Start the web and admin apps
+        run: |
+          (cd apps/web && nohup pnpm start > web.log 2>&1 & disown)
+          (cd apps/admin && nohup pnpm start > admin.log 2>&1 & disown)
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/ >/dev/null 2>&1 && curl -sf http://localhost:3001/ >/dev/null 2>&1 && exit 0; sleep 1; done
+          echo "::error::Web and/or Admin did not become ready in time"; cat apps/web/web.log apps/admin/admin.log; exit 1
+
+      # One worker: several spec files run their own small Claude stand-in
+      # server on the same fixed port (see e2e/support/claude-stand-in.ts and
+      # the comment at the top of each such spec) — only safe one file at a
+      # time. Both Playwright projects per app (phone + desktop width) run;
+      # retries stay at Playwright's own CI default of 2 (playwright.config.ts).
+      - name: Run the e2e suite (phone + desktop width, every project)
+        working-directory: e2e
+        run: npx playwright test --workers=1
+
+      - name: Upload the HTML report and failure screenshots/traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            apps/api/api.log
+            apps/web/web.log
+            apps/admin/admin.log
+            s3.log
+          retention-days: 14
