@@ -10,6 +10,7 @@ import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { NotifierService } from '../notifications/notifier.service';
 import { costUsd, createClaudeClient, describeClaudeError } from './claude-client';
 import { modelFor } from './models';
+import { AccuracySetService } from './accuracy-set.service';
 
 const TICK_MS = 60_000;
 /** A little under 15 minutes, so a tick that comes slightly early still counts. */
@@ -38,6 +39,7 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
     private readonly audit: AuditService,
     private readonly features: FeatureFlagsService,
     private readonly notifier: NotifierService,
+    private readonly accuracySet: AccuracySetService,
   ) {
     this.client = createClaudeClient(env);
   }
@@ -191,7 +193,7 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async health(): Promise<TutorHealthView> {
-    const [flags, spentTodayUsd, s] = await Promise.all([this.features.list(), this.spentToday(), this.settings()]);
+    const [flags, spentTodayUsd, s, lastAccuracyRun] = await Promise.all([this.features.list(), this.spentToday(), this.settings(), this.accuracySet.latestRun()]);
     const on = (key: string) => flags.find((f) => f.key === key)?.enabled ?? false;
     return {
       tutorOn: on('student_tutor'),
@@ -201,6 +203,7 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
       spentTodayUsd,
       dailyLimitUsd: s.dailyLimitUsd,
       lastCheck: s.healthCheckedAt ? { at: s.healthCheckedAt.toISOString(), ok: s.healthOk ?? false, error: s.healthError } : null,
+      lastAccuracyRun,
     };
   }
 

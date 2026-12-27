@@ -3894,6 +3894,22 @@ model AgentFeedback {
   @@map("agent_feedback")
 }
 
+// One row per time someone runs the AI accuracy test set for real (OL-13
+// part 7) — never written by a mocked test run. Scores are 0 to 100.
+model AgentAccuracyRun {
+  id                 String   @id @default(uuid())
+  runAt              DateTime @default(now()) @map("run_at")
+  casesRun           Int      @map("cases_run")
+  mathsScienceScore  Float    @map("maths_science_score")
+  examFactScore      Float    @map("exam_fact_score")
+  syllabusDraftScore Float    @map("syllabus_draft_score")
+  // Plain id, no relation: same pattern as FeatureFlag.updatedByUserId.
+  triggeredByUserId  String   @map("triggered_by_user_id")
+
+  @@index([runAt])
+  @@map("agent_accuracy_runs")
+}
+
 // --- Self-learning placement + personal path (Phase 10) -----------------
 // Deliberately NOT the existing Test/TestVersion/Attempt machinery: that
 // engine assumes one fixed, human-authored, single-exam question set per

@@ -1,11 +1,16 @@
 'use client';
 import { useState } from 'react';
 import { Alert, Button } from '@rajyarank/ui';
-import type { TutorHealthView } from '@rajyarank/contracts';
+import { ACCURACY_TARGETS, type AccuracyRunResult, type TutorHealthView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { istDateTime } from '@/lib/format-date';
 
 const usd = (n: number) => `$${n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
+const ACCURACY_ROWS = [
+  { key: 'mathsScienceScore' as const, label: 'Maths/science', target: ACCURACY_TARGETS.mathsScience },
+  { key: 'examFactScore' as const, label: 'Exam facts', target: ACCURACY_TARGETS.examFact },
+  { key: 'syllabusDraftScore' as const, label: 'Syllabus drafts', target: ACCURACY_TARGETS.syllabusDraft },
+];
 
 export function TutorHealthPanel({ initial, locale }: { initial: TutorHealthView; locale: 'hi' | 'en' }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
@@ -13,6 +18,8 @@ export function TutorHealthPanel({ initial, locale }: { initial: TutorHealthView
   const [limit, setLimit] = useState(String(initial.dailyLimitUsd));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const [estimate, setEstimate] = useState<AccuracyRunResult | null>(null);
+  const [accuracyBusy, setAccuracyBusy] = useState(false);
 
   async function save() {
     const dailyLimitUsd = Number(limit);
@@ -32,7 +39,34 @@ export function TutorHealthPanel({ initial, locale }: { initial: TutorHealthView
     }
   }
 
-  const { lastCheck } = health;
+  async function priceAccuracyRun() {
+    setAccuracyBusy(true);
+    setMessage(null);
+    try {
+      setEstimate(await apiFetch<AccuracyRunResult>('/admin/tutor-health/accuracy-run', { method: 'POST', body: JSON.stringify({ confirm: false }) }));
+    } catch (e) {
+      setMessage({ tone: 'error', text: (e as ApiError).message });
+    } finally {
+      setAccuracyBusy(false);
+    }
+  }
+
+  async function runAccuracyForReal() {
+    setAccuracyBusy(true);
+    setMessage(null);
+    try {
+      const result = await apiFetch<AccuracyRunResult>('/admin/tutor-health/accuracy-run', { method: 'POST', body: JSON.stringify({ confirm: true }) });
+      setEstimate(null);
+      if (result.run) setHealth((h) => ({ ...h, lastAccuracyRun: result.run }));
+      setMessage({ tone: 'success', text: L('टेस्ट सेट चल गया।', 'The test set ran.') });
+    } catch (e) {
+      setMessage({ tone: 'error', text: (e as ApiError).message });
+    } finally {
+      setAccuracyBusy(false);
+    }
+  }
+
+  const { lastCheck, lastAccuracyRun } = health;
   const facts = [
     { label: L('ट्यूटर', 'Tutor'), ok: health.tutorOn, value: health.tutorOn ? L('चालू', 'Switched on') : L('बंद', 'Switched off') },
     { label: L('API key', 'API key'), ok: health.keyPresent, value: health.keyPresent ? L('मौजूद है', 'Present') : L('नहीं है', 'Missing') },
@@ -73,6 +107,36 @@ export function TutorHealthPanel({ initial, locale }: { initial: TutorHealthView
         </p>
       </form>
       {message ? <div className="mt-3"><Alert tone={message.tone}>{message.text}</Alert></div> : null}
+
+      <div className="mt-5 border-t border-line pt-4">
+        <h3 className="text-sm font-extrabold text-navy-900">{L('AI सटीकता टेस्ट सेट', 'AI accuracy test set')}</h3>
+        {lastAccuracyRun ? (
+          <>
+            <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+              {ACCURACY_ROWS.map((r) => {
+                const score = lastAccuracyRun[r.key];
+                return (
+                  <div key={r.key} className="rounded-md border border-line p-3">
+                    <dt className="text-xs text-muted">{r.label}</dt>
+                    <dd className={`mt-1 text-sm font-bold ${score < r.target ? 'text-danger' : 'text-navy-900'}`}>{score}% <span className="font-normal text-muted">/ {r.target}%</span></dd>
+                  </div>
+                );
+              })}
+            </dl>
+            <p className="mt-2 text-[11px] text-muted">{L(`${istDateTime(lastAccuracyRun.runAt)} को ${lastAccuracyRun.casesRun} मामलों पर चला`, `Run on ${lastAccuracyRun.casesRun} cases on ${istDateTime(lastAccuracyRun.runAt)}`)}</p>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-muted">{L('अभी तक नहीं चला है।', 'Not run yet.')}</p>
+        )}
+        {estimate && !estimate.ran ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <p className="text-sm text-navy-900">{L(`${estimate.casesTotal} मामलों पर चलाने का अनुमानित खर्च: लगभग ${usd(estimate.estimateUsd)}`, `Estimated cost to run ${estimate.casesTotal} cases: about ${usd(estimate.estimateUsd)}`)}</p>
+            <Button type="button" variant="outline" loading={accuracyBusy} onClick={() => void runAccuracyForReal()} className="min-h-[36px] px-3 text-xs">{L('पुष्टि करें और चलाएँ', 'Confirm and run')}</Button>
+          </div>
+        ) : (
+          <Button type="button" variant="outline" loading={accuracyBusy} onClick={() => void priceAccuracyRun()} className="mt-3 min-h-[36px] px-3 text-xs">{L('खर्च का अनुमान देखें', 'See cost estimate')}</Button>
+        )}
+      </div>
     </section>
   );
 }
