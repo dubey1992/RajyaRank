@@ -3846,7 +3846,7 @@ model AgentChatMessage {
 
   chat     AgentChat       @relation(fields: [chatId], references: [id], onDelete: Cascade)
   photo    MediaAsset?     @relation(fields: [photoAssetId], references: [id], onDelete: SetNull)
-  feedback AgentFeedback[]
+  feedback AgentFeedback?
 
   @@index([chatId, createdAt])
   @@index([photoAssetId])
@@ -3879,18 +3879,33 @@ enum AgentFeedbackRating {
   DOWN
 }
 
+// OPEN: reported, waiting for a Super Admin's weekly review. REVIEWED: looked
+// at, whether or not it was added to the AI test set (OL-13 part 6).
+enum AgentFeedbackStatus {
+  OPEN
+  REVIEWED
+}
+
+// "This looks wrong" (OL-13 part 6). One row per message — reporting again
+// replaces the old report and reopens it, rather than piling up duplicates.
 model AgentFeedback {
-  id        String              @id @default(uuid())
-  chatId    String              @map("chat_id")
-  messageId String              @map("message_id")
-  rating    AgentFeedbackRating
-  comment   String?
-  createdAt DateTime            @default(now()) @map("created_at")
+  id             String              @id @default(uuid())
+  chatId         String              @map("chat_id")
+  messageId      String              @unique @map("message_id")
+  rating         AgentFeedbackRating
+  comment        String?
+  status         AgentFeedbackStatus @default(OPEN)
+  reviewedAt     DateTime?           @map("reviewed_at")
+  // Plain id, no relation: same pattern as FeatureFlag.updatedByUserId.
+  reviewedByUserId String?           @map("reviewed_by_user_id")
+  addedToTestSet Boolean             @default(false) @map("added_to_test_set")
+  createdAt      DateTime            @default(now()) @map("created_at")
 
   chat    AgentChat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
   message AgentChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
   @@index([chatId])
+  @@index([status])
   @@map("agent_feedback")
 }
 

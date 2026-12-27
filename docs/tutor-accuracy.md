@@ -1,6 +1,6 @@
 # How the tutor stays accurate
 
-Five switches, all off to start with, in admin portal → Platform → Feature Switches. With all off, RajyaRank AI Tutor works as it did before.
+Six switches, all off to start with, in admin portal → Platform → Feature Switches. With all off, RajyaRank AI Tutor works as it did before.
 
 | Switch | When on |
 | --- | --- |
@@ -9,8 +9,9 @@ Five switches, all off to start with, in admin portal → Platform → Feature S
 | `tutor_answer_check` | Every practice and check question a topic session or `create_practice_quiz` makes is solved again by a second, stronger model pass before the student sees it |
 | `tutor_quotes_material` | An answer that uses a fact, rule or line from a photo the student sent quotes it exactly, and says it's from the photo |
 | `tutor_confidence` | When the tutor isn't confident an answer is right, it says so and suggests the textbook or a RajyaRank expert, instead of guessing |
+| `tutor_feedback` | A **This looks wrong** button under every tutor reply. A report goes to the Super Admin's weekly review list |
 
-Still to come (OL-13 part 6): "This looks wrong".
+All seven OL-13 parts are now built.
 
 ## Checking a question before it's shown (part 3)
 
@@ -35,6 +36,14 @@ This only ever applies to a photo already in the conversation (`tutor_photos`) �
 
 This is a prompt-level instruction, not a measured confidence score — there's nothing in the code that stops an overconfident wrong answer from going out without the phrase "I'm not sure". The accuracy set (part 7, below) is how that gets measured over time.
 
+## Reporting a wrong answer (part 6)
+
+`tutor_feedback`, when on, puts a **This looks wrong** button under every tutor reply (`TutorChat.tsx`/`TutorReply.tsx`), a student can tap after their own chat. Tapping it calls `POST /agent/chat/:messageId/feedback`, which only the student who asked may do — `AgentFeedbackService.submit` checks the message belongs to the caller's own chat before saving anything.
+
+The report is one row in `AgentFeedback`, keyed on the message it's about: reporting the same reply again replaces the old report and reopens it, rather than piling up duplicates. It carries the student's rating and an optional comment, nothing else about the student.
+
+A Super Admin reviews what comes in from the Feature Switches page (`AgentFeedbackPanel.tsx`, `GET`/`POST /admin/agent-feedback`). The list shows only the flagged reply's own text, the rating, the comment and when it came in — never the student's identity or the rest of the chat, the same rule as "Teachers and institutes never see a student's chats" extended to this new reviewer. Marking a report reviewed can also flag it as added to the AI test set (part 7), which part 7's work reads to build regression cases out of real mistakes.
+
 ## Measuring accuracy (part 7)
 
 A small, fixed set of test cases, in `accuracy-set.fixtures.ts`, with a known right answer for each — this is a seed, not the full set:
@@ -45,7 +54,7 @@ A small, fixed set of test cases, in `accuracy-set.fixtures.ts`, with a known ri
 | Exam facts | 5 | 100% | A question with one correct answer and a named official source |
 | Syllabus drafts | 3 | 90% | Asking the tutor to list a syllabus's main topics, checked against a fixed list of expected keywords |
 
-Grow each list over time — especially from fixed "This looks wrong" reports (part 6) — towards the task's eventual 100/50/20-case set. A change that brings a score below its target shouldn't go live; for now that's a Super Admin reading the Tutor health panel before and after a prompt change, not an automated CI gate.
+Grow each list over time — especially from fixed "This looks wrong" reports (part 6, above) — towards the task's eventual 100/50/20-case set. A change that brings a score below its target shouldn't go live; for now that's a Super Admin reading the Tutor health panel before and after a prompt change, not an automated CI gate.
 
 A Super Admin runs the set from the Tutor health panel, in two steps: "See cost estimate" prices the run (`AccuracySetService.estimateCostUsd`, using the same per-model rates as everywhere else in `claude-client.ts`) without calling Claude at all, and only "Confirm and run" (`POST /admin/tutor-health/accuracy-run` with `confirm: true`, AAL2 — the same step-up as the daily spending limit) actually calls Claude once per case and stores the scored result in `AgentAccuracyRun`. The panel always shows the most recent run's scores against the targets above, or "Not run yet".
 

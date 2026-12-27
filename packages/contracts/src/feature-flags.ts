@@ -37,6 +37,7 @@ export const FEATURE_KEYS = [
   'tutor_answer_check',
   'tutor_quotes_material',
   'tutor_confidence',
+  'tutor_feedback',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -278,6 +279,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'ट्यूटर: भरोसा न हो तो बताए', nameEn: 'Tutor: says when it isn’t sure',
     descHi: 'ट्यूटर अनिश्चित होने पर भी जवाब देता रहता है, जैसा पहले होता था। चालू होने पर भरोसा न होने पर यह साफ़ कहेगा और किताब देखने या RajyaRank विशेषज्ञ से पूछने का सुझाव देगा, अंदाज़ा लगाने के बजाय।',
     descEn: 'The tutor keeps answering even when it isn’t sure, as before. When on, it says plainly when it isn’t confident and suggests checking the textbook or asking a RajyaRank expert, instead of guessing.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_feedback: {
+    nameHi: '"यह ग़लत लगा" और साप्ताहिक समीक्षा', nameEn: '"This looks wrong" and weekly review',
+    descHi: 'ट्यूटर के हर जवाब पर "यह ग़लत लगा" बटन नहीं दिखेगा। चालू होने पर छात्र किसी जवाब को गलत बता सकते हैं; रिपोर्ट एक Super Admin की साप्ताहिक समीक्षा सूची में जाती हैं, जहाँ ठीक किए मामलों को AI टेस्ट सेट में जोड़ा जा सकता है।',
+    descEn: 'The "This looks wrong" button on a tutor answer disappears. When on, students can flag an answer as wrong; reports go to a Super Admin\u2019s weekly review list, where fixed cases can be added to the AI test set.',
     defaultOn: false, orgs: true, percent: true,
   },
 };
