@@ -30,11 +30,31 @@ export interface TutorPhotoView {
   url: string;
 }
 
+// "This looks wrong" on every tutor answer (OL-13 part 6).
 export const agentFeedbackRequestSchema = z.object({
   rating: z.enum(['UP', 'DOWN']),
   comment: z.string().max(1000).optional(),
 });
 export type AgentFeedbackRequest = z.infer<typeof agentFeedbackRequestSchema>;
+
+/** The Super Admin's weekly review list. No student or chat identity in it —
+ *  same as an AgentToolCall log, this is about the tutor's own answer, not
+ *  who reported it. */
+export interface AgentFeedbackReviewView {
+  id: string;
+  /** The tutor's own reply, so the reviewer can judge it without opening the chat. */
+  messageText: string;
+  rating: 'UP' | 'DOWN';
+  comment: string | null;
+  createdAt: string;
+  status: 'OPEN' | 'REVIEWED';
+  reviewedAt: string | null;
+  /** Set once a fixed case has been added to the AI test set (part 7). */
+  addedToTestSet: boolean;
+}
+
+export const reviewAgentFeedbackSchema = z.object({ addedToTestSet: z.boolean() });
+export type ReviewAgentFeedback = z.infer<typeof reviewAgentFeedbackSchema>;
 
 export interface AgentToolCallView {
   toolName: string;

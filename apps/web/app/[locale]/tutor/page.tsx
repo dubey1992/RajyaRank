@@ -52,6 +52,7 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
           help={help}
           steps={steps}
           canCheck={!isPaused(me, 'tutor_check_this')}
+          canFlag={!isPaused(me, 'tutor_feedback')}
           plans={plans}
           unsaved={unsaved}
           ways={{ photos: !isPaused(me, 'tutor_photos'), voice: !isPaused(me, 'tutor_voice'), readAloud: !isPaused(me, 'tutor_read_aloud') }}

@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { AgentController } from './agent.controller';
 import { AgentService } from './agent.service';
 import { AgentQuotaService } from './agent-quota.service';
+import { AgentFeedbackController } from './agent-feedback.controller';
+import { AgentFeedbackAdminController } from './agent-feedback-admin.controller';
+import { AgentFeedbackService } from './agent-feedback.service';
 import { TutorAvailabilityController } from './tutor-availability.controller';
 import { TutorOpsController } from './tutor-ops.controller';
 import { TutorOpsService } from './tutor-ops.service';
@@ -44,7 +47,7 @@ import { BatchesModule } from '../batches/batches.module';
 // @Global() modules already — no explicit import needed for those.
 @Module({
   imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule],
-  controllers: [AgentController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController],
-  providers: [AgentService, AgentQuotaService, TutorOpsService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AnswerCheckService, AccuracySetService],
+  controllers: [AgentController, AgentFeedbackController, AgentFeedbackAdminController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController],
+  providers: [AgentService, AgentQuotaService, AgentFeedbackService, TutorOpsService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AnswerCheckService, AccuracySetService],
 })
 export class AgentModule {}

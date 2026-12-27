@@ -13,12 +13,13 @@ import { TutorReply } from './TutorReply';
 import { TutorLeft, TutorLimitCard } from './TutorLimits';
 import { TutorNextSteps, type TutorHelp } from './TutorOff';
 
-interface ChatMessage { role: 'user' | 'assistant'; text: string; cards?: TutorCard[]; photo?: AskPhoto | null }
+interface ChatMessage { role: 'user' | 'assistant'; text: string; messageId?: string; cards?: TutorCard[]; photo?: AskPhoto | null }
 
-export function TutorChat({ locale, initialStatus, initialDraft, help, steps, canCheck, plans, unsaved, ways }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** What to offer once today's questions are used. */ steps: TutorHelp; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays }) {
+export function TutorChat({ locale, initialStatus, initialDraft, help, steps, canCheck, canFlag, plans, unsaved, ways }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** What to offer once today's questions are used. */ steps: TutorHelp; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether "This looks wrong" is offered (OL-13 part 6). */ canFlag: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [flagged, setFlagged] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState(initialDraft);
   const [lang, setLang] = useState<TutorLang>(locale);
   const [check, setCheck] = useState(false);
@@ -60,12 +61,12 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
     setSending(true);
     setMessages((m) => [...m, { role: 'user', text, photo: sent }]);
     try {
-      const res = await apiFetch<{ chatId: string; reply: string; cards?: TutorCard[] }>('/agent/chat', {
+      const res = await apiFetch<{ chatId: string; reply: string; messageId: string; cards?: TutorCard[] }>('/agent/chat', {
         method: 'POST',
         body: JSON.stringify({ chatId, message: steerMessage(text, lang), ...(check ? { check } : {}), ...(plans ? { cards: true } : {}), ...(sent ? { photoId: sent.id } : {}) }),
       });
       setChatId(res.chatId);
-      setMessages((m) => [...m, { role: 'assistant', text: res.reply, cards: res.cards }]);
+      setMessages((m) => [...m, { role: 'assistant', text: res.reply, messageId: res.messageId, cards: res.cards }]);
       setCheck(false);
     } catch (e) {
       // Put the question back in the box so nothing has to be typed again.
@@ -83,6 +84,15 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
   function saved(draftId: string) {
     setSaves((n) => n + 1);
     setOffer((o) => (o?.id === draftId ? null : o));
+  }
+
+  async function flag(messageId: string) {
+    setFlagged((f) => new Set(f).add(messageId));
+    try {
+      await apiFetch(`/agent/chat/${messageId}/feedback`, { method: 'POST', body: JSON.stringify({ rating: 'DOWN' }) });
+    } catch {
+      setFlagged((f) => { const next = new Set(f); next.delete(messageId); return next; });
+    }
   }
 
   function photoDeleted(id: string) {
@@ -150,6 +160,11 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
               )}
             </div>
               {ways.readAloud && m.role === 'assistant' ? <ReadAloud locale={locale} text={m.text} /> : null}
+              {canFlag && m.role === 'assistant' && m.messageId ? (
+                <button type="button" onClick={() => void flag(m.messageId!)} disabled={flagged.has(m.messageId)} className="mt-1 text-xs font-semibold text-muted hover:text-orange-600 disabled:text-emerald-600">
+                  {flagged.has(m.messageId) ? L('रिपोर्ट भेज दी गई — धन्यवाद', 'Reported — thank you') : L('यह ग़लत लगा', 'This looks wrong')}
+                </button>
+              ) : null}
               {m.cards?.map((c) =>
                 c.type === 'syllabus' ? (
                   <SyllabusCard key={c.draftId} locale={locale} draftId={c.draftId} onSaved={() => saved(c.draftId)} onAsk={(text) => void send(text)} />

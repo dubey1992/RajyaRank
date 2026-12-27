@@ -186,6 +186,7 @@ const NO_HEADS: Record<string, Ask> = {
 const NOT_ONE_INSTITUTES: [RegExp, string][] = [
   [/ (student|self-learning|courses)\//, 'student screens: a student sees their own rows, and lessons they have access to'],
   [/ agent\/photos\//, 'a student’s own photos'],
+  [/ agent\/chat\//, 'the signed-in person’s own tutor reply, checked by ownership not institute (OL-13 part 6)'],
   [/ (auth|payment-methods|staff\/my-support-tickets)\//, 'the signed-in person’s own sign-ins, cards and tickets'],
   [/ teacher\//, 'a teacher’s own classes and leave'],
   [/ admin\/(current-affairs|official-notices)\//, 'one shared list for every student, with no institute on it'],
