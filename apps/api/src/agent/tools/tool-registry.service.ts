@@ -20,6 +20,7 @@ import { AppError } from '../../common/errors/app-error';
 import { SyllabusDraftService } from '../syllabus-draft.service';
 import { visibleLesson } from '../../common/suspended-org.util';
 import { qualificationSchema, type CreateQuestion, type CreateDoubt, type CreateTicket, type PersonalQuizQuestionInput, type UpdateGoals } from '@rajyarank/contracts';
+import { AnswerCheckService } from '../answer-check.service';
 
 export type AgentChatKind = 'STUDENT_TUTOR' | 'STAFF_ASSISTANT';
 
@@ -70,6 +71,22 @@ const TOOL_FEATURE: Record<string, FeatureKey | undefined> = {
   set_goal: 'tutor_syllabus',
   build_study_plan: 'tutor_syllabus',
 };
+
+/** The right answer, in plain words, for the answer-check prompt (OL-13 part
+ *  3) — mirrors answer-shape.ts's own per-type reading of correctAnswer. */
+function answerText(q: PersonalQuizQuestionInput): string {
+  const keys = Array.isArray(q.correctAnswer) ? q.correctAnswer.map(String) : typeof q.correctAnswer === 'string' ? [q.correctAnswer] : [];
+  if (q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') {
+    const texts = q.options.filter((o) => keys.includes(o.key)).map((o) => o.text);
+    return texts.join(', ') || keys.join(', ');
+  }
+  if (q.type === 'TRUE_FALSE') return keys[0] ?? '';
+  if (q.type === 'NUMERIC') {
+    const a = q.correctAnswer as { value?: unknown; tolerance?: unknown };
+    return typeof a?.value === 'number' ? `${a.value}${typeof a.tolerance === 'number' && a.tolerance ? ` ± ${a.tolerance}` : ''}` : '';
+  }
+  return '';
+}
 
 function dayFrom(text: string): Date | null {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(text) : null;
@@ -125,6 +142,7 @@ export class ToolRegistryService {
     private readonly mistakeRetests: MistakeRetestService,
     private readonly features: FeatureFlagsService,
     private readonly drafts: SyllabusDraftService,
+    private readonly answerCheck: AnswerCheckService,
   ) {}
 
   readonly specs: ToolSpec[] = [
@@ -370,6 +388,16 @@ export class ToolRegistryService {
   private studentId(principal: Principal): string {
     if (principal.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
     return principal.userId;
+  }
+
+  /** Drops a create_practice_quiz question the answer-check model can't
+   *  confirm is right (OL-13 part 3). A no-op while the switch is off, or
+   *  for an empty list, so today's behaviour is unchanged either way. */
+  private async checkedQuestions(principal: Principal, questions: PersonalQuizQuestionInput[]): Promise<PersonalQuizQuestionInput[]> {
+    if (!questions.length || !(await this.features.isOn('tutor_answer_check', principal))) return questions;
+    const checkable = questions.map((q) => ({ text: q.options.length ? `${q.text}\nOptions: ${q.options.map((o) => `${o.key}) ${o.text}`).join('; ')}` : q.text, correctAnswer: answerText(q) }));
+    const keep = await this.answerCheck.checkQuestions(checkable, principal);
+    return questions.filter((_, i) => keep[i] !== false);
   }
 
   /** Word-by-word, case-insensitive exam match (code/nameEn/nameHi) — every
@@ -728,14 +756,16 @@ export class ToolRegistryService {
           const title = String(input.title ?? 'Practice quiz').slice(0, 200);
           const quiz = await this.personalQuizzes.create(principal, { title });
           const questions = Array.isArray(input.questions) ? (input.questions as PersonalQuizQuestionInput[]) : [];
-          for (const q of questions.slice(0, 10)) {
+          const capped = questions.slice(0, 10);
+          const kept = await this.checkedQuestions(principal, capped);
+          for (const q of kept) {
             await this.personalQuizzes.addQuestion(principal, quiz.id, q);
           }
           // AT-07 — the student's "yes" to this quiz is also the "yes" that
           // resolves any re-test the tutor just offered via get_due_retests;
           // a no-op when nothing of theirs is currently due.
           await this.mistakeRetests.advanceDue(principal);
-          return { allowed: true, result: { quizId: quiz.id, questionsAdded: Math.min(questions.length, 10) } };
+          return { allowed: true, result: { quizId: quiz.id, questionsAdded: kept.length } };
         }
         case 'draft_syllabus': {
           const draft = await this.drafts.start(principal, { title: String(input.exam ?? ''), board: typeof input.board === 'string' ? input.board : undefined, hi: input.language === 'hi', fresh: input.fresh === true });

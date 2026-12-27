@@ -34,6 +34,7 @@ export const FEATURE_KEYS = [
   'fair_limits',
   'parent_link',
   'any_exam',
+  'tutor_answer_check',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -257,6 +258,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'टॉपिक सेशन: सीखें, उदाहरण, अभ्यास, जाँच', nameEn: 'Topic sessions: learn, examples, practice, check',
     descHi: 'टॉपिक खोलने पर पहले की तरह ट्यूटर की चैट खुलेगी। चालू होने पर ट्यूटर टॉपिक समझाता है, उदाहरण देता है, अभ्यास कराता है और जाँच करता है। हर टॉपिक पर ट्यूटर के 2 सवाल लगते हैं।',
     descEn: 'Opening a topic starts a tutor chat, as before. When on, the tutor explains the topic, gives examples, sets practice and checks it. Each topic uses 2 of the student’s tutor questions.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_answer_check: {
+    nameHi: 'ट्यूटर: सवाल दिखाने से पहले दोबारा जाँच', nameEn: 'Tutor: check a question before it is shown',
+    descHi: 'ट्यूटर का बनाया हर अभ्यास और जाँच वाला सवाल बिना दोबारा जाँचे दिखेगा, जैसा पहले होता था। चालू होने पर एक दूसरा, ज़्यादा सटीक मॉडल हर सवाल खुद हल करके देखता है; जो सवाल सही नहीं लगता वह हटा दिया जाता है और उसकी जगह नया बनाया जाता है।',
+    descEn: 'Every practice and check question the tutor makes is shown without a second look, as before. When on, a second, more accurate model solves each one itself; a question it can’t confirm is dropped and a fresh one is made instead.',
     defaultOn: false, orgs: true, percent: true,
   },
 };
