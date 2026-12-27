@@ -156,11 +156,12 @@ jobs:
         ports: ['6379:6379']
         options: --health-cmd "redis-cli ping" --health-interval 3s --health-timeout 3s --health-retries 20
     env:
-      # NODE_ENV stays 'development' (matching scripts/dev-up.sh), not
-      # 'production' — prisma/seed.ts only creates its demo staff, students
-      # and institute (Green Valley) when NODE_ENV isn't 'production', and
-      # the whole e2e suite signs in as those seeded accounts.
-      NODE_ENV: development
+      # NODE_ENV is intentionally NOT set here (see the seed step below for
+      # why) — an explicit NODE_ENV=development breaks `next build`'s static
+      # export of /404 ("<Html> should not be imported outside of
+      # pages/_document"), a known Next.js quirk. Everything in this job
+      # that needs a real build/serve of web or admin wants NODE_ENV left to
+      # its normal default instead.
       APP_ENV: local
       DATABASE_URL: postgresql://rajyarank:rajyarank@localhost:5432/rajyarank_test?schema=public
       REDIS_URL: redis://localhost:6379
@@ -224,6 +225,13 @@ jobs:
 
       - name: Set up the test database
         working-directory: apps/api
+        # NODE_ENV=development here only: prisma/seed.ts creates its demo
+        # staff, students and institute (Green Valley) only when NODE_ENV
+        # isn't 'production', and the whole e2e suite signs in as those
+        # seeded accounts. Scoped to this step so it doesn't leak into the
+        # `next build` step below (see the job-level env comment).
+        env:
+          NODE_ENV: development
         run: |
           pnpm exec prisma migrate deploy
           pnpm exec prisma db execute --file prisma/constraints.sql --schema prisma/schema.prisma
