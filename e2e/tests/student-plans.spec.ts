@@ -223,7 +223,10 @@ test('price pages show one list when the switch is on, and today’s pages when 
   await expect(page.getByRole('heading', { name: 'Student plans' })).toHaveCount(0);
   await page.goto('/en/self-learning/plans');
   await expect(page.getByRole('radio')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Subject', exact: true })).toBeVisible();
+  // The plan's name (e.g. "Subject" vs. "Subject or One Exam") depends on
+  // whether applyLaunchPrices has already renamed it in this run.
+  const subjectPlan = await prisma.studentSubscriptionPlan.findUniqueOrThrow({ where: { code: 'SUBJECT' } });
+  await expect(page.getByRole('heading', { name: subjectPlan.nameEn, exact: true })).toBeVisible();
   // Side by side on a computer, one below another on a phone.
   const columns = async () => new Set(await page.getByRole('button', { name: 'Subscribe monthly' }).evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().left)))).size;
   await page.setViewportSize({ width: 1900, height: 960 });
