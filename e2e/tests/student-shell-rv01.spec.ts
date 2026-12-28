@@ -1,6 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, request, type APIRequestContext, type Page } from '@playwright/test';
 import { examAspirantOnFreeDays, disposeSeededStudents, type SeededStudent } from '../support/students';
 import { expectNoAxeViolations } from '../support/axe';
+
+const API = process.env.API_URL ?? 'http://localhost:4000';
 
 /** RV-01's own testing rules, beyond the menu-matrix already covered by
  *  student-menu.spec.ts: no sideways scrolling, no text under 12px, every
@@ -9,8 +11,33 @@ import { expectNoAxeViolations } from '../support/axe';
  *  not any one page's content — so one representative page per rule is
  *  enough; the menu-matrix spec already covers every persona. */
 let student: SeededStudent;
-test.beforeAll(async () => { student = await examAspirantOnFreeDays(); });
-test.afterAll(async () => { await disposeSeededStudents(student); });
+let admin: APIRequestContext;
+let signIn: boolean | undefined;
+test.beforeAll(async () => {
+  // Force sign_in_options on before signing anyone up — another spec in
+  // this single-worker e2e run (student-plans.spec.ts) temporarily flips
+  // it off for its own test and restores it afterwards, same as
+  // student-menu.spec.ts already guards against (CI hit this as a real,
+  // if rare, cross-spec race).
+  admin = await request.newContext();
+  const login = await admin.post(`${API}/api/v1/auth/staff/login`, { data: { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' } });
+  expect(login.ok(), await login.text()).toBe(true);
+  const flags = (await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as { key: string; enabled: boolean }[];
+  signIn = flags.find((f) => f.key === 'sign_in_options')?.enabled;
+  if (!signIn) {
+    const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
+    await admin.put(`${API}/api/v1/admin/feature-flags/sign_in_options`, { headers: { 'x-csrf-token': token }, data: { enabled: true } });
+  }
+  student = await examAspirantOnFreeDays();
+});
+test.afterAll(async () => {
+  await disposeSeededStudents(student);
+  if (signIn === false) {
+    const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
+    await admin.put(`${API}/api/v1/admin/feature-flags/sign_in_options`, { headers: { 'x-csrf-token': token }, data: { enabled: false } });
+  }
+  await admin?.dispose();
+});
 
 const SCREENS = { desktop: { width: 1280, height: 1000 }, phone: { width: 390, height: 844 } } as const;
 
