@@ -12,6 +12,7 @@ const PAGES_CHANGED = '2026-12-28';
 const STATIC_PATHS: { path: string; priority: number }[] = [
   { path: '', priority: 1 },
   { path: '/ai-tutor', priority: 0.9 },
+  { path: '/school-learning', priority: 0.8 },
   { path: '/exams', priority: 0.9 },
   { path: '/courses', priority: 0.9 },
   { path: '/current-affairs', priority: 0.8 },
