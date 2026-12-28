@@ -23,7 +23,18 @@ const TutorReply = dynamic(() => import('./TutorReply').then((m) => m.TutorReply
 
 interface ChatMessage { role: 'user' | 'assistant'; text: string; messageId?: string; cards?: TutorCard[]; photo?: AskPhoto | null }
 
-export function TutorChat({ locale, initialStatus, initialDraft, help, steps, canCheck, canFlag, plans, unsaved, ways }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** What to offer once today's questions are used. */ steps: TutorHelp; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether "This looks wrong" is offered (OL-13 part 6). */ canFlag: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays }) {
+/** One device's own unsent question (OL-10 part 1) — never the account's, so
+ *  signing out on a shared device doesn't carry it to the next student. */
+const DRAFT_KEY = 'rr-tutor-pending-draft';
+
+/** The API throws a plain object with `code` for a refusal it understands
+ *  (busy, plan ended, limit hit…); a browser `fetch` rejection for no
+ *  connection at all has no such shape. Only the second should auto-retry —
+ *  retrying a refusal the student has to act on (choose a plan, wait out a
+ *  limit) would just fail again the moment the network comes back. */
+const isNetworkFailure = (e: unknown): boolean => !(e && typeof e === 'object' && 'code' in e);
+
+export function TutorChat({ locale, initialStatus, initialDraft, help, steps, canCheck, canFlag, plans, unsaved, ways, draftRetry }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** What to offer once today's questions are used. */ steps: TutorHelp; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether "This looks wrong" is offered (OL-13 part 6). */ canFlag: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays; /** Keep a failed question as a draft and resend it once back online (OL-10). */ draftRetry: boolean }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -39,12 +50,37 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
   const [offer, setOffer] = useState(unsaved);
   /** Goes up when a syllabus is saved, so a plan in the chat counts its topics. */
   const [saves, setSaves] = useState(0);
+  /** A question that failed to send because of no connection, waiting to be
+   *  resent automatically once the browser says it's back online. */
+  const [waitingToSend, setWaitingToSend] = useState(false);
   const transcript = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   // Set on the first attempt in a new chat, kept across a failed retry so the
   // measure covers however long it actually took to get a first real reply
   // — not just the final, successful round trip (OL-10 part 4).
   const firstAskAt = useRef<number | null>(null);
+  const pending = useRef<string | null>(null);
+
+  // A question left unsent on this device from an earlier, offline visit —
+  // restore it into the box rather than lose it (OL-10 part 1).
+  useEffect(() => {
+    if (!draftRetry || initialDraft) return;
+    let saved: string | null = null;
+    try { saved = window.localStorage.getItem(DRAFT_KEY); } catch { /* private mode, or blocked — draft just won't survive a reload */ }
+    if (saved) { setDraft(saved); pending.current = saved; setWaitingToSend(true); }
+    // Runs once: a reload is the only time a draft needs restoring.
+  }, []);
+
+  // Fire the moment the browser regains a connection, not on a fixed timer —
+  // a slow 4G reconnect can take anywhere from seconds to minutes. `send` is
+  // read fresh from `pending.current` rather than closed over, so this
+  // listener never needs to be torn down and re-added as the draft changes.
+  useEffect(() => {
+    if (!draftRetry) return;
+    const onOnline = () => { if (pending.current) void send(pending.current); };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [draftRetry]);
 
   // Scroll only the transcript, never the page around it.
   useEffect(() => {
@@ -85,17 +121,31 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
         reportClientMetric({ kind: 'TUTOR_FIRST_ANSWER', durationMs: Math.min(120_000, Date.now() - firstAskAt.current) });
         firstAskAt.current = null;
       }
+      clearPending();
     } catch (e) {
       // Put the question back in the box so nothing has to be typed again.
       setMessages((m) => m.slice(0, -1));
       setDraft(raw.trim());
       setPhoto(sent);
       setError(tutorErrorText(e, locale));
+      if (draftRetry && isNetworkFailure(e)) {
+        pending.current = text;
+        setWaitingToSend(true);
+        try { window.localStorage.setItem(DRAFT_KEY, text); } catch { /* best-effort only */ }
+      } else {
+        clearPending();
+      }
     } finally {
       setSending(false);
       input.current?.focus();
     }
     void apiFetch<TutorStatusView>('/agent/tutor-status').then(setStatus).catch(() => undefined);
+  }
+
+  function clearPending() {
+    pending.current = null;
+    setWaitingToSend(false);
+    if (draftRetry) { try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* best-effort only */ } }
   }
 
   function saved(draftId: string) {
@@ -122,6 +172,7 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
     setMessages([]);
     setError(null);
     firstAskAt.current = null;
+    clearPending();
     input.current?.focus();
   }
 
@@ -199,6 +250,9 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
       {limitReached(status) && messages.length ? <TutorLimitCard locale={locale} status={status} {...steps} /> : null}
 
       {error ? <div className="mb-3"><Alert tone="error">{error}</Alert></div> : null}
+      {waitingToSend && !sending ? (
+        <div className="mb-3"><Alert>{L('आपका सवाल सेव कर लिया गया है और इंटरनेट लौटते ही अपने आप भेजा जाएगा।', 'Your question is saved. It’ll send itself as soon as you’re back online.')}</Alert></div>
+      ) : null}
 
       {ways.photos || ways.voice ? (
         <TutorAskTools locale={locale} lang={lang} photos={ways.photos} voice={ways.voice} photo={photo} onPhoto={setPhoto} onError={setError} uploading={uploading} onUploading={setUploading} disabled={sending} onHeard={(heard) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${heard}` : heard).slice(0, TUTOR_MESSAGE_MAX))} />

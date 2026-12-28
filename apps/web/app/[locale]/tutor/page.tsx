@@ -58,6 +58,7 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
           ways={{ photos: !isPaused(me, 'tutor_photos'), voice: !isPaused(me, 'tutor_voice'), readAloud: !isPaused(me, 'tutor_read_aloud') }}
           initialStatus={status}
           initialDraft={searchParams.ask === 'retest' ? L('मेरा बाकी पुनः-परीक्षण शुरू करें।', 'Start the re-test I have due.') : ''}
+          draftRetry={!isPaused(me, 'tutor_draft_retry')}
         />
         {me.parentSees && !isPaused(me, 'parent_link') ? (
           <p className="mt-3 text-xs text-muted">
