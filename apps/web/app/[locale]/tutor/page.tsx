@@ -49,6 +49,7 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
         <p className="mb-4 mt-1 text-sm text-muted">{L('अपनी पढ़ाई का कोई भी सवाल पूछें और तुरंत जवाब पाएँ।', 'Ask any question about your studies and get an answer right away.')}</p>
         <TutorChat
           locale={locale}
+          userId={me.userId}
           help={help}
           steps={steps}
           canCheck={!isPaused(me, 'tutor_check_this')}

@@ -61,3 +61,48 @@ export function tutorErrorText(e: unknown, locale: 'hi' | 'en'): string {
   if (code && code !== 'INTERNAL_ERROR' && message) return message;
   return locale === 'hi' ? 'ट्यूटर से जवाब नहीं मिला। अपना इंटरनेट जाँचें और एक मिनट बाद फिर कोशिश करें।' : 'The tutor didn’t reply. Check your internet and try again in a minute.';
 }
+
+// ── A failed tutor question, kept on the device until it can be resent ──────
+// Scoped to the signed-in student's own id, never one fixed key: a shared
+// family phone must never let a second student see, or send, the first
+// student's unsent question (FX-02).
+const DRAFT_PREFIX = 'rr-tutor-pending-draft';
+const DRAFT_MAX_AGE_MS = 24 * 60 * 60_000;
+const draftKey = (userId: string) => `${DRAFT_PREFIX}:${userId}`;
+
+export function saveDraft(userId: string, text: string) {
+  try { window.localStorage.setItem(draftKey(userId), JSON.stringify({ text, savedAt: Date.now() })); } catch { /* private mode, or blocked — best-effort only */ }
+}
+
+/** Null once the draft is more than a day old (and drops it), as well as when
+ *  there isn't one. */
+export function readDraft(userId: string): string | null {
+  try {
+    const raw = window.localStorage.getItem(draftKey(userId));
+    if (!raw) return null;
+    const { text, savedAt } = JSON.parse(raw) as { text?: string; savedAt?: number };
+    if (!text || !savedAt || Date.now() - savedAt > DRAFT_MAX_AGE_MS) {
+      window.localStorage.removeItem(draftKey(userId));
+      return null;
+    }
+    return text;
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraft(userId: string) {
+  try { window.localStorage.removeItem(draftKey(userId)); } catch { /* best-effort only */ }
+}
+
+/** Every draft left on this device, for whichever student last left one —
+ *  wiped on sign-out, so the next person to sign in on this device starts
+ *  clean (FX-02). */
+export function clearAllTutorDrafts() {
+  try {
+    for (let i = window.localStorage.length - 1; i >= 0; i--) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith(DRAFT_PREFIX)) window.localStorage.removeItem(key);
+    }
+  } catch { /* best-effort only */ }
+}
