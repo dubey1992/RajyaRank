@@ -1,13 +1,16 @@
 # The public website
 
-Home (`/`), RajyaRank AI Tutor (`/ai-tutor`), School learning (`/school-learning`) and Book a demo
-(`/request-demo`), each in Hindi and English. The student tutor at `/tutor` is a different page.
+Home (`/`), RajyaRank AI Tutor (`/ai-tutor`), School learning (`/school-learning`), For parents
+(`/for-parents`) and Book a demo (`/request-demo`), each in Hindi and English. The student tutor at
+`/tutor` is a different page, as are the no-index, code-based `/parent-consent` and `/parent-progress`
+pages a parent reaches from a link (OL-08) — `/for-parents` is the public, indexable page that explains
+what those do.
 
 ## Where things are
 
 | What | Where |
 | --- | --- |
-| Pages | `apps/web/app/[locale]/page.tsx`, `ai-tutor/page.tsx`, `school-learning/page.tsx`, `request-demo/page.tsx` |
+| Pages | `apps/web/app/[locale]/page.tsx`, `ai-tutor/page.tsx`, `school-learning/page.tsx`, `for-parents/page.tsx`, `request-demo/page.tsx` |
 | Buttons, badges, footer, product pictures | `apps/web/components/site/` |
 | Header of every public page: one Log in button for students and staff. No Book a demo link and no menu button; narrower screens get a row of links | `apps/web/components/PublicHeader.tsx` |
 | Prices, trial, switches, stats floors | `apps/web/lib/site.ts` |

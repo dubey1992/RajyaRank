@@ -24,6 +24,8 @@ export interface SiteFacts {
   mySubjectsLive: boolean;
   /** A child can send a parent a consent link and the parent gets a progress page. */
   parentLinkLive: boolean;
+  /** A parent gets a weekly summary email of their child's week. */
+  parentSummaryLive: boolean;
   /** Pro and Plus are inside the student plans, paid once (one student plan). */
   onePlanList: boolean;
   selfLearning: boolean;
@@ -57,6 +59,7 @@ export async function getSiteFacts(): Promise<SiteFacts> {
     schoolClasses: on('simple_start'),
     mySubjectsLive: on('my_subjects'),
     parentLinkLive: on('parent_link'),
+    parentSummaryLive: on('parent_summary'),
     // An older API doesn't know the switch or what a plan includes.
     onePlanList: on('one_student_plan') && !!plans?.every((p) => p.examAccess),
     selfLearning: on('self_learning'),

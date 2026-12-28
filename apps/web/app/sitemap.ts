@@ -13,6 +13,7 @@ const STATIC_PATHS: { path: string; priority: number }[] = [
   { path: '', priority: 1 },
   { path: '/ai-tutor', priority: 0.9 },
   { path: '/school-learning', priority: 0.8 },
+  { path: '/for-parents', priority: 0.7 },
   { path: '/exams', priority: 0.9 },
   { path: '/courses', priority: 0.9 },
   { path: '/current-affairs', priority: 0.8 },

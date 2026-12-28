@@ -112,6 +112,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
     [L('सीखें', 'Learn'), [
       ['/ai-tutor', L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')],
       ['/school-learning', L('स्कूल की पढ़ाई', 'School learning')],
+      ['/for-parents', L('अभिभावकों के लिए', 'For parents')],
       ['/exams', L('परीक्षाएँ', 'Exams')],
       ['/courses', L('कोर्स', 'Courses')],
       ['/content', L('अध्ययन सामग्री', 'Study content')],
