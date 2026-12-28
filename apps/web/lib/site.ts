@@ -20,6 +20,10 @@ export interface SiteFacts {
   batchConsent: boolean;
   /** Sign-up offers Nursery to Class 12, not only exams. */
   schoolClasses: boolean;
+  /** My subjects page, and reading a photo of a school syllabus to add it (OL-03). */
+  mySubjectsLive: boolean;
+  /** A child can send a parent a consent link and the parent gets a progress page. */
+  parentLinkLive: boolean;
   /** Pro and Plus are inside the student plans, paid once (one student plan). */
   onePlanList: boolean;
   selfLearning: boolean;
@@ -51,12 +55,25 @@ export async function getSiteFacts(): Promise<SiteFacts> {
     parentPays: on('parent_pays'),
     batchConsent: on('institute_parent_consent'),
     schoolClasses: on('simple_start'),
+    mySubjectsLive: on('my_subjects'),
+    parentLinkLive: on('parent_link'),
     // An older API doesn't know the switch or what a plan includes.
     onePlanList: on('one_student_plan') && !!plans?.every((p) => p.examAccess),
     selfLearning: on('self_learning'),
     plans: (plans ?? []).filter((p) => p.active),
     institute,
   };
+}
+
+/** "Type it, say it or photograph it", with whichever of saying and
+ *  photographing is off today (OL-11) dropped and named as coming soon,
+ *  instead of ever claiming a way of asking that isn't live. */
+export function askItPhrase(hi: boolean, askByPhoto: boolean, askByVoice: boolean): string {
+  const L = (h: string, e: string) => (hi ? h : e);
+  if (askByPhoto && askByVoice) return L('लिखें, बोलें या फ़ोटो खींचें — हिंदी या अंग्रेज़ी में।', 'Type it, say it or photograph it — in Hindi or English.');
+  if (askByPhoto) return L('लिखें या फ़ोटो खींचें — हिंदी या अंग्रेज़ी में। बोलकर पूछना जल्द आ रहा है।', 'Type it or photograph it — in Hindi or English. Saying it is coming soon.');
+  if (askByVoice) return L('लिखें या बोलें — हिंदी या अंग्रेज़ी में। फ़ोटो खींचना जल्द आ रहा है।', 'Type it or say it — in Hindi or English. Photographing it is coming soon.');
+  return L('लिखें — हिंदी या अंग्रेज़ी में। बोलना या फ़ोटो खींचना जल्द आ रहा है।', 'Type it — in Hindi or English. Saying it or photographing it is coming soon.');
 }
 
 export const count = (n: number) => n.toLocaleString('en-IN');

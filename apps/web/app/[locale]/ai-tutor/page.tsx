@@ -3,13 +3,14 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { PublicHeader } from '@/components/PublicHeader';
 import { SyllabusChat } from '@/components/site/mockups';
-import { BTN_ON_INK, BTN_SAFFRON, Badge, ClosingCta, H1, H2, SiteFooter, WRAP, type Status } from '@/components/site/ui';
+import { BTN_ON_INK, BTN_SAFFRON, Badge, ClosingCta, FaqList, H1, H2, SiteFooter, WRAP, type Status } from '@/components/site/ui';
 import { resolveLocale } from '@/lib/i18n';
 import { PLAN_MONTHS, planPriceMinor } from '@rajyarank/contracts';
 import { monthsLabel, planIncludes } from '@/lib/plans';
-import { getPlanExams, getSiteFacts, rupees } from '@/lib/site';
+import { askItPhrase, getPlanExams, getSiteFacts, rupees } from '@/lib/site';
 import { SITE_CLASS } from '@/lib/site-fonts';
 import { getMe } from '@/lib/student';
+import { faqJsonLd, type Faq } from '@/lib/marketing-faq';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,11 +52,7 @@ export default async function AiTutorPage(props: { params: Promise<{ locale: str
   const { title, description } = copy(hi);
 
   const steps: [string, string, Status][] = [
-    [L('अपने तरीके से पूछें', 'Ask your way'), facts.askByPhoto && facts.askByVoice
-      ? L('हिंदी या अंग्रेज़ी में लिखें, बोलें, या सवाल की फ़ोटो भेजें।', 'Type or say your question in Hindi or English, or send a photo of it.')
-      : facts.askByPhoto
-        ? L('हिंदी या अंग्रेज़ी में लिखें, या सवाल की फ़ोटो भेजें। बोलकर पूछना जल्द आ रहा है।', 'Type your question in Hindi or English, or send a photo of it. Asking by voice is coming soon.')
-        : L('हिंदी या अंग्रेज़ी में लिखकर पूछें। फ़ोटो और आवाज़ से पूछना जल्द आ रहा है।', 'Type your question in Hindi or English. Asking by photo or voice is coming soon.'), status],
+    [L('अपने तरीके से पूछें', 'Ask your way'), askItPhrase(hi, facts.askByPhoto, facts.askByVoice), status],
     [L('अपनी परीक्षा या कक्षा चुनें', 'Choose your exam or class'), L('ट्यूटर उसी के विषयों और टॉपिक पर, आपके स्तर पर समझाता है।', 'The tutor keeps to its subjects and topics, and explains at your level.'), status],
     [L('सिलेबस और प्लान पाएँ', 'Get a syllabus and a plan'), L('किसी भी परीक्षा का नाम बताएँ: ट्यूटर उसका सिलेबस बनाएगा, फिर आपकी तारीख और समय से हफ़्ते का प्लान।', 'Name any exam: the tutor will draft its syllabus with you, then turn your exam date and hours a day into a weekly plan.'), 'coming'],
     [L('सीखें और अभ्यास करें', 'Learn and practise'), L('हर टॉपिक पर सीखें, उदाहरण देखें, अभ्यास करें और खुद को जाँचें। जवाब से पहले संकेत।', 'Learn, see examples, practise and check yourself on each topic, with hints before answers.'), status],
@@ -97,6 +94,28 @@ export default async function AiTutorPage(props: { params: Promise<{ locale: str
   const hasExams = facts.onePlanList && (await getPlanExams()).length > 0;
   const plans = ['FREE', 'EARLY_YEARS', 'SUBJECT', 'CLASS', 'FAMILY'].flatMap((code) => facts.plans.filter((p) => p.code === code));
 
+  // Answer-first, so the question and its true-today answer are the same
+  // words search engines and the page both show (OL-11).
+  const faqs: Faq[] = [
+    {
+      id: 'no-institute',
+      q: L('क्या RajyaRank AI ट्यूटर के लिए स्कूल या कोचिंग संस्थान ज़रूरी है?', 'Do I need a school or coaching institute to use RajyaRank AI Tutor?'),
+      a: L('नहीं। कोई भी छात्र मुफ़्त साइन अप करके आज ही शुरू कर सकता है, बिना किसी स्कूल या संस्थान के।', 'No. Any student can sign up free and start today, without a school or institute.'),
+    },
+    {
+      id: 'how-ask',
+      q: L('मैं ट्यूटर से सवाल कैसे पूछ सकता हूँ?', 'How can I ask the tutor a question?'),
+      a: askItPhrase(hi, facts.askByPhoto, facts.askByVoice),
+    },
+    {
+      id: 'which-classes',
+      q: L('क्या RajyaRank AI ट्यूटर नर्सरी से कक्षा 12 तक हर कक्षा के लिए है?', 'Is RajyaRank AI Tutor ready for every class, Nursery to Class 12?'),
+      a: facts.schoolClasses
+        ? L('हाँ। नर्सरी से कक्षा 12 तक हर कक्षा खुली है, साथ ही सरकारी नौकरी और प्रवेश परीक्षा के अभ्यर्थियों के लिए भी।', 'Yes. Every class from Nursery to Class 12 is open today, alongside government job and entrance exam aspirants.')
+        : L('नर्सरी से कक्षा 12 तक हर कक्षा के लिए यह जल्द शुरू हो रहा है। सरकारी नौकरी और प्रवेश परीक्षा के अभ्यर्थी आज भी इस्तेमाल कर सकते हैं।', 'Every class from Nursery to Class 12 is starting soon. Government job and entrance exam aspirants can already use it today.'),
+    },
+  ];
+
   const jsonLd = [
     { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url: `${SITE}/${locale}/ai-tutor`, inLanguage: hi ? 'hi-IN' : 'en-IN', isPartOf: { '@type': 'WebSite', name: 'RajyaRank', url: SITE } },
     {
@@ -107,6 +126,7 @@ export default async function AiTutorPage(props: { params: Promise<{ locale: str
         { '@type': 'ListItem', position: 2, name: L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor'), item: `${SITE}/${locale}/ai-tutor` },
       ],
     },
+    faqJsonLd(faqs),
   ];
   const heading = `${H2} md:!text-[44px] md:[&:lang(hi)]:!text-[36px]`;
 
@@ -220,6 +240,13 @@ export default async function AiTutorPage(props: { params: Promise<{ locale: str
             </div>
           </section>
         ) : null}
+
+        <section id="faq" className="bg-site-mist">
+          <div className={`${WRAP} ${SECTION} grid gap-10 lg:grid-cols-[1fr_1.9fr] lg:gap-12`}>
+            <h2 className={heading}>{L('सामान्य प्रश्न', 'Common questions')}</h2>
+            <FaqList faqs={faqs} />
+          </div>
+        </section>
 
         <ClosingCta locale={locale} title={L('छात्र के रूप में आज़माएँ, या अपने संस्थान के बैचों के साथ देखें', 'Try it as a student, or see it with your institute’s batches')} />
       </main>
