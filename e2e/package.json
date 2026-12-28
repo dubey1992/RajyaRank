@@ -7,7 +7,7 @@
     "e2e:install": "playwright install --with-deps chromium"
   },
   "devDependencies": {
-    "@playwright/test": "^1.47.2",
+    "@playwright/test": "^1.66.1",
     "chrome-launcher": "^1.2.3",
     "lighthouse": "^13.9.1",
     "puppeteer-core": "^26.3.0"
