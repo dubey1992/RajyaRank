@@ -59,11 +59,15 @@ test.afterAll(async () => {
 });
 
 const W = {
-  en: { tests: 'Tests & Practice', batch: 'My Batch', live: 'Live Classes', own: 'My Practice Tests', line: 'Tests come from your institute. Join one to take them.', dashboard: 'Go to your dashboard', none: 'No live classes right now', courses: 'See courses with live classes', waiting: /Your institute hasn’t scheduled one yet/, menu: 'Open navigation' },
-  hi: { tests: 'टेस्ट और अभ्यास', batch: 'मेरा बैच', live: 'लाइव क्लासेस', own: 'मेरे प्रैक्टिस टेस्ट', line: 'टेस्ट आपके संस्थान से मिलते हैं। उन्हें देने के लिए किसी संस्थान से जुड़ें।', dashboard: 'डैशबोर्ड पर जाएँ', none: 'अभी कोई लाइव क्लास नहीं है', courses: 'लाइव क्लास वाले कोर्स देखें', waiting: /आपके संस्थान ने अभी कोई लाइव क्लास तय नहीं की है/, menu: 'मेन्यू' },
+  en: { tests: 'Tests', testsPageHeading: 'Tests & Practice', batch: 'My batch', live: 'Live classes', own: 'My practice tests', tutor: 'RajyaRank AI Tutor', line: 'Tests come from your institute. Join one to take them.', dashboard: 'Go to your dashboard', none: 'No live classes right now', courses: 'See courses with live classes', waiting: /Your institute hasn’t scheduled one yet/, bottomTabs: ['Home', 'Learn', 'Tutor', 'Practice', 'Me'], menu: 'Open navigation', navMenu: 'Navigation menu' },
+  hi: { tests: 'टेस्ट', testsPageHeading: 'टेस्ट और अभ्यास', batch: 'मेरा बैच', live: 'लाइव क्लासेस', own: 'मेरे प्रैक्टिस टेस्ट', tutor: 'RajyaRank AI ट्यूटर', line: 'टेस्ट आपके संस्थान से मिलते हैं। उन्हें देने के लिए किसी संस्थान से जुड़ें।', dashboard: 'डैशबोर्ड पर जाएँ', none: 'अभी कोई लाइव क्लास नहीं है', courses: 'लाइव क्लास वाले कोर्स देखें', waiting: /आपके संस्थान ने अभी कोई लाइव क्लास तय नहीं की है/, bottomTabs: ['होम', 'पढ़ाई', 'ट्यूटर', 'अभ्यास', 'मैं'], menu: 'मेन्यू', navMenu: 'मेन्यू' },
 } as const;
 const SCREENS = { desktop: { width: 1280, height: 1000 }, phone: { width: 390, height: 844 } } as const;
 
+// RV-01: Tests/My batch are gated the same way everywhere the full nav
+// shows — the desktop side menu, and the phone hamburger drawer (opened
+// below on phone). The phone bottom bar itself is five fixed tabs, the
+// same for every student and with no path to Tests/My batch at all.
 for (const locale of ['en', 'hi'] as const) {
   const w = W[locale];
   for (const [screen, size] of Object.entries(SCREENS)) {
@@ -73,19 +77,22 @@ for (const locale of ['en', 'hi'] as const) {
         await page.setViewportSize(size);
         await page.context().addCookies((kind === 'institute' ? institute : independent).cookies);
         await page.goto(`/${locale}/live-classes`);
-        const side = page.locator('aside');
+        const side = page.locator('aside[aria-label]');
+        let menuRegion = side;
         if (screen === 'phone') {
+          await expect(side).toBeHidden();
           const bar = page.locator('nav').last();
-          await expect(bar.locator(`a[href="/${locale}/tests"]`)).toHaveCount(has);
-          await expect(bar.locator(`a[href="/${locale}/live-classes"]`)).toBeVisible();
+          await expect(bar.getByRole('link')).toHaveText(w.bottomTabs);
           await noSideScroll(page);
           await shot(page, `${kind}-${locale}-phone-bar`);
           await page.getByRole('button', { name: w.menu, exact: true }).click();
+          menuRegion = page.getByRole('complementary', { name: w.navMenu });
         }
-        await expect(side.getByRole('link', { name: w.live, exact: true })).toBeVisible();
-        await expect(side.getByRole('link', { name: w.own, exact: true })).toBeVisible();
-        await expect(side.getByRole('link', { name: w.tests, exact: true })).toHaveCount(has);
-        await expect(side.getByRole('link', { name: w.batch, exact: true })).toHaveCount(has);
+        await expect(menuRegion.getByRole('link', { name: w.live, exact: true })).toBeVisible();
+        await expect(menuRegion.getByRole('link', { name: w.own, exact: true })).toBeVisible();
+        await expect(menuRegion.getByRole('link', { name: w.tutor, exact: true })).toBeVisible();
+        await expect(menuRegion.getByRole('link', { name: w.tests, exact: true })).toHaveCount(has);
+        await expect(menuRegion.getByRole('link', { name: w.batch, exact: true })).toHaveCount(has);
         await shot(page, `${kind}-${locale}-${screen}-menu`);
       });
     }
@@ -111,7 +118,7 @@ for (const locale of ['en', 'hi'] as const) {
   test(`an institute student still opens tests and the join-code form (${locale})`, async ({ page }) => {
     await page.context().addCookies(institute.cookies);
     await page.goto(`/${locale}/tests`);
-    await expect(page.getByRole('heading', { name: w.tests })).toBeVisible();
+    await expect(page.getByRole('heading', { name: w.testsPageHeading, exact: true })).toBeVisible();
     await expect(page.getByText(w.line)).toHaveCount(0);
     await page.goto(`/${locale}/my-batch`);
     await expect(page).toHaveURL(new RegExp(`/${locale}/my-batch$`));
