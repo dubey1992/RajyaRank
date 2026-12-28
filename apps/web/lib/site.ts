@@ -22,6 +22,11 @@ export interface SiteFacts {
   schoolClasses: boolean;
   /** My subjects page, and reading a photo of a school syllabus to add it (OL-03). */
   mySubjectsLive: boolean;
+  /** A photo of the school syllabus actually reaches the tutor, so this
+   *  needs the tutor's own key as well as My subjects (FX-01). */
+  syllabusPhotoLive: boolean;
+  /** The tutor teaches a topic with examples and practice, not just lists it. */
+  topicLessonsLive: boolean;
   /** A child can send a parent a consent link and the parent gets a progress page. */
   parentLinkLive: boolean;
   /** Pro and Plus are inside the student plans, paid once (one student plan). */
@@ -56,6 +61,8 @@ export async function getSiteFacts(): Promise<SiteFacts> {
     batchConsent: on('institute_parent_consent'),
     schoolClasses: on('simple_start'),
     mySubjectsLive: on('my_subjects'),
+    syllabusPhotoLive: tutorLive && on('my_subjects'),
+    topicLessonsLive: tutorLive && on('topic_sessions'),
     parentLinkLive: on('parent_link'),
     // An older API doesn't know the switch or what a plan includes.
     onePlanList: on('one_student_plan') && !!plans?.every((p) => p.examAccess),
