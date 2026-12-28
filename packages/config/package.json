@@ -12,6 +12,9 @@
     "./tsconfig/lib.json": "./tsconfig/lib.json",
     "./env": "./env.ts"
   },
+  "scripts": {
+    "test": "tsx --test src/*.spec.ts"
+  },
   "dependencies": {
     "zod": "^4.6.7"
   },

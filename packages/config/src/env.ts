@@ -7,7 +7,13 @@ import { z } from 'zod';
 export const apiEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
   // Deployment tier — distinct from NODE_ENV (staging/preprod run with NODE_ENV=production).
-  APP_ENV: z.enum(['local', 'staging', 'preproduction', 'production']).default('local'),
+  // No default (FX-04): a server that starts without this set must fail, not
+  // silently run as 'local' — that tier is the only one where test-only
+  // shortcuts like AUTH_DEV_SKIP_MFA/AUTH_DEV_SKIP_RATE_LIMIT are honored.
+  // Every real place the API boots (scripts/dev-up.sh, ci.yml,
+  // ops-staging.yml, ops-production.yml, .env.example and its per-tier
+  // copies) already sets it explicitly.
+  APP_ENV: z.enum(['local', 'staging', 'preproduction', 'production']),
   API_PORT: z.coerce.number().int().positive().default(4000),
   /** Proxies in front of the API whose X-Forwarded-For entry is trusted. One
    *  load balancer = 1. Too high lets callers fake their address; 0 makes
@@ -151,6 +157,15 @@ export const apiEnvSchema = z.object({
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
+
+/** Every test-only setting that's honored only when APP_ENV='local' (FX-04).
+ *  Keep in sync with the AUTH_DEV_SKIP_* gates in auth.service.ts,
+ *  otp.service.ts and visitor-throttler.guard.ts. */
+export function activeDevSettings(env: ApiEnv): string[] {
+  if (env.APP_ENV !== 'local') return [];
+  const names: (keyof ApiEnv)[] = ['AUTH_DEV_SKIP_MFA', 'AUTH_DEV_SKIP_RATE_LIMIT'];
+  return names.filter((name) => env[name] === true);
+}
 
 export function loadApiEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
   const parsed = apiEnvSchema.safeParse(source);
