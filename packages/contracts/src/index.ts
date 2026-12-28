@@ -17,6 +17,7 @@ export * from './billing';
 export * from './student-plans';
 export * from './current-affairs';
 export * from './contact';
+export * from './client-metrics';
 export * from './demo-request';
 export * from './blog';
 export * from './speech-text';

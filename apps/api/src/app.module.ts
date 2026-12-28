@@ -38,6 +38,7 @@ import { BillingModule } from './billing/billing.module';
 import { StudentPlansModule } from './student-plans/student-plans.module';
 import { CurrentAffairsModule } from './current-affairs/current-affairs.module';
 import { ContactModule } from './contact/contact.module';
+import { ClientMetricsModule } from './client-metrics/client-metrics.module';
 import { DemoRequestsModule } from './demo-requests/demo-requests.module';
 import { TrackingModule } from './tracking/tracking.module';
 import { BlogModule } from './blog/blog.module';
@@ -117,6 +118,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     StudentPlansModule,
     CurrentAffairsModule,
     ContactModule,
+    ClientMetricsModule,
     DemoRequestsModule,
     TrackingModule,
     BlogModule,

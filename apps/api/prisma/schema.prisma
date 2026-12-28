@@ -3482,6 +3482,36 @@ model TutorOps {
   @@map("tutor_ops")
 }
 
+enum ClientLatencyKind {
+  SIGNUP
+  TUTOR_FIRST_ANSWER
+}
+
+// How long sign-up and the tutor's first reply take, bucketed by day — an
+// average, same shape as AiSpendDay above (OL-10 part 4). Not one row per
+// event: bounded by days x kinds, and no per-student detail to store.
+model ClientLatencyDay {
+  day     String            @map("day") // YYYY-MM-DD
+  kind    ClientLatencyKind
+  count   Int               @default(0)
+  totalMs BigInt            @default(0) @map("total_ms")
+
+  @@id([day, kind])
+  @@map("client_latency_days")
+}
+
+// How many client-side render errors each screen threw, bucketed by day
+// (OL-10 part 4). `screen` is one of CLIENT_METRIC_SCREENS (packages/
+// contracts/src/client-metrics.ts), not a free string.
+model ClientErrorDay {
+  day    String @map("day")
+  screen String
+  count  Int    @default(0)
+
+  @@id([day, screen])
+  @@map("client_error_days")
+}
+
 // A site the tutor may read exam facts from (OL-13), kept by Super Admins.
 /// A syllabus shown to one student for them to keep, edit or ignore (OL-12).
 /// One student learning one topic: Learn, Examples, Practice, Check (OL-05).

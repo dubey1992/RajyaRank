@@ -38,6 +38,7 @@ export const FEATURE_KEYS = [
   'tutor_quotes_material',
   'tutor_confidence',
   'tutor_feedback',
+  'perf_metrics',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -57,6 +58,12 @@ export interface FeatureDefinition {
 }
 
 export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
+  perf_metrics: {
+    nameHi: 'परफ़ॉर्मेंस मेट्रिक्स (OL-10)', nameEn: 'Performance metrics (OL-10)',
+    descHi: 'साइन-अप का समय, ट्यूटर के पहले जवाब का समय और स्क्रीन-वार त्रुटियाँ रिकॉर्ड होना बंद हो जाएँगी, और डैशबोर्ड पर यह कार्ड दिखना बंद हो जाएगा। कोई मौजूदा सुविधा प्रभावित नहीं होती।',
+    descEn: 'Stops recording sign-up time, time to the tutor’s first reply and screen-wise errors, and hides that card on the admin dashboard. No existing feature is affected.',
+    defaultOn: false, orgs: false, percent: false,
+  },
   one_student_plan: {
     nameHi: 'एक ही छात्र प्लान', nameEn: 'One student plan',
     descHi: 'Pro और Plus परीक्षा प्लान फिर से बिकेंगे, और सेल्फ़-लर्निंग प्लान पहले की तरह ऑटोपे से चलेंगे। जो भुगतान हो चुका है, वह चलता रहेगा।',
