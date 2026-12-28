@@ -11,8 +11,9 @@ import { InstitutionOverviewCards } from '@/components/InstitutionOverviewCards'
 import { ContentPipelineCards, type ContentPipelineOverview } from '@/components/ContentPipelineCards';
 import { ReviewOverviewCards, type ReviewOverview } from '@/components/ReviewOverviewCards';
 import { PerformanceDashboard } from '@/components/PerformanceDashboard';
+import { PerformanceMetricsCards } from '@/components/PerformanceMetricsCards';
 import { GettingStartedChecklist } from '@/components/GettingStartedChecklist';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import type {
   OrganizationView,
   SettlementSummaryView,
@@ -24,6 +25,7 @@ import type {
   InstitutionLeaderboardRow,
   StudentLeaderboardRow,
   TestListItem,
+  ClientPerformanceOverview,
 } from '@rajyarank/contracts';
 
 function rupees(minor: number) {
@@ -67,8 +69,11 @@ export default async function AdminDashboard(props: { params: Promise<{ locale: 
   // studentLeaderboard 403s if it's absent), so this mirrors it rather than
   // guessing which one would succeed.
   const showsReports = can(me, 'reports.view');
+  // OL-10 part 4: same audience as the platform metrics card below, and off
+  // by default behind its own switch until there's real traffic to show.
+  const showsClientPerformance = can(me, 'audit.view') && !isPaused(me, 'perf_metrics');
 
-  const [orgs, overview, revenueOverview, institution, contentPipeline, reviewOverview, financeSummary, institutionEarnings, perfOverview, perfTrend, perfBySubject, institutionLeaderboard, studentLeaderboard, ownTests] = await Promise.all([
+  const [orgs, overview, revenueOverview, institution, contentPipeline, reviewOverview, financeSummary, institutionEarnings, perfOverview, perfTrend, perfBySubject, institutionLeaderboard, studentLeaderboard, ownTests, clientPerformance] = await Promise.all([
     isSuper ? apiFetchServer<OrganizationView[]>('/admin/organizations', cookie) : Promise.resolve(null),
     can(me, 'audit.view') ? apiFetchServer<Overview>('/admin/analytics/overview', cookie) : Promise.resolve(null),
     can(me, 'payment.manage') ? apiFetchServer<RevenueOverview>('/admin/analytics/revenue-overview', cookie) : Promise.resolve(null),
@@ -86,6 +91,7 @@ export default async function AdminDashboard(props: { params: Promise<{ locale: 
     // endpoint Manage Tests/Mock Tests already call, filtered client-side
     // for PUBLISHED since the route has no status query param.
     isOrgAcademicHead ? apiFetchServer<TestListItem[]>('/staff/tests', cookie) : Promise.resolve(null),
+    showsClientPerformance ? apiFetchServer<ClientPerformanceOverview>('/admin/analytics/client-performance', cookie) : Promise.resolve(null),
   ]);
 
   // Getting-started checklist inputs. The first four reuse the
@@ -234,6 +240,9 @@ export default async function AdminDashboard(props: { params: Promise<{ locale: 
 
       {/* Platform metrics (Super Admin) */}
       {overview ? <AnalyticsCards data={overview} locale={locale} /> : null}
+
+      {/* App performance: sign-up time, tutor's first reply, errors per screen (OL-10 part 4) */}
+      {clientPerformance ? <PerformanceMetricsCards data={clientPerformance} locale={locale} /> : null}
     </Shell>
   );
 }

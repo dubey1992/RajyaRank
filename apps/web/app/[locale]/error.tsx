@@ -1,4 +1,6 @@
 'use client';
+import { useEffect } from 'react';
+import { reportClientMetric, screenFromPathname } from '@/lib/metrics';
 
 // error.tsx is forced to be a Client Component by Next.js and gets no route
 // params — unlike not-found.tsx (a Server Component that reads the locale
@@ -13,6 +15,13 @@
 // 502/503/504 while swapping task targets mid-deploy is not the same thing
 // as an invalid session, and shouldn't be handled as one.
 export default function WebError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  // Which screen, not what broke — no message or stack leaves this device
+  // (OL-10 part 4). window.location, not usePathname(): the router context
+  // above this boundary may itself be the thing that failed to render.
+  useEffect(() => {
+    reportClientMetric({ kind: 'SCREEN_ERROR', screen: screenFromPathname(window.location.pathname) });
+  }, []);
+
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-4 text-center">
       <h1 className="text-xl font-black text-navy-950 md:text-2xl">कुछ गड़बड़ हो गई</h1>

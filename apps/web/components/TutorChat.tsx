@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Alert, Button } from '@rajyarank/ui';
 import type { SyllabusDraftView, TutorCard, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
+import { reportClientMetric } from '@/lib/metrics';
 import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, limitReached, photoQuestion, steerMessage, tutorErrorText, type AskWays, type TutorLang } from '@/lib/tutor';
 import { PlanCard } from './PlanCard';
 import { ReadAloud } from './ReadAloud';
@@ -33,6 +34,10 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
   const [saves, setSaves] = useState(0);
   const transcript = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  // Set on the first attempt in a new chat, kept across a failed retry so the
+  // measure covers however long it actually took to get a first real reply
+  // — not just the final, successful round trip (OL-10 part 4).
+  const firstAskAt = useRef<number | null>(null);
 
   // Scroll only the transcript, never the page around it.
   useEffect(() => {
@@ -55,6 +60,7 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
     const text = raw.trim() || (photo ? photoQuestion(locale) : '');
     if (!text || sending || uploading) return;
     const sent = photo;
+    if (chatId === undefined) firstAskAt.current ??= Date.now();
     setDraft('');
     setPhoto(null);
     setError(null);
@@ -68,6 +74,10 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
       setChatId(res.chatId);
       setMessages((m) => [...m, { role: 'assistant', text: res.reply, messageId: res.messageId, cards: res.cards }]);
       setCheck(false);
+      if (firstAskAt.current !== null) {
+        reportClientMetric({ kind: 'TUTOR_FIRST_ANSWER', durationMs: Math.min(120_000, Date.now() - firstAskAt.current) });
+        firstAskAt.current = null;
+      }
     } catch (e) {
       // Put the question back in the box so nothing has to be typed again.
       setMessages((m) => m.slice(0, -1));
@@ -104,6 +114,7 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
     setChatId(undefined);
     setMessages([]);
     setError(null);
+    firstAskAt.current = null;
     input.current?.focus();
   }
 

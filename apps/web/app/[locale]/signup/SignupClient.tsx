@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Alert, Button, Field, PasswordChecklist } from '@rajyarank/ui';
 import { PASSWORD_RULES, studentSignupVerifySchema } from '@rajyarank/contracts';
@@ -7,6 +7,7 @@ import { apiFetch, type ApiError } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 import { serverFieldErrors, validate } from '@/lib/form';
 import { getReferralCode } from '@/lib/referral';
+import { reportClientMetric } from '@/lib/metrics';
 
 type Step = 'email' | 'verify';
 
@@ -27,6 +28,9 @@ export default function SignupClient({ moreWays }: { moreWays: boolean }) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // From landing on this page to a verified account — OL-10 part 4. A ref,
+  // not state: it's never rendered, and must survive the step switch below.
+  const startedAt = useRef(Date.now());
 
   function emailError(): string | undefined {
     if (!email.trim()) return L('कृपया अपना ईमेल दर्ज करें।', 'Please enter your email address.');
@@ -60,6 +64,7 @@ export default function SignupClient({ moreWays }: { moreWays: boolean }) {
         method: 'POST',
         body: JSON.stringify(payload),
       });
+      reportClientMetric({ kind: 'SIGNUP', durationMs: Math.min(120_000, Date.now() - startedAt.current) });
       // Same full-navigation rationale as LoginClient.goAfterLogin, plus the
       // onboarding page's goToDashboard: router.refresh() immediately
       // followed by router.push() races (refresh doesn't return an awaitable
