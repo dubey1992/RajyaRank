@@ -234,14 +234,16 @@ export default function LoginClient({ methods, freeDays, initialScreen = 'sign-i
             {screen === 'sign-in' ? L('अपनी पढ़ाई जारी रखने के लिए साइन इन करें।', 'Sign in to continue your learning.') : L('शुरू करने के लिए मुफ़्त खाता बनाएँ।', 'Create a free account to get started.')}
           </p>
 
-          {/* Tabs */}
-          <div className="mb-6 grid grid-cols-2 gap-1 rounded-[14px] bg-site-mist p-1">
+          {/* Tabs — role="tab", not a plain button, so its label never
+              collides with a same-named submit button in the panel below. */}
+          <div role="tablist" aria-label={L('स्क्रीन चुनें', 'Choose a screen')} className="mb-6 grid grid-cols-2 gap-1 rounded-[14px] bg-site-mist p-1">
             {(['sign-in', 'create-account'] as const).map((k) => (
               <button
                 key={k}
                 type="button"
+                role="tab"
                 onClick={() => switchScreen(k)}
-                aria-pressed={screen === k}
+                aria-selected={screen === k}
                 className={`min-h-[44px] rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${screen === k ? 'bg-white text-site-ink shadow-[0_4px_12px_rgba(11,23,54,0.08)]' : 'text-site-body hover:text-site-ink'}`}
               >
                 {k === 'sign-in' ? L('साइन इन करें', 'Sign in') : L('खाता बनाएँ', 'Create account')}

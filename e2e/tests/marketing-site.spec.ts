@@ -243,7 +243,7 @@ test('the header has one Log in button and no Book a demo link', async ({ page }
   // Log in opens on the Sign in tab; staff get their own screen, linked from here.
   const ADMIN = process.env.ADMIN_URL ?? 'http://localhost:3001';
   await page.goto('/en/login');
-  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab', { name: 'Sign in', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('link', { name: 'Institute staff? Log in here' }).click();
   await page.waitForURL(`${ADMIN}/en/admin/login`);
   // Old bookmarks still land on that same staff screen.

@@ -75,7 +75,7 @@ test('a UAE number signs in', async ({ page }) => {
 
 test('the Create account tab asks for a name, and a child signs up with a parent’s email', async ({ page }) => {
   await page.goto('/en/signup');
-  await expect(page.getByRole('button', { name: 'Create account' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab', { name: 'Create account' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByText('Enter your name.')).toBeVisible();
 
