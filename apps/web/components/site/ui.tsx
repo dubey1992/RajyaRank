@@ -111,6 +111,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
   const columns: [string, [string, string][]][] = [
     [L('सीखें', 'Learn'), [
       ['/ai-tutor', L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')],
+      ['/school-learning', L('स्कूल की पढ़ाई', 'School learning')],
       ['/exams', L('परीक्षाएँ', 'Exams')],
       ['/courses', L('कोर्स', 'Courses')],
       ['/content', L('अध्ययन सामग्री', 'Study content')],

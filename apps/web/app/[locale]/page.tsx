@@ -310,7 +310,7 @@ export default async function LandingPage(props: { params: Promise<{ locale: str
           <div className={`${WRAP} flex flex-wrap items-center gap-x-3 gap-y-2.5 py-5`}>
             <h2 className="mr-2 text-sm font-bold">{L('इनकी तैयारी करें', 'Prepare for')}</h2>
             {examChips.map((c) => <Chip key={c.href} href={c.href}>{c.label}</Chip>)}
-            {facts.schoolClasses ? <Chip href={`/${locale}/ai-tutor#learners`}>{L('कक्षा 1 से 12', 'Class 1 to 12')}</Chip> : null}
+            {facts.schoolClasses ? <Chip href={`/${locale}/school-learning`}>{L('कक्षा 1 से 12', 'Class 1 to 12')}</Chip> : null}
             <Link prefetch={false} href={`/${locale}/exams`} className={`${TEXT_LINK} text-sm`}>{L('सभी परीक्षाएँ', 'All exams')}</Link>
           </div>
         </section>
