@@ -6,6 +6,7 @@ import { LogoMark, SidebarItem, SidebarSection, formatDate } from '@rajyarank/ui
 import type { FeatureKey, PlanAccessView, StudentMenu } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import { planDate } from '@/lib/plans';
+import { OfflineBanner } from './OfflineBanner';
 
 type IconName = 'home' | 'book' | 'clipboard' | 'bookmark' | 'heart' | 'newspaper' | 'help' | 'bell' | 'user' | 'headphones' | 'search' | 'menu' | 'video' | 'users' | 'chat';
 
@@ -239,45 +240,48 @@ export function StudentShellClient({
 
       {/* Main */}
       <div className="min-h-screen md:ml-[272px]">
-        <header className="sticky top-0 z-[70] flex h-[74px] items-center justify-between gap-5 border-b border-line/90 bg-white/92 px-4 backdrop-blur-xl sm:px-7">
-          <button type="button" onClick={() => setSidebarOpen(true)} className="grid h-[42px] w-[42px] place-items-center rounded-xl border border-line text-navy-900 md:hidden" aria-label={L('मेन्यू', 'Open navigation')}>
-            <Icon name="menu" />
-          </button>
-          <div className="relative hidden max-w-md flex-1 sm:block">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7890a3]"><Icon name="search" className="h-[18px] w-[18px]" /></span>
-            <input
-              onKeyDown={onSearch}
-              placeholder={L('लेसन, टेस्ट, करंट अफेयर्स खोजें…', 'Search lessons, tests, current affairs…')}
-              className="h-11 w-full rounded-[14px] border border-line bg-[#f8fafc] px-11 text-sm text-ink outline-none focus:border-navy-800/40 focus:bg-white"
-            />
-          </div>
-          <div className="flex items-center gap-2.5">
-            <LangToggle locale={locale} />
-            <Link href={p('/notifications')} className="relative grid h-[42px] w-[42px] place-items-center rounded-xl border border-line text-navy-900" aria-label={L('सूचनाएँ', 'Notifications')}>
-              <Icon name="bell" />
-              {notifCount ? <i className="absolute right-2 top-1.5 h-2 w-2 rounded-full border-2 border-white bg-orange-500" /> : null}
-            </Link>
-            <div className="relative">
-              <button type="button" onClick={() => setMenuOpen((v) => !v)} className="flex items-center gap-2.5 rounded-lg p-1">
-                <span className="grid h-[37px] w-[37px] place-items-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-100 text-[12px] font-black text-white">{initials}</span>
-                <span className="hidden text-left sm:block">
-                  <strong className="block text-[12px] text-navy-900">{name}</strong>
-                  <small className="text-[10px] text-muted">{L('विद्यार्थी', 'Student')}</small>
-                </span>
-              </button>
-              {menuOpen ? (
-                <>
-                  <div className="fixed inset-0 z-[95]" onClick={() => setMenuOpen(false)} />
-                  <div className="absolute right-0 top-[52px] z-[100] w-56 rounded-2xl border border-line bg-white p-2 shadow-[0_18px_48px_rgba(6,29,49,0.12)]">
-                    <Link href={p('/account')} className="block rounded-lg px-3 py-2.5 text-[12px] font-semibold text-[#42586a] hover:bg-surface-soft">{L('अकाउंट सेटिंग्स', 'Account settings')}</Link>
-                    <Link href={p('/support')} className="block rounded-lg px-3 py-2.5 text-[12px] font-semibold text-[#42586a] hover:bg-surface-soft">{L('सहायता और सपोर्ट', 'Help & Support')}</Link>
-                    <button type="button" onClick={() => void logout()} className="block w-full rounded-lg px-3 py-2.5 text-left text-[12px] font-semibold text-danger hover:bg-surface-soft">{L('साइन आउट', 'Sign out')}</button>
-                  </div>
-                </>
-              ) : null}
+        <div className="sticky top-0 z-[70]">
+          {!paused.includes('offline_indicator') ? <OfflineBanner hi={hi} /> : null}
+          <header className="flex h-[74px] items-center justify-between gap-5 border-b border-line/90 bg-white/92 px-4 backdrop-blur-xl sm:px-7">
+            <button type="button" onClick={() => setSidebarOpen(true)} className="grid h-[42px] w-[42px] place-items-center rounded-xl border border-line text-navy-900 md:hidden" aria-label={L('मेन्यू', 'Open navigation')}>
+              <Icon name="menu" />
+            </button>
+            <div className="relative hidden max-w-md flex-1 sm:block">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7890a3]"><Icon name="search" className="h-[18px] w-[18px]" /></span>
+              <input
+                onKeyDown={onSearch}
+                placeholder={L('लेसन, टेस्ट, करंट अफेयर्स खोजें…', 'Search lessons, tests, current affairs…')}
+                className="h-11 w-full rounded-[14px] border border-line bg-[#f8fafc] px-11 text-sm text-ink outline-none focus:border-navy-800/40 focus:bg-white"
+              />
             </div>
-          </div>
-        </header>
+            <div className="flex items-center gap-2.5">
+              <LangToggle locale={locale} />
+              <Link href={p('/notifications')} className="relative grid h-[42px] w-[42px] place-items-center rounded-xl border border-line text-navy-900" aria-label={L('सूचनाएँ', 'Notifications')}>
+                <Icon name="bell" />
+                {notifCount ? <i className="absolute right-2 top-1.5 h-2 w-2 rounded-full border-2 border-white bg-orange-500" /> : null}
+              </Link>
+              <div className="relative">
+                <button type="button" onClick={() => setMenuOpen((v) => !v)} className="flex items-center gap-2.5 rounded-lg p-1">
+                  <span className="grid h-[37px] w-[37px] place-items-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-100 text-[12px] font-black text-white">{initials}</span>
+                  <span className="hidden text-left sm:block">
+                    <strong className="block text-[12px] text-navy-900">{name}</strong>
+                    <small className="text-[10px] text-muted">{L('विद्यार्थी', 'Student')}</small>
+                  </span>
+                </button>
+                {menuOpen ? (
+                  <>
+                    <div className="fixed inset-0 z-[95]" onClick={() => setMenuOpen(false)} />
+                    <div className="absolute right-0 top-[52px] z-[100] w-56 rounded-2xl border border-line bg-white p-2 shadow-[0_18px_48px_rgba(6,29,49,0.12)]">
+                      <Link href={p('/account')} className="block rounded-lg px-3 py-2.5 text-[12px] font-semibold text-[#42586a] hover:bg-surface-soft">{L('अकाउंट सेटिंग्स', 'Account settings')}</Link>
+                      <Link href={p('/support')} className="block rounded-lg px-3 py-2.5 text-[12px] font-semibold text-[#42586a] hover:bg-surface-soft">{L('सहायता और सपोर्ट', 'Help & Support')}</Link>
+                      <button type="button" onClick={() => void logout()} className="block w-full rounded-lg px-3 py-2.5 text-left text-[12px] font-semibold text-danger hover:bg-surface-soft">{L('साइन आउट', 'Sign out')}</button>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            </div>
+          </header>
+        </div>
 
         <main id="main-content" className="mx-auto max-w-[1540px] px-4 py-6 pb-24 sm:px-7 md:pb-8">{children}</main>
       </div>
