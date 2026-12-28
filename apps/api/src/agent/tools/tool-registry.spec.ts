@@ -544,7 +544,7 @@ describe('create_practice_quiz — check before showing (OL-13 part 3)', () => {
   it('with the switch on, a question the checker flags as wrong is dropped', async () => {
     const { registry, personalQuizzes, answerCheck } = buildRegistry();
     personalQuizzes.create.mockResolvedValue({ id: 'quiz-1' });
-    answerCheck.checkQuestions.mockResolvedValue([true, false]);
+    answerCheck.checkQuestions.mockResolvedValue([{ ok: true, checked: true }, { ok: false, checked: true }]);
     const result = await registry.execute('create_practice_quiz', studentPrincipal(), 'STUDENT_TUTOR', { title: 'Practice', questions: QUESTIONS });
     expect(personalQuizzes.addQuestion).toHaveBeenCalledTimes(1);
     expect(personalQuizzes.addQuestion).toHaveBeenCalledWith(expect.anything(), 'quiz-1', QUESTIONS[0]);
@@ -554,7 +554,7 @@ describe('create_practice_quiz — check before showing (OL-13 part 3)', () => {
   it('gives the checker the right-answer text, not just the option key', async () => {
     const { registry, personalQuizzes, answerCheck } = buildRegistry();
     personalQuizzes.create.mockResolvedValue({ id: 'quiz-1' });
-    answerCheck.checkQuestions.mockResolvedValue([true]);
+    answerCheck.checkQuestions.mockResolvedValue([{ ok: true, checked: true }]);
     await registry.execute('create_practice_quiz', studentPrincipal(), 'STUDENT_TUTOR', { title: 'Practice', questions: [QUESTIONS[0]] });
     expect(answerCheck.checkQuestions).toHaveBeenCalledWith([{ text: '2 + 2 = ?\nOptions: A) 4; B) 5', correctAnswer: '4' }], expect.anything());
   });

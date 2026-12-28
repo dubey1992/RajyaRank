@@ -285,6 +285,7 @@ function Questions({ questions, answers, onAnswer, early, locale, readAloud }: {
         <li key={q.id}>
           <fieldset>
             <legend className="mb-2 break-words font-bold text-navy-950">{i + 1}. {q.text}</legend>
+            {!q.checked ? <p className="mb-2 text-xs font-semibold text-muted">{L('अभी जाँचा नहीं गया', 'Not checked yet')}</p> : null}
             {early && readAloud ? <ReadAloud locale={locale} text={`${q.text}\n${q.options.map((o) => o.text).join('\n')}`} /> : null}
             <div className="grid gap-2">
               {q.options.map((o) => {

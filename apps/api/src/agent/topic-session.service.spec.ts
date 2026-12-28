@@ -29,7 +29,7 @@ function question(text: string, options: [string, string], correctIndex: 0 | 1) 
   return { working: '...', question: text, options, correct: correctIndex, explanation: 'because' };
 }
 
-function buildService(overrides: { checkerOn?: boolean; checkResults?: boolean[][] } = {}) {
+function buildService(overrides: { checkerOn?: boolean; checkResults?: { ok: boolean; checked: boolean }[][] } = {}) {
   const row = structuredClone(SESSION_ROW);
   const env = { ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5', ANTHROPIC_STRONG_MODEL: 'claude-sonnet-5-6' };
   const prisma = {
@@ -56,7 +56,7 @@ function buildService(overrides: { checkerOn?: boolean; checkResults?: boolean[]
   const entitlements = { hasLessonAccess: jest.fn() };
   const calls = overrides.checkResults ?? [];
   let call = 0;
-  const answerCheck = { checkQuestions: jest.fn(async (qs: unknown[]) => calls[call++] ?? qs.map(() => true)) };
+  const answerCheck = { checkQuestions: jest.fn(async (qs: unknown[]) => calls[call++] ?? qs.map(() => ({ ok: true, checked: true }))) };
 
   const service = new TopicSessionService(
     env as never,
@@ -87,17 +87,20 @@ describe('TopicSessionService — check before showing (OL-13 part 3)', () => {
   });
 
   it('drops a question the checker flags, without a remake, when enough are still left', async () => {
-    const { service, prisma, mockMessagesCreate } = buildService({ checkResults: [[true, false]] });
+    const { service, prisma, mockMessagesCreate } = buildService({ checkResults: [[{ ok: true, checked: true }, { ok: false, checked: true }]] });
     mockMessagesCreate.mockResolvedValueOnce(anthropicReply({ check: [question('2+2', ['4', '5'], 0), question('3+3', ['6', '7'], 1)] }));
     await service.write(studentPrincipal(), 'session-1', { part: 'check', locale: 'en' });
     expect(mockMessagesCreate).toHaveBeenCalledTimes(1);
     const saved = prisma.topicSession.update.mock.calls[0]![0].data.content.en.check.questions;
     expect(saved).toHaveLength(1);
     expect(saved[0].text).toBe('2+2');
+    expect(saved[0].checked).toBe(true);
   });
 
   it('remakes when too many are dropped, keeping only what the checker confirms', async () => {
-    const { service, prisma, mockMessagesCreate, answerCheck } = buildService({ checkResults: [[false, false], [true]] });
+    const { service, prisma, mockMessagesCreate, answerCheck } = buildService({
+      checkResults: [[{ ok: false, checked: true }, { ok: false, checked: true }], [{ ok: true, checked: true }]],
+    });
     mockMessagesCreate
       .mockResolvedValueOnce(anthropicReply({ check: [question('2+2', ['4', '5'], 0), question('3+3', ['6', '7'], 1)] }))
       .mockResolvedValueOnce(anthropicReply({ check: [question('5+5', ['10', '11'], 0)] }));
@@ -107,5 +110,15 @@ describe('TopicSessionService — check before showing (OL-13 part 3)', () => {
     const saved = prisma.topicSession.update.mock.calls[0]![0].data.content.en.check.questions;
     expect(saved).toHaveLength(1);
     expect(saved[0].text).toBe('5+5');
+  });
+
+  it('marks a question kept only because the checker could not run, so the student can be told (FX-03)', async () => {
+    const { service, prisma, mockMessagesCreate } = buildService({ checkResults: [[{ ok: true, checked: false }, { ok: true, checked: true }]] });
+    mockMessagesCreate.mockResolvedValueOnce(anthropicReply({ check: [question('2+2', ['4', '5'], 0), question('3+3', ['6', '7'], 1)] }));
+    await service.write(studentPrincipal(), 'session-1', { part: 'check', locale: 'en' });
+    const saved = prisma.topicSession.update.mock.calls[0]![0].data.content.en.check.questions;
+    expect(saved).toHaveLength(2);
+    expect(saved.find((q: { text: string }) => q.text === '2+2').checked).toBe(false);
+    expect(saved.find((q: { text: string }) => q.text === '3+3').checked).toBe(true);
   });
 });
