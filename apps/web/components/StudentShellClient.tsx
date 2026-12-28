@@ -246,10 +246,10 @@ export function StudentShellClient({
                 {notifCount ? <i className="absolute right-2 top-1.5 h-2 w-2 rounded-full border-2 border-white bg-site-saffron" /> : null}
               </Link>
               <div className="relative">
-                <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-label={L('खाता मेन्यू', 'Account menu')} className="flex items-center gap-2.5 rounded-lg p-1">
-                  <span className="grid h-[37px] w-[37px] place-items-center rounded-xl bg-site-saffron text-[12px] font-black text-site-ink">{initials}</span>
-                  <span className="text-left">
-                    <strong className="block text-[12px] text-site-ink">{name}</strong>
+                <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-label={`${initials} ${name} ${L('विद्यार्थी', 'Student')}, ${L('खाता मेन्यू', 'Account menu')}`} className="flex items-center gap-2.5 rounded-lg p-1">
+                  <span aria-hidden className="grid h-[37px] w-[37px] place-items-center rounded-xl bg-site-saffron text-[12px] font-black text-site-ink">{initials}</span>{' '}
+                  <span aria-hidden className="text-left">
+                    <strong className="block text-[12px] text-site-ink">{name}</strong>{' '}
                     <small className="text-xs text-site-body">{L('विद्यार्थी', 'Student')}</small>
                   </span>
                 </button>

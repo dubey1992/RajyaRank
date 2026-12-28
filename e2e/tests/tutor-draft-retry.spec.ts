@@ -140,11 +140,14 @@ test('a failed draft never follows to a different student signing in on the same
   await expect(page.getByText('Your question is saved. It’ll send itself as soon as you’re back online.')).toBeVisible();
   expect(await page.evaluate((k) => localStorage.getItem(k), draftKey(a.id))).not.toBeNull();
 
-  // A signs out through the app's own Sign out button, not just a cookie
+  // A signs out through the app's own Logout button, not just a cookie
   // swap, so the real sign-out code path (which must wipe the draft) runs.
+  // This spec pins a phone viewport (above), where sign-out lives on the
+  // account page rather than behind the desktop-only header dropdown
+  // (RV-01 moved it there once the phone header became hamburger-only).
   await page.unroute('**/agent/chat');
-  await page.getByRole('button', { name: 'Account menu' }).click();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.goto('/en/account');
+  await page.getByRole('button', { name: 'Logout', exact: true }).click();
   await page.waitForURL(/\/en\/login$/);
   expect(await page.evaluate((k) => localStorage.getItem(k), draftKey(a.id))).toBeNull();
 
