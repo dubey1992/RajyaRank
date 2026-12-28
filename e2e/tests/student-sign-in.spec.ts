@@ -1,7 +1,8 @@
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 
-/** OL-01: every student has a way in, even when phone codes don't arrive.
- *  555555 is accepted as a code on a local API only. */
+/** OL-01 / RV-02: every student has a way in, even when phone codes don't
+ *  arrive — Google first, then a code (mobile or email), password at the
+ *  bottom. 555555 is accepted as a code on a local API only. */
 const API = process.env.API_URL ?? 'http://localhost:4000';
 const email = (name: string) => `${name}-${Date.now()}@example.com`;
 let admin: APIRequestContext;
@@ -36,7 +37,7 @@ test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await expect(async () => {
     await page.goto('/en/login');
-    await expect(tab(page, 'Email code')).toBeVisible({ timeout: 1000 });
+    await expect(tab(page, 'Email')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 120_000, intervals: [3000] });
   await page.close();
 });
@@ -60,7 +61,7 @@ test('a new student signs in with an email code', async ({ page }) => {
 
 test('a UAE number signs in', async ({ page }) => {
   await page.goto('/en/login');
-  await tab(page, 'Phone code').click();
+  await tab(page, 'Mobile number').click();
   await expect(page.getByLabel('Country')).toHaveValue('IN');
   await page.getByLabel('Country').selectOption('AE');
   await page.getByLabel('Mobile number').fill('12345');
@@ -72,11 +73,13 @@ test('a UAE number signs in', async ({ page }) => {
   await enterCode(page);
 });
 
-test('a child signs up with a parent’s email', async ({ page }) => {
+test('the Create account tab asks for a name, and a child signs up with a parent’s email', async ({ page }) => {
   await page.goto('/en/signup');
-  await page.getByRole('link', { name: 'No email of your own?' }).click();
-  await page.waitForURL(/way=child/);
-  await page.waitForLoadState('networkidle'); // typing before the page is ready is lost
+  await expect(page.getByRole('tab', { name: 'Create account' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(page.getByText('Enter your name.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'No email of your own?' }).click();
   await page.getByLabel('Child’s name').fill('Asha');
   await page.getByLabel('Child’s date of birth').fill('2018-05-04');
   await page.getByLabel('Parent’s email').fill(email('parent'));
@@ -85,18 +88,17 @@ test('a child signs up with a parent’s email', async ({ page }) => {
   await enterCode(page, 'Create account');
 });
 
-test('when no phone code comes in a minute, the other ways are offered, then email goes first', async ({ page }) => {
+test('when no phone code comes in a minute, the other way is offered, then email goes first', async ({ page }) => {
   await page.clock.install();
   await page.goto('/en/login');
-  await tab(page, 'Phone code').click();
+  await tab(page, 'Mobile number').click();
   await page.getByLabel('Mobile number').fill(`94${Math.floor(10_000_000 + Math.random() * 89_999_999)}`);
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByLabel('6-digit code')).toBeVisible();
   await expect(page.getByText('No code yet?')).toHaveCount(0);
   await page.clock.fastForward(61_000);
   const other = page.getByRole('status').filter({ hasText: 'No code yet?' });
-  await expect(other.getByRole('button', { name: 'Email code' })).toBeVisible();
-  await expect(other.getByRole('button', { name: 'Password' })).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Email' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Send the code again' }).click();
   await expect(page.getByText('Send again in')).toBeVisible();
@@ -105,14 +107,14 @@ test('when no phone code comes in a minute, the other ways are offered, then ema
   await expect(page.getByText('Phone codes aren’t getting through')).toBeVisible();
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
   // A late code still works.
-  await tab(page, 'Phone code').click();
+  await tab(page, 'Mobile number').click();
   await enterCode(page);
 });
 
 test('when phone codes can’t be sent, email goes first', async ({ page }) => {
   await page.route('**/auth/student/otp/request', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
   await page.goto('/en/login');
-  await tab(page, 'Phone code').click();
+  await tab(page, 'Mobile number').click();
   await page.getByLabel('Mobile number').fill('9412345678');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByText('That didn’t work. Try again, or pick another way below.')).toBeVisible();
@@ -120,11 +122,11 @@ test('when phone codes can’t be sent, email goes first', async ({ page }) => {
   await expect(page.getByText('Phone codes aren’t getting through')).toBeVisible();
 });
 
-test('Google shows only when it is set up, and passwords still work', async ({ page }) => {
+test('Google shows only when it is set up, and a password still works', async ({ page }) => {
   const { google } = (await (await page.request.get(`${API}/api/v1/auth/student/methods`)).json()).data;
   await page.goto('/en/login');
   await expect(page.getByRole('link', { name: 'Continue with Google' })).toHaveCount(google ? 1 : 0);
-  await tab(page, 'Password').click();
+  await page.getByRole('button', { name: 'Sign in with a password' }).click();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Forgot password?' })).toBeVisible();
 });

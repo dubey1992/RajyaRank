@@ -93,11 +93,11 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('student/otp/verify')
   async studentOtpVerify(
-    @Body(new ZodValidationPipe(studentOtpVerifySchema)) body: { phone: string; code: string; referralCode?: string },
+    @Body(new ZodValidationPipe(studentOtpVerifySchema)) body: { phone: string; code: string; referralCode?: string; name?: string },
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.auth.studentOtpVerify(body.phone, body.code, res, req.ip, req.header('user-agent') ?? undefined, body.referralCode);
+    return this.auth.studentOtpVerify(body.phone, body.code, res, req.ip, req.header('user-agent') ?? undefined, body.referralCode, body.name);
   }
 
   // ── Student email code, and a child on a parent's email (OL-01) ──
@@ -159,11 +159,11 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('student/signup/verify')
   async studentSignupVerify(
-    @Body(new ZodValidationPipe(studentSignupVerifySchema)) body: { email: string; code: string; password: string; referralCode?: string },
+    @Body(new ZodValidationPipe(studentSignupVerifySchema)) body: { email: string; code: string; password: string; referralCode?: string; name?: string },
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.auth.studentSignupVerify(body.email, body.code, body.password, res, req.ip, req.header('user-agent') ?? undefined, body.referralCode);
+    return this.auth.studentSignupVerify(body.email, body.code, body.password, res, req.ip, req.header('user-agent') ?? undefined, body.referralCode, body.name);
   }
 
   @Public()

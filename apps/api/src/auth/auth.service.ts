@@ -123,13 +123,14 @@ export class AuthService {
     ip?: string,
     userAgent?: string,
     referralCode?: string,
+    name?: string,
   ): Promise<{ homeRoute: string; accessToken: string; refreshToken: string; expiresIn: number }> {
     await this.otp.verify(phone, 'STUDENT_LOGIN', code);
 
     let user = await this.prisma.user.findFirst({ where: { kind: 'STUDENT', phone } });
     if (!user) {
       try {
-        user = await this.createStudent({ phone, phoneVerified: true, identities: { create: { provider: 'PHONE', providerUid: phone } } }, referralCode);
+        user = await this.createStudent({ phone, phoneVerified: true, displayName: name?.trim() || undefined, identities: { create: { provider: 'PHONE', providerUid: phone } } }, referralCode);
       } catch (err) {
         // Two near-simultaneous first-time verifies for the same new phone can
         // both pass the findFirst check above; the loser hits the @@unique
@@ -173,6 +174,7 @@ export class AuthService {
     ip?: string,
     userAgent?: string,
     referralCode?: string,
+    name?: string,
   ): Promise<{ homeRoute: string; accessToken: string; refreshToken: string; expiresIn: number }> {
     const normalized = email.toLowerCase();
     await this.otp.verify(normalized, 'EMAIL_VERIFY', code);
@@ -192,7 +194,7 @@ export class AuthService {
         email: normalized,
         emailVerified: true,
         passwordHash,
-        displayName: null,
+        displayName: name?.trim() || null,
         referredByOrgId,
         orgId: referredByOrgId,
         studentProfile: { create: {} },

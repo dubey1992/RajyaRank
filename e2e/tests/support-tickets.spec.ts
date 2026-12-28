@@ -71,12 +71,12 @@ test.afterAll(async () => {
 
 async function loginStudent(page: Page) {
   await page.goto(`${WEB}/en/login`);
-  // With "More ways to sign in" on, the password form is behind a tab.
-  const passwordTab = page.getByRole('button', { name: 'Password', exact: true });
-  if (await passwordTab.isVisible()) await passwordTab.click();
+  // With "More ways to sign in" on, the password form is behind a bottom link.
+  const passwordLink = page.getByRole('button', { name: 'Sign in with a password' });
+  if (await passwordLink.isVisible()) await passwordLink.click();
   await page.getByPlaceholder('you@example.com').fill(studentEmail);
   await page.getByPlaceholder('••••••••').fill(STUDENT_PASSWORD);
-  await page.getByRole('button', { name: /Sign in securely/ }).click();
+  await page.locator('form').getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
 }
 

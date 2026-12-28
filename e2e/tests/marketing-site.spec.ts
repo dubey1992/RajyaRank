@@ -240,14 +240,15 @@ test('the header has one Log in button and no Book a demo link', async ({ page }
     await header.getByRole('link', { name: login, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/${locale}/login$`));
   }
-  // Log in opens on the student tab, and staff can switch from there.
+  // Log in opens on the Sign in tab; staff get their own screen, linked from here.
+  const ADMIN = process.env.ADMIN_URL ?? 'http://localhost:3001';
   await page.goto('/en/login');
-  await expect(page.getByRole('button', { name: 'Student Login' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Staff Login' }).click();
-  await expect(page.getByRole('button', { name: 'Staff Login' })).toHaveAttribute('aria-pressed', 'true');
-  // Old bookmarks still open the staff tab.
+  await expect(page.getByRole('tab', { name: 'Sign in', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('link', { name: 'Institute staff? Log in here' }).click();
+  await page.waitForURL(`${ADMIN}/en/admin/login`);
+  // Old bookmarks still land on that same staff screen.
   await page.goto('/en/login?tab=staff');
-  await expect(page.getByRole('button', { name: 'Staff Login' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForURL(`${ADMIN}/en/admin/login`);
 });
 
 test('the language switch keeps the page, and search engines get both languages and the visible questions', async ({ page }) => {

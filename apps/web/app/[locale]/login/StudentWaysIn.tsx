@@ -1,32 +1,38 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Field } from '@rajyarank/ui';
 import { displayPhone, normalisePhone, PHONE_COUNTRIES, typedPhone, type EmailCodeResult, type SignInMethods } from '@rajyarank/contracts';
 import { apiFetch, API_BASE, type ApiError } from '@/lib/api';
 import { getReferralCode } from '@/lib/referral';
 
-export type WayIn = 'email' | 'phone' | 'password' | 'child';
+export type WayIn = 'email' | 'phone' | 'child';
+
 interface Sent { to: string; at: number }
 
 /** After this long with no code, the other ways in are offered. */
 const SLOW_CODE_SECONDS = 60;
 const RESEND_WAIT_SECONDS = 30;
 const PHONE_TRIES = 2;
-const link = 'font-extrabold text-orange-600 hover:underline';
+const link = 'font-extrabold text-site-sky-ink hover:underline';
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
-/** Student sign-in with every way in on one screen (OL-01). `password` is the
- *  email and password form the page already had. */
-export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn }: {
+/** Student sign-in/create-account with every way in on one screen (OL-01,
+ *  restyled and reordered for RV-02: Google first, then a code, mobile or
+ *  email). The password way lives outside this component now — LoginClient
+ *  renders its own password form when that bottom link is chosen instead. */
+export function StudentWaysIn({ hi, locale, methods, mode, start, onSignedIn }: {
   hi: boolean;
   locale: 'hi' | 'en';
   methods: SignInMethods;
+  /** Sign in never asks a name; create account always does (except for a
+   *  child, who is named via the child fields below). */
+  mode: 'sign-in' | 'create-account';
   start: WayIn;
-  password: ReactNode;
   onSignedIn: (homeRoute: string) => void;
 }) {
   const L = (h: string, e: string) => (hi ? h : e);
   const [way, setWay] = useState<WayIn>(start);
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [country, setCountry] = useState('IN');
   const [phone, setPhone] = useState('');
@@ -109,11 +115,13 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
     const badEmail = L('सही ईमेल पता लिखें।', 'Enter a valid email address.');
     const badPhone = L('चुने हुए देश का सही मोबाइल नंबर लिखें।', 'Enter a valid mobile number for the country you chose.');
     if (way === 'email' && !isEmail(email)) errs.email = badEmail;
-    if (way !== 'email' && !fullPhone()) errs.phone = badPhone;
+    if (way !== 'email' && way !== 'child' && !fullPhone()) errs.phone = badPhone;
     if (way === 'child') {
       if (!child.name.trim()) errs.childName = L('बच्चे का नाम लिखें।', 'Enter the child’s name.');
       if (!child.dob) errs.dateOfBirth = L('जन्मतिथि चुनें।', 'Choose the date of birth.');
       if (!isEmail(child.email)) errs.parentEmail = badEmail;
+    } else if (mode === 'create-account' && !name.trim()) {
+      errs.name = L('अपना नाम लिखें।', 'Enter your name.');
     }
     return errs;
   }
@@ -156,10 +164,13 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
   function verify() {
     if (!/^\d{6}$/.test(code)) return setErrors({ code: L('6 अंकों का कोड लिखें।', 'Enter the 6-digit code.') });
     const referralCode = getReferralCode();
+    // A name is only ever applied when the code actually creates a new
+    // account — the API never uses it to rename an existing one.
+    const newName = mode === 'create-account' ? name.trim() : undefined;
     void run(async () => {
-      if (way === 'phone') onSignedIn((await post<{ homeRoute: string }>('otp/verify', { phone: fullPhone(), code, referralCode })).homeRoute);
+      if (way === 'phone') onSignedIn((await post<{ homeRoute: string }>('otp/verify', { phone: fullPhone(), code, referralCode, name: newName })).homeRoute);
       else if (way === 'child') finish(await post('child/verify', { ...childBody(), code, referralCode }));
-      else finish(await post('email-code/verify', { email: email.trim(), code, locale, referralCode }));
+      else finish(await post('email-code/verify', { email: email.trim(), code, locale, referralCode, name: newName }));
     }, () => setCode(''));
   }
 
@@ -172,15 +183,14 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
   }
 
   const tabs = [
-    { key: 'email' as const, label: L('ईमेल कोड', 'Email code') },
-    { key: 'phone' as const, label: L('फ़ोन कोड', 'Phone code') },
-    { key: 'password' as const, label: L('पासवर्ड', 'Password') },
+    { key: 'phone' as const, label: L('मोबाइल नंबर', 'Mobile number') },
+    { key: 'email' as const, label: L('ईमेल', 'Email') },
   ];
   const help = <a href={`/${locale}/contact`} className={link}>{L('हमें लिखें', 'Write to us')}</a>;
   const google = methods.google ? (
     <a
       href={`${API_BASE}/api/v1/auth/student/google/start${getReferralCode() ? `?ref=${encodeURIComponent(getReferralCode()!)}` : ''}`}
-      className="flex min-h-[46px] w-full items-center justify-center rounded-md border border-line bg-white px-4 text-sm font-extrabold text-navy-900 hover:bg-surface-soft"
+      className="flex min-h-[48px] w-full items-center justify-center rounded-md border border-site-rule bg-white px-4 text-sm font-extrabold text-site-ink hover:bg-site-mist"
     >
       {L('Google से जारी रखें', 'Continue with Google')}
     </a>
@@ -188,13 +198,13 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
 
   const phoneFields = (label: string) => (
     <div className="mb-4">
-      <label htmlFor="phone" className="mb-1 block text-sm font-extrabold text-ink">{label}</label>
+      <label htmlFor="phone" className="mb-1 block text-sm font-extrabold text-site-ink">{label}</label>
       <div className="flex gap-2">
         <select
           aria-label={L('देश', 'Country')}
           value={country}
           onChange={(e) => setCountry(e.target.value)}
-          className="w-[8.5rem] flex-none rounded-md border border-line bg-white px-2 py-3 text-sm outline-none focus:border-orange-500"
+          className="w-[8.5rem] flex-none rounded-md border border-site-rule bg-white px-2 py-3 text-sm outline-none focus:border-site-saffron"
         >
           {PHONE_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{`${hi ? c.nameHi : c.nameEn} +${c.dial}`}</option>)}
           <option value="OTHER">{L('दूसरा देश', 'Other country')}</option>
@@ -209,21 +219,30 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
           placeholder={PHONE_COUNTRIES.find((c) => c.code === country)?.example ?? '+49 1512 3456789'}
           aria-invalid={errors.phone ? true : undefined}
           aria-describedby={errors.phone ? 'phone-error' : undefined}
-          className="w-full min-w-0 rounded-md border border-line bg-white px-3 py-3 outline-none focus:border-orange-500"
+          className="w-full min-w-0 rounded-md border border-site-rule bg-white px-3 py-3 outline-none focus:border-site-saffron"
         />
       </div>
-      {errors.phone ? <p id="phone-error" role="alert" className="mt-1 text-sm text-danger">{errors.phone}</p> : null}
+      {errors.phone ? <p id="phone-error" role="alert" className="mt-1 text-sm text-site-error">{errors.phone}</p> : null}
     </div>
   );
 
+  const nameField = mode === 'create-account' && way !== 'child' ? (
+    <Field label={L('आपका नाम', 'Your name')} name="name" autoComplete="name" value={name} error={errors.name} onChange={(e) => setName(e.target.value)} />
+  ) : null;
+
   const fields = () => {
-    if (way === 'phone') return phoneFields(L('मोबाइल नंबर', 'Mobile number'));
+    if (way === 'phone') return <>{nameField}{phoneFields(L('मोबाइल नंबर', 'Mobile number'))}</>;
     if (way === 'email') {
-      return <Field label={L('ईमेल', 'Email')} name="email" type="email" autoComplete="email" value={email} error={errors.email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />;
+      return (
+        <>
+          {nameField}
+          <Field label={L('ईमेल', 'Email')} name="email" type="email" autoComplete="email" value={email} error={errors.email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+        </>
+      );
     }
     return (
       <>
-        <p className="mb-4 text-sm text-muted">{L('खाता बच्चे का रहेगा। कोड माता-पिता के ईमेल पर जाएगा, और कोड देकर वे अपनी अनुमति देते हैं।', 'The account is the child’s. The code goes to the parent’s email, and by sharing it they give their consent.')}</p>
+        <p className="mb-4 text-sm text-site-body">{L('खाता बच्चे का रहेगा। कोड माता-पिता के ईमेल पर जाएगा, और कोड देकर वे अपनी अनुमति देते हैं।', 'The account is the child’s. The code goes to the parent’s email, and by sharing it they give their consent.')}</p>
         <Field label={L('बच्चे का नाम', 'Child’s name')} name="childName" autoComplete="off" value={child.name} error={errors.childName} onChange={(e) => setChild({ ...child, name: e.target.value })} />
         <Field label={L('बच्चे की जन्मतिथि', 'Child’s date of birth')} name="dateOfBirth" type="date" value={child.dob} error={errors.dateOfBirth} onChange={(e) => setChild({ ...child, dob: e.target.value })} />
         <Field label={L('माता-पिता का ईमेल', 'Parent’s email')} name="parentEmail" type="email" autoComplete="off" value={child.email} error={errors.parentEmail} onChange={(e) => setChild({ ...child, email: e.target.value })} placeholder="parent@example.com" />
@@ -233,12 +252,13 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
   };
 
   const slow = !!current && waited >= SLOW_CODE_SECONDS;
+  const verifyLabel = way === 'child' || mode === 'create-account' ? L('खाता बनाएँ', 'Create account') : L('साइन इन करें', 'Sign in');
 
   if (choice) {
     return (
       <div>
-        <h4 className="mb-1 text-lg font-black text-navy-950">{L('कौन पढ़ रहा है?', 'Who is learning?')}</h4>
-        <p className="mb-4 text-sm text-muted">{L('इस ईमेल से एक से ज़्यादा खाते जुड़े हैं।', 'More than one account uses this email.')}</p>
+        <h4 className="mb-1 text-lg font-black text-site-ink">{L('कौन पढ़ रहा है?', 'Who is learning?')}</h4>
+        <p className="mb-4 text-sm text-site-body">{L('इस ईमेल से एक से ज़्यादा खाते जुड़े हैं।', 'More than one account uses this email.')}</p>
         <div className="grid gap-2">
           {choice.accounts.map((a) => (
             <Button key={a.id} type="button" variant="outline" disabled={busy} onClick={() => pick(a.id)}>{a.name ?? L('बिना नाम का खाता', 'Account with no name')}</Button>
@@ -251,21 +271,29 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
   return (
     <div>
       {way === 'child' ? (
-        <button type="button" onClick={() => go('email')} className={`mb-4 text-sm ${link}`}>{L('← साइन-इन पर वापस', '← Back to sign in')}</button>
+        <button type="button" onClick={() => go('email')} className={`mb-4 inline-flex min-h-[44px] items-center text-sm ${link}`}>{L('← साइन-इन पर वापस', '← Back to sign in')}</button>
       ) : (
-        <div role="group" aria-label={L('साइन-इन का तरीका', 'Way to sign in')} className="mb-5 grid grid-cols-3 gap-1.5">
-          {tabs.map((x) => (
-            <button
-              key={x.key}
-              type="button"
-              aria-pressed={way === x.key}
-              onClick={() => go(x.key)}
-              className={`min-h-[44px] rounded-md border px-1 text-sm font-extrabold ${way === x.key ? 'border-orange-500 bg-orange-100/60 text-navy-900' : 'border-line bg-white text-muted hover:text-navy-900'}`}
-            >
-              {x.label}
-            </button>
-          ))}
-        </div>
+        <>
+          {google}
+          <div className="my-4 flex items-center gap-3 text-xs text-site-body">
+            <span className="h-px flex-1 bg-site-rule" />
+            {L('या कोड से', 'or with a code')}
+            <span className="h-px flex-1 bg-site-rule" />
+          </div>
+          <div role="group" aria-label={L('साइन-इन का तरीका', 'Way to sign in')} className="mb-5 grid grid-cols-2 gap-1.5">
+            {tabs.map((x) => (
+              <button
+                key={x.key}
+                type="button"
+                aria-pressed={way === x.key}
+                onClick={() => go(x.key)}
+                className={`min-h-[44px] rounded-md border px-1 text-sm font-extrabold ${way === x.key ? 'border-site-saffron bg-site-cream text-site-ink' : 'border-site-rule bg-white text-site-body hover:text-site-ink'}`}
+              >
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
       {way === 'email' && phoneFailed ? (
@@ -281,15 +309,15 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
       ) : null}
       {errors._form ? <div className="mb-4"><Alert tone="error">{errors._form}</Alert></div> : null}
 
-      {way === 'password' ? password : current ? (
+      {current ? (
         <form noValidate onSubmit={(e) => { e.preventDefault(); verify(); }}>
-          <p className="mb-3 text-sm text-muted">
-            {L('कोड यहाँ भेजा गया:', 'Code sent to')} <strong className="break-all text-ink">{current.to}</strong>{' '}
+          <p className="mb-3 text-sm text-site-body">
+            {L('कोड यहाँ भेजा गया:', 'Code sent to')} <strong className="break-all text-site-ink">{current.to}</strong>{' '}
             <button type="button" className={link} onClick={() => { setSent((s) => ({ ...s, [way]: undefined })); setCode(''); setErrors({}); }}>{L('बदलें', 'Change')}</button>
           </p>
           <Field label={L('6 अंकों का कोड', '6-digit code')} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} error={errors.code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus />
-          <Button type="submit" loading={busy} className="w-full">{way === 'child' ? L('खाता बनाएँ', 'Create account') : L('साइन इन करें', 'Sign in')}</Button>
-          <button type="button" disabled={busy || resendIn > 0} onClick={() => send(true)} className="mt-3 min-h-[44px] w-full text-sm font-extrabold text-orange-600 disabled:text-muted">
+          <Button type="submit" loading={busy} className="w-full">{verifyLabel}</Button>
+          <button type="button" disabled={busy || resendIn > 0} onClick={() => send(true)} className="mt-3 min-h-[44px] w-full text-sm font-extrabold text-site-sky-ink disabled:text-site-body">
             {resendIn > 0 ? L(`${resendIn} सेकंड बाद दोबारा भेजें`, `Send again in ${resendIn}s`) : L('कोड दोबारा भेजें', 'Send the code again')}
           </button>
         </form>
@@ -297,14 +325,14 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
         <form noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
           {fields()}
           <Button type="submit" loading={busy} className="w-full">{L('कोड भेजें', 'Send code')}</Button>
-          {way === 'email' ? <p className="mt-3 text-center text-xs text-muted">{L('नए हैं? इसी से आपका खाता भी बन जाएगा।', 'New here? This creates your account too.')}</p> : null}
+          {way === 'email' && mode === 'sign-in' ? <p className="mt-3 text-center text-xs text-site-body">{L('नए हैं? इसी से आपका खाता भी बन जाएगा।', 'New here? This creates your account too.')}</p> : null}
         </form>
       )}
 
       {slow ? (
-        <div role="status" className="mt-4 rounded-xl border border-line bg-surface-soft p-4">
-          <p className="text-sm font-extrabold text-navy-900">{L('कोड नहीं आया?', 'No code yet?')}</p>
-          <p className="mb-3 mt-1 text-sm text-muted">
+        <div role="status" className="mt-4 rounded-xl border border-site-rule bg-site-mist p-4">
+          <p className="text-sm font-extrabold text-site-ink">{L('कोड नहीं आया?', 'No code yet?')}</p>
+          <p className="mb-3 mt-1 text-sm text-site-body">
             {way === 'phone' ? L('दूसरे तरीके से साइन इन करें:', 'Sign in another way:') : L('ईमेल का स्पैम फ़ोल्डर देखें, या दूसरा तरीका चुनें:', 'Check the spam folder, or sign in another way:')}
           </p>
           <div className="grid gap-2">
@@ -313,15 +341,15 @@ export function StudentWaysIn({ hi, locale, methods, start, password, onSignedIn
             ))}
             {google}
           </div>
-          <p className="mt-3 text-xs text-muted">{L('कुछ काम नहीं कर रहा? ', 'Nothing works? ')}{help}</p>
+          <p className="mt-3 text-xs text-site-body">{L('कुछ काम नहीं कर रहा? ', 'Nothing works? ')}{help}</p>
         </div>
-      ) : way !== 'child' && google ? <div className="mt-4">{google}</div> : null}
+      ) : null}
 
-      {way === 'child' ? null : (
-        <button type="button" onClick={() => go('child')} className="mt-4 min-h-[44px] w-full text-center text-sm font-extrabold text-navy-900 hover:underline">
+      {way === 'child' ? null : mode === 'create-account' ? (
+        <button type="button" onClick={() => go('child')} className="mt-4 min-h-[44px] w-full text-center text-sm font-extrabold text-site-ink hover:underline">
           {L('अपना ईमेल नहीं है? माता-पिता के ईमेल से खाता बनाएँ', 'No email of your own? Sign up with a parent’s')}
         </button>
-      )}
+      ) : null}
     </div>
   );
 }

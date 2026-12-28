@@ -233,3 +233,37 @@ describe('what the screen offers', () => {
     expect((await post('student/otp/request', { phone: '+971501234567' })).status).toBe(422);
   });
 });
+
+describe('a name on account creation (RV-02)', () => {
+  it('names a new account made by email code, but never renames one that already exists', async () => {
+    const email = mail('named-email');
+    await codeFor(email);
+    const first = await post('student/email-code/verify', { email, code: CODE, name: 'Priya Sharma' });
+    const me = (await get('auth/me', cookieOf(first))).body.data;
+    expect(me.displayName).toBe('Priya Sharma');
+    await codeFor(email);
+    const again = await post('student/email-code/verify', { email, code: CODE, name: 'A Different Name' });
+    expect((await get('auth/me', cookieOf(again))).body.data.displayName).toBe('Priya Sharma');
+  });
+
+  it('names a new account made by phone code', async () => {
+    const phone = `93${digits(8)}`;
+    await post('student/otp/request', { phone: `+91 ${phone}` });
+    const res = await post('student/otp/verify', { phone, code: CODE, name: 'Rahul Verma' });
+    expect((await get('auth/me', cookieOf(res))).body.data.displayName).toBe('Rahul Verma');
+  });
+
+  it('leaves the name off when none is sent', async () => {
+    const email = mail('unnamed');
+    await codeFor(email);
+    const res = await post('student/email-code/verify', { email, code: CODE });
+    expect((await get('auth/me', cookieOf(res))).body.data.displayName).toBeNull();
+  });
+
+  it('names a new account made by email + password signup', async () => {
+    const email = mail('named-password');
+    await prisma.otpChallenge.create({ data: { channel: 'EMAIL', purpose: 'EMAIL_VERIFY', destination: email, codeHash: 'x', maxAttempts: 5, expiresAt: new Date(Date.now() + 600_000) } });
+    const res = await post('student/signup/verify', { email, code: CODE, password: PASSWORD, name: 'Sana Khan' });
+    expect((await get('auth/me', cookieOf(res))).body.data.displayName).toBe('Sana Khan');
+  });
+});
