@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Alert, Button } from '@rajyarank/ui';
 import { MAX_PLAN_DAYS, MAX_PLAN_MINUTES, type BuiltPlanPreview } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
-import { saveErrorText } from './MySubjects';
+import { saveErrorText } from '@/lib/save-error';
 import { cardClass, dayText } from './SyllabusCard';
 
 const CHOICES = [30, 60, 90, 120, 180, 240, 300, 360, 480];

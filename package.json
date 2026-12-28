@@ -24,7 +24,9 @@
     "docker:up": "docker compose -f infra/docker/docker-compose.yml up -d",
     "docker:down": "docker compose -f infra/docker/docker-compose.yml down",
     "i18n:check": "node scripts/i18n-check.mjs",
-    "check:sitemap": "node scripts/check-sitemap.mjs"
+    "check:sitemap": "node scripts/check-sitemap.mjs",
+    "check:bundle-budget": "node scripts/bundle-budget-check.mjs",
+    "lighthouse:check": "node e2e/scripts/lighthouse-check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9",

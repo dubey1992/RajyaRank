@@ -80,6 +80,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # OL-10 part 2: the tutor and My subjects screens must each stay under
+      # 200 KB of JavaScript. Static check on the build's own output — no
+      # browser or database needed.
+      - name: Check JS budget (tutor, My subjects)
+        run: pnpm check:bundle-budget
+
   # Tests that need a real database: one institute can't reach another's data,
   # RajyaRank's own leads stay with its own staff, and money and text-message
   # limits hold. They ran only by hand before.
