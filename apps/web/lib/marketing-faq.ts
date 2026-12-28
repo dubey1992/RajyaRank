@@ -67,11 +67,16 @@ export function siteFaqs(facts: SiteFacts, hi: boolean): Faq[] {
     {
       id: 'syllabus-photo',
       q: L('क्या मेरा बच्चा स्कूल के सिलेबस की फ़ोटो से सीख सकता है?', 'Can my child learn from a photo of the school syllabus?'),
-      a: facts.mySubjectsLive
-        ? L(
-            'हाँ। "मेरे विषय" में स्कूल के सिलेबस की फ़ोटो भेजें, ट्यूटर उसके टॉपिक पढ़ लेता है और उन्हीं पर पढ़ाई, उदाहरण और अभ्यास शुरू हो जाते हैं।',
-            'Yes. Send a photo of the school syllabus in My subjects, and the tutor reads its topics and starts teaching, with examples and practice, on exactly those.',
-          )
+      a: facts.syllabusPhotoLive
+        ? facts.topicLessonsLive
+          ? L(
+              'हाँ। "मेरे विषय" में स्कूल के सिलेबस की फ़ोटो भेजें, ट्यूटर उसके टॉपिक पढ़ लेता है और उन्हीं पर पढ़ाई, उदाहरण और अभ्यास शुरू हो जाते हैं।',
+              'Yes. Send a photo of the school syllabus in My subjects, and the tutor reads its topics and starts teaching, with examples and practice, on exactly those.',
+            )
+          : L(
+              'हाँ। "मेरे विषय" में स्कूल के सिलेबस की फ़ोटो भेजें, और ट्यूटर उसके टॉपिक पढ़ लेता है। हर टॉपिक पर पढ़ाना जल्द आ रहा है।',
+              'Yes. Send a photo of the school syllabus in My subjects, and the tutor reads its topics. Teaching each one is coming soon.',
+            )
         : L(
             'अभी नहीं, यह जल्द आ रहा है। तब तक "मेरे विषय" में अपने टॉपिक खुद टाइप करके जोड़े जा सकते हैं।',
             'Not yet — this is coming soon. Until then, topics can be typed in by hand in My subjects.',

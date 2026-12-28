@@ -144,6 +144,24 @@ test('the pages say Live only when RajyaRank AI Tutor is on', async ({ page, req
   await expect(page.getByText(`The staff assistant that drafts nudges and questions${soon ? ' (starting soon)' : ''}`, { exact: true })).toBeVisible();
   await page.goto('/hi/request-demo');
   await expect(page.getByText(`स्टाफ़ सहायक${soon ? ' (जल्द शुरू)' : ''}, जो संदेश और प्रश्न तैयार करता है`, { exact: true })).toBeVisible();
+
+  // The FAQ never says the tutor can read a syllabus photo while the tutor
+  // itself is off, and only promises teaching with examples once topic
+  // sessions are live too (FX-01).
+  const syllabusPhotoLive = data.live && !features.paused.includes('my_subjects');
+  const topicLessonsLive = data.live && !features.paused.includes('topic_sessions');
+  for (const [locale, q] of [['en', 'Can my child learn from a photo of the school syllabus?'], ['hi', 'क्या मेरा बच्चा स्कूल के सिलेबस की फ़ोटो से सीख सकता है?']] as const) {
+    await page.goto(`/${locale}`);
+    const answer = page.locator('#faq details', { hasText: q }).locator('p');
+    if (!syllabusPhotoLive) {
+      await expect(answer).toContainText(locale === 'hi' ? 'अभी नहीं' : 'Not yet');
+    } else if (!topicLessonsLive) {
+      await expect(answer).toContainText(locale === 'hi' ? 'हाँ' : 'Yes');
+      await expect(answer).not.toContainText(locale === 'hi' ? 'उदाहरण और अभ्यास' : 'examples and practice');
+    } else {
+      await expect(answer).toContainText(locale === 'hi' ? 'उदाहरण और अभ्यास' : 'examples and practice');
+    }
+  }
 });
 
 test('the numbers row is hidden with fewer than three numbers', async ({ page, request }) => {
