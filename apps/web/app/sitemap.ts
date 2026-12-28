@@ -6,7 +6,7 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
 /** The day the words on the fixed pages last changed. Update it with them:
  *  Google stops trusting dates that move when the page didn't. */
-const PAGES_CHANGED = '2026-12-25';
+const PAGES_CHANGED = '2026-12-28';
 
 /** Static, always-indexable routes. */
 const STATIC_PATHS: { path: string; priority: number }[] = [

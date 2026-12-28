@@ -46,7 +46,7 @@ import { apiFetchServer } from '@/lib/api';
 import { toFilterableCourses, type CourseListItem } from '@/lib/courses';
 import { resolveLocale } from '@/lib/i18n';
 import { adminFaqs, faqJsonLd, siteFaqs } from '@/lib/marketing-faq';
-import { count, getPlanExams, getSiteFacts, planOf, rupees, shownStats, starterOf } from '@/lib/site';
+import { askItPhrase, count, getPlanExams, getSiteFacts, planOf, rupees, shownStats, starterOf } from '@/lib/site';
 import { SITE_CLASS } from '@/lib/site-fonts';
 import { getMe } from '@/lib/student';
 
@@ -347,7 +347,7 @@ export default async function LandingPage(props: { params: Promise<{ locale: str
         <section id="ai-tutor" className="bg-site-sky">
           <div className={`${WRAP} ${SECTION} grid items-center gap-10 lg:grid-cols-[1.35fr_1fr] lg:gap-14`}>
             <div className="flex min-w-0 flex-col items-start gap-6">
-              <SectionHead kicker={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} kickerClass="!normal-case text-site-sky-ink" title={L('हर छात्र के लिए एक धैर्यवान शिक्षक, दिन में कभी भी', 'A patient teacher for every student, any time of day')} text={L('यह जवाब थमाने की जगह कदम-दर-कदम सिखाता है, और परीक्षा की तारीख व फ़ीस जैसी जानकारी सिर्फ़ आधिकारिक सूचनाओं से, लिंक के साथ देता है।', 'It teaches step by step instead of handing out answers, and it takes facts like exam dates and fees only from official notices, with the link.')} />
+              <SectionHead kicker={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} kickerClass="!normal-case text-site-sky-ink" title={L('हर छात्र के लिए एक धैर्यवान शिक्षक, दिन में कभी भी', 'A patient teacher for every student, any time of day')} text={`${askItPhrase(hi, facts.askByPhoto, facts.askByVoice)} ${L('यह जवाब थमाने की जगह कदम-दर-कदम सिखाता है, और परीक्षा की तारीख व फ़ीस जैसी जानकारी सिर्फ़ आधिकारिक सूचनाओं से, लिंक के साथ देता है।', 'It teaches step by step instead of handing out answers, and it takes facts like exam dates and fees only from official notices, with the link.')}`} />
               <div className="grid w-full gap-3.5 sm:grid-cols-2">
                 {tutorCards.map(([status, title, body]) => (
                   <article key={title} className="flex flex-col gap-1.5 rounded-[18px] bg-white p-[18px]">

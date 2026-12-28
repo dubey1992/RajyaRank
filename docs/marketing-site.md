@@ -11,7 +11,8 @@ The student tutor at `/tutor` is a different page.
 | Buttons, badges, footer, product pictures | `apps/web/components/site/` |
 | Header of every public page: one Log in button for students and staff. No Book a demo link and no menu button; narrower screens get a row of links | `apps/web/components/PublicHeader.tsx` |
 | Prices, trial, switches, stats floors | `apps/web/lib/site.ts` |
-| The five questions that depend on them | `apps/web/lib/marketing-faq.ts` (other questions are edited in admin) |
+| The questions that depend on them | `apps/web/lib/marketing-faq.ts` (other questions are edited in admin) |
+| "Type it, say it or photograph it", with whichever way of asking is off today dropped | `askItPhrase` in `apps/web/lib/site.ts` |
 | Sitemap dates and languages. Change `PAGES_CHANGED` there when the words on a fixed page change | `apps/web/app/sitemap.ts`, checked by `e2e/tests/sitemap.spec.ts` |
 | Colours and fonts | `site` colours in `packages/ui/src/tailwind-preset.ts`, `.rr-site` in `tokens.css`, `apps/web/lib/site-fonts.ts` |
 
@@ -21,7 +22,8 @@ The student tutor at `/tutor` is a different page.
   `GET /tutor-availability`: live only when the AI key is set and `student_tutor` is on for everyone.
   They change by themselves within about two minutes.
 - Text about parents and school classes follows `tutor_parent_consent`, `parent_pays`,
-  `institute_parent_consent` and `simple_start`.
+  `institute_parent_consent`, `simple_start`, `my_subjects` and `parent_link`. A page never claims a
+  class, a way of asking, or a parent feature that its switch hasn't turned on (OL-11).
 - Prices, daily limits and the trial come from `/self-learning/plans` and `/institute-pricing`.
   The trial length is `INSTITUTE_TRIAL_DAYS` in `packages/contracts/src/billing.ts`, which also sets
   how long a new trial really lasts.
