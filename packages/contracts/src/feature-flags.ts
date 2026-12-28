@@ -40,6 +40,7 @@ export const FEATURE_KEYS = [
   'tutor_feedback',
   'perf_metrics',
   'tutor_draft_retry',
+  'offline_indicator',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -64,6 +65,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: 'साइन-अप का समय, ट्यूटर के पहले जवाब का समय और स्क्रीन-वार त्रुटियाँ रिकॉर्ड होना बंद हो जाएँगी, और डैशबोर्ड पर यह कार्ड दिखना बंद हो जाएगा। कोई मौजूदा सुविधा प्रभावित नहीं होती।',
     descEn: 'Stops recording sign-up time, time to the tutor’s first reply and screen-wise errors, and hides that card on the admin dashboard. No existing feature is affected.',
     defaultOn: false, orgs: false, percent: false,
+  },
+  offline_indicator: {
+    nameHi: '"आप ऑफ़लाइन हैं" सूचना (OL-10)', nameEn: '"You\'re offline" notice (OL-10)',
+    descHi: 'जब डिवाइस का इंटरनेट चला जाए, छात्र की स्क्रीन पर ऊपर एक सूचना नहीं दिखेगी — जैसा आज है।',
+    descEn: 'When a student\'s device loses its internet connection, a notice stops showing at the top of their screen — as today.',
+    defaultOn: false, orgs: false, percent: true,
   },
   one_student_plan: {
     nameHi: 'एक ही छात्र प्लान', nameEn: 'One student plan',
