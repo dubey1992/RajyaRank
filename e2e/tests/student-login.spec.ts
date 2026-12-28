@@ -15,13 +15,11 @@ test.describe('student', () => {
   });
 
   test('student login screen defaults to email + password, no role selector', async ({ page }) => {
-    // Phone/OTP is hidden behind SHOW_STUDENT_PHONE_LOGIN (apps/web/.../login/LoginClient.tsx)
-    // per customer request — email+password is the only reachable method here.
+    // With sign_in_options off (apps/web/.../login/LoginClient.tsx's `methods`
+    // is then null), email+password is the only reachable method here.
     await page.goto('/hi/login');
     await expect(page.getByLabel(/ईमेल|Email/)).toBeVisible();
-    // "No role selector" means no dropdown to pick a role — the hero copy
-    // legitimately uses the word "role" as marketing text ("Roles assigned
-    // by Super Admin"), so check structurally rather than for absence of text.
+    // "No role selector" means no dropdown to pick a role.
     await expect(page.locator('select')).toHaveCount(0);
   });
 });

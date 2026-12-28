@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { SignInMethods } from '@rajyarank/contracts';
+import type { SignInMethods, StudentSubscriptionPlanView } from '@rajyarank/contracts';
 import { apiFetchServer } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 import LoginClient from './LoginClient';
@@ -33,6 +33,10 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
 
 export default async function LoginPage() {
   // Without an answer the page still offers email and password.
-  const methods = await apiFetchServer<SignInMethods>('/auth/student/methods', '').catch(() => null);
-  return <LoginClient methods={methods} />;
+  const [methods, plans] = await Promise.all([
+    apiFetchServer<SignInMethods>('/auth/student/methods', '').catch(() => null),
+    apiFetchServer<StudentSubscriptionPlanView[]>('/self-learning/plans', '').catch(() => null),
+  ]);
+  const freeDays = plans?.find((p) => p.code === 'FREE')?.freeDays ?? null;
+  return <LoginClient methods={methods} freeDays={freeDays} />;
 }
