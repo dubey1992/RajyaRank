@@ -60,13 +60,19 @@ export class CatalogueController {
     return this.prisma.exam.findMany({ where: school === '1' ? {} : NOT_SCHOOL_EXAM, orderBy: { code: 'asc' }, include: { examBody: { select: { code: true, nameHi: true, nameEn: true } } } });
   }
 
-  /** Public syllabus page (AT-01) — SEO surface, no auth, no per-student data. */
+  /** Public syllabus page (AT-01) — SEO surface, no auth, no per-student data.
+   *  When RajyaRank has no concepts of its own for the exam, and tutor_syllabus
+   *  is on, falls back to a checked AI draft if one was ever kept for it
+   *  (OL-12 follow-up) — students never wait for this, it's the already-kept
+   *  cache. */
   @Public()
   @PublicPage()
   @Get('exams/:examId/syllabus')
   @RequireFeature('public_syllabus')
-  syllabus(@Param('examId') examId: string) {
-    return this.concepts.publicSyllabus(examId);
+  async syllabus(@Param('examId') examId: string) {
+    const view = await this.concepts.publicSyllabus(examId);
+    if (view.syllabusAvailable || !(await this.features.isOn('tutor_syllabus'))) return view;
+    return { ...view, checkedAiDraft: await this.concepts.checkedAiDraftFor(examId) };
   }
 
   /** Which exams have a syllabus to show at all — sitemap.ts only lists
@@ -77,7 +83,7 @@ export class CatalogueController {
   @Get('syllabus-exam-ids')
   async syllabusExamIds(@Query('dates') dates?: string) {
     if (!(await this.features.isOn('public_syllabus'))) return [];
-    const rows = await this.concepts.syllabusExams();
+    const rows = await this.concepts.syllabusExams(await this.features.isOn('tutor_syllabus'));
     return dates === '1' ? rows : rows.map((r) => r.id);
   }
 

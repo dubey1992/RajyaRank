@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
-import type { PublicSyllabusNode, PublicSyllabusView } from '@rajyarank/contracts';
+import type { PublicCheckedSyllabus, PublicSyllabusNode, PublicSyllabusView, SyllabusTopic } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
@@ -84,6 +84,51 @@ function flattenForItemList(nodes: PublicSyllabusNode[], hi: boolean): { name: s
   return out;
 }
 
+/** The checked AI draft's flat topic list (OL-12 follow-up), grouped by
+ *  subject then chapter the same way ConceptNode groups RajyaRank's own —
+ *  it carries no Hi/En pair, just the one locale it was drafted in. */
+function CheckedAiSyllabus({ draft, hi }: { draft: PublicCheckedSyllabus; hi: boolean }) {
+  const L = (h: string, e: string) => (hi ? h : e);
+  const bySubject = new Map<string, Map<string, SyllabusTopic[]>>();
+  for (const t of draft.topics) {
+    const chapters = bySubject.get(t.subject) ?? new Map<string, SyllabusTopic[]>();
+    const list = chapters.get(t.chapter ?? '') ?? [];
+    list.push(t);
+    chapters.set(t.chapter ?? '', list);
+    bySubject.set(t.subject, chapters);
+  }
+  const day = (d: string) => new Intl.DateTimeFormat(draft.locale === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(d));
+  const chip = 'rounded-full px-2.5 py-1 text-[11px] font-bold';
+  return (
+    <>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <span className={`${chip} bg-[#FFF4E8] text-[#7A3E00]`}>{L('AI ड्राफ़्ट: आधिकारिक नोटिस से मिलाएँ', 'AI draft: check the official notice')}</span>
+        <span className={`${chip} bg-teal-100 text-success`}>{L('RajyaRank ने जाँचा', 'Checked by RajyaRank')}</span>
+        <span className={`${chip} min-w-0 break-words bg-[#EEF1F7] text-[#28407A]`}>
+          {L('स्रोत: ', 'Source: ')}
+          <a href={draft.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{draft.sourceTitle}</a>
+          {L(`, ${day(draft.checkedAt)} को जाँचा गया`, `, checked on ${day(draft.checkedAt)}`)}
+        </span>
+      </div>
+      <div className="mt-4">
+        {[...bySubject].map(([subject, chapters]) => (
+          <section key={subject} className="mb-6">
+            <h2 className="text-xl font-black text-navy-900">{subject}</h2>
+            {[...chapters].map(([chapter, topics]) => (
+              <div key={chapter || subject} className="mt-2 border-l-2 border-line pl-4">
+                {chapter ? <h3 className="text-base font-extrabold text-navy-800">{chapter}</h3> : null}
+                <ul className="mt-2 ml-1 list-disc space-y-1 pl-4 text-sm">
+                  {topics.map((t, i) => <li key={i}>{t.name}</li>)}
+                </ul>
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default async function ExamSyllabusPage(props: { params: Promise<{ locale: string; examId: string }> }) {
   const params = await props.params;
   const locale = resolveLocale(params.locale);
@@ -119,7 +164,13 @@ export default async function ExamSyllabusPage(props: { params: Promise<{ locale
         '@type': 'ItemList',
         itemListElement: flattenForItemList(syllabus.concepts, hi).map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name })),
       }
-    : null;
+    : syllabus.checkedAiDraft
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          itemListElement: syllabus.checkedAiDraft.topics.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.name })),
+        }
+      : null;
 
   const lastUpdated = syllabus.lastUpdatedAt
     ? new Date(syllabus.lastUpdatedAt).toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { year: 'numeric', month: 'long', day: 'numeric' })
@@ -151,6 +202,8 @@ export default async function ExamSyllabusPage(props: { params: Promise<{ locale
             ))}
           </div>
         </>
+      ) : syllabus.checkedAiDraft ? (
+        <CheckedAiSyllabus draft={syllabus.checkedAiDraft} hi={hi} />
       ) : (
         <div className="mt-6 rounded-lg border border-line bg-white p-6 text-sm text-muted">
           {L(
