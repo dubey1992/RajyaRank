@@ -15,7 +15,7 @@ import { AnswerCheckService } from './answer-check.service';
 
 function buildService(apiKey = 'test-key') {
   const env = { ANTHROPIC_API_KEY: apiKey, ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5', ANTHROPIC_STRONG_MODEL: 'claude-sonnet-5-6' };
-  const ops = { recordUsage: jest.fn() };
+  const ops = { recordUsage: jest.fn(), recordAnswerCheckMiss: jest.fn() };
   const service = new AnswerCheckService(env as never, ops as never);
   return { service, ops };
 }
@@ -33,13 +33,14 @@ it('an empty list never calls Claude', async () => {
   expect(mockMessagesCreate).not.toHaveBeenCalled();
 });
 
-it('without an API key, every question is kept (fails open)', async () => {
-  const { service } = buildService('');
-  expect(await service.checkQuestions(QUESTIONS)).toEqual([true, true]);
+it('without an API key, every question is kept but marked not checked (fails open) (FX-03)', async () => {
+  const { service, ops } = buildService('');
+  expect(await service.checkQuestions(QUESTIONS)).toEqual([{ ok: true, checked: false }, { ok: true, checked: false }]);
   expect(mockMessagesCreate).not.toHaveBeenCalled();
+  expect(ops.recordAnswerCheckMiss).toHaveBeenCalledWith(2);
 });
 
-it('a wrong answer is flagged false; a right one stays true', async () => {
+it('a wrong answer is flagged false; a right one stays true — both checked', async () => {
   const { service, ops } = buildService();
   mockMessagesCreate.mockResolvedValue({
     content: [{ type: 'text', text: JSON.stringify({ results: [{ ok: true }, { ok: false, reason: '3 + 3 is 6, not 7' }] }) }],
@@ -47,29 +48,33 @@ it('a wrong answer is flagged false; a right one stays true', async () => {
     stop_reason: 'end_turn',
   });
   const result = await service.checkQuestions(QUESTIONS);
-  expect(result).toEqual([true, false]);
+  expect(result).toEqual([{ ok: true, checked: true }, { ok: false, checked: true }]);
   expect(ops.recordUsage).toHaveBeenCalledWith({ input_tokens: 100, output_tokens: 50 }, 'claude-sonnet-5-6', undefined);
+  expect(ops.recordAnswerCheckMiss).not.toHaveBeenCalled();
   expect(mockMessagesCreate.mock.calls[0]![0]).toMatchObject({ model: 'claude-sonnet-5-6' });
 });
 
-it('fails open — keeps every question — when Claude cannot be reached', async () => {
-  const { service } = buildService();
+it('fails open — keeps every question, marked not checked — when Claude cannot be reached (FX-03)', async () => {
+  const { service, ops } = buildService();
   mockMessagesCreate.mockRejectedValue(new Error('network down'));
-  expect(await service.checkQuestions(QUESTIONS)).toEqual([true, true]);
+  expect(await service.checkQuestions(QUESTIONS)).toEqual([{ ok: true, checked: false }, { ok: true, checked: false }]);
+  expect(ops.recordAnswerCheckMiss).toHaveBeenCalledWith(2);
 });
 
-it('fails open when the reply is not usable JSON', async () => {
-  const { service } = buildService();
+it('fails open, marked not checked, when the reply is not usable JSON (FX-03)', async () => {
+  const { service, ops } = buildService();
   mockMessagesCreate.mockResolvedValue({ content: [{ type: 'text', text: 'not json' }], usage: { input_tokens: 10, output_tokens: 5 }, stop_reason: 'end_turn' });
-  expect(await service.checkQuestions(QUESTIONS)).toEqual([true, true]);
+  expect(await service.checkQuestions(QUESTIONS)).toEqual([{ ok: true, checked: false }, { ok: true, checked: false }]);
+  expect(ops.recordAnswerCheckMiss).toHaveBeenCalledWith(2);
 });
 
-it('fails open when the reply has the wrong number of results', async () => {
-  const { service } = buildService();
+it('fails open, marked not checked, when the reply has the wrong number of results (FX-03)', async () => {
+  const { service, ops } = buildService();
   mockMessagesCreate.mockResolvedValue({
     content: [{ type: 'text', text: JSON.stringify({ results: [{ ok: false }] }) }],
     usage: { input_tokens: 10, output_tokens: 5 },
     stop_reason: 'end_turn',
   });
-  expect(await service.checkQuestions(QUESTIONS)).toEqual([true, true]);
+  expect(await service.checkQuestions(QUESTIONS)).toEqual([{ ok: true, checked: false }, { ok: true, checked: false }]);
+  expect(ops.recordAnswerCheckMiss).toHaveBeenCalledWith(2);
 });

@@ -82,6 +82,15 @@ export function TutorHealthPanel({ initial, locale }: { initial: TutorHealthView
       value: L(`$${health.dailyLimitUsd} में से ${usd(health.spentTodayUsd)}`, `${usd(health.spentTodayUsd)} of $${health.dailyLimitUsd}`),
       note: health.guardOn ? L('दिन सुबह 6 बजे से गिना जाता है', 'Counted from 6 AM') : L('सीमा लागू नहीं है: स्विच बंद है', 'Limit not applied: its switch is off'),
     },
+    {
+      // Total since this counter was added, not just today's — a steady
+      // climb (rather than it staying flat) is what says the checker is
+      // broken, not one day's count on its own (FX-03).
+      label: L('बिना जाँचे दिखाए गए सवाल', 'Questions shown unchecked'),
+      ok: health.answerCheckMisses === 0 ? true : null,
+      value: String(health.answerCheckMisses),
+      note: L('कुल मिलाकर, जब जाँचने वाला नहीं चल पाया', 'Total, whenever the checker couldn’t run'),
+    },
   ];
 
   return (

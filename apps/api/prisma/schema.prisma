@@ -3471,13 +3471,17 @@ model AiSpendDay {
 
 // One row: the spending limit and the latest tutor health check (OL-06).
 model TutorOps {
-  id              String    @id @default("default")
-  dailyLimitUsd   Int       @default(20) @map("daily_limit_usd")
-  healthClaimedAt DateTime? @map("health_claimed_at") // so only one API copy sends each check
-  healthCheckedAt DateTime? @map("health_checked_at")
-  healthOk        Boolean?  @map("health_ok")
-  healthError     String?   @map("health_error")
-  failAlertedAt   DateTime? @map("fail_alerted_at") // set while a failure has been emailed and not yet recovered
+  id                 String    @id @default("default")
+  dailyLimitUsd      Int       @default(20) @map("daily_limit_usd")
+  healthClaimedAt    DateTime? @map("health_claimed_at") // so only one API copy sends each check
+  healthCheckedAt    DateTime? @map("health_checked_at")
+  healthOk           Boolean?  @map("health_ok")
+  healthError        String?   @map("health_error")
+  failAlertedAt      DateTime? @map("fail_alerted_at") // set while a failure has been emailed and not yet recovered
+  // Practice/check questions shown without the second-pass answer check
+  // actually running (checker down or its reply unusable) — not how many
+  // were marked wrong, which the check running normally already drops (FX-03).
+  answerCheckMisses  Int       @default(0) @map("answer_check_misses")
 
   @@map("tutor_ops")
 }

@@ -28,6 +28,12 @@ const SCHEMA = {
 };
 const resultSchema = z.object({ results: z.array(z.object({ ok: z.boolean(), reason: z.string().optional() })) });
 
+/** One question's result: `checked` is false exactly when the model never
+ *  actually evaluated it — the checker was unreachable or its reply couldn't
+ *  be read — in which case `ok` defaults true (fail open) without meaning
+ *  anything was confirmed (FX-03). */
+export interface AnswerCheckResult { ok: boolean; checked: boolean }
+
 /** Claude's code-execution tool would also re-run any arithmetic itself,
  *  rather than trust this pass's own working. apps/api's pinned SDK
  *  (@anthropic-ai/sdk 0.32.1) predates it — that tool shipped mid-2025 and
@@ -58,12 +64,17 @@ export class AnswerCheckService {
     this.client = createClaudeClient(env);
   }
 
-  /** One entry per question, true to keep it. Fails open — keeps every
-   *  question — when the checker itself can't be reached: a safety net that
-   *  can't run must never be the reason a student sees nothing. */
-  async checkQuestions(questions: CheckableQuestion[], asker?: Pick<Principal, 'kind' | 'userId'>): Promise<boolean[]> {
+  /** One entry per question. Fails open — keeps every question, `checked:
+   *  false` — when the checker itself can't be reached: a safety net that
+   *  can't run must never be the reason a student sees nothing, but the
+   *  caller (and, from there, the student) must be able to tell the two
+   *  apart (FX-03). */
+  async checkQuestions(questions: CheckableQuestion[], asker?: Pick<Principal, 'kind' | 'userId'>): Promise<AnswerCheckResult[]> {
     if (!questions.length) return [];
-    if (!this.client) return questions.map(() => true);
+    if (!this.client) {
+      await this.ops.recordAnswerCheckMiss(questions.length);
+      return questions.map(() => ({ ok: true, checked: false }));
+    }
     const model = modelFor(this.env, 'answer_check');
     try {
       const res = await this.client.messages.create(
@@ -82,12 +93,14 @@ export class AnswerCheckService {
       const parsed = resultSchema.safeParse(JSON.parse(text ?? ''));
       if (!parsed.success || parsed.data.results.length !== questions.length) {
         this.logger.warn(`Answer check gave an unusable reply (stopped: ${res.stop_reason})`);
-        return questions.map(() => true);
+        await this.ops.recordAnswerCheckMiss(questions.length);
+        return questions.map(() => ({ ok: true, checked: false }));
       }
-      return parsed.data.results.map((r) => r.ok);
+      return parsed.data.results.map((r) => ({ ok: r.ok, checked: true }));
     } catch (err) {
       this.logger.warn(`Answer check did not run: ${describeClaudeError(err)}`);
-      return questions.map(() => true);
+      await this.ops.recordAnswerCheckMiss(questions.length);
+      return questions.map(() => ({ ok: true, checked: false }));
     }
   }
 }

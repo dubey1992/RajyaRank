@@ -101,6 +101,19 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** One or more practice/check questions shown without the second-pass
+   *  answer check actually running (FX-03) — so a broken checker is noticed
+   *  from the admin screen, not only from the student-facing label. Never
+   *  throws: the student already has their (unchecked) questions. */
+  async recordAnswerCheckMiss(count: number): Promise<void> {
+    try {
+      await this.settings();
+      await this.prisma.tutorOps.update({ where: ROW, data: { answerCheckMisses: { increment: count } } });
+    } catch (err) {
+      this.logger.error(`Could not record an answer-check miss: ${(err as Error).message}`);
+    }
+  }
+
   private async addUsage(asker: Pick<Principal, 'kind' | 'userId'> | undefined, day: string, add: { questions: number; costUsd: number }) {
     if (asker?.kind !== 'STUDENT') return;
     const { userId } = asker;
@@ -204,6 +217,7 @@ export class TutorOpsService implements OnModuleInit, OnModuleDestroy {
       dailyLimitUsd: s.dailyLimitUsd,
       lastCheck: s.healthCheckedAt ? { at: s.healthCheckedAt.toISOString(), ok: s.healthOk ?? false, error: s.healthError } : null,
       lastAccuracyRun,
+      answerCheckMisses: s.answerCheckMisses,
     };
   }
 

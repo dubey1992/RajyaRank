@@ -140,6 +140,11 @@ export interface TutorHealthView {
   dailyLimitUsd: number;
   lastCheck: { at: string; ok: boolean; error: string | null } | null;
   lastAccuracyRun: AccuracyRunView | null;
+  /** Practice/check questions ever shown without the second-pass answer
+   *  check actually running (checker down, or its reply unusable) — a
+   *  broken checker fails open rather than block the student, so this is
+   *  how it gets noticed (FX-03). */
+  answerCheckMisses: number;
 }
 
 export const runAccuracySetSchema = z.object({ confirm: z.boolean().default(false) });

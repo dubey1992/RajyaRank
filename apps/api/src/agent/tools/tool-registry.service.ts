@@ -396,8 +396,8 @@ export class ToolRegistryService {
   private async checkedQuestions(principal: Principal, questions: PersonalQuizQuestionInput[]): Promise<PersonalQuizQuestionInput[]> {
     if (!questions.length || !(await this.features.isOn('tutor_answer_check', principal))) return questions;
     const checkable = questions.map((q) => ({ text: q.options.length ? `${q.text}\nOptions: ${q.options.map((o) => `${o.key}) ${o.text}`).join('; ')}` : q.text, correctAnswer: answerText(q) }));
-    const keep = await this.answerCheck.checkQuestions(checkable, principal);
-    return questions.filter((_, i) => keep[i] !== false);
+    const results = await this.answerCheck.checkQuestions(checkable, principal);
+    return questions.filter((_, i) => results[i]!.ok !== false);
   }
 
   /** Word-by-word, case-insensitive exam match (code/nameEn/nameHi) — every

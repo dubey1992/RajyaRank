@@ -32,7 +32,7 @@ const CHECK = { min: 1, max: 2 };
 const BUSY_MS = TURN_DEADLINE_MS + 10_000;
 
 /** What is kept in TopicSession.content for one language. */
-interface Question { id: string; text: string; options: { key: string; text: string }[]; correctKey: string; explanation: string | null; given?: string | null }
+interface Question { id: string; text: string; options: { key: string; text: string }[]; correctKey: string; explanation: string | null; given?: string | null; /** Undefined for a question made before FX-03, or when the check never ran for it at all (the check switch is off). */ checked?: boolean }
 interface Written {
   teaching?: NonNullable<TopicSessionView['teaching']>;
   practice?: { quizId: string; questions: Question[]; answered?: boolean };
@@ -311,14 +311,15 @@ export class TopicSessionService {
     return made;
   }
 
-  /** Drops a question the answer-check model can't confirm is right. Fails
-   *  open (keeps every question) if the checker itself can't be reached —
-   *  see AnswerCheckService's own comment on why. */
+  /** Drops a question the answer-check model can't confirm is right, and
+   *  marks each one kept as checked or not — fails open (keeps every
+   *  question, unchecked) if the checker itself can't be reached, see
+   *  AnswerCheckService's own comment on why (FX-03). */
   private async checked(questions: Question[], p: Principal): Promise<Question[]> {
     if (!questions.length) return questions;
     const checkable = questions.map((q) => ({ text: `${q.text}\nOptions: ${q.options.map((o) => `${o.key}) ${o.text}`).join('; ')}`, correctAnswer: q.options.find((o) => o.key === q.correctKey)?.text ?? '' }));
-    const keep = await this.answerCheck.checkQuestions(checkable, p);
-    return questions.filter((_, i) => keep[i] !== false);
+    const results = await this.answerCheck.checkQuestions(checkable, p);
+    return questions.flatMap((q, i) => (results[i]!.ok === false ? [] : [{ ...q, checked: results[i]!.checked }]));
   }
 
   /** The class of a RajyaRank school topic is the topic's own, which can be
@@ -370,6 +371,8 @@ export class TopicSessionService {
         text: q.text,
         options: q.options,
         result: answered ? { given: q.given ?? null, correctKey: q.correctKey, correct: q.given === q.correctKey, explanation: q.explanation } : null,
+        // Undefined (made before FX-03, or the check switch was off) reads as checked — nothing to warn about either way.
+        checked: q.checked ?? true,
       }));
     const waiting = session.retest && session.retest.stage !== 'DONE' ? session.retest.nextDueAt : null;
     return {

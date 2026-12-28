@@ -35,6 +35,11 @@ export interface TopicSessionQuestion {
   options: { key: string; text: string }[];
   /** Only after the student has answered. */
   result: { given: string | null; correctKey: string; correct: boolean; explanation: string | null } | null;
+  /** False when the second-pass answer check didn't actually run for this
+   *  question (checker down, or its reply unusable) — shown so the student
+   *  can tell the difference, rather than assume every question was
+   *  confirmed right (FX-03). */
+  checked: boolean;
 }
 
 export interface TopicSessionView {
