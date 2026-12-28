@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { clearAllTutorDrafts } from '@/lib/tutor';
 
 /** Revokes the current session server-side (clears auth cookies) then returns
  *  to the login page. Navigates regardless of the API outcome. */
@@ -10,6 +11,9 @@ export function LogoutButton({ locale }: { locale: 'hi' | 'en' }) {
 
   async function logout() {
     setBusy(true);
+    // A shared family phone must never carry one student's unsent tutor
+    // question to whoever signs in next (FX-02).
+    clearAllTutorDrafts();
     try {
       await apiFetch('/auth/logout', { method: 'POST' });
     } catch {

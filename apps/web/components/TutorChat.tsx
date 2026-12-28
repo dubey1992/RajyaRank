@@ -6,7 +6,7 @@ import { Alert, Button } from '@rajyarank/ui';
 import type { SyllabusDraftView, TutorCard, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import { reportClientMetric } from '@/lib/metrics';
-import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, limitReached, photoQuestion, steerMessage, tutorErrorText, type AskWays, type TutorLang } from '@/lib/tutor';
+import { TUTOR_LANGS, TUTOR_MESSAGE_MAX, clearDraft, limitReached, photoQuestion, readDraft, saveDraft, steerMessage, tutorErrorText, type AskWays, type TutorLang } from '@/lib/tutor';
 import { PlanCard } from './PlanCard';
 import { ReadAloud } from './ReadAloud';
 import { SyllabusCard } from './SyllabusCard';
@@ -23,10 +23,6 @@ const TutorReply = dynamic(() => import('./TutorReply').then((m) => m.TutorReply
 
 interface ChatMessage { role: 'user' | 'assistant'; text: string; messageId?: string; cards?: TutorCard[]; photo?: AskPhoto | null }
 
-/** One device's own unsent question (OL-10 part 1) — never the account's, so
- *  signing out on a shared device doesn't carry it to the next student. */
-const DRAFT_KEY = 'rr-tutor-pending-draft';
-
 /** The API throws a plain object with `code` for a refusal it understands
  *  (busy, plan ended, limit hit…); a browser `fetch` rejection for no
  *  connection at all has no such shape. Only the second should auto-retry —
@@ -34,7 +30,7 @@ const DRAFT_KEY = 'rr-tutor-pending-draft';
  *  limit) would just fail again the moment the network comes back. */
 const isNetworkFailure = (e: unknown): boolean => !(e && typeof e === 'object' && 'code' in e);
 
-export function TutorChat({ locale, initialStatus, initialDraft, help, steps, canCheck, canFlag, plans, unsaved, ways, draftRetry }: { locale: 'hi' | 'en'; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** What to offer once today's questions are used. */ steps: TutorHelp; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether "This looks wrong" is offered (OL-13 part 6). */ canFlag: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays; /** Keep a failed question as a draft and resend it once back online (OL-10). */ draftRetry: boolean }) {
+export function TutorChat({ locale, userId, initialStatus, initialDraft, help, steps, canCheck, canFlag, plans, unsaved, ways, draftRetry }: { locale: 'hi' | 'en'; /** The signed-in student, so a draft never follows the device to someone else's account (FX-02). */ userId: string; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** What to offer once today's questions are used. */ steps: TutorHelp; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether "This looks wrong" is offered (OL-13 part 6). */ canFlag: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays; /** Keep a failed question as a draft and resend it once back online (OL-10). */ draftRetry: boolean }) {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const [chatId, setChatId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -61,14 +57,16 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
   const firstAskAt = useRef<number | null>(null);
   const pending = useRef<string | null>(null);
 
-  // A question left unsent on this device from an earlier, offline visit —
-  // restore it into the box rather than lose it (OL-10 part 1).
+  // A question left unsent on this device from an earlier visit — put it
+  // back in the box so nothing has to be retyped, but never resend it by
+  // itself: that only happens within the same visit it failed in (FX-02),
+  // so a reload (let alone a different student signing in) always needs a
+  // tap on Send.
   useEffect(() => {
     if (!draftRetry || initialDraft) return;
-    let saved: string | null = null;
-    try { saved = window.localStorage.getItem(DRAFT_KEY); } catch { /* private mode, or blocked — draft just won't survive a reload */ }
-    if (saved) { setDraft(saved); pending.current = saved; setWaitingToSend(true); }
-    // Runs once: a reload is the only time a draft needs restoring.
+    const saved = readDraft(userId);
+    if (saved) setDraft(saved);
+    // Runs once: a reload or a new visit is the only time this restores.
   }, []);
 
   // Fire the moment the browser regains a connection, not on a fixed timer —
@@ -131,8 +129,11 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
       if (draftRetry && isNetworkFailure(e)) {
         pending.current = text;
         setWaitingToSend(true);
-        try { window.localStorage.setItem(DRAFT_KEY, text); } catch { /* best-effort only */ }
+        saveDraft(userId, text);
       } else {
+        // An API refusal, not a dropped connection: the session may have
+        // ended, so any draft already on the device is cleared rather than
+        // left for whoever uses this device next (FX-02).
         clearPending();
       }
     } finally {
@@ -145,7 +146,7 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
   function clearPending() {
     pending.current = null;
     setWaitingToSend(false);
-    if (draftRetry) { try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* best-effort only */ } }
+    if (draftRetry) clearDraft(userId);
   }
 
   function saved(draftId: string) {

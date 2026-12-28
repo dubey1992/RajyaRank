@@ -6,6 +6,7 @@ import { LogoMark, SidebarItem, SidebarSection, formatDate } from '@rajyarank/ui
 import type { FeatureKey, PlanAccessView, StudentMenu } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import { planDate } from '@/lib/plans';
+import { clearAllTutorDrafts } from '@/lib/tutor';
 import { OfflineBanner } from './OfflineBanner';
 
 type IconName = 'home' | 'book' | 'clipboard' | 'bookmark' | 'heart' | 'newspaper' | 'help' | 'bell' | 'user' | 'headphones' | 'search' | 'menu' | 'video' | 'users' | 'chat';
@@ -149,6 +150,9 @@ export function StudentShellClient({
   ];
 
   async function logout() {
+    // A shared family phone must never carry one student's unsent tutor
+    // question to whoever signs in next (FX-02).
+    clearAllTutorDrafts();
     try {
       await apiFetch('/auth/logout', { method: 'POST' });
     } catch {
@@ -261,7 +265,7 @@ export function StudentShellClient({
                 {notifCount ? <i className="absolute right-2 top-1.5 h-2 w-2 rounded-full border-2 border-white bg-orange-500" /> : null}
               </Link>
               <div className="relative">
-                <button type="button" onClick={() => setMenuOpen((v) => !v)} className="flex items-center gap-2.5 rounded-lg p-1">
+                <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-label={L('खाता मेन्यू', 'Account menu')} className="flex items-center gap-2.5 rounded-lg p-1">
                   <span className="grid h-[37px] w-[37px] place-items-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-100 text-[12px] font-black text-white">{initials}</span>
                   <span className="hidden text-left sm:block">
                     <strong className="block text-[12px] text-navy-900">{name}</strong>
