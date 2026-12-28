@@ -145,7 +145,7 @@ export class StudentSignInService {
 
   private async createOwnAccount(dto: EmailCodeVerify): Promise<{ id: string; email: string | null }> {
     try {
-      return await this.auth.createStudent({ email: dto.email, emailVerified: true, locale: dto.locale }, dto.referralCode);
+      return await this.auth.createStudent({ email: dto.email, emailVerified: true, locale: dto.locale, displayName: dto.name?.trim() || undefined }, dto.referralCode);
     } catch (err) {
       // Two tabs can verify at once; the second one joins the first's account.
       if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;

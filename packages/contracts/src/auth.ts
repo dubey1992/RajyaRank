@@ -15,6 +15,8 @@ export const studentOtpVerifySchema = z.object({
   // (a returning student's login is unaffected). Silently ignored if it
   // doesn't match any institute.
   referralCode: z.string().max(40).optional(),
+  // RV-02: only used when this verify actually creates a new account.
+  name: z.string().trim().min(1, 'Please enter your name').max(120).optional(),
 });
 export type StudentOtpVerify = z.infer<typeof studentOtpVerifySchema>;
 
@@ -31,11 +33,16 @@ export interface SignInMethods {
 
 const signInEmail = z.string().trim().toLowerCase().min(1, 'Please enter your email address').max(200).email('Please enter a valid email address');
 const sixDigits = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code');
+// RV-02: the Create account tab asks for a name; Sign in (an existing
+// account) never does. Optional here since both tabs share this schema —
+// the API only ever applies it while actually creating a new account, never
+// to overwrite an existing one's name on a later sign-in.
+const studentNameSchema = z.string().trim().min(1, 'Please enter your name').max(120).optional();
 
 export const emailCodeRequestSchema = z.object({ email: signInEmail, locale: localeSchema.default('en') });
 export type EmailCodeRequest = z.infer<typeof emailCodeRequestSchema>;
 
-export const emailCodeVerifySchema = z.object({ email: signInEmail, code: sixDigits, locale: localeSchema.default('en'), referralCode: z.string().max(40).optional() });
+export const emailCodeVerifySchema = z.object({ email: signInEmail, code: sixDigits, locale: localeSchema.default('en'), referralCode: z.string().max(40).optional(), name: studentNameSchema });
 export type EmailCodeVerify = z.infer<typeof emailCodeVerifySchema>;
 
 /** A child with no email signs up with a parent's. */
@@ -72,6 +79,10 @@ export const studentSignupVerifySchema = z.object({
   password: passwordSchema,
   // Same first-touch institute referral attribution as studentOtpVerifySchema.
   referralCode: z.string().max(40).optional(),
+  // RV-02: this endpoint only ever creates an account, so a name is always
+  // welcome, but stays optional server-side — some very old cached clients
+  // may not send it yet, and a blank name is not a reason to fail a signup.
+  name: z.string().trim().min(1, 'Please enter your name').max(120).optional(),
 });
 export type StudentSignupVerify = z.infer<typeof studentSignupVerifySchema>;
 
