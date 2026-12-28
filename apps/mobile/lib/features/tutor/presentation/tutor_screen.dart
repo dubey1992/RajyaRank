@@ -10,6 +10,8 @@ import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/tutor_models.dart';
 import '../data/tutor_repository.dart';
+import 'plan_card.dart';
+import 'syllabus_card.dart';
 
 enum _ChatLang { hi, hinglish, en }
 
@@ -26,9 +28,10 @@ const Map<_ChatLang, String?> _langSteer = {
 };
 
 class _ChatMessage {
-  _ChatMessage({required this.isUser, required this.text});
+  _ChatMessage({required this.isUser, required this.text, this.cards = const []});
   final bool isUser;
   final String text;
+  final List<TutorCard> cards;
 }
 
 /// The AI tutor, on the same `/agent/chat` + `/agent/tutor-status` endpoints
@@ -51,6 +54,9 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
   bool _sending = false;
   String? _error;
   TutorStatus? _status;
+  /// Goes up when a syllabus is saved, so a plan card in the chat re-fetches
+  /// its preview and counts the newly-saved topics (OL-12).
+  int _saves = 0;
 
   @override
   void initState() {
@@ -78,6 +84,11 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
     _controller.clear();
+    await _sendText(text);
+  }
+
+  Future<void> _sendText(String text) async {
+    if (_sending) return;
     setState(() {
       _messages.add(_ChatMessage(isUser: true, text: text));
       _sending = true;
@@ -92,7 +103,7 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
       if (!mounted) return;
       setState(() {
         _chatId = result.chatId;
-        _messages.add(_ChatMessage(isUser: false, text: result.reply));
+        _messages.add(_ChatMessage(isUser: false, text: result.reply, cards: result.cards));
       });
       unawaited(_loadStatus());
     } catch (error) {
@@ -191,18 +202,37 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
                         );
                       }
                       final message = _messages[i];
-                      return Align(
-                        alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: message.isUser ? AppColors.orange500 : AppColors.surfaceSoft,
-                            borderRadius: BorderRadius.circular(12),
+                      return Column(
+                        crossAxisAlignment: message.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                        children: [
+                          Align(
+                            alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: message.isUser ? AppColors.orange500 : AppColors.surfaceSoft,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: _MessageText(message: message),
+                            ),
                           ),
-                          child: _MessageText(message: message),
-                        ),
+                          for (final card in message.cards)
+                            card.isPlan
+                                ? PlanCard(
+                                    key: ValueKey('plan-${card.until}-${card.minutesPerDay}'),
+                                    until: card.until!,
+                                    minutesPerDay: card.minutesPerDay!,
+                                    saves: _saves,
+                                  )
+                                : SyllabusCard(
+                                    key: ValueKey('syllabus-${card.draftId}'),
+                                    draftId: card.draftId!,
+                                    onSaved: (_) => setState(() => _saves++),
+                                    onAsk: (text) => unawaited(_sendText(text)),
+                                  ),
+                        ],
                       );
                     },
                   ),
