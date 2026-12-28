@@ -827,6 +827,78 @@ const hindi = <String, String>{
   'Type your question…': 'अपना प्रश्न लिखें…',
   'Tap the heart on a course to save it here.':
       'कोर्स को यहाँ सहेजने के लिए दिल का निशान दबाएँ।',
+  // Tutor syllabus & plan cards (OL-12 follow-up)
+  'Opening the syllabus…': 'सिलेबस खुल रहा है…',
+  'Writing the {0} syllabus…': '{0} का सिलेबस तैयार हो रहा है…',
+  "No internet. This will appear once you're back online.":
+      'इंटरनेट नहीं मिल रहा। जुड़ते ही यह खुद दिख जाएगा।',
+  'This can take a minute or two. You can keep asking questions.':
+      'इसमें एक-दो मिनट लग सकते हैं। तब तक आप और सवाल पूछ सकते हैं।',
+  'I couldn\'t find an exam or class called "{0}".':
+      '"{0}" नाम की परीक्षा या कक्षा नहीं मिली।',
+  "The {0} syllabus couldn't be written just now.": '{0} का सिलेबस अभी नहीं बन पाया।',
+  'Ask again with its full name, or add the topics yourself.':
+      'पूरा नाम लिखकर फिर पूछें, या टॉपिक खुद जोड़ें।',
+  "It didn't count towards today's limit.": 'यह आज की गिनती में नहीं जुड़ा।',
+  'Try again': 'फिर कोशिश करें',
+  'Show me the syllabus for {0}.': '{0} का सिलेबस दिखाएँ।',
+  '{0}: {1} topic saved to My subjects.':
+      '{0}: {1} टॉपिक "मेरे विषय" में सेव हो गया।',
+  '{0}: {1} topics saved to My subjects.':
+      '{0}: {1} टॉपिक "मेरे विषय" में सेव हो गए।',
+  'Open My subjects': 'मेरे विषय खोलें',
+  '{0} syllabus': '{0} का सिलेबस',
+  'AI draft: check the official notice': 'AI ड्राफ़्ट: आधिकारिक नोटिस से मिलाएँ',
+  'Checked by RajyaRank': 'RajyaRank ने जाँचा',
+  'Source: {0}': 'स्रोत: {0}',
+  'Source: {0}, read on {1}': 'स्रोत: {0}, {1} को पढ़ा',
+  'official page': 'आधिकारिक पेज',
+  "{0}'s syllabus": '{0} का सिलेबस',
+  'Your institute': 'आपके संस्थान',
+  "RajyaRank's syllabus": 'RajyaRank का सिलेबस',
+  "Source: the AI's own knowledge": 'स्रोत: AI की अपनी जानकारी',
+  "Source: the AI's own knowledge, {0}": 'स्रोत: AI की अपनी जानकारी, {0}',
+  "Untick anything you don't need, then save it.":
+      'जो न पढ़ना हो उसका टिक हटाएँ, फिर सेव करें।',
+  '{0} of {1} topics': '{0}/{1} टॉपिक',
+  'Already added': 'पहले से जुड़े',
+  'already added': 'पहले से जुड़ा',
+  'Always check exam dates, fees and eligibility in the official notice.':
+      'परीक्षा की तारीख, फ़ीस और पात्रता हमेशा आधिकारिक नोटिस में देखें।',
+  'Save to My subjects': 'मेरे विषय में सेव करें',
+  'Your study plan is set up to {0}.': 'आपका स्टडी प्लान {0} तक तैयार है।',
+  "See today's plan": 'आज का प्लान देखें',
+  'Study plan to {0}': '{0} तक का स्टडी प्लान',
+  'Time a day': 'रोज़ का समय',
+  'Last day': 'आख़िरी दिन',
+  "The plan didn't open. Check your internet.": 'प्लान नहीं खुला। अपना इंटरनेट जाँचें।',
+  '{0} hr {1} min': '{0} घं {1} मि',
+  '{0} hour': '{0} घंटा',
+  '{0} hours': '{0} घंटे',
+  'Only {0} of {1} topics fit in this time.':
+      '{1} में से {0} टॉपिक ही समय पर पूरे होंगे।',
+  '{0} topic, all studied by {1}. Then revision.':
+      '{0} टॉपिक, {1} तक पूरे। उसके बाद दोहराई।',
+  '{0} topics, all studied by {1}. Then revision.':
+      '{0} टॉपिक, {1} तक पूरे। उसके बाद दोहराई।',
+  '{0} topic. Then revision.': '{0} टॉपिक। उसके बाद दोहराई।',
+  '{0} topics. Then revision.': '{0} टॉपिक। उसके बाद दोहराई।',
+  'Study {0} a day to fit them all': 'सब पूरा करने के लिए रोज़ {0} रखें',
+  'From {0}': '{0} से',
+  ' and {0} more': ' और {0}',
+  '{0} to learn': '{0} नए',
+  '{0} to revise': '{0} दोहराने के लिए',
+  '{0} test': '{0} टेस्ट',
+  '{0} tests': '{0} टेस्ट',
+  'Show fewer weeks': 'कम दिखाएँ',
+  'Show all {0} weeks': 'सभी {0} हफ़्ते दिखाएँ',
+  'Use this plan': 'यह प्लान इस्तेमाल करें',
+  'It replaces the study plan you have now.':
+      'यह आपके अभी के स्टडी प्लान की जगह लेगा।',
+  'Save the syllabus to My subjects first. The plan will then appear here.':
+      'पहले सिलेबस को "मेरे विषय" में सेव करें। प्लान यहीं दिख जाएगा।',
+  'Opening the plan…': 'प्लान खुल रहा है…',
+  'Study plan': 'स्टडी प्लान',
   // Codes the API returns as-is
   'VIDEO': 'वीडियो',
   'TEXT': 'लेख',

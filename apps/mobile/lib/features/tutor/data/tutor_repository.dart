@@ -12,6 +12,10 @@ import 'tutor_models.dart';
 abstract class TutorRepository {
   Future<TutorStatus> getStatus();
   Future<TutorChatResult> sendMessage({String? chatId, required String message});
+  Future<SyllabusDraftView> getSyllabusDraft(String id);
+  Future<SavedTopicsResult> saveSyllabusDraft(String id, List<SyllabusTopicView> topics);
+  Future<BuiltPlanPreview> previewPlan({required String until, required int minutesPerDay});
+  Future<void> usePlan({required String until, required int minutesPerDay});
 }
 
 class ApiTutorRepository implements TutorRepository {
@@ -30,9 +34,49 @@ class ApiTutorRepository implements TutorRepository {
     final api = _ref.read(apiClientProvider);
     final response = await api.dio.post(
       '/agent/chat',
-      data: {'chatId': ?chatId, 'message': message},
+      // `cards: true` is always sent — the server only returns `cards` data
+      // when `tutor_syllabus` is actually on, so no client-side flag check
+      // is needed (mobile has no feature-flag-fetching of its own).
+      data: {'chatId': ?chatId, 'message': message, 'cards': true},
     );
     return TutorChatResult.fromJson(response.data['data'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<SyllabusDraftView> getSyllabusDraft(String id) async {
+    final api = _ref.read(apiClientProvider);
+    final response = await api.dio.get('/student/syllabus-drafts/$id');
+    return SyllabusDraftView.fromJson(response.data['data'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<SavedTopicsResult> saveSyllabusDraft(String id, List<SyllabusTopicView> topics) async {
+    final api = _ref.read(apiClientProvider);
+    final response = await api.dio.post(
+      '/student/syllabus-drafts/$id/save',
+      data: {
+        'topics': [
+          for (final t in topics) {'subject': t.subject, 'chapter': t.chapter, 'name': t.name, 'minutes': t.minutes},
+        ],
+      },
+    );
+    return SavedTopicsResult.fromJson(response.data['data'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<BuiltPlanPreview> previewPlan({required String until, required int minutesPerDay}) async {
+    final api = _ref.read(apiClientProvider);
+    final response = await api.dio.post(
+      '/student/study-plan/built/preview',
+      data: {'until': until, 'minutesPerDay': minutesPerDay},
+    );
+    return BuiltPlanPreview.fromJson(response.data['data'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<void> usePlan({required String until, required int minutesPerDay}) async {
+    final api = _ref.read(apiClientProvider);
+    await api.dio.post('/student/study-plan/built', data: {'until': until, 'minutesPerDay': minutesPerDay});
   }
 }
 

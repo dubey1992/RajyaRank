@@ -45,6 +45,20 @@ class _FakeTutorRepository implements TutorRepository {
     if (error != null) throw error;
     return chatResult!;
   }
+
+  @override
+  Future<SyllabusDraftView> getSyllabusDraft(String id) => throw UnimplementedError();
+
+  @override
+  Future<SavedTopicsResult> saveSyllabusDraft(String id, List<SyllabusTopicView> topics) =>
+      throw UnimplementedError();
+
+  @override
+  Future<BuiltPlanPreview> previewPlan({required String until, required int minutesPerDay}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> usePlan({required String until, required int minutesPerDay}) => throw UnimplementedError();
 }
 
 Future<void> _pumpTutorScreen(WidgetTester tester, TutorRepository repository) async {
@@ -69,7 +83,7 @@ void main() {
       tester,
       _FakeTutorRepository(
         status: TutorStatus(dailyCap: 5, usedToday: 1, remainingToday: 4),
-        chatResult: TutorChatResult(chatId: 'c1', reply: 'Right to Equality means...'),
+        chatResult: TutorChatResult(chatId: 'c1', reply: 'Right to Equality means...', cards: const []),
       ),
     );
 
@@ -130,7 +144,7 @@ void main() {
       tester,
       _FakeTutorRepository(
         status: TutorStatus(dailyCap: 5, usedToday: 1, remainingToday: 4),
-        chatResult: TutorChatResult(chatId: 'c1', reply: reply),
+        chatResult: TutorChatResult(chatId: 'c1', reply: reply, cards: const []),
       ),
     );
     await _askQuestion(tester, 'BPSC fee?');
