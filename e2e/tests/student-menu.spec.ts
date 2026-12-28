@@ -80,7 +80,7 @@ for (const locale of ['en', 'hi'] as const) {
           await expect(bar.locator(`a[href="/${locale}/live-classes"]`)).toBeVisible();
           await noSideScroll(page);
           await shot(page, `${kind}-${locale}-phone-bar`);
-          await page.getByRole('button', { name: w.menu }).click();
+          await page.getByRole('button', { name: w.menu, exact: true }).click();
         }
         await expect(side.getByRole('link', { name: w.live, exact: true })).toBeVisible();
         await expect(side.getByRole('link', { name: w.own, exact: true })).toBeVisible();
