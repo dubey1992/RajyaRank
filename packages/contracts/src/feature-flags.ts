@@ -39,6 +39,7 @@ export const FEATURE_KEYS = [
   'tutor_confidence',
   'tutor_feedback',
   'perf_metrics',
+  'tutor_draft_retry',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -293,6 +294,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: 'ट्यूटर के हर जवाब पर "यह ग़लत लगा" बटन नहीं दिखेगा। चालू होने पर छात्र किसी जवाब को गलत बता सकते हैं; रिपोर्ट एक Super Admin की साप्ताहिक समीक्षा सूची में जाती हैं, जहाँ ठीक किए मामलों को AI टेस्ट सेट में जोड़ा जा सकता है।',
     descEn: 'The "This looks wrong" button on a tutor answer disappears. When on, students can flag an answer as wrong; reports go to a Super Admin\u2019s weekly review list, where fixed cases can be added to the AI test set.',
     defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_draft_retry: {
+    nameHi: 'ड्राफ़्ट सेव और फिर से भेजना (OL-10)', nameEn: 'Draft save and retry (OL-10)',
+    descHi: 'जब भेजना नाकाम हो, सवाल इस डिवाइस पर ड्राफ़्ट की तरह सेव नहीं होगा और इंटरनेट लौटने पर अपने आप फिर नहीं भेजा जाएगा — छात्र को खुद फिर से भेजना होगा, जैसा आज है।',
+    descEn: 'When a send fails, the question stops being saved as a draft on this device and stops auto-retrying once the network returns — the student must send it again themselves, as today.',
+    defaultOn: false, orgs: false, percent: true,
   },
 };
 
