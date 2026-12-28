@@ -17,6 +17,7 @@ import { planIsOpen } from '@/lib/plans';
 import { formatDate } from '@rajyarank/ui';
 import { orderStatusLabel, studyLabel } from '@rajyarank/contracts';
 import { DeleteAccountSection } from '@/components/DeleteAccountSection';
+import { LogoutButton } from '@/components/LogoutButton';
 import { PaymentMethodsManager } from '@/components/PaymentMethodsManager';
 import type { EntitlementView, ProfileResponse, StudyGoals, SavedPaymentMethodView, MyStudentSubscriptionView, TutorStatusView } from '@rajyarank/contracts';
 
@@ -128,7 +129,7 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
             </section>
           ) : null}
 
-          <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
+          <section id="my-plan" className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <h2 className="text-base font-black tracking-tight text-navy-950">{L('मेरा प्लान', 'My plan')}</h2>
               <Link href={`/${locale}/${oneList ? 'self-learning/plans' : 'pricing'}`} className={`rounded-lg px-3 py-2 text-xs font-black ${plan || oldPlans.length ? 'border border-line text-navy-900' : 'bg-orange-500 text-white'}`}>{L('प्लान देखें', 'See plans')}</Link>
@@ -199,6 +200,12 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
                 ))}
               </ul>
             )}
+          </section>
+
+          <section className="rounded-[18px] border border-line bg-white p-5 text-center shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
+            {/* On a phone there's no sidebar sign-out anymore (RV-01) — Me →
+             *  Account is the one path, so this must stay reachable here. */}
+            <LogoutButton locale={locale} />
           </section>
 
           <DeleteAccountSection locale={locale} />
