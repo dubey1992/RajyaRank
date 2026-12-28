@@ -74,9 +74,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // the live page; sitemap-ids is unbounded so older published items don't
     // silently age out of the sitemap while their detail pages stay live.
     apiFetchServer<CurrentAffairRef[]>('/current-affairs/sitemap-ids', ''),
-    // AT-01 — only exams with an authored concept tree get a /syllabus page;
-    // listing one that 404s would be the same contradictory signal as /pyq
-    // above. An API from before `dates` answers with plain ids.
+    // AT-01 — only exams with a real syllabus to show get a /syllabus page:
+    // an authored concept tree, or (OL-12 follow-up) a checked AI draft when
+    // RajyaRank has none of its own. Listing one that 404s would be the same
+    // contradictory signal as /pyq above. An API from before `dates` answers
+    // with plain ids.
     apiFetchServer<(string | { id: string; updatedAt: string | null })[]>('/syllabus-exam-ids?dates=1', ''),
   ]);
   const courseDate = (c: CourseRef) => c.updatedAt ?? c.createdAt;

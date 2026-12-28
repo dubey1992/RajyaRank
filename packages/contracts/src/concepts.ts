@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SyllabusTopic } from './tutor-plan';
 
 export interface ConceptView {
   id: string;
@@ -87,6 +88,19 @@ export interface PublicSyllabusNode {
   children: PublicSyllabusNode[];
 }
 
+/** A kept AI-drafted syllabus RajyaRank staff have marked "Checked by
+ *  RajyaRank" (OL-12's syllabus library) — shown on the public syllabus
+ *  page only when RajyaRank has no concepts of its own for the exam. */
+export interface PublicCheckedSyllabus {
+  title: string;
+  locale: 'hi' | 'en';
+  sourceTitle: string;
+  sourceUrl: string;
+  builtAt: string;
+  checkedAt: string;
+  topics: SyllabusTopic[];
+}
+
 export interface PublicSyllabusView {
   examId: string;
   syllabusAvailable: boolean;
@@ -96,6 +110,10 @@ export interface PublicSyllabusView {
   lastUpdatedAt: string | null;
   totalConcepts: number;
   concepts: PublicSyllabusNode[];
+  /** Set only when syllabusAvailable is false and a checked AI draft exists
+   *  for this exam (OL-12 follow-up) — null otherwise, absent when the
+   *  tutor_syllabus feature is off. */
+  checkedAiDraft?: PublicCheckedSyllabus | null;
 }
 
 /** Admin "syllabus coverage" view (AT-01 item 8) — per exam, how much of the

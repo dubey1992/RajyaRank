@@ -9,8 +9,10 @@ import { ConceptsService } from './concepts.service';
 
 function buildService() {
   const prisma = {
-    concept: { findMany: jest.fn() },
+    concept: { findMany: jest.fn(), groupBy: jest.fn() },
     lessonConcept: { findMany: jest.fn() },
+    exam: { findUnique: jest.fn(), findMany: jest.fn() },
+    syllabusLibrary: { findMany: jest.fn() },
   };
   const audit = { record: jest.fn() };
   const service = new ConceptsService(prisma as never, audit as never);
@@ -62,6 +64,68 @@ describe('ConceptsService.publicSyllabus', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('ConceptsService.checkedAiDraftFor (OL-12 follow-up)', () => {
+  it('returns null when the exam itself is unknown', async () => {
+    const { service, prisma } = buildService();
+    prisma.exam.findUnique.mockResolvedValue(null);
+    expect(await service.checkedAiDraftFor('nope')).toBeNull();
+    expect(prisma.syllabusLibrary.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns null when nothing was ever kept for this exam', async () => {
+    const { service, prisma } = buildService();
+    prisma.exam.findUnique.mockResolvedValue({ code: 'SBI_PO', nameHi: 'एसबीआई पीओ', nameEn: 'SBI PO' });
+    prisma.syllabusLibrary.findMany.mockResolvedValue([]);
+    expect(await service.checkedAiDraftFor('exam-1')).toBeNull();
+  });
+
+  it('matches a checked draft by the exam’s English name and prefers the English row', async () => {
+    const { service, prisma } = buildService();
+    prisma.exam.findUnique.mockResolvedValue({ code: 'SBI_PO', nameHi: 'एसबीआई पीओ', nameEn: 'SBI PO' });
+    const en = {
+      title: 'SBI PO', locale: 'en', sourceTitle: 'Official notice', sourceUrl: 'https://sbi.co.in/notice',
+      builtAt: new Date('2027-01-01T00:00:00.000Z'), checkedAt: new Date('2027-01-05T00:00:00.000Z'),
+      topics: [{ subject: 'Reasoning', chapter: null, name: 'Puzzles', minutes: 60 }],
+    };
+    prisma.syllabusLibrary.findMany.mockResolvedValue([en]);
+    const result = await service.checkedAiDraftFor('exam-1');
+    expect(result).toEqual({
+      title: 'SBI PO', locale: 'en', sourceTitle: 'Official notice', sourceUrl: 'https://sbi.co.in/notice',
+      builtAt: '2027-01-01T00:00:00.000Z', checkedAt: '2027-01-05T00:00:00.000Z',
+      topics: en.topics,
+    });
+    expect(prisma.syllabusLibrary.findMany.mock.calls[0]![0].where.key.in).toEqual(expect.arrayContaining(['po sbi|en', 'po sbi|hi']));
+  });
+});
+
+describe('ConceptsService.syllabusExams (OL-12 follow-up)', () => {
+  it('without includeCheckedDrafts, returns only exams with concepts of their own', async () => {
+    const { service, prisma } = buildService();
+    prisma.concept.groupBy.mockResolvedValue([{ examId: 'e1', _max: { updatedAt: new Date('2027-01-01T00:00:00.000Z') } }]);
+    const result = await service.syllabusExams();
+    expect(result).toEqual([{ id: 'e1', updatedAt: '2027-01-01T00:00:00.000Z' }]);
+    expect(prisma.syllabusLibrary.findMany).not.toHaveBeenCalled();
+  });
+
+  it('with includeCheckedDrafts, also lists exams with no concepts but a checked draft', async () => {
+    const { service, prisma } = buildService();
+    prisma.concept.groupBy.mockResolvedValue([]);
+    prisma.syllabusLibrary.findMany.mockResolvedValue([{ key: 'po sbi|en', checkedAt: new Date('2027-02-02T00:00:00.000Z') }]);
+    prisma.exam.findMany.mockResolvedValue([{ id: 'e2', code: 'SBI_PO', nameHi: 'एसबीआई पीओ', nameEn: 'SBI PO' }]);
+    const result = await service.syllabusExams(true);
+    expect(result).toEqual([{ id: 'e2', updatedAt: '2027-02-02T00:00:00.000Z' }]);
+  });
+
+  it('with includeCheckedDrafts but nothing checked, skips the exam lookup entirely', async () => {
+    const { service, prisma } = buildService();
+    prisma.concept.groupBy.mockResolvedValue([]);
+    prisma.syllabusLibrary.findMany.mockResolvedValue([]);
+    const result = await service.syllabusExams(true);
+    expect(result).toEqual([]);
+    expect(prisma.exam.findMany).not.toHaveBeenCalled();
   });
 });
 

@@ -27,6 +27,10 @@ If a draft fails, the card offers to try again, type the topics, or use a photo 
 
 A Content Admin or Super Admin of RajyaRank sees kept drafts at Content → Syllabus Coverage and can mark one "Checked by RajyaRank" or remove it (permission `syllabus.moderate` — its own code, since the list is platform-wide and Super Admin otherwise holds no course/content permissions). Students don't wait for this.
 
+## A checked draft as a public page
+
+When RajyaRank has no concepts of its own for an exam, `/exams/:examId/syllabus` (AT-01's public syllabus page) falls back to that exam's checked AI draft, if one was ever kept and marked "Checked by RajyaRank" — same "AI draft, checked by RajyaRank" label, source and date as the tutor card. Matched by the exam's code or either name, in either locale (`concepts.service.ts#checkedAiDraftFor`); only while `tutor_syllabus` is on. The exam must already be in RajyaRank's catalogue for this page to exist at all — an exam the tutor knows but RajyaRank never catalogued has no `/exams/:examId` to hang a page off, and this doesn't add one. `syllabus-exam-ids` (drives the sitemap) lists it the same way.
+
 ## The plan
 
 Our own code lays out the plan, with no AI: the student's topics, RajyaRank lessons they can open, one test a week when there is one, and revision at half the time. It never goes over the chosen minutes, except for a single item that is longer by itself. If the topics don't fit, the card says how many are left out and how many minutes a day would fit them.
@@ -56,3 +60,4 @@ Only the exam or class name and the board are sent for a draft. A name containin
 - Tables `syllabus_drafts` and `syllabus_library`; new columns `study_plans.built_until`, `plan_items.test_id` and `plan_items.revision`.
 - Tests: `apps/api/test/tutor-syllabus.int-spec.ts`, `e2e/tests/tutor-syllabus.spec.ts`, `built-plan.spec.ts`, `own-syllabus.spec.ts`.
 - Super Admin moderation (OL-12 follow-up): permission `syllabus.moderate` in `packages/auth/src/permissions.ts`, enforced in `syllabus-library.controller.ts`.
+- The public checked-draft page (OL-12 follow-up): `catalogue.controller.ts`'s `syllabus`/`syllabusExamIds`, `concepts.service.ts`'s `checkedAiDraftFor`/`syllabusExams`, `apps/web/app/[locale]/exams/[examId]/syllabus/page.tsx`. Tests: `concepts.service.spec.ts`, `apps/api/test/public-checked-syllabus.int-spec.ts`.

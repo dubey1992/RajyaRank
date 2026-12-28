@@ -7,8 +7,10 @@ import type {
   ConceptQuestionSearchResult,
   ConceptView,
   ExamSyllabusCoverage,
+  PublicCheckedSyllabus,
   PublicSyllabusNode,
   PublicSyllabusView,
+  SyllabusTopic,
   UpsertConcept,
 } from '@rajyarank/contracts';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,6 +18,22 @@ import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
 import { notOtherInstitutes, ownOrShared } from '../common/org-scope';
 import { NOT_SCHOOL_EXAM } from '../catalogue/school-courses';
+import { nameKey } from '../student/topic-match';
+
+/** Candidate `SyllabusLibrary.key`s (OL-12) this exam's kept AI draft, if
+ *  any, could be filed under — the key is `nameKey(title+board)|locale` and
+ *  a student may have typed the exam's code or either of its names, so try
+ *  all three against both locales, same spirit as exam-match.ts's examKeys(). */
+function libraryKeyCandidates(exam: { code: string; nameHi: string; nameEn: string }): string[] {
+  const keys = new Set<string>();
+  for (const name of [exam.code, exam.nameHi, exam.nameEn]) {
+    const k = nameKey(name);
+    if (!k) continue;
+    keys.add(`${k}|hi`);
+    keys.add(`${k}|en`);
+  }
+  return [...keys];
+}
 
 /** Exam-syllabus-scoped concept graph — cross-cutting per-exam tags, not a
  *  node in any one course's Subject→Chapter→Topic tree, so this deliberately
@@ -289,10 +307,47 @@ export class ConceptsService {
   }
 
   /** Exam ids that have at least one concept — drives the sitemap, which
-   *  must only list /exams/:id/syllabus once there's real content there. */
-  async syllabusExams(): Promise<{ id: string; updatedAt: string | null }[]> {
+   *  must only list /exams/:id/syllabus once there's real content there.
+   *  `includeCheckedDrafts` additionally lists exams with no concepts of
+   *  RajyaRank's own but a checked AI draft (OL-12 follow-up), gated by the
+   *  caller on the tutor_syllabus flag. */
+  async syllabusExams(includeCheckedDrafts = false): Promise<{ id: string; updatedAt: string | null }[]> {
     const rows = await this.prisma.concept.groupBy({ by: ['examId'], where: { exam: NOT_SCHOOL_EXAM }, _max: { updatedAt: true } });
-    return rows.map((r) => ({ id: r.examId, updatedAt: r._max.updatedAt?.toISOString() ?? null }));
+    const byExam = new Map(rows.map((r) => [r.examId, r._max.updatedAt?.toISOString() ?? null]));
+    if (includeCheckedDrafts) {
+      const checked = await this.prisma.syllabusLibrary.findMany({ where: { checkedAt: { not: null } }, select: { key: true, checkedAt: true } });
+      if (checked.length > 0) {
+        const checkedAtByKey = new Map(checked.map((c) => [c.key, c.checkedAt!.toISOString()]));
+        const exams = await this.prisma.exam.findMany({ where: { ...NOT_SCHOOL_EXAM, id: { notIn: [...byExam.keys()] } }, select: { id: true, code: true, nameHi: true, nameEn: true } });
+        for (const e of exams) {
+          const hit = libraryKeyCandidates(e).map((k) => checkedAtByKey.get(k)).find((d): d is string => !!d);
+          if (hit) byExam.set(e.id, hit);
+        }
+      }
+    }
+    return [...byExam].map(([id, updatedAt]) => ({ id, updatedAt }));
+  }
+
+  /** A checked AI-drafted syllabus for an exam RajyaRank has none of its
+   *  own concepts for yet (OL-12 follow-up) — null when no draft was ever
+   *  kept for this exam, or none of its kept drafts are checked. */
+  async checkedAiDraftFor(examId: string): Promise<PublicCheckedSyllabus | null> {
+    const exam = await this.prisma.exam.findUnique({ where: { id: examId }, select: { code: true, nameHi: true, nameEn: true } });
+    if (!exam) return null;
+    const candidates = libraryKeyCandidates(exam);
+    if (candidates.length === 0) return null;
+    const rows = await this.prisma.syllabusLibrary.findMany({ where: { key: { in: candidates }, checkedAt: { not: null } } });
+    if (rows.length === 0) return null;
+    const best = rows.find((r) => r.locale === 'en') ?? rows[0]!;
+    return {
+      title: best.title,
+      locale: best.locale === 'hi' ? 'hi' : 'en',
+      sourceTitle: best.sourceTitle,
+      sourceUrl: best.sourceUrl,
+      builtAt: best.builtAt.toISOString(),
+      checkedAt: best.checkedAt!.toISOString(),
+      topics: best.topics as unknown as SyllabusTopic[],
+    };
   }
 
   /** Admin "syllabus coverage" summary (AT-01 item 8) — one row per exam
