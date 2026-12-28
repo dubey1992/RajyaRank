@@ -193,6 +193,15 @@ test('when it can’t be written there is always a next step', async ({ page }) 
   await expect(page.getByRole('region', { name: `Blah ${word} syllabus` })).toBeVisible();
 });
 
+test('Super Admin also moderates the kept syllabus library (syllabus.moderate, platform-wide)', async ({ page }) => {
+  await page.context().addCookies((await admin.storageState()).cookies as Parameters<BrowserContext['addCookies']>[0]);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${ADMIN}/en/admin/exam-syllabus-coverage`);
+  await page.waitForLoadState('networkidle');
+  const panel = page.getByRole('region', { name: 'Syllabuses written by the tutor' });
+  await expect(panel.getByRole('button', { name: `Mark ${EXAM} as checked` }).first()).toBeVisible();
+});
+
 test('RajyaRank staff check and remove a kept syllabus', async ({ page }) => {
   const staff = await request.newContext();
   await post(staff, 'post', 'auth/staff/login', { workEmail: 'content-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' });

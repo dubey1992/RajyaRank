@@ -322,3 +322,14 @@ it('RajyaRank staff mark a kept syllabus checked or remove it; nobody else can',
   const log = await prisma.auditLog.findMany({ where: { targetId: row.id }, orderBy: { createdAt: 'asc' } });
   expect(log.map((l) => l.action)).toEqual(['syllabus.checked', 'syllabus.removed']);
 });
+
+it('Super Admin moderates the kept syllabus library too (syllabus.moderate, platform-wide)', async () => {
+  const title = `CTET-SA ${word}`;
+  writer.mockResolvedValueOnce(written(PAGE.url));
+  await draftOf((await student('lib-sa')).cookie, title);
+  const superAdmin = await staff('super-admin@rajyarank.dev');
+  const row = (await api('get', 'admin/syllabus-library', superAdmin).expect(200)).body.data.find((r: { title: string }) => r.title === title);
+  expect(row).toBeTruthy();
+  await api('patch', `admin/syllabus-library/${row.id}`, superAdmin, { checked: true }).expect(200);
+  await api('delete', `admin/syllabus-library/${row.id}`, superAdmin).expect(200);
+});

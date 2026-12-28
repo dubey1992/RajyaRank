@@ -9,7 +9,6 @@ import { AppError } from '../common/errors/app-error';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { PrismaService } from '../prisma/prisma.service';
 
-const STAFF: { roles: 'CONTENT_ADMIN'[] } = { roles: ['CONTENT_ADMIN'] };
 /** RajyaRank's own staff only: these are shared by students everywhere. */
 function assertOurs(p: Principal): void {
   if (p.orgId) throw AppError.permissionDenied();
@@ -25,14 +24,14 @@ export class SyllabusLibraryController {
   ) {}
 
   @Get()
-  @RequirePermission('course.manage', STAFF)
+  @RequirePermission('syllabus.moderate')
   async list(@CurrentPrincipal() p: Principal): Promise<SyllabusLibraryView[]> {
     assertOurs(p);
     return (await this.prisma.syllabusLibrary.findMany({ orderBy: { builtAt: 'desc' }, take: 200 })).map(view);
   }
 
   @Patch(':id')
-  @RequirePermission('course.manage', STAFF)
+  @RequirePermission('syllabus.moderate')
   async check(@CurrentPrincipal() p: Principal, @Param('id') id: string, @Body(new ZodValidationPipe(checkSyllabusSchema)) { checked }: CheckSyllabus): Promise<SyllabusLibraryView> {
     assertOurs(p);
     await this.find(id);
@@ -42,7 +41,7 @@ export class SyllabusLibraryController {
   }
 
   @Delete(':id')
-  @RequirePermission('course.manage', STAFF)
+  @RequirePermission('syllabus.moderate')
   async remove(@CurrentPrincipal() p: Principal, @Param('id') id: string): Promise<{ removed: true }> {
     assertOurs(p);
     const row = await this.find(id);
