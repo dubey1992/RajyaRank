@@ -5,7 +5,7 @@ import { Logger } from 'nestjs-pino';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
-import { loadApiEnv } from '@rajyarank/config/env';
+import { activeDevSettings, loadApiEnv } from '@rajyarank/config/env';
 
 // Given "https://rajyarank.com" (or "https://www.rajyarank.com"), returns
 // both the bare and www-prefixed origins so CORS accepts either host.
@@ -20,7 +20,12 @@ async function bootstrap() {
   // rawBody: true exposes req.rawBody for HMAC verification of the Razorpay webhook.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true, rawBody: true });
 
-  app.useLogger(app.get(Logger));
+  const logger = app.get(Logger);
+  app.useLogger(logger);
+  const devSettings = activeDevSettings(env);
+  if (devSettings.length > 0) {
+    logger.warn(`APP_ENV=local with test-only settings on: ${devSettings.join(', ')} — never set these outside local dev.`, 'Bootstrap');
+  }
   // Without this req.ip is the load balancer, so rate limits, the audit log and
   // session records treat every visitor as the same one.
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
