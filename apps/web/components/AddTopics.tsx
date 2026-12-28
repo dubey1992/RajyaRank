@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Field } from '@rajyarank/ui';
 import { MAX_TOPICS_PER_SAVE, type AddMyTopics } from '@rajyarank/contracts';
 import { canListen, listen, type ListenProblem } from '@/lib/speech';
-import { saveErrorText } from './MySubjects';
+import { saveErrorText } from '@/lib/save-error';
 
 /** Type topics, or say them. Spoken words land in the same box, so they can be
  *  checked and corrected before anything is saved. */

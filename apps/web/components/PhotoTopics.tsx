@@ -5,9 +5,10 @@ import type { AddMyTopics, SyllabusPhotoView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import { shrinkPhoto } from '@/lib/photo';
 import { tutorErrorText } from '@/lib/tutor';
+import { saveErrorText } from '@/lib/save-error';
 import { AskBirthDate } from './AskBirthDate';
 import { ParentConsentGate } from './ParentConsentGate';
-import { saveErrorText, type PhotoGate } from './MySubjects';
+import type { PhotoGate } from './MySubjects';
 
 interface Row { id: number; name: string; keep: boolean; alreadyAdded: boolean; hasLesson: boolean }
 interface Group { id: number; subject: string; chapter: string; rows: Row[] }

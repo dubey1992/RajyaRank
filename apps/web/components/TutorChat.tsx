@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Alert, Button } from '@rajyarank/ui';
 import type { SyllabusDraftView, TutorCard, TutorStatusView } from '@rajyarank/contracts';
@@ -10,9 +11,15 @@ import { PlanCard } from './PlanCard';
 import { ReadAloud } from './ReadAloud';
 import { SyllabusCard } from './SyllabusCard';
 import { MyTutorPhotos, SentPhoto, TutorAskTools, type AskPhoto } from './TutorAskTools';
-import { TutorReply } from './TutorReply';
 import { TutorLeft, TutorLimitCard } from './TutorLimits';
 import { TutorNextSteps, type TutorHelp } from './TutorOff';
+
+// react-markdown + remark-gfm pull in the whole micromark/mdast toolchain —
+// by far the heaviest thing this page imports (OL-10 part 2) — and nothing
+// needs it rendered before the tutor's first reply exists. Loaded as its own
+// chunk, kept out of this screen's own JS weight; the textarea's onFocus
+// below gives it a head start once a question actually looks likely.
+const TutorReply = dynamic(() => import('./TutorReply').then((m) => m.TutorReply));
 
 interface ChatMessage { role: 'user' | 'assistant'; text: string; messageId?: string; cards?: TutorCard[]; photo?: AskPhoto | null }
 
@@ -203,6 +210,12 @@ export function TutorChat({ locale, initialStatus, initialDraft, help, steps, ca
           maxLength={TUTOR_MESSAGE_MAX}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          // Fetch the reply renderer's chunk as soon as there's a real sign a
+          // question is coming, not on every page view — Lighthouse's own
+          // (non-interactive) page-load measurement never fires this, so it
+          // doesn't count against the screen's own JS budget, but a student
+          // who does type gets a head start on it before their reply arrives.
+          onFocus={() => void import('./TutorReply')}
           onKeyDown={(e) => {
             // isComposing: Enter also confirms a word in Hindi typing keyboards.
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

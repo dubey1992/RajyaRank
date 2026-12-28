@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Alert, Button } from '@rajyarank/ui';
 import type { AddMyTopicsResult, SyllabusDraftView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
-import { saveErrorText } from './MySubjects';
+import { saveErrorText } from '@/lib/save-error';
 
 const POLL_MS = 3000;
 type Topic = SyllabusDraftView['topics'][number] & { index: number };

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Alert, Button, Field } from '@rajyarank/ui';
 import { studyLabel, type AddMyTopics, type AddMyTopicsResult, type MySubjectsView, type MyTopicView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
+import { saveErrorText } from '@/lib/save-error';
 import { AddTopics } from './AddTopics';
 import { PhotoTopics } from './PhotoTopics';
 import { topicHref } from '@/lib/topic-session';
@@ -11,13 +12,6 @@ import { topicHref } from '@/lib/topic-session';
 /** Why the photo can't be used yet. Typing and speaking always work. */
 export type PhotoGate = 'off' | 'age' | 'consent' | null;
 type Mode = 'type' | 'say' | 'photo';
-
-/** The API explains its refusals. No connection or a server fault gets our own words. */
-export function saveErrorText(e: unknown, hi: boolean): string {
-  const { code, message } = (e ?? {}) as { code?: string; message?: string };
-  if (code && code !== 'INTERNAL_ERROR' && code !== 'VALIDATION_FAILED' && message) return message;
-  return hi ? 'सेव नहीं हुआ। अपना इंटरनेट जाँचें और फिर कोशिश करें।' : 'That wasn’t saved. Check your internet and try again.';
-}
 
 const ICONS: Record<Mode, ReactNode> = {
   type: <path d="M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4" />,
