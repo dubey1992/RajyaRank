@@ -49,3 +49,11 @@ truth is `packages/auth/src/permissions.ts`'s `ROLE_PERMISSIONS`. For the row ju
 `reports.view` (Student & Institution Performance Reports) is held by `SUPER_ADMIN` (platform-wide,
 all institutions) and `ACADEMIC_HEAD` (their own institution's students only, org-scoped) — not by
 any other role.
+
+`syllabus.moderate` (view/check/remove a kept AI-drafted syllabus at Content → Syllabus Coverage) is
+held by `CONTENT_ADMIN` and `SUPER_ADMIN` — deliberately its own code, not folded into `course.manage`,
+because the kept syllabus rows (`SyllabusLibrary`, OL-12) are never institute-scoped and Super Admin's
+permission set otherwise excludes all course/content management on purpose (see the `SUPER_ADMIN`
+comment in `permissions.ts`). An environment whose `SUPER_ADMIN` role already has `RolePermission` rows
+(any already-deployed staging/production) won't pick this up from a re-seed — `role.manage` lets a
+Super Admin grant it to their own role from Roles & Permissions.

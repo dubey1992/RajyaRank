@@ -38,6 +38,7 @@ export const PERMISSION_CODES = [
   'attendance.mark',
   'attendance.view',
   'attendance.override',
+  'syllabus.moderate',
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
@@ -74,6 +75,7 @@ export const PERMISSION_CATEGORY: Record<PermissionCode, string> = {
   'attendance.mark': 'attendance',
   'attendance.view': 'attendance',
   'attendance.override': 'attendance',
+  'syllabus.moderate': 'syllabus',
 };
 
 /**
@@ -138,6 +140,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionCode[]> = {
     'doubt.respond',
     'batch.manage',
     'attendance.view',
+    'syllabus.moderate',
   ],
   SUPPORT_AGENT: ['support.manage', 'payment.status_view', 'doubt.respond'],
   // Per-institution admin: manages their org's staff, courses, and content
@@ -177,10 +180,12 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionCode[]> = {
   // real, enforced ceiling — course/content/question/test/staff/student
   // management are intentionally absent; an Academic Head or Content Admin
   // must do those. Marketing content (homepage testimonials/FAQ/study-content
-  // teaser) and mobile app release management are the exceptions kept with
-  // Super Admin rather than Content Admin/Academic Head: both are
-  // platform-wide, not scoped to any institution.
-  SUPER_ADMIN: ['org.manage', 'role.manage', 'payment.manage', 'support.manage', 'audit.view', 'marketing.manage', 'app.manage', 'reports.view'],
+  // teaser), mobile app release management, and the shared AI-drafted
+  // syllabus library (syllabus.moderate — OL-12's SyllabusLibrary rows are
+  // never institute-scoped, see syllabus-library.controller.ts's assertOurs)
+  // are the exceptions kept with Super Admin rather than Content Admin/
+  // Academic Head: all three are platform-wide, not scoped to any institution.
+  SUPER_ADMIN: ['org.manage', 'role.manage', 'payment.manage', 'support.manage', 'audit.view', 'marketing.manage', 'app.manage', 'reports.view', 'syllabus.moderate'],
 };
 
 export function isHighRisk(code: string): boolean {

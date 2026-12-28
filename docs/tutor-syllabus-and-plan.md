@@ -25,7 +25,7 @@ If a draft fails, the card offers to try again, type the topics, or use a photo 
 
 ## Checking by staff
 
-A Content Admin of RajyaRank sees kept drafts at Content → Syllabus Coverage and can mark one "Checked by RajyaRank" or remove it. Students don't wait for this. Super Admin has no content permissions, so doesn't see the list.
+A Content Admin or Super Admin of RajyaRank sees kept drafts at Content → Syllabus Coverage and can mark one "Checked by RajyaRank" or remove it (permission `syllabus.moderate` — its own code, since the list is platform-wide and Super Admin otherwise holds no course/content permissions). Students don't wait for this.
 
 ## The plan
 
@@ -55,3 +55,4 @@ Only the exam or class name and the board are sent for a draft. A name containin
 - `student/syllabus-drafts/latest`, `/:id`, `/:id/save`; `student/study-plan/built` and `/built/preview`; `admin/syllabus-library`.
 - Tables `syllabus_drafts` and `syllabus_library`; new columns `study_plans.built_until`, `plan_items.test_id` and `plan_items.revision`.
 - Tests: `apps/api/test/tutor-syllabus.int-spec.ts`, `e2e/tests/tutor-syllabus.spec.ts`, `built-plan.spec.ts`, `own-syllabus.spec.ts`.
+- Super Admin moderation (OL-12 follow-up): permission `syllabus.moderate` in `packages/auth/src/permissions.ts`, enforced in `syllabus-library.controller.ts`.
