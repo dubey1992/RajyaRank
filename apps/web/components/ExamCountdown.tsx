@@ -27,9 +27,9 @@ export function ExamCountdown({ iso, locale }: { iso: string; locale: 'hi' | 'en
   return (
     <div className="flex gap-2">
       {boxes.map(([val, label]) => (
-        <div key={label} className="min-w-[56px] rounded-xl border border-white/15 bg-white/10 px-2 py-2 text-center">
-          <strong className="block text-[17px]">{now === null ? '—' : String(val).padStart(2, '0')}</strong>
-          <small className="text-[8.5px] uppercase text-[#bdd2df]">{label}</small>
+        <div key={label} className="min-w-[56px] rounded-xl border border-site-rule bg-site-mist px-2 py-2 text-center">
+          <strong className="block text-[17px] text-site-ink">{now === null ? '—' : String(val).padStart(2, '0')}</strong>
+          <small className="text-xs uppercase text-site-body">{label}</small>
         </div>
       ))}
     </div>

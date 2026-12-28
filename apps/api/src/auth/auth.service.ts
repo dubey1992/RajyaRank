@@ -613,7 +613,7 @@ export class AuthService {
     /** A student kept apart from their suspended institute. */
     detached = false,
   ): Promise<MeResponse> {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { org: { select: { name: true } } } });
     // Cheap, one indexed lookup, only for org-scoped staff — /auth/me is a
     // page-load endpoint, not a per-action hot path, so a second query here
     // (rather than threading this through the cached Principal) keeps the
@@ -651,6 +651,7 @@ export class AuthService {
       assurance,
       homeRoute: this.homeRouteFor(principalRoleKeys as RoleKey[]),
       orgId: detached ? null : user.orgId,
+      orgName: detached ? null : (user.org?.name ?? null),
       orgSubscriptionActive,
       orgTrialDaysLeft,
       orgTrialExpired,

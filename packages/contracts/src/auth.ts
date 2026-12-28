@@ -147,6 +147,9 @@ export const meResponseSchema = z.object({
   assurance: z.enum(['AAL1', 'AAL2']),
   homeRoute: z.string(),
   orgId: z.string().nullable(),
+  /** The institute's display name, set whenever orgId is — lets a student
+   *  page say "From <institute>" without its own round trip (RV-03's Home). */
+  orgName: z.string().nullable(),
   /** Only meaningful when orgId is set (STAFF with an institution) — null
    *  for platform-level staff (Super Admin, Content Admin) and students. */
   orgSubscriptionActive: z.boolean().nullable(),
