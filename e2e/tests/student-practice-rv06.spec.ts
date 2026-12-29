@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, request, type APIRequestContext, type Page } from '@playwright/test';
 import { examAspirantOnFreeDays, instituteStudent, disposeSeededStudents } from '../support/students';
 import { expectNoAxeViolations } from '../support/axe';
 
@@ -17,6 +17,33 @@ const prisma = new (PrismaClient as new () => any)();
  * survival of the shell itself) are student-shell-rv01.spec.ts's job; this
  * spec covers what RV-06 itself changed.
  */
+const API = process.env.API_URL ?? 'http://localhost:4000';
+
+// Force sign_in_options on before signing anyone up — another spec in this
+// single-worker e2e run temporarily flips it off for its own test and
+// restores it afterwards, same race student-shell-rv01.spec.ts,
+// student-menu.spec.ts and student-learn-rv04.spec.ts already guard against.
+let admin: APIRequestContext;
+let signIn: boolean | undefined;
+test.beforeAll(async () => {
+  admin = await request.newContext();
+  const login = await admin.post(`${API}/api/v1/auth/staff/login`, { data: { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' } });
+  expect(login.ok(), await login.text()).toBe(true);
+  const flags = (await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as { key: string; enabled: boolean }[];
+  signIn = flags.find((f) => f.key === 'sign_in_options')?.enabled;
+  if (!signIn) {
+    const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
+    await admin.put(`${API}/api/v1/admin/feature-flags/sign_in_options`, { headers: { 'x-csrf-token': token }, data: { enabled: true } });
+  }
+});
+test.afterAll(async () => {
+  if (signIn === false) {
+    const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
+    await admin.put(`${API}/api/v1/admin/feature-flags/sign_in_options`, { headers: { 'x-csrf-token': token }, data: { enabled: false } });
+  }
+  await admin?.dispose();
+});
+
 const SCREENS = { desktop: { width: 1280, height: 1000 }, phone: { width: 390, height: 844 } } as const;
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`), fullPage: true });
