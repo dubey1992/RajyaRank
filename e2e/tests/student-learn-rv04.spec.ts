@@ -19,28 +19,31 @@ const prisma = new (PrismaClient as new () => any)();
  */
 const API = process.env.API_URL ?? 'http://localhost:4000';
 
-// Force sign_in_options on before any test in this file signs anyone up —
-// another spec in this single-worker e2e run (student-menu.spec.ts,
-// student-sign-in.spec.ts and others) temporarily flips it off for its own
-// test and restores it afterwards, the same cross-spec race
-// student-shell-rv01.spec.ts already guards against (CI hit this for real).
+// Force these on before any test in this file runs — other specs in this
+// single-worker e2e run temporarily flip one off for their own test and
+// restore it afterwards (student-shell-rv01.spec.ts already guards against
+// sign_in_options for exactly this reason; CI also hit it for my_subjects,
+// which /my-subjects itself redirects away from when off).
+const OURS = ['sign_in_options', 'my_subjects'];
 let admin: APIRequestContext;
-let signIn: boolean | undefined;
+let before: { key: string; enabled: boolean }[] | undefined;
 test.beforeAll(async () => {
   admin = await request.newContext();
   const login = await admin.post(`${API}/api/v1/auth/staff/login`, { data: { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' } });
   expect(login.ok(), await login.text()).toBe(true);
   const flags = (await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as { key: string; enabled: boolean }[];
-  signIn = flags.find((f) => f.key === 'sign_in_options')?.enabled;
-  if (!signIn) {
-    const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
-    await admin.put(`${API}/api/v1/admin/feature-flags/sign_in_options`, { headers: { 'x-csrf-token': token }, data: { enabled: true } });
+  before = flags.filter((f) => OURS.includes(f.key));
+  const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
+  for (const key of OURS) {
+    if (!before.find((f) => f.key === key)?.enabled) {
+      await admin.put(`${API}/api/v1/admin/feature-flags/${key}`, { headers: { 'x-csrf-token': token }, data: { enabled: true } });
+    }
   }
 });
 test.afterAll(async () => {
-  if (signIn === false) {
-    const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
-    await admin.put(`${API}/api/v1/admin/feature-flags/sign_in_options`, { headers: { 'x-csrf-token': token }, data: { enabled: false } });
+  const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
+  for (const f of before ?? []) {
+    if (!f.enabled) await admin.put(`${API}/api/v1/admin/feature-flags/${f.key}`, { headers: { 'x-csrf-token': token }, data: { enabled: false } });
   }
   await admin?.dispose();
 });
