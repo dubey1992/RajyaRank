@@ -5,6 +5,7 @@ import type { Principal } from '@rajyarank/auth';
 import type { ApiEnv } from '@rajyarank/config/env';
 import { ageMode, studyLabel, type AgeMode, type AiTestLimitsView, type AiTestScope, type GenerateAiTest, type PersonalQuizView } from '@rajyarank/contracts';
 import { z } from 'zod';
+import { sha256 } from '../common/crypto.util';
 import { AppError } from '../common/errors/app-error';
 import { ENV } from '../config/config.module';
 import { assertPlanOpen } from '../billing/student-plan-access';
@@ -105,6 +106,26 @@ function allocate(topics: string[], size: number): { label: string; count: numbe
   });
 }
 
+/** AU-03: the same 40/35/25 spread the prompt asks Claude for (line 62),
+ *  applied client-side to least-used-first bank candidates. A bucket short
+ *  of its share is backfilled from whatever's left over, so a thin bank
+ *  still gives out everything it can rather than refusing a partial draw. */
+const DIFFICULTY_SPLIT: { difficulty: 'EASY' | 'MEDIUM' | 'HARD'; share: number }[] = [
+  { difficulty: 'EASY', share: 0.4 },
+  { difficulty: 'MEDIUM', share: 0.35 },
+  { difficulty: 'HARD', share: 0.25 },
+];
+
+function pickByDifficulty<T extends { difficulty: string }>(candidates: T[], count: number): T[] {
+  if (candidates.length <= count) return candidates;
+  const buckets: Record<string, T[]> = { EASY: [], MEDIUM: [], HARD: [] };
+  for (const c of candidates) buckets[c.difficulty]!.push(c);
+  const picked: T[] = [];
+  for (const { difficulty, share } of DIFFICULTY_SPLIT) picked.push(...buckets[difficulty]!.splice(0, Math.round(count * share)));
+  if (picked.length < count) picked.push(...[...buckets.EASY!, ...buckets.MEDIUM!, ...buckets.HARD!].slice(0, count - picked.length));
+  return picked.slice(0, count);
+}
+
 /** Groups allocation rows into batches of at most BATCH_SIZE questions each. */
 function batchesOf(allocation: { label: string; count: number }[]): { label: string; count: number }[][] {
   const batches: { label: string; count: number }[][] = [];
@@ -202,15 +223,15 @@ export class AiTestsService {
     return { usedToday, dailyCap, maxQuestions };
   }
 
-  private async topicsFor(studentId: string, dto: GenerateAiTest): Promise<{ id: string; label: string }[]> {
+  private async topicsFor(studentId: string, dto: GenerateAiTest): Promise<{ id: string; label: string; topicId: string | null }[]> {
     const scoped: Record<AiTestScope, object> = {
       topic: { id: dto.customTopicId },
       chapter: { moduleName: dto.moduleName },
       subject: { subject: dto.subject },
       syllabus: {},
     };
-    const rows = await this.prisma.customTopic.findMany({ where: { studentId, deletedAt: null, ...scoped[dto.scope] }, select: { id: true, name: true }, orderBy: { sequence: 'asc' } });
-    return rows.map((r) => ({ id: r.id, label: r.name }));
+    const rows = await this.prisma.customTopic.findMany({ where: { studentId, deletedAt: null, ...scoped[dto.scope] }, select: { id: true, name: true, topicId: true }, orderBy: { sequence: 'asc' } });
+    return rows.map((r) => ({ id: r.id, label: r.name, topicId: r.topicId }));
   }
 
   private async assertParentConsent(p: Principal, locale: Locale): Promise<void> {
@@ -254,7 +275,7 @@ export class AiTestsService {
     }
   }
 
-  private async write(p: Principal, studentId: string, topics: { id: string; label: string }[], dto: GenerateAiTest): Promise<GeneratedQuestion[]> {
+  private async write(p: Principal, studentId: string, topics: { id: string; label: string; topicId: string | null }[], dto: GenerateAiTest): Promise<GeneratedQuestion[]> {
     const profile = await this.prisma.studentProfile.findUnique({ where: { userId: studentId }, select: { classLevel: true, board: true, collegeCourse: true } });
     const mode = ageMode(profile?.classLevel ?? null);
     const level = studyLabel({ classLevel: profile?.classLevel ?? null, board: profile?.board ?? null, collegeCourse: profile?.collegeCourse ?? null }, false);
@@ -263,10 +284,83 @@ export class AiTestsService {
     const known = new Set(labels);
     const seen = new Set<string>();
 
-    const raw = await this.requestBatches(p, mode, dto.locale, level, model, allocate(labels, dto.size));
-    const made = usable(raw, known, seen);
-    const checked = await this.checkedQuestions(p, made, dto.size, { mode, locale: dto.locale, level, model, labels, known, seen });
-    return checked.slice(0, dto.size);
+    const { drawn, leftover } = await this.drawFromBank(p, topics, allocate(labels, dto.size), dto.locale);
+    let fresh: GeneratedQuestion[] = [];
+    if (leftover.length) {
+      const raw = await this.requestBatches(p, mode, dto.locale, level, model, leftover);
+      const made = usable(raw, known, seen);
+      fresh = await this.checkedQuestions(p, made, dto.size - drawn.length, { mode, locale: dto.locale, level, model, labels, known, seen });
+    }
+    await this.feedBank(p, topics, dto.locale, fresh);
+    return [...drawn, ...fresh].slice(0, dto.size);
+  }
+
+  /** AU-03: a best-effort first pass over the shared bank before any Claude
+   *  call — least-used-first per topic, honoring the difficulty spread where
+   *  the bank has enough on hand. A topic with no linked official `topicId`,
+   *  or the whole call when the switch is off, always falls through to
+   *  `leftover` untouched — identical to pre-AU-03 behaviour. Not threaded
+   *  through checkedQuestions()'s own remake round: the bank is a first-pass
+   *  optimisation, not a dependency of the generation path itself. */
+  private async drawFromBank(
+    p: Principal,
+    topics: { id: string; label: string; topicId: string | null }[],
+    allocation: { label: string; count: number }[],
+    locale: Locale,
+  ): Promise<{ drawn: GeneratedQuestion[]; leftover: { label: string; count: number }[] }> {
+    if (!(await this.features.isOn('ai_test_question_bank', p))) return { drawn: [], leftover: allocation };
+    const topicIdByLabel = new Map(topics.filter((t) => t.topicId).map((t) => [t.label, t.topicId!]));
+    const drawn: GeneratedQuestion[] = [];
+    const leftover: { label: string; count: number }[] = [];
+    const usedIds: string[] = [];
+
+    for (const row of allocation) {
+      const topicId = topicIdByLabel.get(row.label);
+      if (!topicId) {
+        leftover.push(row);
+        continue;
+      }
+      const candidates = await this.prisma.sharedAiQuestion.findMany({ where: { topicId, locale }, orderBy: { timesUsed: 'asc' }, take: row.count * 3 });
+      const picked = pickByDifficulty(candidates, row.count);
+      for (const q of picked) {
+        drawn.push({
+          topicLabel: row.label,
+          difficulty: q.difficulty,
+          text: q.text,
+          options: q.options as { key: string; text: string }[],
+          correctKey: (q.correctAnswer as string[])[0]!,
+          explanation: q.explanation,
+          checked: true,
+        });
+        usedIds.push(q.id);
+      }
+      if (picked.length < row.count) leftover.push({ label: row.label, count: row.count - picked.length });
+    }
+    if (usedIds.length) await this.prisma.sharedAiQuestion.updateMany({ where: { id: { in: usedIds } }, data: { timesUsed: { increment: 1 }, lastUsedAt: new Date() } });
+    return { drawn, leftover };
+  }
+
+  /** AU-03: after AU-02 has confirmed a freshly-written question, keeps it
+   *  for later students on the same official topic — never for a question
+   *  made while the switch is off, never unconfirmed (`checked !== true`),
+   *  never for an institute student's own test (`p.orgId` set): the one
+   *  exclusion the spec calls for. A write failure never fails the
+   *  student's own test — it's a cache, not a dependency. */
+  private async feedBank(p: Principal, topics: { id: string; label: string; topicId: string | null }[], locale: Locale, fresh: GeneratedQuestion[]): Promise<void> {
+    if (p.orgId || !fresh.length || !(await this.features.isOn('ai_test_question_bank', p))) return;
+    const topicIdByLabel = new Map(topics.filter((t) => t.topicId).map((t) => [t.label, t.topicId!]));
+    const rows = fresh.flatMap((q) => {
+      const topicId = topicIdByLabel.get(q.topicLabel);
+      if (!topicId || q.checked !== true) return [];
+      const norm = q.text.toLowerCase().replace(/\s+/g, ' ').trim();
+      return [{ topicId, locale, difficulty: q.difficulty, text: q.text, options: q.options, correctAnswer: [q.correctKey], explanation: q.explanation, fingerprint: sha256(`SINGLE_CHOICE:${locale}:${norm}`) }];
+    });
+    if (!rows.length) return;
+    try {
+      await this.prisma.sharedAiQuestion.createMany({ data: rows, skipDuplicates: true });
+    } catch (err) {
+      this.logger.warn(`AI test question bank feed failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   /** The Claude call + parse step alone, split out of write() so the AU-02
