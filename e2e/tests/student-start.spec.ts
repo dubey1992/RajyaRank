@@ -167,7 +167,9 @@ for (const path of ['Study my school subjects', 'Prepare for an exam', 'Just ask
     if (path) await pick(page, path);
     await pick(page, 'Skip for now');
     await page.waitForURL(/\/en\/dashboard/);
-    await expect(page.getByRole('heading', { name: /Good evening/ })).toBeVisible();
+    // The greeting is time-of-day (RV-03's Home), not a fixed string — any of
+    // the three is fine here; this is only checking that Home itself loaded.
+    await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
     if (path !== 'Just ask a doubt') return;
     // Nobody's age is guessed: the tutor asks before it opens.
     await page.goto('/en/tutor');
