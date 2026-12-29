@@ -77,6 +77,12 @@ export interface PersonalQuizQuestionView {
   /** AU-01: the topic this question came from, only on a test maker quiz
    *  that spans more than one topic — for the result screen's score by topic. */
   topicLabel: string | null;
+  /** AU-02: true once a second, stronger model pass has confirmed this
+   *  question; false if that pass ran but couldn't confirm it (shown as
+   *  "Not checked yet", same as every other AI-made question that second
+   *  pass covers). Null for a manually-added question, or any question made
+   *  while the check's switch was off — no warning either way. */
+  checked: boolean | null;
 }
 
 export interface PersonalQuizQuestionEditView extends PersonalQuizQuestionView {

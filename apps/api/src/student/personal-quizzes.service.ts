@@ -164,6 +164,7 @@ export class PersonalQuizzesService {
         sequence: q.sequence,
         generatedByAi: q.generatedByAi,
         topicLabel: q.topicLabel,
+        checked: q.checked,
       })),
       lastResult: last
         ? {
@@ -255,7 +256,7 @@ export class PersonalQuizzesService {
     return {
       attemptId: attempt.id,
       durationMinutes: quiz.durationMinutes,
-      questions: questions.map((q) => ({ id: q.id, type: q.type, text: q.text, options: q.options as { key: string; text: string }[], sequence: q.sequence, generatedByAi: q.generatedByAi, topicLabel: q.topicLabel })),
+      questions: questions.map((q) => ({ id: q.id, type: q.type, text: q.text, options: q.options as { key: string; text: string }[], sequence: q.sequence, generatedByAi: q.generatedByAi, topicLabel: q.topicLabel, checked: q.checked })),
     };
   }
 
