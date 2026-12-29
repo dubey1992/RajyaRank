@@ -217,6 +217,14 @@ export interface StudentTestListItem {
    *  test the student can't yet start still appears (locked), same pattern
    *  as a locked lesson in the curriculum panel. */
   accessible: boolean;
+  /** TestVersion.availableTo, when set — the window after which the test can
+   *  no longer be started (see StudentTestsService#startAttempt). Real close
+   *  date, not a fabricated one — Home's "next test due" (RV-03) reads this. */
+  dueAt: string | null;
+  /** True when this test belongs to the student's own institute (as opposed
+   *  to a platform-wide one) — lets a "From <institute>" block (RV-03) show
+   *  only what's genuinely theirs. */
+  fromInstitute: boolean;
 }
 
 /** A weak area for the student — usually a curriculum Topic, but a Subject

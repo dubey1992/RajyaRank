@@ -2,23 +2,77 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect, notFound } from 'next/navigation';
 import { studyLabel } from '@rajyarank/contracts';
-import type { CustomTopicView, DashboardResponse, LiveClassView, MistakeDnaView, PersonalQuizView, ReadinessView, StudentPaperView, StudyGoals, StudyPlanDay, WeakTopic } from '@rajyarank/contracts';
+import type { CustomTopicView, DashboardResponse, LiveClassView, PlanItemView, StudentTestListItem, StudyGoals, StudyPlanDay, WeakTopic } from '@rajyarank/contracts';
+import { SiteCard, EmptyState, ProgressBar } from '@rajyarank/ui';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { getMe, isPaused } from '@/lib/student';
+import { topicHref } from '@/lib/topic-session';
 import { StudentShell } from '@/components/StudentShell';
 import { ExamCountdown } from '@/components/ExamCountdown';
-import { ReadinessGauge } from '@/components/ReadinessGauge';
-import { MistakeDnaCard } from '@/components/MistakeDnaCard';
-import { GettingStartedChecklist } from '@/components/GettingStartedChecklist';
 
 export const dynamic = 'force-dynamic';
+
+function cx(...parts: Array<string | false | undefined>): string {
+  return parts.filter(Boolean).join(' ');
+}
 
 function initialsOf(name: string | null): string {
   if (!name) return 'S';
   return name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || 'S';
 }
 const fmtHm = (min: number) => `${Math.floor(min / 60)}h ${min % 60}m`;
+
+// One stroke-icon set (2px-ish stroke, 24 viewBox) used everywhere on this
+// page instead of emoji.
+const ICON_PATH = {
+  liveClass: <><rect x="3" y="5" width="12" height="14" rx="2" /><path d="m21 8-6 4 6 4V8Z" /></>,
+  retest: <><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></>,
+  lesson: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" /></>,
+  flag: <><path d="M5 21V4" /><path d="M5 4h12l-3 4 3 4H5" /></>,
+  resume: <><circle cx="12" cy="12" r="9" /><path d="m10.5 9 4 3-4 3V9Z" /></>,
+  check: <path d="m5 13 4 4L19 7" />,
+  calendar: <><rect x="3" y="4.5" width="18" height="16" rx="2" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4" /></>,
+  building: <><path d="M4 21V6l8-3 8 3v15" /><path d="M9 21v-6h6v6M9 10h.01M15 10h.01M9 14h.01M15 14h.01" /></>,
+} as const;
+
+function Icon({ name, className }: { name: keyof typeof ICON_PATH; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className={className ?? 'h-5 w-5'} aria-hidden>
+      {ICON_PATH[name]}
+    </svg>
+  );
+}
+
+function istHour(): number {
+  const part = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).formatToParts(new Date()).find((p) => p.type === 'hour');
+  return Number(part?.value ?? 12);
+}
+function greetingFor(hi: boolean): string {
+  const hour = istHour();
+  if (hour < 12) return hi ? 'सुप्रभात' : 'Good morning';
+  if (hour < 17) return hi ? 'शुभ दोपहर' : 'Good afternoon';
+  return hi ? 'शुभ संध्या' : 'Good evening';
+}
+function fmtTime(iso: string, hi: boolean): string {
+  return new Intl.DateTimeFormat(hi ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
+}
+function fmtDate(iso: string, hi: boolean): string {
+  return new Intl.DateTimeFormat(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(iso));
+}
+function withinHours(iso: string, hours: number): boolean {
+  const ms = new Date(iso).getTime() - Date.now();
+  return ms >= 0 && ms <= hours * 3_600_000;
+}
+
+const MISTAKE_WHY: Record<string, { hi: string; en: string }> = {
+  CONCEPT_GAP: { hi: 'पिछली बार इसमें कॉन्सेप्ट गैप मिला था', en: 'You had a concept gap here last time' },
+  SLOW_CALCULATION: { hi: 'पिछली बार इसमें गणना धीमी रही थी', en: 'Your calculation was slow here last time' },
+  GUESSING: { hi: 'पिछली बार इसका जवाब अंदाज़े से दिया गया था', en: 'You guessed this one last time' },
+  MISREAD: { hi: 'पिछली बार यह प्रश्न ग़लत पढ़ा गया था', en: 'You misread this one last time' },
+};
+
+type NextStepContent = { icon: keyof typeof ICON_PATH; kicker: string; title: string; why: string | null; cta: string; href: string };
 
 export default async function DashboardPage(props: { params: Promise<{ locale: string }> }) {
   const params = await props.params;
@@ -40,298 +94,279 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
   // "Government job exams" goal (see start-form.tsx).
   if (!data.onboarded) redirect(`/${locale}${isPaused(me, 'self_learning') ? '/onboarding' : '/self-learning/start'}`);
 
-  const weakTopics = (await apiFetchServer<WeakTopic[]>('/student/weak-topics', cookie)) ?? [];
-  const readiness = (await apiFetchServer<ReadinessView>('/student/readiness', cookie)) ?? { available: false, reason: 'ONBOARDING_INCOMPLETE' as const };
-  const mistakeDna = (await apiFetchServer<MistakeDnaView>('/student/mistake-dna', cookie)) ?? { available: false, reason: 'NO_RECENT_MISTAKES' as const };
-  const studyWeek = (await apiFetchServer<StudyPlanDay[]>('/student/study-plan/week', cookie)) ?? [];
-  const liveClasses = (await apiFetchServer<LiveClassView[]>('/student/live-classes/upcoming', cookie)) ?? [];
-  const nextLiveClass = liveClasses[0] ?? null;
+  const isInstituteStudent = !!me.orgId;
 
-  // Getting-started checklist inputs — cheap list/goal fetches, same pattern
-  // as everything else on this page. hasCompletedTask reuses studyWeek
-  // (already fetched above) rather than a new call.
-  const [goals, customTopics, quizzes, papers] = await Promise.all([
+  const [weakTopics, studyWeek, liveClasses, goals, customTopics, instituteTests] = await Promise.all([
+    apiFetchServer<WeakTopic[]>('/student/weak-topics', cookie).then((r) => r ?? []),
+    apiFetchServer<StudyPlanDay[]>('/student/study-plan/week', cookie).then((r) => r ?? []),
+    apiFetchServer<LiveClassView[]>('/student/live-classes/upcoming', cookie).then((r) => r ?? []),
     apiFetchServer<StudyGoals>('/student/profile/goals', cookie),
-    apiFetchServer<CustomTopicView[]>('/student/study-plan/custom-topics', cookie),
-    apiFetchServer<PersonalQuizView[]>('/student/my-quizzes', cookie),
-    apiFetchServer<StudentPaperView[]>('/student/my-papers', cookie),
+    apiFetchServer<CustomTopicView[]>('/student/study-plan/custom-topics', cookie).then((r) => r ?? []),
+    isInstituteStudent ? apiFetchServer<StudentTestListItem[]>('/student/tests', cookie).then((r) => r ?? []) : Promise.resolve([] as StudentTestListItem[]),
   ]);
-  const hasGoal = !!(goals?.targetExamId || goals?.customExamName || goals?.classLevel);
-  const hasTopic = (customTopics?.length ?? 0) > 0;
-  const hasCompletedTask = studyWeek.some((d) => d.items.some((i) => i.status === 'DONE'));
-  const hasQuiz = (quizzes?.length ?? 0) > 0;
-  const hasPaper = (papers?.length ?? 0) > 0;
 
-  const coachItems = studyWeek
-    .flatMap((d) => d.items.map((i) => ({ ...i, date: d.date })))
-    .filter((i) => i.kind === 'MISTAKE_DRILL' && i.status === 'PENDING')
-    .slice(0, 3);
+  const nextLiveClass = liveClasses[0] ?? null;
+  const hasGoal = !!(goals?.targetExamId || goals?.customExamName || goals?.classLevel);
+  const hasTopic = customTopics.length > 0;
+
+  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const todayEntry = studyWeek.find((d) => d.date === todayStr) ?? null;
+  const todayItems = todayEntry?.items ?? [];
+  const doneToday = todayItems.filter((i) => i.status === 'DONE').length;
+
+  function planItemHref(item: PlanItemView): string {
+    if (item.lessonId) return `/${locale}/learn/${item.lessonId}`;
+    if (item.customTopicId) return topicHref(locale, { customTopicId: item.customTopicId });
+    if (item.topicId) return topicHref(locale, { topicId: item.topicId });
+    if (item.testVersionId) return `/${locale}/tests/${item.testVersionId}`;
+    return `/${locale}/study-plan`;
+  }
+
+  const retestToday = todayItems.find((i) => i.kind === 'MISTAKE_DRILL' && i.status === 'PENDING') ?? null;
+  const nextPendingToday = todayItems.find((i) => i.status === 'PENDING') ?? null;
+  const resumeLesson = data.continueWatching[0] ?? null;
+
+  // Next-step rule, first that applies (RV-03).
+  const liveClassSoon = isInstituteStudent && nextLiveClass && (nextLiveClass.phase === 'LIVE_NOW' || withinHours(nextLiveClass.startsAt, 2)) ? nextLiveClass : null;
+  let nextStep: NextStepContent | null = null;
+  if (liveClassSoon) {
+    nextStep = {
+      icon: 'liveClass',
+      kicker: L('लाइव क्लास', 'Live class'),
+      title: hi ? liveClassSoon.titleHi : liveClassSoon.titleEn,
+      why: liveClassSoon.phase === 'LIVE_NOW' ? L('अभी लाइव है', 'Live right now') : L(`आज ${fmtTime(liveClassSoon.startsAt, hi)} बजे शुरू`, `Starts at ${fmtTime(liveClassSoon.startsAt, hi)}`),
+      cta: L('अभी जाएँ', 'Join now'),
+      href: `/${locale}/live-classes`,
+    };
+  } else if (retestToday) {
+    const why = retestToday.triggerMistakeType ? MISTAKE_WHY[retestToday.triggerMistakeType] : null;
+    nextStep = {
+      icon: 'retest',
+      kicker: L('आज का रीटेस्ट', "Today's re-test"),
+      title: hi ? retestToday.titleHi : retestToday.titleEn,
+      why: why ? L(why.hi, why.en) : null,
+      cta: L('अभी करें', 'Start now'),
+      href: planItemHref(retestToday),
+    };
+  } else if (nextPendingToday) {
+    nextStep = {
+      icon: 'lesson',
+      kicker: L('आज की योजना', "Today's plan"),
+      title: hi ? nextPendingToday.titleHi : nextPendingToday.titleEn,
+      why: null,
+      cta: L('शुरू करें', 'Start'),
+      href: planItemHref(nextPendingToday),
+    };
+  } else if (!hasGoal) {
+    nextStep = {
+      icon: 'flag',
+      kicker: L('शुरुआत करें', 'Getting started'),
+      title: L('अपनी कक्षा या परीक्षा चुनें', 'Choose your class or exam'),
+      why: null,
+      cta: L('चुनें', 'Choose'),
+      href: `/${locale}/study-plan`,
+    };
+  } else if (!hasTopic) {
+    nextStep = {
+      icon: 'flag',
+      kicker: L('शुरुआत करें', 'Getting started'),
+      title: L('एक विषय जोड़ें', 'Add a subject'),
+      why: null,
+      cta: L('जोड़ें', 'Add'),
+      href: `/${locale}/my-subjects`,
+    };
+  } else if (resumeLesson) {
+    nextStep = {
+      icon: 'resume',
+      kicker: L('पढ़ाई जारी रखें', 'Continue learning'),
+      title: hi ? resumeLesson.titleHi : resumeLesson.titleEn,
+      why: L(`${resumeLesson.percentComplete}% पूर्ण`, `${resumeLesson.percentComplete}% complete`),
+      cta: L('जारी रखें', 'Resume'),
+      href: `/${locale}/learn/${resumeLesson.lessonId}`,
+    };
+  }
+
+  // "From <institute>" block — only when there's something real to show.
+  const todayLiveClass = isInstituteStudent ? (liveClasses.find((c) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(c.startsAt)) === todayStr) ?? null) : null;
+  const instituteNextTest = isInstituteStudent
+    ? (instituteTests
+        .filter((t) => t.fromInstitute && t.dueAt && t.accessible && !t.completedAttemptId && new Date(t.dueAt).getTime() > Date.now())
+        .sort((a, b) => new Date(a.dueAt!).getTime() - new Date(b.dueAt!).getTime())[0] ?? null)
+    : null;
 
   const name = data.greetingName ?? L('विद्यार्थी', 'Student');
   const initials = initialsOf(data.greetingName);
   const examName = data.targetExam ? (hi ? data.targetExam.nameHi : data.targetExam.nameEn) : goals?.customExamName;
   const study = studyLabel(goals, hi);
   const targetLabel = examName ?? study ?? L('लक्ष्य परीक्षा सेट करें', 'Set a target exam');
+  const subtitle = todayItems.length > 0
+    ? L(`${targetLabel} · आज ${todayItems.length} में से ${doneToday} पूरे`, `${targetLabel} · ${doneToday} of ${todayItems.length} done today`)
+    : targetLabel;
 
-  const resumeLesson = data.continueWatching[0]?.lessonId ?? data.todayPlan[0]?.lessonId;
   const goalPct = data.weeklyGoal.targetMinutes > 0 ? Math.min(100, Math.round((data.weeklyGoal.doneMinutes / data.weeklyGoal.targetMinutes) * 100)) : 0;
-  const CIRC = 2 * Math.PI * 54;
-
-  // Weekday letters for the last 7 days (index 6 = today), aligned to streakWeek.
-  const weekdayLetters = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    return ['S', 'M', 'T', 'W', 'T', 'F', 'S'][d.getDay()];
-  });
-
-  const stats: { icon: string; value: string; label: string; tone: string }[] = [
-    { icon: '⏱', value: fmtHm(data.studyTimeMinutes), label: L('कुल अध्ययन समय', 'Total study time'), tone: 'bg-orange-100 text-orange-600' },
-    { icon: '🎯', value: `${data.stats.coursePercent}%`, label: L('कोर्स प्रगति', 'Course progress'), tone: 'bg-teal-100 text-teal-600' },
-    { icon: '🏆', value: data.avgTestScorePercent != null ? `${data.avgTestScorePercent}%` : '—', label: L('औसत टेस्ट स्कोर', 'Average test score'), tone: 'bg-navy-100 text-navy-800' },
-    { icon: '🔥', value: L(`${data.studyStreakDays} दिन`, `${data.studyStreakDays} days`), label: L('अध्ययन स्ट्रीक', 'Study streak'), tone: 'bg-[#f1e9ff] text-[#7c3aed]' },
-  ];
-
-  const pillTone: Record<string, string> = {
-    VIDEO: 'bg-orange-100 text-orange-600', QUIZ: 'bg-navy-100 text-navy-800', TEST: 'bg-navy-100 text-navy-800',
-    REVISION: 'bg-[#f1e9ff] text-[#7c3aed]', CURRENT: 'bg-teal-100 text-teal-600', DOCUMENT: 'bg-teal-100 text-teal-600',
-  };
 
   return (
     <StudentShell locale={locale} name={name} initials={initials} target={targetLabel} hasActivePlan={data.hasActivePlan} activeEntitlementEndsAt={data.activeEntitlementEndsAt}>
-      {/* Page head */}
-      <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-start">
-        <div>
-          <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('शुभ संध्या', 'Good evening')}, {name} 👋</h1>
-          <p className="mt-1 text-sm text-muted">{L('आज के लिए आपकी व्यक्तिगत अध्ययन योजना।', 'Here is your personalised study plan for today.')}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/${locale}/current-affairs`} className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-line bg-white px-4 text-xs font-extrabold text-navy-900 transition hover:-translate-y-0.5">
-            {L('दैनिक करंट अफेयर्स', 'Daily Current Affairs')}
-          </Link>
-          {resumeLesson ? (
-            <Link href={`/${locale}/learn/${resumeLesson}`} className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-orange-500 px-4 text-xs font-extrabold text-white shadow-[0_9px_20px_rgba(245,116,23,0.2)] transition hover:-translate-y-0.5 hover:bg-orange-600">
-              ▶ {L('पढ़ाई जारी रखें', 'Continue Learning')}
-            </Link>
-          ) : null}
-        </div>
+      <div className="mb-6">
+        <h1 className="font-display text-[26px] font-extrabold tracking-tight text-site-ink md:text-[32px]">{greetingFor(hi)}, {name}</h1>
+        <p className="mt-1 text-sm text-site-body">{subtitle}</p>
       </div>
 
-      {/* Stats */}
-      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        {stats.map((s) => (
-          <article key={s.label} className="flex items-center gap-3.5 rounded-[18px] border border-line bg-white p-4 shadow-[0_5px_18px_rgba(6,29,49,0.035)]">
-            <span className={`grid h-[46px] w-[46px] flex-none place-items-center rounded-[15px] text-xl ${s.tone}`}>{s.icon}</span>
-            <div className="min-w-0">
-              <strong className="block text-[23px] font-black tracking-tight text-navy-950">{s.value}</strong>
-              <span className="text-[10.5px] font-bold text-muted">{s.label}</span>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      {/* Main grid */}
-      <div className="mt-[18px] grid gap-[18px] lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.75fr)]">
-        {/* Left column */}
+      <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.75fr)]">
+        {/* Main column */}
         <div className="grid gap-[18px]">
-          {/* Hero panel */}
-          <article className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-navy-950 to-navy-800 p-6 text-white">
-            <span aria-hidden className="pointer-events-none absolute -right-28 -top-24 h-72 w-72 rounded-full border-[50px] border-white/[0.035]" />
-            <div className="relative">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#c3d7e3]">📅 {!examName && study ? L('कक्षा', 'Class') : L('लक्ष्य परीक्षा', 'Target exam')}: {targetLabel}</div>
-              <h2 className="mt-3 max-w-xl text-[28px] font-black leading-[1.13] tracking-tight">{L('आपकी तैयारी सही दिशा में है। गति बनाए रखें।', 'Your preparation is on track. Keep the momentum going.')}</h2>
-              <p className="mt-2 max-w-xl text-[12.5px] text-[#c8d9e4]">{L('साप्ताहिक लक्ष्य से आगे रहने के लिए आज की योजना पूरी करें।', "Complete today's plan to stay ahead of your weekly target.")}</p>
-              <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <small className="text-[9px] font-black uppercase tracking-wide text-[#bdd2df]">{L('परीक्षा में शेष', 'Exam countdown')}</small>
-                  <div className="mt-1.5">
-                    {data.examDate ? (
-                      <ExamCountdown iso={data.examDate} locale={locale} />
-                    ) : data.examCountdownDays != null ? (
-                      <div className="min-w-[56px] rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-center">
-                        <strong className="block text-[17px]">{data.examCountdownDays}</strong>
-                        <small className="text-[8.5px] uppercase text-[#bdd2df]">{L('दिन', 'Days')}</small>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-[#bdd2df]">{L('परीक्षा तिथि सेट नहीं है', 'No exam date set')}</span>
-                    )}
+          {/* Your next step */}
+          <SiteCard>
+            <p className="text-xs font-extrabold uppercase tracking-wide text-site-saffron-deep">{L('आपका अगला कदम', 'Your next step')}</p>
+            {nextStep ? (
+              <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3.5">
+                  <span className="grid h-11 w-11 flex-none place-items-center rounded-2xl bg-site-saffron-soft/30 text-site-saffron-deep">
+                    <Icon name={nextStep.icon} />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-base font-extrabold text-site-ink sm:text-lg">{nextStep.title}</h2>
+                    <p className="mt-0.5 text-xs text-site-body">{nextStep.kicker}{nextStep.why ? ` · ${nextStep.why}` : ''}</p>
                   </div>
                 </div>
-                <Link href={`/${locale}/study-plan`} className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-4 text-xs font-extrabold text-navy-900 transition hover:-translate-y-0.5">
-                  🗺 {L('स्टडी प्लान देखें', 'View study plan')}
+                <Link href={nextStep.href} className="inline-flex min-h-[48px] flex-none items-center justify-center rounded-2xl bg-site-saffron px-5 text-sm font-extrabold text-site-ink transition hover:-translate-y-0.5">
+                  {nextStep.cta} →
                 </Link>
               </div>
-            </div>
-          </article>
-
-          <GettingStartedChecklist hasGoal={hasGoal} hasTopic={hasTopic} hasCompletedTask={hasCompletedTask} hasQuiz={hasQuiz} hasPaper={hasPaper} locale={locale} />
-
-          {/* Next live class, if any — the dashboard's job is to surface
-              this prominently since it's time-sensitive; the actual Join
-              button lives on /live-classes (needs client-side join state). */}
-          {nextLiveClass ? (
-            <Link
-              href={`/${locale}/live-classes`}
-              className="flex items-center justify-between gap-3 rounded-[18px] border border-orange-500/30 bg-orange-100/40 p-4 transition hover:-translate-y-0.5"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wide text-orange-600">
-                  {nextLiveClass.phase === 'LIVE_NOW' ? (
-                    <span className="rounded-full bg-danger px-2 py-0.5 text-white">{L('अभी लाइव', 'Live now')}</span>
-                  ) : (
-                    <span>{L('आगामी लाइव क्लास', 'Upcoming live class')}</span>
-                  )}
-                </div>
-                <div className="mt-1 truncate text-sm font-extrabold text-navy-950">{hi ? nextLiveClass.titleHi : nextLiveClass.titleEn}</div>
-                <div className="text-xs text-muted">{new Date(nextLiveClass.startsAt).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</div>
+            ) : (
+              <div className="mt-3">
+                <EmptyState
+                  message={L('आज के लिए कोई सुझाव नहीं — अपनी स्टडी प्लान देखें।', 'Nothing suggested right now — check your study plan.')}
+                  action={<Link href={`/${locale}/study-plan`} className="text-sm font-extrabold text-site-sky-ink">{L('स्टडी प्लान देखें', 'View study plan')}</Link>}
+                />
               </div>
-              <span className="shrink-0 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-extrabold text-white">{L('देखें →', 'View →')}</span>
-            </Link>
+            )}
+          </SiteCard>
+
+          {/* From <institute> */}
+          {isInstituteStudent && (todayLiveClass || instituteNextTest) ? (
+            <SiteCard>
+              <h2 className="flex items-center gap-2 text-sm font-extrabold text-site-ink">
+                <Icon name="building" className="h-4 w-4" />
+                {L(`${me.orgName ?? 'आपके संस्थान'} से`, `From ${me.orgName ?? 'your institute'}`)}
+              </h2>
+              <div className="mt-3 grid gap-2.5">
+                {todayLiveClass ? (
+                  <Link href={`/${locale}/live-classes`} className="flex min-h-[44px] items-center gap-3 rounded-2xl border border-site-rule px-3 py-2.5 transition hover:bg-site-mist">
+                    <Icon name="liveClass" className="h-5 w-5 flex-none text-site-saffron-deep" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-site-ink">{hi ? todayLiveClass.titleHi : todayLiveClass.titleEn}</span>
+                      <span className="block text-xs text-site-body">{todayLiveClass.phase === 'LIVE_NOW' ? L('अभी लाइव', 'Live now') : L(`आज ${fmtTime(todayLiveClass.startsAt, hi)} बजे`, `Today at ${fmtTime(todayLiveClass.startsAt, hi)}`)}</span>
+                    </span>
+                  </Link>
+                ) : null}
+                {instituteNextTest ? (
+                  <Link href={`/${locale}/tests/${instituteNextTest.testVersionId}`} className="flex min-h-[44px] items-center gap-3 rounded-2xl border border-site-rule px-3 py-2.5 transition hover:bg-site-mist">
+                    <Icon name="calendar" className="h-5 w-5 flex-none text-site-saffron-deep" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-site-ink">{hi ? instituteNextTest.titleHi : instituteNextTest.titleEn}</span>
+                      <span className="block text-xs text-site-body">{L(`${fmtDate(instituteNextTest.dueAt!, hi)} तक`, `Due ${fmtDate(instituteNextTest.dueAt!, hi)}`)}</span>
+                    </span>
+                  </Link>
+                ) : null}
+              </div>
+            </SiteCard>
           ) : null}
 
           {/* Today's plan */}
-          <article className="rounded-[20px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-[19px] font-black tracking-tight text-navy-950">{L('आज की अध्ययन योजना', "Today's study plan")}</h2>
-                <p className="mt-0.5 text-[11px] text-muted">{L(`${data.todayPlan.length} में से चुनें`, `${data.todayPlan.length} suggested lessons`)}</p>
-              </div>
+          <SiteCard>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-lg font-extrabold text-site-ink">{L('आज की योजना', "Today's plan")}</h2>
+              {todayItems.length > 0 ? <span className="text-xs font-bold text-site-body">{doneToday}/{todayItems.length}</span> : null}
             </div>
-            {data.todayPlan.length === 0 ? (
-              <p className="text-sm text-muted">
-                {L('अभी कोई सुझाव नहीं। ', 'No suggestions yet. ')}
-                <Link href={`/${locale}/courses`} className="font-bold text-orange-600 hover:underline">{L('कोर्स चुनें', 'Pick a course')}</Link>
-                {L(' या ', ' or ')}
-                <Link href={`/${locale}/study-plan`} className="font-bold text-orange-600 hover:underline">{L('अपनी खुद की स्टडी प्लान बनाएँ', 'build your own study plan')}</Link>
-                {L('।', '.')}
-              </p>
+            {todayItems.length === 0 ? (
+              <EmptyState
+                message={L('आज के लिए कोई योजना नहीं है।', 'Nothing planned for today yet.')}
+                action={<Link href={`/${locale}/study-plan`} className="text-sm font-extrabold text-site-sky-ink">{L('स्टडी प्लान बनाएँ', 'Build a study plan')}</Link>}
+              />
             ) : (
-              <div className="grid gap-2.5">
-                {data.todayPlan.map((l, i) => (
-                  <div key={l.lessonId} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[15px] border border-[#edf2f5] bg-[#fbfcfd] p-3">
-                    <span className="grid h-7 w-7 place-items-center rounded-[9px] border border-[#cddbe3] bg-white text-[11px] font-black text-navy-900">{i + 1}</span>
-                    <div className="min-w-0">
-                      <div className="truncate text-[12.5px] font-extrabold text-ink">{hi ? l.titleHi : l.titleEn}</div>
-                      <div className="mt-0.5 text-[10px] text-muted">{L(l.freePreview ? 'मुफ़्त प्रीव्यू' : 'कोर्स में शामिल', l.freePreview ? 'Free preview' : 'Included in course')}</div>
+              <ul className="grid gap-2.5">
+                {todayItems.map((item) => {
+                  const done = item.status === 'DONE';
+                  const skipped = item.status === 'SKIPPED' || item.status === 'MISSED';
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        href={planItemHref(item)}
+                        className={cx(
+                          'flex min-h-[44px] items-center gap-3 rounded-2xl border px-3 py-2.5 transition',
+                          done ? 'border-site-mint bg-site-mint/40' : 'border-site-rule bg-white hover:bg-site-mist',
+                        )}
+                      >
+                        <span className={cx('grid h-7 w-7 flex-none place-items-center rounded-full', done ? 'bg-site-mint-ink text-white' : 'border border-site-rule text-site-body')}>
+                          {done ? <Icon name="check" className="h-3.5 w-3.5" /> : null}
+                        </span>
+                        <span className={cx('min-w-0 flex-1 truncate text-sm font-bold', done ? 'text-site-mint-ink line-through' : skipped ? 'text-site-body line-through' : 'text-site-ink')}>
+                          {hi ? item.titleHi : item.titleEn}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </SiteCard>
+        </div>
+
+        {/* Side column — moves below the main column on phones (no lg: grid-cols yet). */}
+        <aside aria-label={L('साइड पैनल', 'Side panel')} className="grid content-start gap-[18px]">
+          <SiteCard>
+            <h3 className="text-sm font-extrabold text-site-ink">{L('साप्ताहिक लक्ष्य', 'Weekly goal')}</h3>
+            <p className="mt-0.5 text-xs text-site-body">{fmtHm(data.weeklyGoal.doneMinutes)} / {fmtHm(data.weeklyGoal.targetMinutes)}</p>
+            <div className="mt-3">
+              <ProgressBar value={goalPct} label={L('साप्ताहिक लक्ष्य', 'Weekly goal')} />
+            </div>
+            <p className="mt-1.5 text-right text-xs font-bold text-site-body">{goalPct}%</p>
+          </SiteCard>
+
+          <SiteCard>
+            <h3 className="mb-2 flex items-center gap-2 text-sm font-extrabold text-site-ink">
+              <Icon name="calendar" className="h-4 w-4" />
+              {L('परीक्षा तिथि', 'Exam date')}
+            </h3>
+            {data.examDate ? (
+              <ExamCountdown iso={data.examDate} locale={locale} />
+            ) : data.examCountdownDays != null ? (
+              <p className="text-sm font-bold text-site-ink">{L(`${data.examCountdownDays} दिन शेष`, `${data.examCountdownDays} days left`)}</p>
+            ) : (
+              <EmptyState
+                message={L('परीक्षा तिथि सेट नहीं है', 'No exam date set')}
+                action={<Link href={`/${locale}/study-plan`} className="text-xs font-extrabold text-site-sky-ink">{L('सेट करें', 'Set it')}</Link>}
+              />
+            )}
+          </SiteCard>
+
+          <SiteCard>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-site-ink">{L('रिवीज़न के लिए विषय', 'Topics to revise')}</h3>
+              <Link href={`/${locale}/revision`} className="text-xs font-black text-site-sky-ink">{L('सभी देखें', 'View all')}</Link>
+            </div>
+            {weakTopics.length === 0 ? (
+              <EmptyState message={L('अभी कोई कमज़ोर विषय नहीं मिला।', 'No weak topics found yet.')} />
+            ) : (
+              <div className="grid gap-3">
+                {weakTopics.slice(0, 3).map((w) => (
+                  <div key={`${w.kind}:${w.id}`}>
+                    <div className="flex items-center justify-between text-xs font-bold text-site-ink">
+                      <span className="truncate">{hi ? w.nameHi : w.nameEn}</span>
+                      <span className="text-site-body">{w.accuracy}%</span>
                     </div>
-                    <Link href={`/${locale}/learn/${l.lessonId}`} className="flex items-center gap-2">
-                      <span className={`rounded-full px-2 py-1 text-[9px] font-black ${pillTone[l.kind] ?? 'bg-navy-100 text-navy-800'}`}>{l.kind}</span>
-                      <span className="text-[11px] font-extrabold text-orange-600">{l.freePreview ? L('खोलें', 'Open') : L('अनलॉक', 'Unlock')} →</span>
-                    </Link>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-site-rule">
+                      <span className={cx('block h-full rounded-full', w.accuracy < 50 ? 'bg-site-error' : w.accuracy < 75 ? 'bg-site-saffron' : 'bg-site-mint-ink')} style={{ width: `${w.accuracy}%` }} />
+                    </div>
                   </div>
                 ))}
               </div>
             )}
-          </article>
-
-          {/* Continue learning */}
-          {data.continueWatching.length ? (
-            <article>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-[19px] font-black tracking-tight text-navy-950">{L('पढ़ाई जारी रखें', 'Continue learning')}</h2>
-                <Link href={`/${locale}/my-courses`} className="text-[11px] font-black text-orange-600">{L('सभी देखें', 'View all')}</Link>
-              </div>
-              <div className="grid gap-2.5">
-                {data.continueWatching.map((c) => (
-                  <div key={c.lessonId} className="grid grid-cols-[110px_1fr_auto] items-center gap-4 rounded-[18px] border border-line bg-white p-4">
-                    <div className="relative grid h-[74px] place-items-center overflow-hidden rounded-[14px] bg-gradient-to-br from-navy-800 to-teal-600 text-white">
-                      <span className="grid h-9 w-9 place-items-center rounded-full bg-white/95 text-orange-500">▶</span>
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-extrabold text-navy-900">{hi ? c.titleHi : c.titleEn}</h3>
-                      <div className="mt-2 h-[7px] overflow-hidden rounded-full bg-[#eaf0f3]">
-                        <span className="block h-full rounded-full bg-gradient-to-r from-orange-500 to-orange-400" style={{ width: `${c.percentComplete}%` }} />
-                      </div>
-                      <div className="mt-1 text-[9px] text-muted">{c.percentComplete}% {L('पूर्ण', 'complete')}</div>
-                    </div>
-                    <Link href={`/${locale}/learn/${c.lessonId}`} className="inline-flex min-h-[34px] items-center rounded-xl bg-orange-500 px-3 text-[10.5px] font-extrabold text-white transition hover:bg-orange-600">
-                      {L('जारी रखें', 'Resume')}
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            </article>
-          ) : null}
-        </div>
-
-        {/* Right stack */}
-        <aside className="grid content-start gap-[18px] sm:grid-cols-2 lg:grid-cols-1">
-          {/* Exam readiness score */}
-          <ReadinessGauge readiness={readiness} locale={locale} />
-
-          {/* Mistake DNA + Mistake Coach */}
-          <MistakeDnaCard dna={mistakeDna} coachItems={coachItems} locale={locale} />
-
-          {/* Weekly goal ring */}
-          <article className="rounded-[20px] border border-line bg-white p-5 text-center shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-            <div className="mb-1 text-left">
-              <h3 className="text-base font-black tracking-tight text-navy-950">{L('साप्ताहिक लक्ष्य', 'Weekly goal')}</h3>
-              <p className="text-[11px] text-muted">{fmtHm(data.weeklyGoal.doneMinutes)} / {fmtHm(data.weeklyGoal.targetMinutes)}</p>
-            </div>
-            <div className="relative mx-auto my-3 h-[146px] w-[146px]">
-              <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-                <circle cx="60" cy="60" r="54" fill="none" strokeWidth="11" stroke="#edf3f6" />
-                <circle cx="60" cy="60" r="54" fill="none" strokeWidth="11" strokeLinecap="round" stroke="#f57417" strokeDasharray={CIRC} strokeDashoffset={CIRC * (1 - goalPct / 100)} />
-              </svg>
-              <div className="absolute inset-0 grid place-content-center">
-                <strong className="text-[31px] font-black tracking-tighter text-navy-950">{goalPct}%</strong>
-                <span className="text-[9.5px] font-black text-muted">{L('पूर्ण', 'COMPLETED')}</span>
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="rounded-[11px] bg-[#f7f9fb] px-1 py-2.5"><strong className="block text-xs">{data.stats.lessonsCompleted}</strong><small className="text-[8.5px] text-muted">{L('पाठ', 'Lessons')}</small></div>
-              <div className="rounded-[11px] bg-[#f7f9fb] px-1 py-2.5"><strong className="block text-xs">{data.testsAttempted}</strong><small className="text-[8.5px] text-muted">{L('टेस्ट', 'Tests')}</small></div>
-              <div className="rounded-[11px] bg-[#f7f9fb] px-1 py-2.5"><strong className="block text-xs">{weakTopics.length}</strong><small className="text-[8.5px] text-muted">{L('रिवीज़न', 'Revise')}</small></div>
-            </div>
-          </article>
-
-          {/* Streak */}
-          <article className="rounded-[20px] border border-[#ffe0bf] bg-gradient-to-br from-[#fff7eb] to-white p-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-3xl">🔥</span>
-                <div>
-                  <strong className="block text-[23px] font-black text-orange-600">{L(`${data.studyStreakDays} दिन`, `${data.studyStreakDays}-day`)}</strong>
-                  <div className="text-[9.5px] text-muted">{L('रोज़ पढ़ते रहें', 'Keep learning every day')}</div>
-                </div>
-              </div>
-            </div>
-            <div className="mt-3.5 grid grid-cols-7 gap-1.5">
-              {data.streakWeek.map((on, i) => (
-                <div key={i} className="text-center text-[8px] text-muted">
-                  {weekdayLetters[i]}
-                  <i className={`mx-auto mt-1.5 grid h-[27px] w-[27px] place-items-center rounded-[9px] text-[10px] font-black not-italic ${on ? 'bg-orange-500 text-white' : 'bg-[#f2f5f7] text-[#8ba0ae]'} ${i === 6 ? 'ring-2 ring-orange-500/20' : ''}`}>{on ? '✓' : ''}</i>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          {/* Needs attention */}
-          {weakTopics.length ? (
-            <article className="rounded-[20px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-black tracking-tight text-navy-950">{L('ध्यान देने योग्य', 'Needs attention')}</h3>
-                  <p className="text-[11px] text-muted">{L('इस माह के कमज़ोर विषय', 'Your weakest topics this month')}</p>
-                </div>
-                <Link href={`/${locale}/revision`} className="text-[11px] font-black text-orange-600">{L('रिवाइज़', 'Revise')}</Link>
-              </div>
-              <div className="grid gap-3">
-                {weakTopics.slice(0, 3).map((w) => (
-                  <div key={`${w.kind}:${w.id}`}>
-                    <div className="flex items-center justify-between text-[11.5px]">
-                      <strong>{hi ? w.nameHi : w.nameEn}</strong>
-                      <small className="text-muted">{w.accuracy}%</small>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
-                      <span className={`block h-full rounded-full ${w.accuracy < 50 ? 'bg-danger' : w.accuracy < 75 ? 'bg-warning' : 'bg-teal-600'}`} style={{ width: `${w.accuracy}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </article>
-          ) : null}
+          </SiteCard>
         </aside>
       </div>
     </StudentShell>
   );
 }
+

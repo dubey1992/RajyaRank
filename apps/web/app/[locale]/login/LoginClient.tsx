@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Button, Field, Logo, PasswordChecklist } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
@@ -195,7 +196,9 @@ export default function LoginClient({ methods, freeDays, initialScreen = 'sign-i
   return (
     <div className="flex min-h-screen flex-col bg-site-mist">
       <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-site-rule bg-white/95 px-5 backdrop-blur-xl sm:px-7">
-        <Logo size={40} />
+        <Link href={`/${locale}`} aria-label="RajyaRank" className="inline-flex min-h-[44px] items-center rounded-lg">
+          <Logo size={40} />
+        </Link>
         <LanguageSwitch locale={locale} />
       </header>
 
@@ -225,7 +228,9 @@ export default function LoginClient({ methods, freeDays, initialScreen = 'sign-i
         {/* Auth card */}
         <section className="rounded-panel border border-site-rule bg-white p-6 shadow-card sm:p-7">
           <div className="mb-1 md:hidden">
-            <Logo size={34} />
+            <Link href={`/${locale}`} aria-label="RajyaRank" className="inline-flex min-h-[44px] items-center rounded-lg">
+              <Logo size={34} />
+            </Link>
           </div>
           <h3 className="font-display mt-2 text-2xl font-black text-site-ink md:mt-0">
             {screen === 'sign-in' ? L('वापसी पर स्वागत है', 'Welcome back') : L('खाता बनाएँ', 'Create your account')}

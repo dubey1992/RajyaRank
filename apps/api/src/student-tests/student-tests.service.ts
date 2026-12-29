@@ -122,6 +122,8 @@ export class StudentTestsService {
       questionCount: tv.sections.reduce((n, s) => n + s._count.questions, 0),
       completedAttemptId: completedByVersion.get(tv.id) ?? null,
       accessible: inPlanSubject.has(tv.id) || isAccessible({ id: tv.testId, courseId: tv.test.courseId, examId: tv.test.examId, orgId: tv.test.orgId, freeDemo: tv.test.freeDemo }),
+      dueAt: tv.availableTo ? tv.availableTo.toISOString() : null,
+      fromInstitute: tv.test.orgId !== null,
     }));
   }
 
