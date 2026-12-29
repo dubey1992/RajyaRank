@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { MyQuizzesList } from '@/components/MyQuizzesList';
 import type { CustomTopicView, PersonalQuizView } from '@rajyarank/contracts';
@@ -36,7 +36,7 @@ export default async function MyQuizzesPage(props: { params: Promise<{ locale: s
           )}
         </p>
       </div>
-      <MyQuizzesList initial={quizzes ?? []} topics={topics ?? []} initialTopicId={searchParams.topic ?? null} locale={locale} />
+      <MyQuizzesList initial={quizzes ?? []} topics={topics ?? []} initialTopicId={searchParams.topic ?? null} locale={locale} aiTestsOn={!isPaused(me, 'ai_tests')} />
     </StudentShell>
   );
 }

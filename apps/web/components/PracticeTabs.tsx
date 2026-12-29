@@ -34,6 +34,7 @@ export function PracticeTabs({
   showTests,
   tests,
   tutorPaused,
+  aiTestsOn,
 }: {
   locale: 'hi' | 'en';
   quizzes: PersonalQuizView[];
@@ -45,6 +46,8 @@ export function PracticeTabs({
   showTests: boolean;
   tests: StudentTestListItem[];
   tutorPaused: boolean;
+  /** AU-01 — shows the "Make a test" entry point when the switch is on. */
+  aiTestsOn: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -72,6 +75,12 @@ export function PracticeTabs({
       {tab === 'mine' ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-site-body">{L('आपके बनाए टेस्ट, और टॉपिक पाठों से सहेजा गया अभ्यास।', 'Tests you made, and practice saved from your topic lessons.')}</p>
+          {aiTestsOn ? (
+            <Link href={`/${locale}/my-quizzes/make`} className="flex min-h-[56px] items-center justify-between gap-3 rounded-[18px] border-2 border-dashed border-site-saffron bg-site-cream px-4">
+              <span className="text-sm font-bold text-site-saffron-deep">{L('AI से टेस्ट बनाएँ', 'Make a test with AI')}</span>
+              <span className="shrink-0 text-sm font-bold text-site-saffron-deep">{L('शुरू करें', 'Start')}</span>
+            </Link>
+          ) : null}
           {quizzes.length === 0 ? (
             <p className={emptyCls}>{L('अभी तक कोई प्रैक्टिस टेस्ट नहीं।', 'No practice tests yet.')}</p>
           ) : (
@@ -81,7 +90,10 @@ export function PracticeTabs({
               return (
                 <Link key={q.id} href={`/${locale}/my-quizzes/${q.id}`} className={rowCls}>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold text-site-ink">{q.title}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="block truncate text-sm font-bold text-site-ink">{q.title}</span>
+                      {q.madeByAi ? <span className="shrink-0 rounded-full bg-site-sky-ink/10 px-1.5 py-0.5 text-[9px] font-black text-site-sky-ink">AI</span> : null}
+                    </span>
                     <span className="block truncate text-xs text-site-body">
                       {topic ? `${topic.name} · ` : ''}{q.questionCount} {L('सवाल', 'questions')}
                     </span>

@@ -111,6 +111,8 @@ export class PersonalQuizzesService {
       questionCount: q.questions.length,
       bestScore: q.attempts.length ? Math.max(...q.attempts.map((a) => (a.maxScore > 0 ? (a.score ?? 0) / a.maxScore : 0))) * 100 : null,
       createdAt: q.createdAt.toISOString(),
+      madeByAi: q.madeByAi,
+      durationMinutes: q.durationMinutes,
     }));
   }
 
@@ -123,7 +125,7 @@ export class PersonalQuizzesService {
     const quiz = await this.prisma.personalQuiz.create({
       data: { studentId, title: dto.title, customTopicId: dto.customTopicId ?? null },
     });
-    return { id: quiz.id, title: quiz.title, customTopicId: quiz.customTopicId, questionCount: 0, bestScore: null, createdAt: quiz.createdAt.toISOString() };
+    return { id: quiz.id, title: quiz.title, customTopicId: quiz.customTopicId, questionCount: 0, bestScore: null, createdAt: quiz.createdAt.toISOString(), madeByAi: false, durationMinutes: null };
   }
 
   private async requireOwnedQuiz(studentId: string, quizId: string) {
@@ -150,6 +152,8 @@ export class PersonalQuizzesService {
       questionCount: questions.length,
       bestScore: attempts.length ? Math.max(...attempts.map((a) => (a.maxScore > 0 ? (a.score ?? 0) / a.maxScore : 0))) * 100 : null,
       createdAt: quiz.createdAt.toISOString(),
+      madeByAi: quiz.madeByAi,
+      durationMinutes: quiz.durationMinutes,
       questions: questions.map((q) => ({
         id: q.id,
         type: q.type,
@@ -159,6 +163,7 @@ export class PersonalQuizzesService {
         explanation: q.explanation,
         sequence: q.sequence,
         generatedByAi: q.generatedByAi,
+        topicLabel: q.topicLabel,
       })),
       lastResult: last
         ? {
@@ -241,7 +246,7 @@ export class PersonalQuizzesService {
   async startAttempt(p: Principal, quizId: string, begun = false) {
     const studentId = this.studentId(p);
     if (!begun) await assertPlanOpen(this.prisma, this.features, studentId);
-    await this.requireOwnedQuiz(studentId, quizId);
+    const quiz = await this.requireOwnedQuiz(studentId, quizId);
     const questions = await this.prisma.personalQuizQuestion.findMany({ where: { quizId }, orderBy: { sequence: 'asc' } });
     if (!questions.length) throw AppError.conflict('Add at least one question before taking this quiz.');
     const attempt = await this.prisma.personalQuizAttempt.create({
@@ -249,7 +254,8 @@ export class PersonalQuizzesService {
     });
     return {
       attemptId: attempt.id,
-      questions: questions.map((q) => ({ id: q.id, type: q.type, text: q.text, options: q.options as { key: string; text: string }[], sequence: q.sequence, generatedByAi: q.generatedByAi })),
+      durationMinutes: quiz.durationMinutes,
+      questions: questions.map((q) => ({ id: q.id, type: q.type, text: q.text, options: q.options as { key: string; text: string }[], sequence: q.sequence, generatedByAi: q.generatedByAi, topicLabel: q.topicLabel })),
     };
   }
 

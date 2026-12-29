@@ -32,9 +32,11 @@ function PlanRow({ plan, locale }: { plan: StudentSubscriptionPlanView; locale: 
     month: rupeesText(plan.priceMonthlyMinor), quarter: rupeesText(plan.priceQuarterlyMinor), year: rupeesText(plan.priceAnnualMinor),
     examAccess: plan.examAccess, freeDays: String(plan.freeDays ?? ''), active: plan.active,
     messages: limitText(plan.tutorMessagesPerDay), photos: limitText(plan.photosPerDay), lookups: limitText(plan.lookupsPerDay), syllabuses: limitText(plan.syllabusesPerMonth),
+    aiTests: limitText(plan.aiTestsPerDay), aiTestSize: limitText(plan.aiTestMaxQuestions),
   });
   // An older server doesn't send them.
   const hasLimits = plan.tutorMessagesPerDay !== undefined;
+  const hasAiTests = plan.aiTestsPerDay !== undefined;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const set = (change: Partial<typeof form>) => { setForm((f) => ({ ...f, ...change })); setNote(null); };
@@ -45,8 +47,10 @@ function PlanRow({ plan, locale }: { plan: StudentSubscriptionPlanView; locale: 
       ? { nameHi: form.nameHi.trim(), nameEn: form.nameEn.trim(), freeDays: Number(form.freeDays) || null }
       : { nameHi: form.nameHi.trim(), nameEn: form.nameEn.trim(), priceMonthlyMinor: toMinor(form.month) ?? 0, priceQuarterlyMinor: toMinor(form.quarter), priceAnnualMinor: toMinor(form.year), examAccess: form.examAccess, active: form.active };
     if (hasLimits) Object.assign(wanted, { tutorMessagesPerDay: toLimit(form.messages), photosPerDay: toLimit(form.photos), lookupsPerDay: toLimit(form.lookups), syllabusesPerMonth: toLimit(form.syllabuses) });
+    if (hasAiTests) Object.assign(wanted, { aiTestsPerDay: toLimit(form.aiTests), aiTestMaxQuestions: toLimit(form.aiTestSize) });
     if (wanted.tutorMessagesPerDay === 0) return setNote({ tone: 'error', text: L('रोज़ कम से कम 1 सवाल रखें।', 'Allow at least 1 question a day.') });
     if ((wanted.photosPerDay ?? 0) > TUTOR_PHOTOS_PER_DAY) return setNote({ tone: 'error', text: L(`फ़ोटो रोज़ ${TUTOR_PHOTOS_PER_DAY} तक रख सकते हैं।`, `Photos can be ${TUTOR_PHOTOS_PER_DAY} a day at most.`) });
+    if (wanted.aiTestMaxQuestions !== undefined && wanted.aiTestMaxQuestions !== null && wanted.aiTestMaxQuestions < 10) return setNote({ tone: 'error', text: L('एक टेस्ट में कम से कम 10 सवाल रखें।', 'Allow at least 10 questions in one test.') });
     // Only what changed, so two people editing don't undo each other.
     const change = Object.fromEntries(Object.entries(wanted).filter(([k, v]) => saved[k as keyof typeof saved] !== v));
     if (!Object.keys(change).length) return setNote({ tone: 'success', text: L('कुछ बदला नहीं।', 'Nothing to save.') });
@@ -106,6 +110,14 @@ function PlanRow({ plan, locale }: { plan: StudentSubscriptionPlanView; locale: 
             {limit('lookups', L('आधिकारिक खोज, रोज़', 'Official look-ups a day'))}
             {limit('syllabuses', L('नए सिलेबस, हर महीने', 'New syllabuses a month'))}
             <p className="text-xs text-muted sm:col-span-4">{L('ये सीमाएँ तब लगती हैं जब "साफ़ और उचित सीमाएँ" स्विच चालू हो, और इस प्लान के हर छात्र पर तुरंत लगती हैं। खाली का मतलब कोई सीमा नहीं (फ़ोटो 40 तक)।', 'Used while the “Fair, clear limits” switch is on, and then at once for every student on this plan. Empty means no limit (photos: 40 at most).')}</p>
+          </fieldset>
+        ) : null}
+        {hasAiTests ? (
+          <fieldset className="grid gap-3 border-t border-line pt-3 sm:col-span-3 sm:grid-cols-4">
+            <legend className="sr-only">{L('AI टेस्ट मेकर की सीमाएँ (AU-01)', 'AI test maker limits (AU-01)')}</legend>
+            <Field label={L('AI टेस्ट, रोज़', 'AI tests a day')} name={`${plan.code}-ai-tests`} inputMode="numeric" maxLength={3} value={form.aiTests} onChange={(e) => set({ aiTests: e.target.value.replace(/\D/g, '') })} />
+            <Field label={L('एक टेस्ट में ज़्यादा से ज़्यादा सवाल', 'Most questions in one test')} name={`${plan.code}-ai-test-size`} inputMode="numeric" maxLength={3} value={form.aiTestSize} onChange={(e) => set({ aiTestSize: e.target.value.replace(/\D/g, '') })} />
+            <p className="text-xs text-muted sm:col-span-4">{L('ये सीमाएँ हमेशा लगती हैं, चाहे "साफ़ और उचित सीमाएँ" स्विच कैसा भी हो। खाली का मतलब कोई सीमा नहीं (एक टेस्ट में ज़्यादा से ज़्यादा 100 सवाल)।', 'These always apply, whatever the “Fair, clear limits” switch is set to. Empty means no limit (100 questions at most in one test).')}</p>
           </fieldset>
         ) : null}
         <div className="grid gap-3 sm:col-span-3">

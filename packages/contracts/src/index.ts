@@ -34,6 +34,7 @@ export * from './reports';
 export * from './live-classes';
 export * from './content-products';
 export * from './personal-quizzes';
+export * from './ai-tests';
 export * from './student-papers';
 export * from './batches';
 export * from './attendance';

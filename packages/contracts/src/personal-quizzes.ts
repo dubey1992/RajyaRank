@@ -74,6 +74,9 @@ export interface PersonalQuizQuestionView {
   // included only in the owner's own quiz-editor view.
   sequence: number;
   generatedByAi: boolean;
+  /** AU-01: the topic this question came from, only on a test maker quiz
+   *  that spans more than one topic — for the result screen's score by topic. */
+  topicLabel: string | null;
 }
 
 export interface PersonalQuizQuestionEditView extends PersonalQuizQuestionView {
@@ -88,6 +91,12 @@ export interface PersonalQuizView {
   questionCount: number;
   bestScore: number | null;
   createdAt: string;
+  /** AU-01: true only for a quiz the test maker wrote — shown as "Made by
+   *  RajyaRank AI", never claimed for a quiz the student built by hand. */
+  madeByAi: boolean;
+  /** AU-01: minutes the test maker's own timer runs for. Null for a quiz
+   *  the student built themselves, which has no timer. */
+  durationMinutes: number | null;
 }
 
 export interface PersonalQuizDetail extends PersonalQuizView {

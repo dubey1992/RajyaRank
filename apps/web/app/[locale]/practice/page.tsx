@@ -59,6 +59,7 @@ export default async function PracticePage(props: { params: Promise<{ locale: st
         showTests={showTests}
         tests={tests ?? []}
         tutorPaused={isPaused(me, 'student_tutor')}
+        aiTestsOn={!isPaused(me, 'ai_tests')}
       />
     </StudentShell>
   );
