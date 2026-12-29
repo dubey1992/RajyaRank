@@ -1179,6 +1179,12 @@ model PersonalQuiz {
   studentId     String    @map("student_id")
   title         String
   customTopicId String?   @map("custom_topic_id") // optional link back to the topic it was made from
+  // AU-01: true only for a quiz the test maker wrote. Shown to the student as
+  // "Made by RajyaRank AI" — never claimed for a manually-built quiz.
+  madeByAi        Boolean  @default(false) @map("made_by_ai")
+  // AU-01: minutes the test maker's own timer runs for. Null for a quiz the
+  // student built by hand, which has no timer.
+  durationMinutes Int?     @map("duration_minutes")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   deletedAt     DateTime? @map("deleted_at")
@@ -1208,6 +1214,13 @@ model PersonalQuizQuestion {
   // generation path exists yet; this field is forward-declared so that
   // feature, when built, needs no further schema change.
   generatedByAi Boolean      @default(false) @map("generated_by_ai")
+  // AU-01: the topic this question was made from, only when the test maker
+  // spanned more than one (a chapter, a subject or the whole syllabus) — so
+  // the result screen can show a score by topic. Null for a manually-added
+  // question, and for a single-topic AI test (its one topic is the quiz's own).
+  topicLabel    String?      @map("topic_label")
+  // AU-01: EASY, MEDIUM or HARD — set only on a question the test maker wrote.
+  difficulty    String?
   createdAt     DateTime     @default(now()) @map("created_at")
 
   quiz PersonalQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
@@ -3169,6 +3182,11 @@ model StudentSubscriptionPlan {
   photosPerDay          Int?           @map("photos_per_day")
   lookupsPerDay         Int?           @map("lookups_per_day")
   syllabusesPerMonth    Int?           @map("syllabuses_per_month")
+  // AU-01: the AI test maker's own limits, always on (not gated by
+  // `fair_limits` like the fields above). Null aiTestsPerDay = unlimited;
+  // null aiTestMaxQuestions = every size up to the test maker's own cap (100).
+  aiTestsPerDay         Int?           @map("ai_tests_per_day")
+  aiTestMaxQuestions    Int?           @map("ai_test_max_questions")
   trialDays             Int?           @map("trial_days") // 7 for the Class plan today
   maxChildren           Int?           @map("max_children") // set only on the Family plan
   active                Boolean        @default(true)

@@ -126,4 +126,19 @@ export class AgentQuotaService {
   async addLookups(userId: string, count: number): Promise<void> {
     for (let i = 0; i < count; i++) await this.redis.allow(`agent:lookup:${userId}:${today()}`, DAILY_LOOKUPS, DAY_SECONDS);
   }
+
+  /** AU-01 — one AI-made test, against the student's plan's own
+   *  aiTestsPerDay (a separate counter from the tutor-chat quota above:
+   *  making a test never spends one of today's tutor questions). */
+  async takeAiTest(userId: string, limit: number | null): Promise<boolean> {
+    return this.take(`agent:ai-test:${userId}:${today()}`, limit, DAY_SECONDS);
+  }
+
+  async giveBackAiTest(userId: string, askedAt: Date): Promise<void> {
+    await this.redis.giveBack(`agent:ai-test:${userId}:${dayOf(askedAt)}`);
+  }
+
+  async aiTestsUsedToday(userId: string): Promise<number> {
+    return this.redis.peek(`agent:ai-test:${userId}:${today()}`);
+  }
 }

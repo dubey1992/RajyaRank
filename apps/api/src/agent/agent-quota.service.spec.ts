@@ -70,3 +70,33 @@ describe('AgentQuotaService — giving a question back (OL-06)', () => {
     await redis.onModuleDestroy();
   });
 });
+
+describe('AgentQuotaService.takeAiTest — AU-01', () => {
+  it('a plan’s own daily cap blocks a test past it, and never touches the tutor-chat counter', async () => {
+    const { quota, redis } = buildQuota();
+    const userId = `ai-test-${Date.now()}`;
+    await expect(quota.takeAiTest(userId, 1)).resolves.toBe(true);
+    await expect(quota.takeAiTest(userId, 1)).resolves.toBe(false);
+    expect(await quota.aiTestsUsedToday(userId)).toBe(1);
+    expect(await quota.usedToday(userId)).toBe(0);
+    await redis.onModuleDestroy();
+  });
+
+  it('null is unlimited, same as every other plan limit here', async () => {
+    const { quota, redis } = buildQuota();
+    const userId = `ai-test-unlimited-${Date.now()}`;
+    for (let i = 0; i < 10; i++) await expect(quota.takeAiTest(userId, null)).resolves.toBe(true);
+    await redis.onModuleDestroy();
+  });
+
+  it('a failed generation gives today’s test back', async () => {
+    const { quota, redis } = buildQuota();
+    const userId = `ai-test-giveback-${Date.now()}`;
+    const now = new Date();
+    await quota.takeAiTest(userId, 1);
+    await quota.giveBackAiTest(userId, now);
+    expect(await quota.aiTestsUsedToday(userId)).toBe(0);
+    await expect(quota.takeAiTest(userId, 1)).resolves.toBe(true);
+    await redis.onModuleDestroy();
+  });
+});

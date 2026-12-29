@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@rajyarank/ui';
 import type { BulkImportResult, PersonalQuizLastResult, PersonalQuizAttemptResult, PersonalQuizDetail as PersonalQuizDetailType, PersonalQuizQuestionEditView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
@@ -15,7 +15,13 @@ const TYPE_LABELS: Record<UiType, { hi: string; en: string }> = {
   NUMERIC: { hi: 'संख्यात्मक', en: 'Numeric' },
 };
 
-interface TakeQuestion { id: string; type: string; text: string; options: { key: string; text: string }[]; sequence: number }
+interface TakeQuestion { id: string; type: string; text: string; options: { key: string; text: string }[]; sequence: number; topicLabel?: string | null }
+
+/** mm:ss, floored at zero. */
+function clock(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
 
 /** The options picked, or a number, in words. */
 function answerText(q: PersonalQuizQuestionEditView, answer: unknown): string {
@@ -83,6 +89,20 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
   const [planEnded, setPlanEnded] = useState(false);
   const [takeError, setTakeError] = useState<string | null>(null);
   const [result, setResult] = useState<PersonalQuizAttemptResult | null>(null);
+  // AU-01: an AI-made test has its own timer. Null = untimed, as every
+  // manually-built quiz always has been.
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (mode !== 'take' || deadline === null) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [mode, deadline]);
+
+  useEffect(() => {
+    if (mode === 'take' && deadline !== null && now >= deadline && !takeBusy) void submitTake();
+  }, [now]);
 
   function resetQuestionForm() {
     setQType('SINGLE_CHOICE'); setQText(''); setQOptions([{ key: 'A', text: '' }, { key: 'B', text: '' }]);
@@ -157,10 +177,12 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
     setTakeError(null);
     setTakeBusy(true);
     try {
-      const started = await apiFetch<{ attemptId: string; questions: TakeQuestion[] }>(`/student/my-quizzes/${quiz.id}/attempts`, { method: 'POST' });
+      const started = await apiFetch<{ attemptId: string; questions: TakeQuestion[]; durationMinutes: number | null }>(`/student/my-quizzes/${quiz.id}/attempts`, { method: 'POST' });
       setAttemptId(started.attemptId);
       setTakeQuestions(started.questions);
       setAnswers({});
+      setDeadline(started.durationMinutes ? Date.now() + started.durationMinutes * 60_000 : null);
+      setNow(Date.now());
       setMode('take');
     } catch (e) {
       setPlanEnded((e as ApiError).code === 'PLAN_ENDED');
@@ -193,12 +215,37 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
 
   if (mode === 'result' && result) {
     const breakdownByQ = new Map(result.breakdown.map((b) => [b.questionId, b]));
+    // AU-01: a test spanning more than one topic (a chapter, a subject or
+    // the whole syllabus) shows a score by topic, not just the overall one.
+    const byTopic = new Map<string, { correct: number; total: number }>();
+    for (const q of takeQuestions) {
+      if (!q.topicLabel) continue;
+      const b = breakdownByQ.get(q.id);
+      if (!b) continue;
+      const row = byTopic.get(q.topicLabel) ?? { correct: 0, total: 0 };
+      row.total += 1;
+      if (b.correct) row.correct += 1;
+      byTopic.set(q.topicLabel, row);
+    }
     return (
       <div className="grid gap-4">
         <div className="rounded-[15px] border border-line bg-white p-5 text-center">
           <div className="text-[10px] font-black uppercase text-muted">{L('आपका स्कोर', 'Your score')}</div>
           <div className="mt-1 text-3xl font-black text-navy-950">{result.score}/{result.maxScore}</div>
         </div>
+        {byTopic.size > 1 ? (
+          <div className="rounded-[15px] border border-line bg-white p-4">
+            <h2 className="mb-2 text-sm font-black text-navy-950">{L('टॉपिक के अनुसार स्कोर', 'Score by topic')}</h2>
+            <div className="grid gap-1.5">
+              {[...byTopic].map(([label, { correct, total }]) => (
+                <div key={label} className="flex items-center justify-between text-[13px]">
+                  <span className="truncate font-bold text-ink">{label}</span>
+                  <span className="shrink-0 font-black text-muted">{correct}/{total}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {result.revisionScheduledFor ? (
           <div className="rounded-[15px] border border-[#f1e9ff] bg-[#faf7ff] p-3 text-center text-[11.5px] font-bold text-[#7c3aed]">
             {L(
@@ -226,8 +273,14 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
   }
 
   if (mode === 'take') {
+    const timeLeft = deadline === null ? null : deadline - now;
     return (
       <div className="grid gap-4">
+        {timeLeft !== null ? (
+          <div className={`sticky top-0 z-10 rounded-lg border px-3 py-2 text-center text-sm font-black ${timeLeft < 60_000 ? 'border-danger bg-[#fff5f5] text-danger' : 'border-line bg-white text-navy-950'}`}>
+            ⏱ {clock(timeLeft)}
+          </div>
+        ) : null}
         {takeError ? <p className="text-xs font-bold text-danger">{takeError}</p> : null}
         <div className="grid gap-2.5">
           {takeQuestions.map((q, i) => (
@@ -265,7 +318,7 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
         </div>
         <div className="flex gap-2">
           <Button type="button" loading={takeBusy} onClick={() => void submitTake()}>{L('जमा करें', 'Submit')}</Button>
-          <button type="button" onClick={() => setMode('edit')} className="rounded-md px-3 py-2 text-xs font-bold text-muted hover:bg-surface-soft">{L('रद्द करें', 'Cancel')}</button>
+          <button type="button" onClick={() => { setDeadline(null); setMode('edit'); }} className="rounded-md px-3 py-2 text-xs font-bold text-muted hover:bg-surface-soft">{L('रद्द करें', 'Cancel')}</button>
         </div>
       </div>
     );

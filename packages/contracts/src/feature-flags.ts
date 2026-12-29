@@ -41,6 +41,7 @@ export const FEATURE_KEYS = [
   'perf_metrics',
   'tutor_draft_retry',
   'offline_indicator',
+  'ai_tests',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -307,6 +308,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: 'जब भेजना नाकाम हो, सवाल इस डिवाइस पर ड्राफ़्ट की तरह सेव नहीं होगा और इंटरनेट लौटने पर अपने आप फिर नहीं भेजा जाएगा — छात्र को खुद फिर से भेजना होगा, जैसा आज है।',
     descEn: 'When a send fails, the question stops being saved as a draft on this device and stops auto-retrying once the network returns — the student must send it again themselves, as today.',
     defaultOn: false, orgs: false, percent: true,
+  },
+  ai_tests: {
+    nameHi: 'AI टेस्ट मेकर (AU-01)', nameEn: 'AI test maker (AU-01)',
+    descHi: '"मेरे टेस्ट" में "टेस्ट बनाएँ" नहीं दिखेगा। पहले बनाए गए टेस्ट खुलते रहेंगे और लिए जा सकेंगे।',
+    descEn: '"Make a test" disappears from My tests. Tests already made still open and can be taken.',
+    defaultOn: false, orgs: true, percent: true,
   },
 };
 

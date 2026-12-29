@@ -13,11 +13,14 @@ export function MyQuizzesList({
   topics,
   initialTopicId,
   locale,
+  aiTestsOn = false,
 }: {
   initial: PersonalQuizView[];
   topics: CustomTopicView[];
   initialTopicId: string | null;
   locale: 'hi' | 'en';
+  /** AU-01 — shows the "Make a test" entry point when the switch is on. */
+  aiTestsOn?: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -56,6 +59,15 @@ export function MyQuizzesList({
 
   return (
     <div className="grid gap-4">
+      {aiTestsOn ? (
+        <Link href={`/${locale}/my-quizzes/make`} className="flex items-center justify-between gap-3 rounded-[15px] border border-dashed border-orange-300 bg-orange-50 p-4 hover:bg-orange-100">
+          <div>
+            <div className="text-[14px] font-black text-navy-950">{L('AI से टेस्ट बनाएँ', 'Make a test with AI')}</div>
+            <div className="mt-0.5 text-[11px] text-muted">{L('अपने टॉपिक से एक टाइम्ड टेस्ट, तुरंत', 'A timed test from your own topics, right away')}</div>
+          </div>
+          <span className="shrink-0 text-[11px] font-black text-orange-600">{L('शुरू करें', 'Start')} →</span>
+        </Link>
+      ) : null}
       <div className="rounded-[15px] border border-line bg-white p-4">
         {creating ? (
           <div>
@@ -104,13 +116,14 @@ export function MyQuizzesList({
               <Link key={q.id} href={`/${locale}/my-quizzes/${q.id}`} className="flex items-center justify-between gap-3 rounded-[15px] border border-line bg-white p-4 hover:bg-surface-soft">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
+                    {q.madeByAi ? <span className="rounded-full bg-[#f1e9ff] px-2 py-0.5 text-[9px] font-black text-[#7c3aed]">{L('RajyaRank AI द्वारा बनाया गया', 'Made by RajyaRank AI')}</span> : null}
                     {topic ? <span className="rounded-full bg-surface-soft px-2 py-0.5 text-[9px] font-black text-muted">{topic.name}</span> : null}
                     {q.bestScore !== null ? (
                       <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[9px] font-black text-teal-600">{Math.round(q.bestScore)}% {L('सर्वश्रेष्ठ', 'best')}</span>
                     ) : null}
                   </div>
                   <div className="mt-1 truncate text-[14px] font-extrabold text-ink">{q.title}</div>
-                  <div className="mt-0.5 text-[10.5px] text-muted">{q.questionCount} {L('सवाल', 'questions')}</div>
+                  <div className="mt-0.5 text-[10.5px] text-muted">{q.questionCount} {L('सवाल', 'questions')}{q.durationMinutes ? ` · ${q.durationMinutes} ${L('मिनट', 'min')}` : ''}</div>
                 </div>
                 <span className="shrink-0 text-[11px] font-black text-orange-600">{L('खोलें', 'Open')} →</span>
               </Link>

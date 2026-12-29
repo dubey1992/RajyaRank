@@ -86,6 +86,10 @@ export const updateStudentPlanSettingsSchema = z
     photosPerDay: z.number().int().min(0).max(TUTOR_PHOTOS_PER_DAY).nullable(),
     lookupsPerDay: z.number().int().min(0).max(100).nullable(),
     syllabusesPerMonth: z.number().int().min(0).max(100).nullable(),
+    // AU-01: the AI test maker's own limits, always on (not gated by
+    // fair_limits, unlike the four above).
+    aiTestsPerDay: z.number().int().min(0).max(100).nullable(),
+    aiTestMaxQuestions: z.number().int().min(10).max(100).nullable(),
   })
   .partial()
   .strict();
@@ -103,7 +107,13 @@ export interface PlanLimits {
   schoolLessons?: boolean;
 }
 
-export interface StudentSubscriptionPlanView extends PlanLimits {
+/** AU-01's own limits — always shown, unlike PlanLimits above. */
+export interface AiTestPlanLimits {
+  aiTestsPerDay: number | null;
+  aiTestMaxQuestions: number | null;
+}
+
+export interface StudentSubscriptionPlanView extends PlanLimits, AiTestPlanLimits {
   id: string;
   code: string;
   nameHi: string;

@@ -25,7 +25,10 @@ export default async function MyQuizDetailPage(props: { params: Promise<{ locale
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={quiz.title}>
       <div className="mb-6">
-        <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{quiz.title}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{quiz.title}</h1>
+          {quiz.madeByAi ? <span className="rounded-full bg-[#f1e9ff] px-2.5 py-1 text-[11px] font-black text-[#7c3aed]">{L('RajyaRank AI द्वारा बनाया गया', 'Made by RajyaRank AI')}</span> : null}
+        </div>
       </div>
       <PersonalQuizDetail initial={quiz} locale={locale} />
     </StudentShell>
