@@ -22,10 +22,13 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
 
 /** Free-form AI tutor chat for every student, with no plan or placement test
  *  needed. The topic-by-topic version lives at /self-learning/session. */
-export default async function TutorPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ ask?: string }> }) {
+export default async function TutorPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ ask?: string; back?: string }> }) {
   const params = await props.params;
   const searchParams = await props.searchParams;
   const locale = resolveLocale(params.locale);
+  // Only ever a path on this same site (RV-05's "Back to the lesson" chip,
+  // set by TopicSession's own link here) — never followed if it isn't.
+  const backHref = searchParams.back?.startsWith(`/${locale}/`) ? searchParams.back : null;
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   const cookie = (await cookies()).toString();
 
@@ -52,6 +55,7 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
           userId={me.userId}
           help={help}
           steps={steps}
+          backHref={backHref}
           canCheck={!isPaused(me, 'tutor_check_this')}
           canFlag={!isPaused(me, 'tutor_feedback')}
           plans={plans}
