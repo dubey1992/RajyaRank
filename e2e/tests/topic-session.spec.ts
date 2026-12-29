@@ -246,7 +246,10 @@ test('with the switch off, everything is as it was', async ({ page }) => {
   try {
     await page.context().addCookies(me.cookies);
     await page.goto('/en/my-subjects');
-    await expect(page.getByText('Decimals')).toBeVisible();
+    // Not getByText('Decimals') — RV-04's subject card also shows "Next: Decimals", so the
+    // plain topic name now appears twice on this page by design; the topic row itself is
+    // the one with an Edit action.
+    await expect(page.getByRole('button', { name: 'Edit Decimals' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Learn Decimals' })).toHaveCount(0);
     const own = (await prisma.customTopic.findFirstOrThrow({ where: { studentId: me.id, name: 'Decimals' } })).id;
     await page.goto(`/en/self-learning/session?own=${own}`);
