@@ -12,7 +12,7 @@ export function SubjectSummaryCard({ s, locale }: { s: Subject; locale: 'hi' | '
   return (
     <div className={hi ? 'flex flex-col gap-2.5' : 'flex flex-col gap-2.5 font-body'}>
       <span className="flex items-baseline justify-between gap-3">
-        <span className={`min-w-0 break-words text-[18px] font-bold text-site-ink ${hi ? '' : 'font-display'}`}>{s.name ?? L('बिना विषय के', 'No subject yet')}</span>
+        <h2 className={`min-w-0 break-words text-[18px] font-bold text-site-ink ${hi ? '' : 'font-display'}`}>{s.name ?? L('बिना विषय के', 'No subject yet')}</h2>
         <span className="shrink-0 text-[13px] text-site-body">{L(`${s.total} में से ${s.done} टॉपिक`, `${s.done} of ${s.total} topics`)}</span>
       </span>
       <ProgressBar value={pct} tone="mint" label={L('प्रगति', 'Progress')} />
