@@ -76,13 +76,15 @@ export function StepPills({ steps, current }: { steps: string[]; current: number
   );
 }
 
-/** A simple 0-100 progress bar in the saffron accent. */
-export function ProgressBar({ value, label }: { value: number; label?: string }) {
+/** A simple 0-100 progress bar. Saffron by default (RV-03's home); `tone`
+ *  "mint" matches the Learn board's subject/course cards (RV-04), where
+ *  saffron stays reserved for the page's one main action. */
+export function ProgressBar({ value, label, tone = 'saffron' }: { value: number; label?: string; tone?: 'saffron' | 'mint' }) {
   const pct = Math.max(0, Math.min(100, value));
   return (
     <div role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
       <div className="h-2 w-full overflow-hidden rounded-full bg-site-rule">
-        <div className="h-full rounded-full bg-site-saffron" style={{ width: `${pct}%` }} />
+        <div className={cx('h-full rounded-full', tone === 'mint' ? 'bg-site-mint-ink' : 'bg-site-saffron')} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -102,7 +104,7 @@ export function SegmentedTabs<T extends string>({ options, value, onChange }: { 
           aria-selected={opt.value === value}
           onClick={() => onChange(opt.value)}
           className={cx(
-            'min-h-[40px] flex-1 rounded-xl px-3 text-sm font-bold transition',
+            'min-h-[44px] flex-1 rounded-xl px-3 text-sm font-bold transition',
             opt.value === value ? 'bg-white text-site-ink shadow-[0_2px_8px_rgba(11,23,54,0.1)]' : 'text-site-body',
           )}
         >

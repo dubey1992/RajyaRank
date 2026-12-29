@@ -97,3 +97,44 @@ describe('StudentService.revision — AT-07 dueRetests passthrough', () => {
     expect(mistakeRetests.dueForStudent).toHaveBeenCalledWith(expect.objectContaining({ userId: 'student-1' }), false);
   });
 });
+
+describe('StudentService.examNotices — RV-04 sourceUrl/checkedAt passthrough', () => {
+  it('passes through the real sourceUrl and the staff checker\'s own publishedAt as checkedAt, for the Learn page\'s Updates card', async () => {
+    const prisma = {
+      studentProfile: { findUnique: jest.fn().mockResolvedValue({ targetExamId: 'exam-1' }) },
+      officialNotice: {
+        findMany: jest.fn().mockResolvedValue([{
+          id: 'notice-1',
+          noticeNumber: 'N-1',
+          publishedDate: new Date('2026-12-20T00:00:00.000Z'),
+          publishedAt: new Date('2026-12-24T09:00:00.000Z'),
+          sourceUrl: 'https://www.sbi.co.in/notice',
+          titleHi: 'शीर्षक',
+          titleEn: 'Title',
+          bodyHi: 'विवरण',
+          bodyEn: 'Body',
+        }]),
+      },
+    };
+    const service = new StudentService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    const notices = await service.examNotices(studentPrincipal());
+    expect(notices[0]?.sourceUrl).toBe('https://www.sbi.co.in/notice');
+    expect(notices[0]?.checkedAt).toBe('2026-12-24T09:00:00.000Z');
+  });
+
+  it('checkedAt is null, never fabricated, when the notice has no publishedAt yet', async () => {
+    const prisma = {
+      studentProfile: { findUnique: jest.fn().mockResolvedValue({ targetExamId: 'exam-1' }) },
+      officialNotice: {
+        findMany: jest.fn().mockResolvedValue([{
+          id: 'notice-1', noticeNumber: 'N-1', publishedDate: new Date('2026-12-20T00:00:00.000Z'), publishedAt: null,
+          sourceUrl: null, titleHi: 'शीर्षक', titleEn: 'Title', bodyHi: 'विवरण', bodyEn: 'Body',
+        }]),
+      },
+    };
+    const service = new StudentService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    const notices = await service.examNotices(studentPrincipal());
+    expect(notices[0]?.checkedAt).toBeNull();
+    expect(notices[0]?.sourceUrl).toBeNull();
+  });
+});

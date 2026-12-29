@@ -123,7 +123,7 @@ export function studentFooterLinks(): StudentNavItem[] {
 export function studentBottomTabs(): StudentBottomTab[] {
   return [
     { key: 'home', href: '/dashboard', labelHi: 'होम', labelEn: 'Home', icon: 'home' },
-    { key: 'learn', href: '/my-subjects', labelHi: 'पढ़ाई', labelEn: 'Learn', icon: 'book' },
+    { key: 'learn', href: '/learn', labelHi: 'पढ़ाई', labelEn: 'Learn', icon: 'book' },
     { key: 'tutor', href: '/tutor', labelHi: 'ट्यूटर', labelEn: 'Tutor', icon: 'chat' },
     { key: 'practice', href: '/my-quizzes', labelHi: 'अभ्यास', labelEn: 'Practice', icon: 'clipboard' },
     { key: 'me', href: '/account', labelHi: 'मैं', labelEn: 'Me', icon: 'user' },
