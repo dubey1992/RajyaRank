@@ -32,9 +32,9 @@ export default async function StudyPlanPage(props: { params: Promise<{ locale: s
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('स्टडी प्लान', 'Study plan')}>
-      <div className="mb-6">
-        <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('स्टडी प्लान', 'Study plan')}</h1>
-        <p className="mt-1 text-sm text-muted">{L('आपकी दैनिक अध्ययन योजना — प्रगति को ट्रैक करें और कमज़ोर विषयों पर ध्यान दें।', 'Your day-by-day study plan — track progress and focus on weak topics.')}</p>
+      <div className={`mb-6 ${hi ? '' : 'font-body'}`}>
+        <h1 className={`text-[27px] font-extrabold tracking-tight text-site-ink md:text-[32px] ${hi ? '' : 'font-display'}`}>{L('स्टडी प्लान', 'Study plan')}</h1>
+        <p className="mt-1 text-sm leading-[1.6] text-site-body">{L('आपकी दैनिक अध्ययन योजना — प्रगति को ट्रैक करें और कमज़ोर विषयों पर ध्यान दें।', 'Your day-by-day study plan — track progress and focus on weak topics.')}</p>
       </div>
       <ExamLink locale={locale} exam={goal?.exam} />
       {week ? (

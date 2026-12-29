@@ -801,6 +801,12 @@ export class StudentService {
       id: n.id,
       noticeNumber: n.noticeNumber,
       publishedDate: n.publishedDate.toISOString(),
+      // The date a staff checker approved/published this notice internally
+      // (maker-checker, see the Current Affairs workflow) — truthfully
+      // labelled "checked" on the Learn page's Updates list, distinct from
+      // publishedDate above (the notice's own official date on the source).
+      checkedAt: n.publishedAt?.toISOString() ?? null,
+      sourceUrl: n.sourceUrl,
       titleHi: n.titleHi,
       titleEn: n.titleEn,
       bodyHi: n.bodyHi,

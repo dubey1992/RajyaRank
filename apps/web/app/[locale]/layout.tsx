@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
-import { Poppins, Noto_Sans_Devanagari } from 'next/font/google';
+import { Poppins, Noto_Sans_Devanagari, Bricolage_Grotesque, Inter } from 'next/font/google';
 import NextTopLoader from 'nextjs-toploader';
 import { resolveLocale, getT } from '@/lib/i18n';
 import { RegisterSW } from '@/components/RegisterSW';
@@ -34,6 +34,12 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
   // 118 KB: fetched when a page shows Hindi, not ahead of every page's CSS.
   preload: false,
 });
+// MF-02's wiring (not started yet): page titles/big numbers on the
+// revamped student pages. Scoped to those pages' own `font-display`/
+// `font-body` classes only, not to body's default — RV-01..03 keep Poppins
+// until MF-02 extends this everywhere and to the sign-in pages.
+const bricolage = Bricolage_Grotesque({ subsets: ['latin'], weight: '800', variable: '--rr-font-display', display: 'swap', preload: false });
+const inter = Inter({ subsets: ['latin'], weight: 'variable', variable: '--rr-font-body', display: 'swap', preload: false });
 
 export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const params = await props.params;
@@ -100,7 +106,7 @@ export default async function LocaleLayout(props: {
   const noTracking = isMinor || isParentPage;
   // translate="no": the platform is genuinely bilingual, never machine-translated.
   return (
-    <html lang={locale} translate="no" className={`${poppins.variable} ${notoSansDevanagari.variable}`}>
+    <html lang={locale} translate="no" className={`${poppins.variable} ${notoSansDevanagari.variable} ${bricolage.variable} ${inter.variable}`}>
       <body className={locale === 'hi' ? 'font-deva' : 'font-sans'} data-no-tracking={noTracking ? '' : undefined}>
         {/* Progress bar during page transitions — most pages are SSR'd
             (force-dynamic + server-side data fetches), which otherwise gave no

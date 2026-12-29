@@ -54,3 +54,7 @@ it('always has exactly four footer links, none feature- or institute-gated (RV-0
 it('always has exactly five bottom tabs, in a fixed order, regardless of switches (RV-01)', () => {
   expect(studentBottomTabs().map((t) => t.key)).toEqual(['home', 'learn', 'tutor', 'practice', 'me']);
 });
+
+it("the Learn tab opens the combined phone tabs page, not My subjects directly (RV-04)", () => {
+  expect(studentBottomTabs().find((t) => t.key === 'learn')?.href).toBe('/learn');
+});

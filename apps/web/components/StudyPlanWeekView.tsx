@@ -10,18 +10,18 @@ import { topicHref } from '@/lib/topic-session';
 import { StudyPlanSetup } from './StudyPlanSetup';
 
 const STATUS_TONE: Record<string, string> = {
-  DONE: 'bg-teal-100 text-teal-600',
-  SKIPPED: 'bg-line text-muted',
-  MISSED: 'bg-[#fde8e8] text-danger',
-  RESCHEDULED: 'bg-line text-muted',
-  PENDING: 'bg-orange-100 text-orange-600',
+  DONE: 'bg-site-mint text-site-mint-ink',
+  SKIPPED: 'bg-site-rule text-site-body',
+  MISSED: 'bg-[#FBE7E2] text-site-error',
+  RESCHEDULED: 'bg-site-rule text-site-body',
+  PENDING: 'bg-site-cream text-site-saffron-deep',
 };
 
 const MISTAKE_TONE: Record<string, { hi: string; en: string; tone: string }> = {
-  CONCEPT_GAP: { hi: 'कॉन्सेप्ट गैप ठीक करें', en: 'Concept-gap fix', tone: 'bg-[#fff1f2] text-danger' },
-  SLOW_CALCULATION: { hi: 'धीमी गणना ड्रिल', en: 'Slow-calc drill', tone: 'bg-orange-100 text-orange-600' },
-  GUESSING: { hi: 'अंदाज़ा जाँच', en: 'Guessing check', tone: 'bg-[#f1e9ff] text-[#7c3aed]' },
-  MISREAD: { hi: 'लापरवाही सुधार', en: 'Careless-mistake fix', tone: 'bg-teal-100 text-teal-600' },
+  CONCEPT_GAP: { hi: 'कॉन्सेप्ट गैप ठीक करें', en: 'Concept-gap fix', tone: 'bg-[#FBE7E2] text-site-error' },
+  SLOW_CALCULATION: { hi: 'धीमी गणना ड्रिल', en: 'Slow-calc drill', tone: 'bg-site-cream text-site-saffron-deep' },
+  GUESSING: { hi: 'अंदाज़ा जाँच', en: 'Guessing check', tone: 'bg-site-lilac text-[#5B3AA8]' },
+  MISREAD: { hi: 'लापरवाही सुधार', en: 'Careless-mistake fix', tone: 'bg-site-mint text-site-mint-ink' },
 };
 
 export function StudyPlanWeekView({
@@ -126,7 +126,7 @@ export function StudyPlanWeekView({
   }
 
   return (
-    <div>
+    <div className={hi ? '' : 'font-body'}>
       <StudyPlanSetup
         initialGoals={initialGoals}
         initialTopics={initialTopics}
@@ -138,7 +138,7 @@ export function StudyPlanWeekView({
       />
 
       <div className="mb-3 flex justify-end">
-        <button type="button" disabled={regenerating} onClick={() => void regenerate()} className="rounded-md border border-line bg-white px-3 py-2 text-xs font-bold text-navy-900 hover:bg-surface-soft disabled:opacity-50">
+        <button type="button" disabled={regenerating} onClick={() => void regenerate()} className="min-h-[44px] rounded-xl border border-site-rule bg-white px-3 text-sm font-bold text-site-ink hover:bg-site-mist disabled:opacity-50">
           {regenerating ? L('पुनर्निर्मित हो रहा है…', 'Regenerating…') : `↻ ${L('योजना पुनर्निर्मित करें', 'Regenerate plan')}`}
         </button>
       </div>
@@ -146,91 +146,92 @@ export function StudyPlanWeekView({
         {days.map((d, i) => {
           const date = new Date(`${d.date}T00:00:00Z`);
           const doneCount = d.items.filter((it) => it.status === 'DONE').length;
+          const isToday = i === 0;
           return (
             <button
               key={d.date}
               type="button"
               onClick={() => setSelected(i)}
-              className={`rounded-xl border p-2.5 text-center transition ${i === selected ? 'border-orange-500 bg-orange-50' : 'border-line bg-white hover:bg-surface-soft'}`}
+              className={`min-h-[56px] rounded-2xl p-2 text-center transition ${i === selected ? 'bg-site-ink text-white' : isToday ? 'bg-site-mint text-site-ink' : 'bg-white border border-site-rule text-site-ink hover:bg-site-mist'}`}
             >
-              <div className="text-[9px] font-black uppercase text-muted">{i === 0 ? L('आज', 'Today') : weekdayFmt.format(date)}</div>
-              <div className="mt-0.5 text-sm font-black text-navy-950">{dateFmt.format(date)}</div>
-              {d.items.length ? <div className="mt-1 text-[9px] text-muted">{doneCount}/{d.items.length}</div> : null}
+              <div className={`text-[12px] font-semibold ${i === selected ? 'text-white/80' : 'text-site-body'}`}>{isToday ? L('आज', 'Today') : weekdayFmt.format(date)}</div>
+              <div className="mt-0.5 text-base font-extrabold">{dateFmt.format(date)}</div>
+              {d.items.length ? <div className={`mt-0.5 text-[11px] ${i === selected ? 'text-white/80' : 'text-site-body'}`}>{doneCount}/{d.items.length}</div> : null}
             </button>
           );
         })}
       </div>
 
       {!day || day.items.length === 0 ? (
-        <p className="rounded-xl border border-line bg-white p-6 text-center text-sm text-muted">
+        <p className="rounded-[20px] border border-site-rule bg-white p-6 text-center text-sm text-site-body">
           {L('इस दिन के लिए कोई अध्ययन योजना आइटम नहीं। ऊपर अपने विषय जोड़ें।', 'No study plan items for this day — add your topics above.')}
         </p>
       ) : (
         <div className="grid gap-2.5">
           {day.items.map((item) => (
-            <div key={item.id} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-[15px] border border-line bg-white p-4">
+            <div key={item.id} className="grid grid-cols-1 gap-3 rounded-[20px] border border-site-rule bg-white p-4 sm:grid-cols-[1fr_auto] sm:items-center">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   {item.kind === 'WEAK_TOPIC_DRILL' ? (
-                    <span className="rounded-full bg-[#f1e9ff] px-2 py-0.5 text-[9px] font-black text-[#7c3aed]">{L('फोकस क्षेत्र', 'Focus area')}</span>
+                    <span className="rounded-full bg-site-lilac px-2 py-0.5 text-[12px] font-bold text-[#5B3AA8]">{L('फोकस क्षेत्र', 'Focus area')}</span>
                   ) : null}
                   {item.kind === 'MISTAKE_DRILL' && item.triggerMistakeType ? (
-                    <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${MISTAKE_TONE[item.triggerMistakeType]!.tone}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${MISTAKE_TONE[item.triggerMistakeType]!.tone}`}>
                       {hi ? MISTAKE_TONE[item.triggerMistakeType]!.hi : MISTAKE_TONE[item.triggerMistakeType]!.en}
                     </span>
                   ) : null}
                   {item.kind === 'CUSTOM' ? (
-                    <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[9px] font-black text-teal-600">{L('मेरा विषय', 'My topic')}</span>
+                    <span className="rounded-full bg-site-mint px-2 py-0.5 text-[12px] font-bold text-site-mint-ink">{L('मेरा विषय', 'My topic')}</span>
                   ) : null}
-                  {item.revision ? <span className="rounded-full bg-[#EEF1F7] px-2 py-0.5 text-[9px] font-black text-[#28407A]">{L('दोहराएँ', 'Revise')}</span> : null}
-                  {item.testVersionId ? <span className="rounded-full bg-[#EEF1F7] px-2 py-0.5 text-[9px] font-black text-[#28407A]">{L('टेस्ट', 'Test')}</span> : null}
-                  <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${STATUS_TONE[item.status] ?? STATUS_TONE.PENDING}`}>{item.status}</span>
+                  {item.revision ? <span className="rounded-full bg-site-sky px-2 py-0.5 text-[12px] font-bold text-site-sky-ink">{L('दोहराएँ', 'Revise')}</span> : null}
+                  {item.testVersionId ? <span className="rounded-full bg-site-sky px-2 py-0.5 text-[12px] font-bold text-site-sky-ink">{L('टेस्ट', 'Test')}</span> : null}
+                  <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${STATUS_TONE[item.status] ?? STATUS_TONE.PENDING}`}>{item.status}</span>
                 </div>
-                <div className="mt-1 truncate text-[13px] font-extrabold text-ink">{hi ? item.titleHi : item.titleEn}</div>
-                {item.noteText ? <div className="mt-0.5 truncate text-[10.5px] text-muted" title={item.noteText}>{item.noteText}</div> : null}
-                <div className="mt-0.5 text-[10px] text-muted">{item.estimatedMinutes} {L('मिनट', 'min')}</div>
+                <div className="mt-1 truncate text-[15px] font-semibold text-site-ink">{hi ? item.titleHi : item.titleEn}</div>
+                {item.noteText ? <div className="mt-0.5 truncate text-[13px] text-site-body" title={item.noteText}>{item.noteText}</div> : null}
+                <div className="mt-0.5 text-[13px] text-site-body">{item.estimatedMinutes} {L('मिनट', 'min')}</div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 {item.status === 'PENDING' && item.kind === 'CUSTOM' && customActionsLocked ? (
-                  <button type="button" onClick={() => setShowPaywall(true)} className="rounded-md border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[10px] font-bold text-orange-600 hover:bg-orange-100">
+                  <button type="button" onClick={() => setShowPaywall(true)} className="min-h-[44px] rounded-xl border border-site-saffron bg-site-cream px-3 text-[13px] font-bold text-site-saffron-deep hover:bg-site-cream/70">
                     🔒 {L('सब्सक्राइब करें', 'Subscribe to continue')}
                   </button>
                 ) : item.status === 'PENDING' && reschedulingId === item.id ? (
                   <input
                     type="date"
                     autoFocus
-                    className="rounded-md border border-line px-2 py-1.5 text-[11px]"
+                    className="min-h-[44px] rounded-xl border border-site-rule px-2 text-[13px]"
                     onChange={(e) => void reschedule(item.id, e.target.value)}
                     onBlur={() => setReschedulingId(null)}
                   />
                 ) : item.status === 'PENDING' ? (
                   <>
-                    <button type="button" disabled={busyId === item.id} onClick={() => setReschedulingId(item.id)} className="rounded-md border border-line px-2.5 py-1.5 text-[10px] font-bold text-muted hover:bg-surface-soft disabled:opacity-50">
+                    <button type="button" disabled={busyId === item.id} onClick={() => setReschedulingId(item.id)} className="min-h-[44px] rounded-xl border border-site-rule px-3 text-[13px] font-bold text-site-body hover:bg-site-mist disabled:opacity-50">
                       {L('टालें', 'Reschedule')}
                     </button>
-                    <button type="button" disabled={busyId === item.id} onClick={() => void mark(item.id, 'SKIPPED')} className="rounded-md border border-line px-2.5 py-1.5 text-[10px] font-bold text-muted hover:bg-surface-soft disabled:opacity-50">
+                    <button type="button" disabled={busyId === item.id} onClick={() => void mark(item.id, 'SKIPPED')} className="min-h-[44px] rounded-xl border border-site-rule px-3 text-[13px] font-bold text-site-body hover:bg-site-mist disabled:opacity-50">
                       {L('छोड़ें', 'Skip')}
                     </button>
-                    <button type="button" disabled={busyId === item.id} onClick={() => void mark(item.id, 'DONE')} className="rounded-md bg-teal-600 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-teal-700 disabled:opacity-50">
+                    <button type="button" disabled={busyId === item.id} onClick={() => void mark(item.id, 'DONE')} className="min-h-[44px] rounded-xl bg-site-mint-ink px-3 text-[13px] font-bold text-white hover:opacity-90 disabled:opacity-50">
                       ✓ {L('पूर्ण', 'Done')}
                     </button>
                   </>
                 ) : null}
                 {sessions && item.kind === 'WEAK_TOPIC_DRILL' && item.topicId ? (
-                  <Link href={topicHref(locale, { topicId: item.topicId })} className="inline-flex min-h-[44px] items-center text-xs font-black text-orange-700">{L('सीखें', 'Learn')} →</Link>
+                  <Link href={topicHref(locale, { topicId: item.topicId })} className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-site-sky-ink">{L('सीखें', 'Learn')} →</Link>
                 ) : sessions && mySubjects && item.kind === 'CUSTOM' && item.customTopicId ? (
-                  <Link href={topicHref(locale, { customTopicId: item.customTopicId })} className="inline-flex min-h-[44px] items-center text-xs font-black text-orange-700">{L('सीखें', 'Learn')} →</Link>
+                  <Link href={topicHref(locale, { customTopicId: item.customTopicId })} className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-site-sky-ink">{L('सीखें', 'Learn')} →</Link>
                 ) : null}
                 {item.lessonId ? (
-                  <Link href={`/${locale}/learn/${item.lessonId}`} className="text-[10.5px] font-black text-orange-600">
+                  <Link href={`/${locale}/learn/${item.lessonId}`} className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-site-sky-ink">
                     {item.freePreview ? L('खोलें', 'Open') : L('अनलॉक', 'Unlock')} →
                   </Link>
                 ) : null}
                 {item.testVersionId ? (
-                  <Link href={`/${locale}/tests/${item.testVersionId}`} className="text-[10.5px] font-black text-orange-600">{L('टेस्ट दें', 'Take test')} →</Link>
+                  <Link href={`/${locale}/tests/${item.testVersionId}`} className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-site-sky-ink">{L('टेस्ट दें', 'Take test')} →</Link>
                 ) : null}
                 {item.resourceUrl ? (
-                  <a href={item.resourceUrl} target="_blank" rel="noreferrer" className="text-[10.5px] font-black text-orange-600">
+                  <a href={item.resourceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-site-sky-ink">
                     {item.resourceLabel || L('रिसोर्स', 'Resource')} →
                   </a>
                 ) : null}
@@ -239,6 +240,10 @@ export function StudyPlanWeekView({
           ))}
         </div>
       )}
+
+      <p className="mt-4 text-sm leading-relaxed text-site-body">
+        {L('छूटा हुआ दिन अपने आप आगे खिसक जाता है। अपनी परीक्षा तिथि या पढ़ाई का समय प्रोफ़ाइल में बदलें।', 'The plan moves a missed day forward by itself. Change your exam date or study time in Profile.')}
+      </p>
 
       <ConfirmDialog
         open={showPaywall}

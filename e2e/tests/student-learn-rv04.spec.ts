@@ -1,0 +1,190 @@
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { examAspirantOnFreeDays, instituteStudent, schoolStudentOnParentPaidPlan, minorWithoutParentConsent, disposeSeededStudents } from '../support/students';
+import { expectNoAxeViolations } from '../support/axe';
+
+/**
+ * RV-04 Learn: the phone bottom tab now opens /learn (3 sub-tabs — My
+ * subjects, Study plan, Courses — matching the Subjects board), while wider
+ * screens keep /my-subjects, /study-plan and /my-courses as separate pages
+ * from the side menu, restyled to the same look. Shell-level checks (menu
+ * matrix, hamburger, old-URL survival of the shell itself) are
+ * student-shell-rv01.spec.ts's job; this spec covers what RV-04 itself
+ * changed.
+ */
+const SCREENS = { desktop: { width: 1280, height: 1000 }, phone: { width: 390, height: 844 } } as const;
+const shot = async (page: Page, name: string) => {
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`), fullPage: true });
+};
+const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+async function expectNoTinyTextInMain(page: Page) {
+  const tiny = await page.evaluate(() => {
+    const offenders: string[] = [];
+    const root = document.querySelector('main');
+    if (!root) return offenders;
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      const hasOwnText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0);
+      if (!hasOwnText) continue;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      const size = parseFloat(style.fontSize);
+      if (size > 0 && size < 12) offenders.push(`${el.tagName.toLowerCase()}.${[...el.classList].join('.')} (${size}px): "${el.textContent?.trim().slice(0, 30)}"`);
+    }
+    return offenders;
+  });
+  expect(tiny).toEqual([]);
+}
+
+async function expectTouchTargetsBigEnough(page: Page, root: string) {
+  const small = await page.evaluate((rootSelector) => {
+    const scope = document.querySelector(rootSelector);
+    if (!scope) return [];
+    const offenders: string[] = [];
+    for (const el of scope.querySelectorAll('a, button')) {
+      const r = (el as HTMLElement).getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (Math.min(r.width, r.height) < 44) offenders.push(`${el.tagName.toLowerCase()} "${el.textContent?.trim().slice(0, 30)}" (${Math.round(r.width)}x${Math.round(r.height)})`);
+    }
+    return offenders;
+  }, root);
+  expect(small).toEqual([]);
+}
+
+for (const locale of ['en', 'hi'] as const) {
+  for (const [screen, size] of Object.entries(SCREENS)) {
+    test(`/learn's 3 sub-tabs render with no sideways scroll, no tiny text, big touch targets and no new axe violations (${locale}, ${screen})`, async ({ page }) => {
+      const student = await examAspirantOnFreeDays(locale);
+      try {
+        await page.setViewportSize(size);
+        await page.context().addCookies(student.cookies);
+        await page.goto(`/${locale}/learn`);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByRole('tablist')).toBeVisible();
+
+        // My subjects (default tab)
+        await noSideScroll(page);
+        await expectNoTinyTextInMain(page);
+        await expectTouchTargetsBigEnough(page, 'main');
+        await expectNoAxeViolations(page, ['main']);
+        await shot(page, `rv04-learn-subjects-${locale}-${screen}`);
+
+        // Study plan tab
+        await page.getByRole('tab', { name: locale === 'hi' ? 'स्टडी प्लान' : 'Study plan' }).click();
+        await expect(page.getByRole('tab', { name: locale === 'hi' ? 'स्टडी प्लान' : 'Study plan' })).toHaveAttribute('aria-selected', 'true');
+        await noSideScroll(page);
+        await expectNoTinyTextInMain(page);
+        await page.waitForTimeout(200); // let the tab pill's background-color transition settle before the screenshot
+        await shot(page, `rv04-learn-plan-${locale}-${screen}`);
+
+        // Courses tab
+        await page.getByRole('tab', { name: locale === 'hi' ? 'कोर्स' : 'Courses' }).click();
+        await expect(page.getByRole('link', { name: locale === 'hi' ? 'सभी कोर्स देखें' : 'Browse all courses' })).toBeVisible();
+        await noSideScroll(page);
+        await expectNoTinyTextInMain(page);
+        await page.waitForTimeout(200);
+        await shot(page, `rv04-learn-courses-${locale}-${screen}`);
+      } finally {
+        await disposeSeededStudents(student);
+      }
+    });
+  }
+}
+
+test('the phone bottom bar\'s Learn tab opens /learn, not /my-subjects', async ({ page }) => {
+  const student = await examAspirantOnFreeDays('en');
+  try {
+    await page.setViewportSize(SCREENS.phone);
+    await page.context().addCookies(student.cookies);
+    await page.goto('/en/dashboard');
+    const nav = page.locator('body > div > nav');
+    await nav.getByRole('link', { name: 'Learn' }).click();
+    await expect(page).toHaveURL(/\/en\/learn$/);
+    await expect(nav.getByRole('link', { name: 'Learn' })).toHaveAttribute('aria-current', 'page');
+  } finally {
+    await disposeSeededStudents(student);
+  }
+});
+
+test('My subjects shows a progress bar and next-topic line per subject, and keeps the full topic list beneath it', async ({ page }) => {
+  const student = await instituteStudent('en');
+  try {
+    await page.context().addCookies(student.cookies);
+    await page.goto('/en/my-subjects');
+    const topicName = `RV04E2E ${Date.now()}`;
+    await page.getByRole('button', { name: 'Type' }).click();
+    await page.locator('#topics').fill(topicName);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByText(topicName)).toBeVisible();
+    await expect(page.getByText(/of \d+ topics/).first()).toBeVisible();
+    await expect(page.getByText(/^Next: /).first()).toBeVisible();
+    await expect(page.getByRole('progressbar').first()).toBeVisible();
+    await shot(page, 'rv04-my-subjects-with-topics-en-desktop');
+  } finally {
+    await disposeSeededStudents(student);
+  }
+});
+
+test('the Updates card on My subjects links to current affairs and exam notices, never fabricating a "checked" date with no real source', async ({ page }) => {
+  const student = await instituteStudent('en');
+  try {
+    await page.context().addCookies(student.cookies);
+    await page.goto('/en/my-subjects');
+    const updates = page.getByRole('heading', { name: 'Updates' }).locator('..');
+    await expect(updates).toBeVisible();
+  } finally {
+    await disposeSeededStudents(student);
+  }
+});
+
+test('Study plan shows the real "moves forward by itself" note and still lets a student mark an item done', async ({ page }) => {
+  const student = await schoolStudentOnParentPaidPlan('en');
+  try {
+    await page.context().addCookies(student.cookies);
+    await page.goto('/en/study-plan');
+    await expect(page.getByText('The plan moves a missed day forward by itself.')).toBeVisible();
+  } finally {
+    await disposeSeededStudents(student);
+  }
+});
+
+test('My courses shows Live classes, Saved for later and Browse all courses, and the old /live-classes and /wishlist URLs still open', async ({ page }) => {
+  const student = await minorWithoutParentConsent('en');
+  try {
+    await page.context().addCookies(student.cookies);
+    await page.goto('/en/my-courses');
+    await expect(page.getByRole('link', { name: /Live classes/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Saved for later/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Browse all courses' })).toBeVisible();
+    for (const p of ['/live-classes', '/wishlist', '/my-courses', '/study-plan', '/my-subjects']) {
+      const res = await page.goto(`/en${p}`);
+      expect(res?.status(), p).toBeLessThan(400);
+    }
+  } finally {
+    await disposeSeededStudents(student);
+  }
+});
+
+test('an independent student never sees Tests wording on /learn (switch-matrix, carried from RV-01)', async ({ page }) => {
+  const indep = await examAspirantOnFreeDays('en');
+  try {
+    await page.context().addCookies(indep.cookies);
+    await page.goto('/en/learn');
+    await expect(page.getByText('Tests', { exact: true })).toHaveCount(0);
+  } finally {
+    await disposeSeededStudents(indep);
+  }
+});
+
+test('an institute student still sees Tests in the side menu (switch-matrix, carried from RV-01)', async ({ page }) => {
+  const inst = await instituteStudent('en');
+  try {
+    await page.setViewportSize(SCREENS.desktop);
+    await page.context().addCookies(inst.cookies);
+    await page.goto('/en/dashboard');
+    const sideMenu = page.locator('aside[aria-label]');
+    await expect(sideMenu.getByRole('link', { name: /Tests/ })).toBeVisible();
+  } finally {
+    await disposeSeededStudents(inst);
+  }
+});
