@@ -56,6 +56,12 @@ const shot = async (page: Page, name: string) => {
 let admin: APIRequestContext;
 let before: { key: string; enabled: boolean }[];
 let freePlan: { id: string; aiTestsPerDay: number | null; aiTestMaxQuestions: number | null };
+// Force sign_in_options on before signing anyone up — another spec in this
+// single-worker e2e run temporarily flips it off for its own test and
+// restores it afterwards, same race student-shell-rv01.spec.ts,
+// student-menu.spec.ts, student-learn-rv04.spec.ts and
+// student-practice-rv06.spec.ts already guard against.
+let signIn: boolean | undefined;
 
 test.describe.configure({ mode: 'serial' });
 test.use({ actionTimeout: 15_000, viewport: { width: 1280, height: 1000 } });
@@ -67,12 +73,15 @@ test.beforeAll(async () => {
   expect(login.ok(), await login.text()).toBe(true);
   const flags = (await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as { key: string; enabled: boolean }[];
   before = flags.filter((f) => KEYS.includes(f.key));
+  signIn = flags.find((f) => f.key === 'sign_in_options')?.enabled;
+  if (!signIn) await post(admin, 'put', 'admin/feature-flags/sign_in_options', { enabled: true });
   for (const key of ['ai_tests', 'my_subjects', 'tutor_parent_consent']) await post(admin, 'put', `admin/feature-flags/${key}`, { enabled: true });
   await post(admin, 'put', 'admin/feature-flags/tutor_spend_guard', { enabled: false });
   freePlan = await prisma.studentSubscriptionPlan.findUniqueOrThrow({ where: { code: 'FREE' }, select: { id: true, aiTestsPerDay: true, aiTestMaxQuestions: true } });
 });
 test.afterAll(async () => {
   for (const f of before ?? []) await post(admin, 'put', `admin/feature-flags/${f.key}`, { enabled: f.enabled });
+  if (signIn === false) await post(admin, 'put', 'admin/feature-flags/sign_in_options', { enabled: false });
   await prisma.studentSubscriptionPlan.update({ where: { id: freePlan.id }, data: { aiTestsPerDay: freePlan.aiTestsPerDay, aiTestMaxQuestions: freePlan.aiTestMaxQuestions } });
   await admin?.dispose();
   await prisma.$disconnect();
