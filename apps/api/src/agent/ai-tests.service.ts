@@ -15,6 +15,7 @@ import { validateAnswerShape } from '../question-bank/answer-shape';
 import { lacksParentConsent } from '../student/parent-consent.util';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AgentQuotaService } from './agent-quota.service';
+import { AnswerCheckService } from './answer-check.service';
 import { createClaudeClient, describeClaudeError, LONG_TIMEOUT_MS } from './claude-client';
 import { modelFor } from './models';
 import { TutorOpsService } from './tutor-ops.service';
@@ -74,7 +75,18 @@ function prompt(mode: AgeMode, locale: Locale, level: string | null, allocation:
   return { system, user };
 }
 
-interface GeneratedQuestion { topicLabel: string; difficulty: 'EASY' | 'MEDIUM' | 'HARD'; text: string; options: { key: string; text: string }[]; correctKey: string; explanation: string | null }
+interface GeneratedQuestion {
+  topicLabel: string;
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD';
+  text: string;
+  options: { key: string; text: string }[];
+  correctKey: string;
+  explanation: string | null;
+  /** AU-02: set once checkedQuestions() has run this question through the
+   *  second model pass — absent (not just false) means the pass never ran
+   *  at all, same as today, while the switch is off. */
+  checked?: boolean;
+}
 
 /** Splits `size` across the given topics. More topics than questions (e.g. a
  *  100-question "whole syllabus" test over 10 topics asked for only 8): one
@@ -152,6 +164,9 @@ const MESSAGES = {
  * AgentService.runStudentTurn: making a test must never spend one of the
  * student's daily tutor-chat questions, and must count against its own
  * plan-set `aiTestsPerDay` limit instead (see StudentSubscriptionPlan).
+ *
+ * AU-02: checkedQuestions()/checkOnce() below run every question through
+ * AnswerCheckService before save() ever sees it.
  */
 @Injectable()
 export class AiTestsService {
@@ -165,6 +180,7 @@ export class AiTestsService {
     private readonly quota: AgentQuotaService,
     private readonly ops: TutorOpsService,
     private readonly subscriptions: StudentSubscriptionsService,
+    private readonly answerCheck: AnswerCheckService,
   ) {
     this.client = createClaudeClient(env);
   }
@@ -247,13 +263,22 @@ export class AiTestsService {
     const known = new Set(labels);
     const seen = new Set<string>();
 
-    const batches = batchesOf(allocate(labels, dto.size));
+    const raw = await this.requestBatches(p, mode, dto.locale, level, model, allocate(labels, dto.size));
+    const made = usable(raw, known, seen);
+    const checked = await this.checkedQuestions(p, made, dto.size, { mode, locale: dto.locale, level, model, labels, known, seen });
+    return checked.slice(0, dto.size);
+  }
+
+  /** The Claude call + parse step alone, split out of write() so the AU-02
+   *  remake round below can ask for a fresh batch the same way. */
+  private async requestBatches(p: Principal, mode: AgeMode, locale: Locale, level: string | null, model: string, allocation: { label: string; count: number }[]): Promise<z.infer<typeof questionItemSchema>[]> {
+    const batches = batchesOf(allocation);
     const results = await Promise.allSettled(
-      batches.map(async (allocation) => {
-        const { system, user } = prompt(mode, dto.locale, level, allocation);
+      batches.map(async (batch) => {
+        const { system, user } = prompt(mode, locale, level, batch);
         const body = {
           model,
-          max_tokens: 1200 + allocation.reduce((n, a) => n + a.count, 0) * 220,
+          max_tokens: 1200 + batch.reduce((n, a) => n + a.count, 0) * 220,
           system,
           messages: [{ role: 'user' as const, content: user }],
           output_config: { effort: 'medium', format: { type: 'json_schema', schema: BATCH_SCHEMA } },
@@ -269,13 +294,47 @@ export class AiTestsService {
         return parsed.data.questions;
       }),
     );
-
-    const all = results.flatMap((r) => {
+    return results.flatMap((r) => {
       if (r.status === 'fulfilled') return r.value;
       this.logger.warn(`AI test maker batch did not run: ${describeClaudeError(r.reason)}`);
       return [];
     });
-    return usable(all, known, seen).slice(0, dto.size);
+  }
+
+  /** AU-02: a second, stronger model pass solves each question itself
+   *  before it reaches save() — the same AnswerCheckService every other
+   *  AI-made question in the app goes through (OL-13 part 3), behind the
+   *  same tutor_answer_check switch. A no-op (today's behaviour, `checked`
+   *  left unset) while the switch is off or there's nothing to check. A
+   *  question it can't confirm is dropped; if that leaves the test short of
+   *  what was asked for, one remake round asks for a fresh batch instead —
+   *  never a second round. */
+  private async checkedQuestions(
+    p: Principal,
+    made: GeneratedQuestion[],
+    wanted: number,
+    ctx: { mode: AgeMode; locale: Locale; level: string | null; model: string; labels: string[]; known: Set<string>; seen: Set<string> },
+  ): Promise<GeneratedQuestion[]> {
+    if (!made.length || !(await this.features.isOn('tutor_answer_check', p))) return made;
+    const kept = await this.checkOnce(p, made);
+    if (kept.length >= wanted) return kept;
+    const raw = await this.requestBatches(p, ctx.mode, ctx.locale, ctx.level, ctx.model, allocate(ctx.labels, wanted));
+    const more = usable(raw, ctx.known, ctx.seen);
+    const moreKept = more.length ? await this.checkOnce(p, more) : [];
+    return [...kept, ...moreKept];
+  }
+
+  /** Drops a question the checker can't confirm; a kept one is marked
+   *  `checked: true` (confirmed) or `checked: false` (the checker itself
+   *  couldn't run — kept anyway, fails open, same as AnswerCheckService's
+   *  own doc comment on why). */
+  private async checkOnce(p: Principal, made: GeneratedQuestion[]): Promise<GeneratedQuestion[]> {
+    const checkable = made.map((q) => ({
+      text: `${q.text}\nOptions: ${q.options.map((o) => `${o.key}) ${o.text}`).join('; ')}`,
+      correctAnswer: q.options.find((o) => o.key === q.correctKey)!.text,
+    }));
+    const results = await this.answerCheck.checkQuestions(checkable, p);
+    return made.flatMap((q, i) => (results[i]!.ok === false ? [] : [{ ...q, checked: results[i]!.checked }]));
   }
 
   private async save(studentId: string, dto: GenerateAiTest, topics: { id: string; label: string }[], made: GeneratedQuestion[]): Promise<PersonalQuizView> {
@@ -309,6 +368,7 @@ export class AiTestsService {
         generatedByAi: true,
         topicLabel: spansOneTopic ? null : q.topicLabel,
         difficulty: q.difficulty,
+        checked: q.checked ?? null,
       })),
     });
     return {

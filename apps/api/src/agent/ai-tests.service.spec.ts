@@ -21,7 +21,7 @@ const mockLacksParentConsent = lacksParentConsent as jest.Mock;
 
 const FREE_PLAN = { code: 'FREE', aiTestsPerDay: 1, aiTestMaxQuestions: 25 };
 
-function buildService(overrides: { on?: Record<string, boolean>; topics?: { id: string; name: string }[]; takeAiTest?: boolean; isResting?: boolean; plan?: object } = {}) {
+function buildService(overrides: { on?: Record<string, boolean>; topics?: { id: string; name: string }[]; takeAiTest?: boolean; isResting?: boolean; plan?: object; checkQuestions?: jest.Mock } = {}) {
   const env = { ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5', ANTHROPIC_STRONG_MODEL: 'claude-sonnet-5-6' };
   const on = overrides.on ?? {};
   const prisma = {
@@ -46,11 +46,15 @@ function buildService(overrides: { on?: Record<string, boolean>; topics?: { id: 
   };
   const ops = { isResting: jest.fn().mockResolvedValue(overrides.isResting ?? false), recordUsage: jest.fn() };
   const subscriptions = { hasPaidTutorPlan: jest.fn().mockResolvedValue(false) };
+  // AU-02: every question passes by default, as if the checker were off —
+  // a test that turns tutor_answer_check on supplies its own checkQuestions
+  // to exercise a drop/remake instead.
+  const answerCheck = { checkQuestions: overrides.checkQuestions ?? jest.fn().mockImplementation((qs: unknown[]) => Promise.resolve(qs.map(() => ({ ok: true, checked: true })))) };
 
-  const service = new AiTestsService(env as never, prisma as never, features as never, quota as never, ops as never, subscriptions as never);
+  const service = new AiTestsService(env as never, prisma as never, features as never, quota as never, ops as never, subscriptions as never, answerCheck as never);
   const mockMessagesCreate = jest.fn();
   (service as unknown as { client: unknown }).client = { messages: { create: mockMessagesCreate } };
-  return { service, prisma, features, quota, ops, mockMessagesCreate };
+  return { service, prisma, features, quota, ops, mockMessagesCreate, answerCheck };
 }
 
 const reply = (questions: object[]) => ({ stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: JSON.stringify({ questions }) }] });
@@ -151,6 +155,65 @@ describe('AiTestsService — nothing is lost when Claude doesn’t deliver', () 
     const { service, quota, mockMessagesCreate } = buildService();
     // Only 2 of the 10 asked for — under the 50% floor.
     mockMessagesCreate.mockResolvedValue(reply([q('Fractions', 'Only one'), q('Fractions', 'Only two')]));
+    await expect(service.generate(studentPrincipal(), dto())).rejects.toThrow();
+    expect(quota.giveBackAiTest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AiTestsService — AU-02: the second, stronger check', () => {
+  it('with the switch off, the checker is never called — today’s behaviour, unchanged', async () => {
+    const { service, answerCheck, mockMessagesCreate } = buildService();
+    mockMessagesCreate.mockResolvedValue(reply(Array.from({ length: 10 }, (_, i) => q('Fractions', `Q${i}`))));
+    await service.generate(studentPrincipal(), dto());
+    expect(answerCheck.checkQuestions).not.toHaveBeenCalled();
+  });
+
+  it('with the switch on, every confirmed question is saved marked checked', async () => {
+    const { service, prisma, mockMessagesCreate } = buildService({ on: { tutor_answer_check: true } });
+    mockMessagesCreate.mockResolvedValue(reply(Array.from({ length: 10 }, (_, i) => q('Fractions', `Q${i}`))));
+    const view = await service.generate(studentPrincipal(), dto());
+    expect(view.questionCount).toBe(10);
+    expect(mockMessagesCreate).toHaveBeenCalledTimes(1); // nothing dropped, so no remake round
+    const rows = prisma.personalQuizQuestion.createMany.mock.calls[0]![0].data as { checked: boolean | null }[];
+    expect(rows.every((r) => r.checked === true)).toBe(true);
+  });
+
+  it('a question the checker can’t confirm is dropped and replaced by one remake round', async () => {
+    const checkQuestions = jest
+      .fn()
+      .mockImplementationOnce((qs: unknown[]) => Promise.resolve(qs.map((_, i) => ({ ok: i !== 0, checked: true })))) // drops the 1st
+      .mockImplementationOnce((qs: unknown[]) => Promise.resolve(qs.map(() => ({ ok: true, checked: true }))));
+    const { service, prisma, mockMessagesCreate } = buildService({ on: { tutor_answer_check: true }, checkQuestions });
+    mockMessagesCreate
+      .mockResolvedValueOnce(reply(Array.from({ length: 10 }, (_, i) => q('Fractions', `Q${i}`))))
+      .mockResolvedValueOnce(reply(Array.from({ length: 10 }, (_, i) => q('Fractions', `R${i}`)))); // the remake round's fresh batch
+    const view = await service.generate(studentPrincipal(), dto());
+    expect(view.questionCount).toBe(10);
+    expect(mockMessagesCreate).toHaveBeenCalledTimes(2);
+    expect(checkQuestions).toHaveBeenCalledTimes(2);
+  });
+
+  it('a checker that can’t be reached keeps every question, unconfirmed — no remake needed', async () => {
+    const checkQuestions = jest.fn().mockImplementation((qs: unknown[]) => Promise.resolve(qs.map(() => ({ ok: true, checked: false }))));
+    const { service, prisma, mockMessagesCreate } = buildService({ on: { tutor_answer_check: true }, checkQuestions });
+    mockMessagesCreate.mockResolvedValue(reply(Array.from({ length: 10 }, (_, i) => q('Fractions', `Q${i}`))));
+    const view = await service.generate(studentPrincipal(), dto());
+    expect(view.questionCount).toBe(10);
+    expect(mockMessagesCreate).toHaveBeenCalledTimes(1);
+    const rows = prisma.personalQuizQuestion.createMany.mock.calls[0]![0].data as { checked: boolean | null }[];
+    expect(rows.every((r) => r.checked === false)).toBe(true);
+  });
+
+  it('if even the remake round can’t fill the test, it’s unusable — same floor as before, nothing counted', async () => {
+    const checkQuestions = jest
+      .fn()
+      .mockImplementationOnce((qs: unknown[]) => Promise.resolve(qs.map((_, i) => ({ ok: i < 2, checked: true })))) // keeps 2 of 10
+      .mockImplementationOnce((qs: unknown[]) => Promise.resolve(qs.map((_, i) => ({ ok: i < 1, checked: true })))); // keeps 1 more
+    const { service, quota, mockMessagesCreate } = buildService({ on: { tutor_answer_check: true }, checkQuestions });
+    mockMessagesCreate
+      .mockResolvedValueOnce(reply(Array.from({ length: 10 }, (_, i) => q('Fractions', `Q${i}`))))
+      .mockResolvedValueOnce(reply(Array.from({ length: 10 }, (_, i) => q('Fractions', `R${i}`))));
+    // 2 + 1 = 3 kept, under the 50% floor for a 10-question test.
     await expect(service.generate(studentPrincipal(), dto())).rejects.toThrow();
     expect(quota.giveBackAiTest).toHaveBeenCalledTimes(1);
   });

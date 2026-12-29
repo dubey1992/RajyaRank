@@ -9,7 +9,8 @@ const JOBS = {
   topic_lesson: 'everyday',
   topic_questions: 'everyday',
   // AU-01's test maker — same everyday model as a topic's own practice/check
-  // questions; AU-02's own second-pass check (not yet built) will use 'strong'.
+  // questions; AU-02's own second-pass check reuses the 'answer_check' job
+  // below ('strong'), via the same AnswerCheckService.
   ai_test_questions: 'everyday',
   check_this: 'strong',
   syllabus_draft: 'strong',

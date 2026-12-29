@@ -281,8 +281,8 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
   },
   tutor_answer_check: {
     nameHi: 'ट्यूटर: सवाल दिखाने से पहले दोबारा जाँच', nameEn: 'Tutor: check a question before it is shown',
-    descHi: 'ट्यूटर का बनाया हर अभ्यास और जाँच वाला सवाल बिना दोबारा जाँचे दिखेगा, जैसा पहले होता था। चालू होने पर एक दूसरा, ज़्यादा सटीक मॉडल हर सवाल खुद हल करके देखता है; जो सवाल सही नहीं लगता वह हटा दिया जाता है और उसकी जगह नया बनाया जाता है।',
-    descEn: 'Every practice and check question the tutor makes is shown without a second look, as before. When on, a second, more accurate model solves each one itself; a question it can’t confirm is dropped and a fresh one is made instead.',
+    descHi: 'ट्यूटर और AI टेस्ट मेकर का बनाया हर अभ्यास, जाँच और टेस्ट का सवाल बिना दोबारा जाँचे दिखेगा, जैसा पहले होता था। चालू होने पर एक दूसरा, ज़्यादा सटीक मॉडल हर सवाल खुद हल करके देखता है; जो सवाल सही नहीं लगता वह हटा दिया जाता है और उसकी जगह नया बनाया जाता है।',
+    descEn: 'Every practice, check and AI-test-maker question is shown without a second look, as before. When on, a second, more accurate model solves each one itself; a question it can’t confirm is dropped and a fresh one is made instead.',
     defaultOn: false, orgs: true, percent: true,
   },
   tutor_quotes_material: {

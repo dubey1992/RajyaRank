@@ -3,7 +3,10 @@
  * chapter, a subject or the whole syllabus, the plan's own daily and
  * per-test limits, the daily spending guard, a minor without parent
  * consent, and the switch-matrix (saved tests still open with the switch
- * off). Claude is mocked.
+ * off). AU-02 — the second, stronger check: a dropped question's one
+ * remake round, and the fail-open/unconfirmed path. Claude is mocked (one
+ * mock for the question writer, a separate one for the AnswerCheckService
+ * checker, since AU-02 wires AiTestsService to it).
  *
  * Leaves its own accounts behind, so use a disposable database. Run:
  * pnpm test:integration ai-tests.
@@ -18,6 +21,7 @@ import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AiTestsService } from '../src/agent/ai-tests.service';
+import { AnswerCheckService } from '../src/agent/answer-check.service';
 import { AgentQuotaService } from '../src/agent/agent-quota.service';
 import { FeatureFlagsService } from '../src/feature-flags/feature-flags.service';
 import { VisitorThrottlerGuard } from '../src/common/guards/visitor-throttler.guard';
@@ -26,6 +30,7 @@ const prisma = new PrismaClient();
 const tag = `au01-${randomUUID().slice(0, 8)}`;
 const on: Record<string, boolean> = {};
 const claude = jest.fn();
+const checkerClaude = jest.fn();
 let app: INestApplication;
 let quota: AgentQuotaService;
 
@@ -39,6 +44,14 @@ const maker = async (body: { messages: { content: string }[] }) => {
     return Array.from({ length: Number(m[2]) }, (_, i) => q(m[1]!, `${m[1]} Q${i}-${randomUUID().slice(0, 4)}`));
   });
   return reply(made);
+};
+/** AU-02: approves every question by default — a test that wants a drop
+ *  sets `checkerDropsFirst` instead. */
+let checkerDropsFirst = false;
+const checker = async (body: { messages: { content: string }[] }) => {
+  const count = body.messages[0]!.content.split('\n\n').length;
+  const results = Array.from({ length: count }, (_, i) => ({ ok: !(checkerDropsFirst && i === 0) }));
+  return { stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: JSON.stringify({ results }) }] };
 };
 
 const cookiesOf = (res: request.Response) => (res.headers['set-cookie'] as unknown as string[]).map((c) => c.split(';')[0]).join('; ');
@@ -70,6 +83,7 @@ beforeAll(async () => {
   jest.spyOn(flags, 'pausedFor').mockImplementation(async (viewer) => [...(await pausedFor(viewer)).filter((k) => !on[k])]);
   quota = moduleRef.get(AgentQuotaService);
   (moduleRef.get(AiTestsService) as unknown as { client: object }).client = { messages: { create: claude } };
+  (moduleRef.get(AnswerCheckService) as unknown as { client: object }).client = { messages: { create: checkerClaude } };
   app = moduleRef.createNestApplication();
   app.use(cookieParser());
   app.setGlobalPrefix('api/v1', { exclude: ['healthz', 'readyz'] });
@@ -79,7 +93,9 @@ beforeAll(async () => {
 }, 60_000);
 beforeEach(() => {
   claude.mockReset().mockImplementation(maker);
-  Object.assign(on, { student_tutor: true, sign_in_options: true, my_subjects: true, ai_tests: true, tutor_parent_consent: true, tutor_spend_guard: false });
+  checkerClaude.mockReset().mockImplementation(checker);
+  checkerDropsFirst = false;
+  Object.assign(on, { student_tutor: true, sign_in_options: true, my_subjects: true, ai_tests: true, tutor_parent_consent: true, tutor_spend_guard: false, tutor_answer_check: false });
 });
 afterAll(async () => {
   await app?.close();
@@ -184,4 +200,41 @@ it('asking too big a test for the plan is refused, in Hindi when asked in Hindi'
   const res = await api('post', 'student/ai-tests', me.cookie).send({ scope: 'topic', customTopicId, size: 50, locale: 'hi' }).expect(409);
   expect(res.body.error.message).toMatch(/25/);
   expect(claude).not.toHaveBeenCalled();
+});
+
+it('AU-02: with the switch off, a question is saved exactly as written — the checker never runs', async () => {
+  const me = await student('check-off');
+  const customTopicId = await addTopic(me, 'Fractions');
+  checkerDropsFirst = true; // would matter only if the checker ran at all
+  const { body } = await api('post', 'student/ai-tests', me.cookie).send({ scope: 'topic', customTopicId, size: 10, locale: 'en' }).expect(201);
+  expect((body.data as PersonalQuizView).questionCount).toBe(10);
+  expect(checkerClaude).not.toHaveBeenCalled();
+  const detail = await quizDetail(me, (body.data as PersonalQuizView).id);
+  expect(detail.questions.every((q) => q.checked === null)).toBe(true);
+});
+
+it('AU-02: with the switch on, a question the checker can’t confirm is dropped and replaced by one remake round', async () => {
+  on.tutor_answer_check = true;
+  checkerDropsFirst = true;
+  const me = await student('check-on');
+  const customTopicId = await addTopic(me, 'Fractions');
+  const { body } = await api('post', 'student/ai-tests', me.cookie).send({ scope: 'topic', customTopicId, size: 10, locale: 'en' }).expect(201);
+  expect((body.data as PersonalQuizView).questionCount).toBe(10);
+  // One writer batch for the original 10, one more for the remake round.
+  expect(claude).toHaveBeenCalledTimes(2);
+  expect(checkerClaude).toHaveBeenCalledTimes(2);
+  const detail = await quizDetail(me, (body.data as PersonalQuizView).id);
+  expect(detail.questions.every((q) => q.checked === true)).toBe(true);
+});
+
+it('AU-02: a checker Claude can’t reach keeps every question, marked unconfirmed — nothing lost', async () => {
+  on.tutor_answer_check = true;
+  checkerClaude.mockRejectedValue(new Error('down'));
+  const me = await student('check-unreachable');
+  const customTopicId = await addTopic(me, 'Fractions');
+  const { body } = await api('post', 'student/ai-tests', me.cookie).send({ scope: 'topic', customTopicId, size: 10, locale: 'en' }).expect(201);
+  expect((body.data as PersonalQuizView).questionCount).toBe(10);
+  expect(claude).toHaveBeenCalledTimes(1); // nothing dropped, so no remake round
+  const detail = await quizDetail(me, (body.data as PersonalQuizView).id);
+  expect(detail.questions.every((q) => q.checked === false)).toBe(true);
 });

@@ -15,7 +15,7 @@ const TYPE_LABELS: Record<UiType, { hi: string; en: string }> = {
   NUMERIC: { hi: 'संख्यात्मक', en: 'Numeric' },
 };
 
-interface TakeQuestion { id: string; type: string; text: string; options: { key: string; text: string }[]; sequence: number; topicLabel?: string | null }
+interface TakeQuestion { id: string; type: string; text: string; options: { key: string; text: string }[]; sequence: number; topicLabel?: string | null; checked?: boolean | null }
 
 /** mm:ss, floored at zero. */
 function clock(ms: number): string {
@@ -286,6 +286,7 @@ export function PersonalQuizDetail({ initial, locale }: { initial: PersonalQuizD
           {takeQuestions.map((q, i) => (
             <div key={q.id} className="rounded-[15px] border border-line bg-white p-4">
               <div className="mb-2 text-[13px] font-extrabold text-ink">{i + 1}. {q.text}</div>
+              {q.checked === false ? <p className="mb-2 text-[11px] font-semibold text-muted">{L('अभी जाँचा नहीं गया', 'Not checked yet')}</p> : null}
               {q.type === 'NUMERIC' ? (
                 <input type="number" className={inputCls} onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: Number(e.target.value) }))} />
               ) : q.type === 'MULTIPLE_CHOICE' ? (

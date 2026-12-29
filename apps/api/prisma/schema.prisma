@@ -1221,6 +1221,13 @@ model PersonalQuizQuestion {
   topicLabel    String?      @map("topic_label")
   // AU-01: EASY, MEDIUM or HARD — set only on a question the test maker wrote.
   difficulty    String?
+  // AU-02: true once a second, stronger model pass (AnswerCheckService,
+  // OL-13 part 3) has solved this question itself and confirmed it; false
+  // if that pass ran but couldn't confirm it (the question is kept anyway —
+  // fails open — and shown as "Not checked yet"). Null for a manually
+  // authored or imported question, and for any AI question made while
+  // tutor_answer_check was off — no warning either way.
+  checked       Boolean?
   createdAt     DateTime     @default(now()) @map("created_at")
 
   quiz PersonalQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
