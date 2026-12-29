@@ -125,7 +125,7 @@ export function studentBottomTabs(): StudentBottomTab[] {
     { key: 'home', href: '/dashboard', labelHi: 'होम', labelEn: 'Home', icon: 'home' },
     { key: 'learn', href: '/learn', labelHi: 'पढ़ाई', labelEn: 'Learn', icon: 'book' },
     { key: 'tutor', href: '/tutor', labelHi: 'ट्यूटर', labelEn: 'Tutor', icon: 'chat' },
-    { key: 'practice', href: '/my-quizzes', labelHi: 'अभ्यास', labelEn: 'Practice', icon: 'clipboard' },
+    { key: 'practice', href: '/practice', labelHi: 'अभ्यास', labelEn: 'Practice', icon: 'clipboard' },
     { key: 'me', href: '/account', labelHi: 'मैं', labelEn: 'Me', icon: 'user' },
   ];
 }
