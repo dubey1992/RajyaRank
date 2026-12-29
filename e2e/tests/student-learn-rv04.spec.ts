@@ -3,6 +3,11 @@ import { expect, test, request, type APIRequestContext, type Page } from '@playw
 import { examAspirantOnFreeDays, instituteStudent, schoolStudentOnParentPaidPlan, minorWithoutParentConsent, disposeSeededStudents } from '../support/students';
 import { expectNoAxeViolations } from '../support/axe';
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { PrismaClient } = require(path.resolve(__dirname, '../../apps/api/node_modules/@prisma/client'));
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const prisma = new (PrismaClient as new () => any)();
+
 /**
  * RV-04 Learn: the phone bottom tab now opens /learn (3 sub-tabs — My
  * subjects, Study plan, Courses — matching the Subjects board), while wider
@@ -154,14 +159,39 @@ test('My subjects shows a progress bar and next-topic line per subject, and keep
 });
 
 test('the Updates card on My subjects links to current affairs and exam notices, never fabricating a "checked" date with no real source', async ({ page }) => {
+  // Seeded directly rather than assumed from ambient content: the Updates
+  // card renders nothing at all (LearnUpdates.tsx) when there's no
+  // published current affair or exam notice, which a fresh/CI database
+  // may genuinely have none of.
   const student = await instituteStudent('en');
+  const exam = await prisma.exam.findFirstOrThrow();
+  const affair = await prisma.currentAffair.create({
+    data: { dateFor: new Date(), titleHi: 'परीक्षण करंट अफेयर्स', titleEn: 'RV04E2E current affair', bodyHi: 'परीक्षण', bodyEn: 'test', category: 'GENERAL', status: 'PUBLISHED', publishedAt: new Date() },
+  });
+  const notice = await prisma.officialNotice.create({
+    data: {
+      examId: exam.id, noticeNumber: 'RV04E2E-1', publishedDate: new Date(), sourceUrl: 'https://www.sbi.co.in/rv04e2e-notice',
+      titleHi: 'परीक्षण सूचना', titleEn: 'RV04E2E test notice', bodyHi: 'परीक्षण', bodyEn: 'test', status: 'PUBLISHED', publishedAt: new Date(),
+      affectedConceptIds: [], eligibleQualifications: [], eligibleCategories: [],
+    },
+  });
   try {
+    await prisma.studentProfile.update({ where: { userId: student.id }, data: { targetExamId: exam.id } });
     await page.context().addCookies(student.cookies);
     await page.goto('/en/my-subjects');
     const updates = page.getByRole('heading', { name: 'Updates' }).locator('..');
     await expect(updates).toBeVisible();
+    // The card shows a generic "Current affairs, <date>" label (matching the
+    // board), not individual article titles — the real seeded one is what
+    // makes the card render at all.
+    await expect(updates.getByText(/^Current affairs, /)).toBeVisible();
+    await expect(updates.getByText('RV04E2E test notice')).toBeVisible();
+    // Real source + real checked date — sbi.co.in, not a fabricated watcher.
+    await expect(updates.getByText('From sbi.co.in')).toBeVisible();
   } finally {
     await disposeSeededStudents(student);
+    await prisma.officialNotice.delete({ where: { id: notice.id } });
+    await prisma.currentAffair.delete({ where: { id: affair.id } });
   }
 });
 
@@ -181,9 +211,12 @@ test('My courses shows Live classes, Saved for later and Browse all courses, and
   try {
     await page.context().addCookies(student.cookies);
     await page.goto('/en/my-courses');
-    await expect(page.getByRole('link', { name: /Live classes/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Saved for later/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Browse all courses' })).toBeVisible();
+    // Scoped to main: at desktop width the side menu has its own "Live
+    // classes" link too (RV-01, unrelated to this page's own content).
+    const main = page.locator('main');
+    await expect(main.getByRole('link', { name: /Live classes/ })).toBeVisible();
+    await expect(main.getByRole('link', { name: /Saved for later/ })).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Browse all courses' })).toBeVisible();
     for (const p of ['/live-classes', '/wishlist', '/my-courses', '/study-plan', '/my-subjects']) {
       const res = await page.goto(`/en${p}`);
       expect(res?.status(), p).toBeLessThan(400);
