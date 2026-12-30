@@ -186,6 +186,11 @@ test('switch off: no free days, nothing waits', async ({ page }) => {
   await expect(page.locator('aside').getByRole('link', { name: /Buy a plan|View my plan/, includeHidden: true })).toHaveAttribute('href', /\/en\/(pricing|account)$/);
   await page.goto('/en/account');
   await expect(page.getByRole('button', { name: 'Turn autopay on' })).toHaveCount(0);
-  await expect(page.getByText(/[Ff]ree days/)).toHaveCount(0);
+  // Scoped to the plan-status card, like the rest of this file (e.g. line
+  // 94) — a page-wide search also catches unrelated "free days" wording
+  // left over from this same reused account's own history (its earlier
+  // "Free days have ended" status, from before this test switched the
+  // feature off), which isn't what this assertion means to check.
+  await expect(page.locator('aside').getByText(/[Ff]ree days/)).toHaveCount(0);
   await ctx.dispose();
 });

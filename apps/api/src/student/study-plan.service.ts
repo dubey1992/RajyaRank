@@ -47,8 +47,23 @@ export const MISTAKE_LOOKBACK_DAYS = 14;
 /** Tie-break order when two mistake types are equally common. */
 const MISTAKE_TYPE_PRIORITY: MistakeType[] = ['CONCEPT_GAP', 'SLOW_CALCULATION', 'GUESSING', 'MISREAD'];
 
-function startOfDay(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+/** The plan's day boundary follows the student's own calendar day in
+ *  Asia/Kolkata (matching the dashboard's `Intl.DateTimeFormat(...,
+ *  {timeZone: 'Asia/Kolkata'})` reading of "today"), not UTC's — UTC and IST
+ *  disagree on the calendar date for over five hours a day (UTC 18:30-24:00,
+ *  i.e. IST past midnight), which used to make "today" here and on the
+ *  dashboard point at different days during that window. */
+export function startOfDay(d: Date): Date {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(d);
+  const y = Number(parts.find((p) => p.type === 'year')!.value);
+  const m = Number(parts.find((p) => p.type === 'month')!.value);
+  const day = Number(parts.find((p) => p.type === 'day')!.value);
+  return new Date(Date.UTC(y, m - 1, day));
 }
 function addDays(d: Date, n: number): Date {
   const copy = new Date(d);
