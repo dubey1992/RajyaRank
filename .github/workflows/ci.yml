@@ -87,8 +87,10 @@ jobs:
         run: pnpm check:bundle-budget
 
   # Tests that need a real database: one institute can't reach another's data,
-  # RajyaRank's own leads stay with its own staff, and money and text-message
-  # limits hold. They ran only by hand before.
+  # RajyaRank's own leads stay with its own staff, money and text-message
+  # limits hold, and the tutor's shared Learn content/syllabus library
+  # behaves (shared-topic-content, tutor-syllabus). They ran only by hand
+  # before.
   security:
     name: Security tests (database)
     runs-on: ubuntu-latest
@@ -133,7 +135,7 @@ jobs:
         working-directory: apps/api
         run: |
           set -a; . ../../.env.example; set +a
-          pnpm test:integration other-institutes leads-own-staff refunds payments-race payout-once rate-limits sms-limits
+          pnpm test:integration other-institutes leads-own-staff refunds payments-race payout-once rate-limits sms-limits shared-topic-content tutor-syllabus
 
   # Every real page, end to end, in a real browser: the API, the student site
   # and the staff admin, all built from this PR's own code, against a real

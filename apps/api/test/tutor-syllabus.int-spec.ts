@@ -89,7 +89,16 @@ beforeAll(async () => {
   const flags = moduleRef.get(FeatureFlagsService);
   const real = { isOn: flags.isOn.bind(flags), pausedFor: flags.pausedFor.bind(flags) };
   jest.spyOn(flags, 'isOn').mockImplementation(async (key, viewer) => on[key] ?? real.isOn(key, viewer));
-  jest.spyOn(flags, 'pausedFor').mockImplementation(async (viewer) => [...(await real.pausedFor(viewer)).filter((k) => !on[k])]);
+  // `on` only overrides isOn above — the real DB-backed switches stay as
+  // seeded. pausedFor must reflect `on` too: start from the real paused
+  // list (filtering out anything `on` turns back on), then add in any key
+  // `on` forces off that the real DB switch never paused in the first
+  // place — otherwise a test's `on.key = false` never shows up here.
+  jest.spyOn(flags, 'pausedFor').mockImplementation(async (viewer) => {
+    const real_list = await real.pausedFor(viewer);
+    const forced_off = Object.keys(on).filter((k) => on[k] === false) as unknown as typeof real_list;
+    return [...new Set([...real_list.filter((k) => !on[k]), ...forced_off])];
+  });
   // Some students here ask more than a day's questions.
   jest.spyOn(moduleRef.get(AgentQuotaService), 'consume').mockResolvedValue(true);
   drafts = moduleRef.get(SyllabusDraftService);
@@ -310,6 +319,63 @@ describe('shared AI syllabuses (shared_ai_syllabus)', () => {
     const stillKept = await kept(exam);
     expect(stillKept.checkedAt).not.toBeNull(); // the checked row itself was never overwritten
     expect(stillKept.topics).toEqual(row.topics); // nor was its content replaced
+  });
+
+  it('a checked AI syllabus is still reused after 30 days, unlike an unchecked one', async () => {
+    on.shared_ai_syllabus = true;
+    const exam = `Checked-Old ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('chkold-a')).cookie, exam);
+    const row = await kept(exam);
+
+    const admin = await staff('content-admin@rajyarank.dev');
+    await api('patch', `admin/syllabus-library/${row.id}`, admin, { checked: true }).expect(200);
+    await prisma.syllabusLibrary.update({ where: { id: row.id }, data: { builtAt: new Date(Date.now() - 31 * 86_400_000) } });
+
+    expect((await draftOf((await student('chkold-b')).cookie, exam)).draft).toMatchObject({ source: 'AI' });
+    expect(writer).toHaveBeenCalledTimes(1); // still served from the checked row, despite being 31 days old
+  });
+
+  it('an unchecked AI syllabus still expires after 30 days', async () => {
+    on.shared_ai_syllabus = true;
+    const exam = `Unchecked-Old ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('unchkold-a')).cookie, exam);
+    await prisma.syllabusLibrary.update({ where: { id: (await kept(exam)).id }, data: { builtAt: new Date(Date.now() - 31 * 86_400_000) } });
+
+    writer.mockResolvedValueOnce(written(''));
+    expect((await draftOf((await student('unchkold-b')).cookie, exam)).draft).toMatchObject({ source: 'AI' });
+    expect(writer).toHaveBeenCalledTimes(2); // 30 days passed, written again — unchanged by this fix
+  });
+
+  it('once a newer official notice exists, a checked AI syllabus is read again and replaced, unchecked', async () => {
+    on.shared_ai_syllabus = true;
+    const name = `Checked-Notice ${word}`;
+    const row = await prisma.exam.create({ data: { code: `${tag}-chknotice`, nameHi: name, nameEn: name, stateId: (await prisma.state.findFirstOrThrow()).id, examBodyId: (await prisma.examBody.findFirstOrThrow()).id } });
+    try {
+      writer.mockResolvedValueOnce(written(''));
+      await draftOf((await student('chknot-a')).cookie, name);
+      const before = await kept(name);
+
+      const admin = await staff('content-admin@rajyarank.dev');
+      await api('patch', `admin/syllabus-library/${before.id}`, admin, { checked: true }).expect(200);
+      expect((await kept(name)).checkedAt).not.toBeNull();
+
+      await prisma.officialNotice.create({
+        data: { examId: row.id, noticeNumber: '1', publishedDate: new Date(), publishedAt: new Date(), status: 'PUBLISHED', titleHi: 'x', titleEn: 'x', bodyHi: 'x', bodyEn: 'x', sourceUrl: PAGE.url, affectedConceptIds: [], eligibleQualifications: [], eligibleCategories: [] },
+      });
+
+      writer.mockResolvedValueOnce(written('', { topics: Array.from({ length: 3 }, (_, i) => ({ subject: 'Different', chapter: '', topic: `Notice ${i}`, minutes: 30 })) }));
+      expect((await draftOf((await student('chknot-b')).cookie, name)).draft).toMatchObject({ source: 'AI' });
+      expect(writer).toHaveBeenCalledTimes(2); // the notice made the checked row stale, so it was read again
+
+      const after = await kept(name);
+      expect(after.checkedAt).toBeNull(); // replaced, unchecked
+      expect(after.topics).not.toEqual(before.topics);
+    } finally {
+      await prisma.officialNotice.deleteMany({ where: { examId: row.id } });
+      await prisma.exam.delete({ where: { id: row.id } });
+    }
   });
 
   it('a newer official notice also means reading an AI-kept syllabus again', async () => {

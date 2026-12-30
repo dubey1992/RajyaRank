@@ -241,17 +241,27 @@ export class SyllabusDraftService {
   }
 
   /** An OFFICIAL row is reused for 90 days; an AI one (shared_ai_syllabus),
-   *  only offered when `allowAi`, for 30. Either way, a newer official notice
-   *  for the same exam means reading it again. */
+   *  only offered when `allowAi`, for 30 — unless staff have checked it, in
+   *  which case it never expires by age, only once a newer official notice
+   *  for the same exam supersedes it. Either way, that newer-notice check
+   *  always runs. */
   private async fromLibrary(key: string, title: string, allowAi: boolean) {
     const kept = await this.prisma.syllabusLibrary.findUnique({ where: { key } });
     if (!kept) return null;
     if (kept.source !== 'OFFICIAL' && !allowAi) return null;
-    const days = kept.source === 'OFFICIAL' ? LIBRARY_DAYS : AI_LIBRARY_DAYS;
-    if (kept.builtAt.getTime() < Date.now() - days * 86_400_000) return null;
+    const checkedAi = kept.source !== 'OFFICIAL' && !!kept.checkedAt;
+    if (!checkedAi) {
+      const days = kept.source === 'OFFICIAL' ? LIBRARY_DAYS : AI_LIBRARY_DAYS;
+      if (kept.builtAt.getTime() < Date.now() - days * 86_400_000) return null;
+    }
+    return (await this.newerNoticeExists(title, kept.builtAt)) ? null : kept;
+  }
+
+  private async newerNoticeExists(title: string, since: Date): Promise<boolean> {
     const exam = await examNamed(this.prisma, title, null);
-    const newer = exam && (await this.prisma.officialNotice.findFirst({ where: { examId: exam.id, status: 'PUBLISHED', publishedAt: { gt: kept.builtAt } }, select: { id: true } }));
-    return newer ? null : kept;
+    if (!exam) return false;
+    const newer = await this.prisma.officialNotice.findFirst({ where: { examId: exam.id, status: 'PUBLISHED', publishedAt: { gt: since } }, select: { id: true } });
+    return !!newer;
   }
 
   private async build(client: Anthropic, p: Principal, draft: SyllabusDraft, input: { title: string; board: string | null; key: string; hi: boolean; askedAt: Date; planPays: boolean; giveBack?: () => Promise<void> }): Promise<void> {
@@ -267,10 +277,13 @@ export class SyllabusDraftService {
         // bank); an AI guess never downgrades an existing OFFICIAL row; and
         // once staff have checked a kept AI row, a later "fresh" AI guess
         // from another student must never overwrite it (which would also
-        // silently clear checkedAt) — the asking student still gets their
-        // own new draft below, just nothing is kept from it this time.
-        const existing = await this.prisma.syllabusLibrary.findUnique({ where: { key: input.key }, select: { source: true, checkedAt: true } });
-        if (!existing || (existing.source !== 'OFFICIAL' && !existing.checkedAt)) {
+        // silently clear checkedAt) while that row is still reusable — the
+        // asking student still gets their own new draft below, just nothing
+        // is kept from it this time. A checked row stops protecting itself
+        // once a newer official notice supersedes it, same as fromLibrary().
+        const existing = await this.prisma.syllabusLibrary.findUnique({ where: { key: input.key }, select: { source: true, checkedAt: true, builtAt: true } });
+        const checkedAndReusable = !!existing?.checkedAt && !(await this.newerNoticeExists(input.title, existing.builtAt));
+        if (!existing || (existing.source !== 'OFFICIAL' && !checkedAndReusable)) {
           const kept = { title: draft.title, locale: draft.locale, source: 'AI', sourceTitle: null, sourceUrl: null, topics: topics as unknown as Prisma.InputJsonValue, builtAt: now, checkedAt: null, checkedById: null };
           await this.prisma.syllabusLibrary.upsert({ where: { key: input.key }, create: { key: input.key, ...kept }, update: kept });
         }
