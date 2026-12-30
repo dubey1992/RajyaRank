@@ -45,6 +45,7 @@ export const FEATURE_KEYS = [
   'ai_test_question_bank',
   'adaptive_mastery',
   'tutor_prompt_cache',
+  'shared_topic_lessons',
   'shared_ai_syllabus',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
@@ -335,6 +336,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'ट्यूटर प्रॉम्प्ट कैश', nameEn: 'Tutor prompt cache',
     descHi: 'हर सवाल पर टूल और सिस्टम प्रॉम्प्ट (लगभग 5,000 टोकन) पूरे भेजे जाते रहेंगे, जैसा पहले होता था। चालू होने पर, ये Claude के पास कैश होकर बार-बार कम लागत में भेजे जाते हैं — जवाब की गुणवत्ता नहीं बदलती।',
     descEn: 'Tool definitions and the system prompt (about 5,000 tokens) keep going out in full on every question, as before. When on, Claude caches them so repeat sends cost less — the answer itself is unchanged.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  shared_topic_lessons: {
+    nameHi: 'साझा टॉपिक सेशन (OL)', nameEn: 'Shared topic sessions (OL)',
+    descHi: 'टॉपिक सेशन में हर सीखें/उदाहरण/अभ्यास/जाँच हर बार नई बनेगी, जैसा पहले होता था। चालू होने पर, किसी आधिकारिक टॉपिक के लिए पहले से लिखा और जाँचा हुआ कंटेंट उसी पाठ पर पहुँचने वाले दूसरे विद्यार्थियों के साथ फिर इस्तेमाल होता है — तेज़ और सस्ता। किसी संस्थान के विद्यार्थी का टॉपिक सेशन कभी साझा नहीं होता, न ही छात्र के अपने नाम से बना टॉपिक।',
+    descEn: 'A topic session\u2019s Learn, Examples, Practice and Check are written fresh every time, as before. When on, content already written and checked for an official topic is reused for other students who reach the same lesson — faster and cheaper. An institute student\u2019s topic session is never shared, and neither is a topic the student typed themselves.',
     defaultOn: false, orgs: true, percent: true,
   },
   shared_ai_syllabus: {

@@ -28,6 +28,8 @@ import { AnswerCheckService } from './answer-check.service';
 import { AccuracySetService } from './accuracy-set.service';
 import { AiTestsController } from './ai-tests.controller';
 import { AiTestsService } from './ai-tests.service';
+import { SharedTopicContentController } from './shared-topic-content.controller';
+import { SharedTopicContentService } from './shared-topic-content.service';
 import { StudentModule } from '../student/student.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -49,7 +51,7 @@ import { BatchesModule } from '../batches/batches.module';
 // @Global() modules already — no explicit import needed for those.
 @Module({
   imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule],
-  controllers: [AgentController, AgentFeedbackController, AgentFeedbackAdminController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController, AiTestsController],
-  providers: [AgentService, AgentQuotaService, AgentFeedbackService, TutorOpsService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AnswerCheckService, AccuracySetService, AiTestsService],
+  controllers: [AgentController, AgentFeedbackController, AgentFeedbackAdminController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController, AiTestsController, SharedTopicContentController],
+  providers: [AgentService, AgentQuotaService, AgentFeedbackService, TutorOpsService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AnswerCheckService, AccuracySetService, AiTestsService, SharedTopicContentService],
 })
 export class AgentModule {}
