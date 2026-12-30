@@ -67,6 +67,7 @@ function buildService(overrides: {
     studentProfile: { findUnique: jest.fn().mockResolvedValue(null) },
     lesson: { findMany: jest.fn().mockResolvedValue(overrides.lessons ?? []) },
     customTopic: { findFirst: jest.fn() },
+    topic: { findUnique: jest.fn().mockResolvedValue(null) },
   };
   const checkOn = overrides.checkerOn ?? true;
   const adaptiveMasteryOn = overrides.adaptiveMasteryOn ?? false;
@@ -214,12 +215,28 @@ describe('TopicSessionService — shared topic-session content reuse (OL)', () =
     expect(sharedContent.saveLessonFor).not.toHaveBeenCalled();
   });
 
-  it('a student-typed (custom) topic is never shared, even with the switch on', async () => {
-    const { service, mockMessagesCreate, sharedContent } = buildService({ row: SESSION_ROW, sharedTopicLessonsOn: true });
+  it('a My subjects topic RajyaRank linked to one of its own (customTopic.topicId) IS shared, and built from the official topic\u2019s own title/subject, never the student\u2019s typed text', async () => {
+    const { service, mockMessagesCreate, sharedContent, prisma } = buildService({ row: SESSION_ROW, sharedTopicLessonsOn: true });
+    prisma.topic.findUnique.mockResolvedValueOnce({ nameHi: '\u092d\u093f\u0928\u094d\u0928', nameEn: 'Official Topic Title', chapter: { subject: { nameHi: '\u0917\u0923\u093f\u0924', nameEn: 'Official Subject' } } });
+    mockMessagesCreate.mockResolvedValueOnce(lessonReply('fresh'));
+    await service.write(studentPrincipal(), 'session-1', { part: 'lesson', locale: 'en' });
+    expect(sharedContent.lessonFor).toHaveBeenCalledTimes(1);
+    expect(sharedContent.lessonFor.mock.calls[0]![0].topicId).toBe('topic-1'); // the linked official topic, not the custom topic's own id
+    expect(sharedContent.saveLessonFor).toHaveBeenCalledTimes(1);
+    const sentPrompt = mockMessagesCreate.mock.calls[0]![0].messages[0].content as string;
+    expect(sentPrompt).toContain('Topic: Official Topic Title');
+    expect(sentPrompt).toContain('Subject: Official Subject');
+    expect(sentPrompt).not.toContain('Topic: Fractions'); // never SESSION_ROW.customTopic's own typed name
+  });
+
+  it('an unlinked custom topic (no official match at all) is still never shared', async () => {
+    const unlinkedRow = { ...structuredClone(SESSION_ROW), customTopic: { ...SESSION_ROW.customTopic, topicId: null } };
+    const { service, mockMessagesCreate, sharedContent, prisma } = buildService({ row: unlinkedRow, sharedTopicLessonsOn: true });
     mockMessagesCreate.mockResolvedValueOnce(lessonReply('fresh'));
     await service.write(studentPrincipal(), 'session-1', { part: 'lesson', locale: 'en' });
     expect(sharedContent.lessonFor).not.toHaveBeenCalled();
     expect(sharedContent.saveLessonFor).not.toHaveBeenCalled();
+    expect(prisma.topic.findUnique).not.toHaveBeenCalled();
   });
 
   it('a shared lesson cache hit skips Claude entirely', async () => {

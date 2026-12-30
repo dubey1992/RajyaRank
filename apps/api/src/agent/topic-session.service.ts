@@ -267,11 +267,26 @@ export class TopicSessionService {
     }
     const system = part === 'lesson' ? PROMPTS.lesson(facts.mode, locale) : PROMPTS.questions(facts.mode, locale, part === 'questions', hint);
 
-    // Shared content reuse (OL): only for an official topic (never a
-    // student-typed one), and never when a mastery hint steers this round —
-    // a shared set was only ever written, and is only ever offered, with no
-    // hint, so this never leaks a personalised remedial/challenge set.
-    const shareKey: ShareKey | null = session.topicId && (await this.features.isOn('shared_topic_lessons', p)) ? { topicId: session.topicId, locale, ageMode: facts.mode, level: facts.level, lesson } : null;
+    // Shared content reuse (OL): only for an official topic — either the
+    // session's own direct link, or a My subjects topic the student typed
+    // that RajyaRank matched to one (customTopic.topicId) — never a
+    // student-typed topic with no such link, and never when a mastery hint
+    // steers this round — a shared set was only ever written, and is only
+    // ever offered, with no hint, so this never leaks a personalised
+    // remedial/challenge set.
+    const linkedTopicId = session.topicId ?? session.customTopic?.topicId ?? null;
+    const shareKey: ShareKey | null = linkedTopicId && (await this.features.isOn('shared_topic_lessons', p)) ? { topicId: linkedTopicId, locale, ageMode: facts.mode, level: facts.level, lesson } : null;
+    // A customTopic-linked session has no `session.topic` relation of its
+    // own — content that may be shared with other students must be built
+    // from the official topic's own title/subject, never this student's
+    // typed text, or a shared lesson would end up built around whatever one
+    // student happened to type.
+    const officialFacts =
+      shareKey && !session.topicId
+        ? await this.prisma.topic
+            .findUnique({ where: { id: linkedTopicId! }, select: { nameHi: true, nameEn: true, chapter: { select: { subject: { select: { nameHi: true, nameEn: true } } } } } })
+            .then((t) => (t ? { title: pick(t, locale), subject: pick(t.chapter.subject, locale) } : null))
+        : null;
     if (part === 'lesson') {
       if (shareKey) {
         const cached = await this.sharedContent.lessonFor(shareKey);
@@ -290,8 +305,8 @@ export class TopicSessionService {
 
     const round = async (asked: string[]): Promise<{ teaching?: Written['teaching']; practice?: Question[]; check?: Question[] }> => {
       const lines = [
-        `Topic: ${this.title(session, locale)}`,
-        `Subject: ${facts.subject ?? 'not given'}`,
+        `Topic: ${officialFacts?.title ?? this.title(session, locale)}`,
+        `Subject: ${officialFacts?.subject ?? facts.subject ?? 'not given'}`,
         `Level: ${facts.level ?? 'not given'}`,
         ...(lesson ? [`RajyaRank lesson: ${lesson.title}`, ...(lesson.summary ? [`Lesson summary: ${lesson.summary}`] : [])] : []),
         ...(part !== 'lesson' && written.teaching ? [`What the student has just read:\n${written.teaching.explanation}`] : []),

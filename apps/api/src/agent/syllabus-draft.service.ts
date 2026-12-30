@@ -264,9 +264,13 @@ export class SyllabusDraftService {
         await this.prisma.syllabusLibrary.upsert({ where: { key: input.key }, create: { key: input.key, ...kept }, update: kept });
       } else if (!p.orgId && (await this.features.isOn('shared_ai_syllabus', p))) {
         // Institute content never enters a shared store (as AU-03's question
-        // bank), and an AI guess never downgrades an existing OFFICIAL row.
-        const existing = await this.prisma.syllabusLibrary.findUnique({ where: { key: input.key }, select: { source: true } });
-        if (!existing || existing.source !== 'OFFICIAL') {
+        // bank); an AI guess never downgrades an existing OFFICIAL row; and
+        // once staff have checked a kept AI row, a later "fresh" AI guess
+        // from another student must never overwrite it (which would also
+        // silently clear checkedAt) — the asking student still gets their
+        // own new draft below, just nothing is kept from it this time.
+        const existing = await this.prisma.syllabusLibrary.findUnique({ where: { key: input.key }, select: { source: true, checkedAt: true } });
+        if (!existing || (existing.source !== 'OFFICIAL' && !existing.checkedAt)) {
           const kept = { title: draft.title, locale: draft.locale, source: 'AI', sourceTitle: null, sourceUrl: null, topics: topics as unknown as Prisma.InputJsonValue, builtAt: now, checkedAt: null, checkedById: null };
           await this.prisma.syllabusLibrary.upsert({ where: { key: input.key }, create: { key: input.key, ...kept }, update: kept });
         }

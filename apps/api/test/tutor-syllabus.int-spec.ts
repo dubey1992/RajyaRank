@@ -289,6 +289,29 @@ describe('shared AI syllabuses (shared_ai_syllabus)', () => {
     expect((await kept(exam)).source).toBe('OFFICIAL'); // an AI guess never downgrades it
   });
 
+  it('once staff have checked a kept AI syllabus, a later "fresh" AI guess from another student never overwrites it (though that student still gets their own new draft)', async () => {
+    on.shared_ai_syllabus = true;
+    const exam = `Checked-AI ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('chk-a')).cookie, exam);
+    const row = await kept(exam);
+    expect(row.source).toBe('AI');
+
+    const admin = await staff('content-admin@rajyarank.dev');
+    await api('patch', `admin/syllabus-library/${row.id}`, admin, { checked: true }).expect(200);
+    expect((await kept(exam)).checkedAt).not.toBeNull();
+
+    writer.mockResolvedValueOnce(written('', { topics: Array.from({ length: 3 }, (_, i) => ({ subject: 'Different', chapter: '', topic: `New ${i}`, minutes: 30 })) }));
+    const second = await student('chk-b');
+    const again = await draftOf(second.cookie, exam, { fresh: true });
+    expect(writer).toHaveBeenCalledTimes(2); // the asking student still gets a newly generated draft of their own
+    expect(again.draft!.topics[0]!.name).toBe('New 0');
+
+    const stillKept = await kept(exam);
+    expect(stillKept.checkedAt).not.toBeNull(); // the checked row itself was never overwritten
+    expect(stillKept.topics).toEqual(row.topics); // nor was its content replaced
+  });
+
   it('a newer official notice also means reading an AI-kept syllabus again', async () => {
     on.shared_ai_syllabus = true;
     const name = `Driver ${word}`;

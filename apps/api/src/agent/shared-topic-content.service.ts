@@ -43,6 +43,10 @@ const lessonId = (lesson: LessonRef): string => lesson?.id ?? NO_LESSON;
 const lessonHash = (lesson: LessonRef): string | null => (lesson ? createHash('sha256').update(`${lesson.title}\n${lesson.summary ?? ''}`).digest('hex') : null);
 const fresh = (builtAt: Date): boolean => builtAt.getTime() > Date.now() - EXPIRY_MS;
 const where = (key: ShareKey) => ({ topicId: key.topicId, locale: key.locale, ageMode: key.ageMode, level: key.level ?? '', lessonId: lessonId(key.lesson), promptVersion: SHARED_CONTENT_PROMPT_VERSION });
+/** `where(key)` plus "still current": not expired, and the lesson (if any)
+ *  hasn't been edited since. Used to filter question-set rows at the query
+ *  itself, so a stale row is never fetched or counted in the first place. */
+const current = (key: ShareKey) => ({ ...where(key), lessonHash: lessonHash(key.lesson), createdAt: { gt: new Date(Date.now() - EXPIRY_MS) } });
 
 /** Shared topic-session content (OL shared-content reuse): Learn/Examples
  *  and checked Practice/Check question sets, written once for an official
@@ -86,16 +90,19 @@ export class SharedTopicContentService {
     }
   }
 
-  /** Picks the least-used set, among up to 3, that repeats none of `avoid`
-   *  (texts the student has already been asked this session, same "- text"
-   *  key shape as topic-session.service.ts's own `usable()`). A fresh copy
-   *  with new question ids — never the shared row's own ids, so a student's
-   *  answer is always recorded against their own copy. */
+  /** Picks the least-used set, among up to 3 CURRENT ones (fresh and matching
+   *  the lesson's current hash — an expired or lesson-edited row is excluded
+   *  at the query itself, never merely skipped after being fetched, so a
+   *  stale row can never occupy one of the 3 slots and starve a current
+   *  one), that repeats none of `avoid` (texts the student has already been
+   *  asked this session, same "- text" key shape as topic-session.service.ts's
+   *  own `usable()`). A fresh copy with new question ids — never the shared
+   *  row's own ids, so a student's answer is always recorded against their
+   *  own copy. */
   async questionsFor(kind: 'practice' | 'check', key: ShareKey, avoid: ReadonlySet<string>): Promise<Question[] | null> {
     try {
-      const rows = await this.prisma.sharedTopicQuestionSet.findMany({ where: { ...where(key), kind }, orderBy: { timesUsed: 'asc' }, take: MAX_QUESTION_SETS });
+      const rows = await this.prisma.sharedTopicQuestionSet.findMany({ where: { ...current(key), kind }, orderBy: { timesUsed: 'asc' }, take: MAX_QUESTION_SETS });
       for (const row of rows) {
-        if (!fresh(row.createdAt) || row.lessonHash !== lessonHash(key.lesson)) continue;
         const questions = row.questions as unknown as Question[];
         if (questions.some((q) => avoid.has(`- ${q.text}`))) continue;
         this.prisma.sharedTopicQuestionSet.update({ where: { id: row.id }, data: { timesUsed: { increment: 1 }, lastUsedAt: new Date() } }).catch((e: Error) => this.logger.error(`Could not record shared-question-set use: ${e.message}`));
@@ -111,11 +118,18 @@ export class SharedTopicContentService {
   /** Only ever called with every question checked === true (the caller's
    *  job, per OL's own rule — this just caps how many sets pile up).
    *  `p.orgId` set means an institute student — never written to the shared
-   *  store, same exclusion as AU-03's own shared question bank (feedBank). */
+   *  store, same exclusion as AU-03's own shared question bank (feedBank).
+   *  Stale rows for this exact key+kind (expired, or an old lesson hash from
+   *  before the lesson was edited) are deleted first, so they can never
+   *  permanently use up the limit of 3 — sharing resumes as soon as a fresh
+   *  one is written, rather than being stuck forever once 3 rows pile up,
+   *  however old. */
   async saveQuestionsFor(p: Principal, kind: 'practice' | 'check', key: ShareKey, questions: Question[]): Promise<void> {
     if (p.orgId) return;
     try {
-      const count = await this.prisma.sharedTopicQuestionSet.count({ where: { ...where(key), kind } });
+      const keyWhere = { ...where(key), kind };
+      await this.prisma.sharedTopicQuestionSet.deleteMany({ where: { ...keyWhere, OR: [{ lessonHash: { not: lessonHash(key.lesson) } }, { createdAt: { lte: new Date(Date.now() - EXPIRY_MS) } }] } });
+      const count = await this.prisma.sharedTopicQuestionSet.count({ where: keyWhere });
       if (count >= MAX_QUESTION_SETS) return;
       const strip = questions.map(({ id: _id, given: _given, checked: _checked, ...q }) => ({ ...q, checked: true }));
       await this.prisma.sharedTopicQuestionSet.create({ data: { ...where(key), lessonHash: lessonHash(key.lesson), kind, questions: strip as unknown as object } });

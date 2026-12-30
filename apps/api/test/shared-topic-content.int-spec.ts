@@ -213,3 +213,65 @@ it("no cross-student answer leakage: a shared question set never carries another
   expect(setB.practice!.questions.every((x) => x.result === null)).toBe(true);
   expect(setB.check!.questions.every((x) => x.result === null)).toBe(true);
 });
+
+it('a My subjects topic linked to an official one (customTopic.topicId) shares, and is built from the official topic\u2019s own title/subject, never the student\u2019s typed text', async () => {
+  const topicId = await officialTopic(`Linked ${tag}`);
+  const a = await student('linked-a');
+  const customA = await prisma.customTopic.create({ data: { studentId: a.userId, name: 'My Own Weird Name', subject: 'My Own Weird Subject', topicId, source: 'TYPED' } });
+  const sessionA = (await api('post', 'student/topic-sessions', a.cookie).send({ customTopicId: customA.id, locale: 'en' }).expect(201)).body.data as TopicSessionView;
+  const taughtA = await write(a, sessionA.id, 'lesson');
+  expect(claude).toHaveBeenCalledTimes(1);
+  const sentPrompt = claude.mock.calls[0]![0].messages[0].content as string;
+  expect(sentPrompt).toContain(`Topic: Linked ${tag}`); // the official topic's own name
+  expect(sentPrompt).toContain('Subject: Maths'); // the official subject
+  expect(sentPrompt).not.toContain('My Own Weird'); // never the student's own typed text
+
+  claude.mockClear();
+  const b = await student('linked-b');
+  const sessionB = await open(b, topicId); // the same official topic, opened directly
+  const taughtB = await write(b, sessionB.id, 'lesson');
+  expect(claude).not.toHaveBeenCalled(); // shared with a session opened through the customTopic link
+  expect(taughtB.teaching!.explanation).toBe(taughtA.teaching!.explanation);
+  expect(await prisma.sharedTopicLesson.count({ where: { topicId } })).toBe(1);
+});
+
+it('an unlinked custom topic (no official topicId) is still never shared, even with the exact same typed name as another student', async () => {
+  const name = `Unlinked ${tag}`;
+  const a = await student('unlinked-a');
+  const customA = await prisma.customTopic.create({ data: { studentId: a.userId, name, subject: 'Maths', topicId: null, source: 'TYPED' } });
+  const sessionA = (await api('post', 'student/topic-sessions', a.cookie).send({ customTopicId: customA.id, locale: 'en' }).expect(201)).body.data as TopicSessionView;
+  await write(a, sessionA.id, 'lesson');
+  expect(claude).toHaveBeenCalledTimes(1);
+
+  claude.mockClear();
+  const b = await student('unlinked-b');
+  const customB = await prisma.customTopic.create({ data: { studentId: b.userId, name, subject: 'Maths', topicId: null, source: 'TYPED' } });
+  const sessionB = (await api('post', 'student/topic-sessions', b.cookie).send({ customTopicId: customB.id, locale: 'en' }).expect(201)).body.data as TopicSessionView;
+  await write(b, sessionB.id, 'lesson');
+  expect(claude).toHaveBeenCalledTimes(1); // never reused — unlinked custom topics never enter or read the shared store
+});
+
+it('expired rows never count toward the shared-set limit of 3, so sharing can resume after 180 days', async () => {
+  const topicId = await officialTopic(`Crowded ${tag}`);
+  const seed = await student('crowd-seed');
+  await write(seed, (await open(seed, topicId)).id, 'questions');
+  const real = await prisma.sharedTopicQuestionSet.findFirstOrThrow({ where: { topicId, kind: 'check' } });
+
+  // 3 rows already matching this exact key+kind, all expired — "full" by a
+  // naive raw count, but none of them current.
+  const stale = {
+    topicId: real.topicId, locale: real.locale, ageMode: real.ageMode, level: real.level, lessonId: real.lessonId,
+    promptVersion: real.promptVersion, kind: real.kind, lessonHash: real.lessonHash, questions: real.questions as unknown as object,
+    createdAt: new Date(Date.now() - 200 * 86_400_000), timesUsed: 0,
+  };
+  await prisma.sharedTopicQuestionSet.update({ where: { id: real.id }, data: { createdAt: stale.createdAt } });
+  await prisma.sharedTopicQuestionSet.create({ data: stale });
+  await prisma.sharedTopicQuestionSet.create({ data: stale });
+  expect(await prisma.sharedTopicQuestionSet.count({ where: { topicId, kind: 'check' } })).toBe(3);
+
+  claude.mockClear();
+  const a = await student('crowd-a');
+  await write(a, (await open(a, topicId)).id, 'questions');
+  expect(claude).toHaveBeenCalledTimes(1); // nothing current to reuse, written fresh rather than blocked
+  expect(await prisma.sharedTopicQuestionSet.count({ where: { topicId, kind: 'check' } })).toBe(1); // the 3 stale rows were cleaned up; one current row remains
+});
