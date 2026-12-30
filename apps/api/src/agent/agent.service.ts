@@ -549,12 +549,23 @@ export class AgentService {
     pausedFeatures: FeatureKey[],
     check: boolean,
   ) {
-    const history = await this.prisma.agentChatMessage.findMany({
+    // The newest 40, not the oldest: `createdAt: 'asc'` with `take: 40` was
+    // pinning the window to the chat's first 40 messages forever, so a new
+    // question stopped reaching the model at all once a chat passed about 20
+    // back-and-forths. Fetch newest-first, then restore oldest-to-newest
+    // order for everything below, which already assumes that order.
+    const newestFirst = await this.prisma.agentChatMessage.findMany({
       where: { chatId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: 'desc' },
       take: 40,
       include: { photo: { select: { storageKey: true } } },
     });
+    const oldestFirst = newestFirst.slice().reverse();
+    // A window of 40 that ends with the student's newest question can start
+    // mid-exchange, on an ASSISTANT reply — Claude's API requires the first
+    // message to be from the user.
+    const firstUser = oldestFirst.findIndex((m) => m.role === 'USER');
+    const history = firstUser > 0 ? oldestFirst.slice(firstUser) : oldestFirst;
 
     // Resolved once per request, never from model input — see redaction.ts's
     // own comment on why this must come from the caller's own record.
@@ -618,12 +629,22 @@ export class AgentService {
     let model = check ? modelFor(this.env, 'check_this') : everyday;
     // Both models think before they answer, and thinking counts as output.
     const long = check || lookups || plans || pictures.size > 0;
+    // Tool definitions and the system prompt together run to about 5,000
+    // tokens, sent in full on every call today, including every tool round
+    // of the same turn. With the switch on, the request order (tools, then
+    // system, then messages) means one cache_control breakpoint on the
+    // system block covers the tools before it too — never anything about
+    // this particular student, so the cache is shared across students.
+    const promptCache = await this.features.isOn('tutor_prompt_cache', principal);
     const ask = () => {
       const tools = search ? [...anthropicTools, search] : anthropicTools;
+      const systemText = systemFor(!!search);
       const body = {
         model,
         max_tokens: check ? 8000 : long ? 4096 : 1024,
-        system: systemFor(!!search),
+        // Newer than this SDK version's types (cache_control on a system
+        // block) — cast below, same as the existing output_config cast.
+        system: promptCache ? [{ type: 'text', text: systemText, cache_control: { type: 'ephemeral' } }] : systemText,
         messages,
         tools: tools.length ? tools : undefined,
         // Newer than this SDK version's types. The SDK sends it unchanged.
