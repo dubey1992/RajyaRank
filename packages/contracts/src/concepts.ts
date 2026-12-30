@@ -94,8 +94,10 @@ export interface PublicSyllabusNode {
 export interface PublicCheckedSyllabus {
   title: string;
   locale: 'hi' | 'en';
-  sourceTitle: string;
-  sourceUrl: string;
+  /** OFFICIAL or AI (shared_ai_syllabus, no page to cite). */
+  source: 'OFFICIAL' | 'AI';
+  sourceTitle: string | null;
+  sourceUrl: string | null;
   builtAt: string;
   checkedAt: string;
   topics: SyllabusTopic[];

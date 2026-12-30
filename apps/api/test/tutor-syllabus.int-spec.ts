@@ -239,6 +239,135 @@ describe('where a draft comes from', () => {
   });
 });
 
+describe('shared AI syllabuses (shared_ai_syllabus)', () => {
+  const kept = (title: string) => prisma.syllabusLibrary.findFirstOrThrow({ where: { title } });
+
+  it('an AI guess with no official page is also kept for other students, and expires after 30 days', async () => {
+    on.shared_ai_syllabus = true;
+    const exam = `NDA-X ${word}`;
+    const [a, b, c] = [await student('ai-a'), await student('ai-b'), await student('ai-c')];
+    writer.mockResolvedValue(written(''));
+    expect((await draftOf(a.cookie, exam)).draft).toMatchObject({ status: 'READY', source: 'AI', sourceUrl: null });
+    expect(writer).toHaveBeenCalledTimes(1);
+    expect(await prisma.syllabusLibrary.count({ where: { title: exam } })).toBe(1);
+
+    expect((await draftOf(b.cookie, exam)).draft).toMatchObject({ status: 'READY', source: 'AI', sourceUrl: null });
+    expect(writer).toHaveBeenCalledTimes(1); // served from the shared store, no second write
+
+    await prisma.syllabusLibrary.update({ where: { id: (await kept(exam)).id }, data: { builtAt: new Date(Date.now() - 31 * 86_400_000) } });
+    expect((await draftOf(c.cookie, exam)).draft).toMatchObject({ source: 'AI' });
+    expect(writer).toHaveBeenCalledTimes(2); // 30 days passed, written again
+  });
+
+  it('with the switch off, an AI guess is never kept, and an existing kept row (from while it was on) is never read', async () => {
+    on.shared_ai_syllabus = true;
+    const exam = `Toggle ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('tog-a')).cookie, exam);
+    expect(await prisma.syllabusLibrary.count({ where: { title: exam } })).toBe(1);
+
+    on.shared_ai_syllabus = false;
+    writer.mockResolvedValueOnce(written(''));
+    expect((await draftOf((await student('tog-b')).cookie, exam)).draft).toMatchObject({ source: 'AI' });
+    expect(writer).toHaveBeenCalledTimes(2); // not served from the now-hidden row
+    expect(await prisma.syllabusLibrary.count({ where: { title: exam } })).toBe(1); // and nothing new was kept while off
+  });
+
+  it('a real official page always replaces an earlier AI guess for the same exam, and an AI guess never replaces it back', async () => {
+    on.shared_ai_syllabus = true;
+    const exam = `Replace-Me ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('rep-a')).cookie, exam);
+    expect((await kept(exam)).source).toBe('AI');
+
+    writer.mockResolvedValueOnce(written(PAGE.url));
+    await draftOf((await student('rep-b')).cookie, exam, { fresh: true });
+    expect((await kept(exam)).source).toBe('OFFICIAL');
+
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('rep-c')).cookie, exam, { fresh: true });
+    expect((await kept(exam)).source).toBe('OFFICIAL'); // an AI guess never downgrades it
+  });
+
+  it('a newer official notice also means reading an AI-kept syllabus again', async () => {
+    on.shared_ai_syllabus = true;
+    const name = `Driver ${word}`;
+    const row = await prisma.exam.create({ data: { code: `${tag}-driver`, nameHi: name, nameEn: name, stateId: (await prisma.state.findFirstOrThrow()).id, examBodyId: (await prisma.examBody.findFirstOrThrow()).id } });
+    try {
+      writer.mockResolvedValue(written(''));
+      await draftOf((await student('an1')).cookie, name);
+      await draftOf((await student('an2')).cookie, name);
+      expect(writer).toHaveBeenCalledTimes(1);
+      await prisma.officialNotice.create({
+        data: { examId: row.id, noticeNumber: '1', publishedDate: new Date(), publishedAt: new Date(), status: 'PUBLISHED', titleHi: 'x', titleEn: 'x', bodyHi: 'x', bodyEn: 'x', sourceUrl: PAGE.url, affectedConceptIds: [], eligibleQualifications: [], eligibleCategories: [] },
+      });
+      await draftOf((await student('an3')).cookie, name);
+      expect(writer).toHaveBeenCalledTimes(2);
+    } finally {
+      await prisma.officialNotice.deleteMany({ where: { examId: row.id } });
+      await prisma.exam.delete({ where: { id: row.id } });
+    }
+  });
+
+  it('a student who already got the shared AI syllabus and asks again "fresh" gets a newly generated one', async () => {
+    on.shared_ai_syllabus = true;
+    const exam = `Ask-Twice ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('fresh-a')).cookie, exam);
+
+    const second = await student('fresh-b');
+    expect((await draftOf(second.cookie, exam)).draft).toMatchObject({ source: 'AI' });
+    expect(writer).toHaveBeenCalledTimes(1); // reused, not regenerated
+
+    writer.mockResolvedValueOnce(written('', { topics: Array.from({ length: 3 }, (_, i) => ({ subject: 'Different', chapter: '', topic: i === 0 ? 'A new topic' : `Other ${i}`, minutes: 30 })) }));
+    const again = await draftOf(second.cookie, exam, { fresh: true });
+    expect(writer).toHaveBeenCalledTimes(2); // generated again, not served from the cache
+    expect(again.draft!.topics[0]!.name).toBe('A new topic');
+  });
+
+  it('an institute student’s own AI guess never enters the shared store, though they can still read one', async () => {
+    on.shared_ai_syllabus = true;
+    const org = await prisma.organization.create({ data: { name: `InstAI ${word}`, code: `${tag}-instai` } });
+    const kid = await student('inst-ai', {}, org.id);
+    const own = `Institute-Only ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    expect((await draftOf(kid.cookie, own)).draft).toMatchObject({ source: 'AI' });
+    expect(await prisma.syllabusLibrary.count({ where: { title: own } })).toBe(0);
+
+    const shared = `Institute-Read ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('seed-for-inst')).cookie, shared);
+    writer.mockClear();
+    expect((await draftOf(kid.cookie, shared)).draft).toMatchObject({ source: 'AI' });
+    expect(writer).not.toHaveBeenCalled(); // read like anyone else
+  });
+
+  it('a reused AI syllabus from the shared library does not use one of the student’s daily drafts', async () => {
+    on.shared_ai_syllabus = true;
+    const exam = `No-Cost ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('cost-a')).cookie, exam);
+
+    const { cookie } = await student('cost-b');
+    writer.mockResolvedValue(written(''));
+    for (let i = 0; i < DAILY_DRAFTS; i++) expect((await draftOf(cookie, `Cost-Other-${i} ${word}`)).draft).toMatchObject({ status: 'READY' });
+    expect((await draftOf(cookie, exam)).draft).toMatchObject({ source: 'AI' }); // the daily allowance is already used up, but this one is free
+  });
+
+  it('Super Admin can remove a wrong AI-written row too, with an audit log entry, the same as an official one', async () => {
+    on.shared_ai_syllabus = true;
+    const title = `BadAI ${word}`;
+    writer.mockResolvedValueOnce(written(''));
+    await draftOf((await student('bad-ai')).cookie, title);
+    const superAdmin = await staff('super-admin@rajyarank.dev');
+    const row = (await api('get', 'admin/syllabus-library', superAdmin).expect(200)).body.data.find((r: { title: string }) => r.title === title);
+    expect(row).toMatchObject({ source: 'AI', sourceUrl: null });
+    await api('delete', `admin/syllabus-library/${row.id}`, superAdmin).expect(200);
+    const log = await prisma.auditLog.findFirst({ where: { targetId: row.id, action: 'syllabus.removed' } });
+    expect(log).toBeTruthy();
+  });
+});
+
 it('an institute’s student sees their institute’s syllabus first, unless it is suspended; others see RajyaRank’s', async () => {
   await course(9);
   const org = await prisma.organization.create({ data: { name: `Asha ${word}`, code: tag } });

@@ -47,7 +47,7 @@ export default async function AskedExamsPage(props: { params: Promise<{ locale: 
                   <td className="px-4 py-3">{x.examId ? L('परीक्षा है, सिलेबस नहीं', 'Listed, no syllabus') : L('नहीं है', 'Not listed')}</td>
                   <td className="px-4 py-3">
                     {x.kept ? (
-                      <><a href={x.kept.sourceUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-orange-600 hover:underline">{L('आधिकारिक पेज', 'Official page')}</a>{x.kept.checked ? L(' · जाँचा हुआ', ' · checked') : L(' · जाँचा नहीं गया', ' · not checked')}</>
+                      <>{x.kept.sourceUrl ? <a href={x.kept.sourceUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-orange-600 hover:underline">{L('आधिकारिक पेज', 'Official page')}</a> : <span className="font-bold text-navy-900">{L('AI से लिखा', 'AI-written')}</span>}{x.kept.checked ? L(' · जाँचा हुआ', ' · checked') : L(' · जाँचा नहीं गया', ' · not checked')}</>
                     ) : '–'}
                   </td>
                 </tr>

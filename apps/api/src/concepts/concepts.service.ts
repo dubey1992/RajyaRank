@@ -342,6 +342,7 @@ export class ConceptsService {
     return {
       title: best.title,
       locale: best.locale === 'hi' ? 'hi' : 'en',
+      source: best.source === 'AI' ? 'AI' : 'OFFICIAL',
       sourceTitle: best.sourceTitle,
       sourceUrl: best.sourceUrl,
       builtAt: best.builtAt.toISOString(),

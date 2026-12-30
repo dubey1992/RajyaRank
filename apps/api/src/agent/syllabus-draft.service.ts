@@ -31,6 +31,9 @@ const MAX_ROUNDS = 5;
 const MAX_TOPICS = 150;
 const MIN_TOPICS = 3;
 const LIBRARY_DAYS = 90;
+/** An AI-written row (shared_ai_syllabus), with no official page to stand
+ *  behind it, goes stale sooner than one read from an official site. */
+const AI_LIBRARY_DAYS = 30;
 /** How long an unsaved draft is offered again on the tutor page. */
 const OFFER_AGAIN_MS = 2 * 86_400_000;
 
@@ -128,18 +131,24 @@ export class SyllabusDraftService {
     if (own) return this.view(await this.prisma.syllabusDraft.create({ data: { ...base, status: 'READY', source: own.source, sourceName: own.sourceName, topics: own.topics as unknown as Prisma.InputJsonValue } }));
 
     // Asked for again: the same draft, not a second one to wait and pay for.
+    // "Fresh" means they've seen an AI guess before and want another, so it no
+    // longer matches their own earlier AI-sourced draft — only a real OFFICIAL
+    // one (real content, not a guess) or one still BUILDING.
     const same = await this.prisma.syllabusDraft.findFirst({
-      where: { ...base, status: { not: 'FAILED' }, OR: [{ source: null }, { source: { in: ['OFFICIAL', 'AI'] } }], createdAt: { gt: new Date(Date.now() - OFFER_AGAIN_MS) } },
+      where: { ...base, status: { not: 'FAILED' }, OR: [{ source: null }, { source: input.fresh ? 'OFFICIAL' : { in: ['OFFICIAL', 'AI'] } }], createdAt: { gt: new Date(Date.now() - OFFER_AGAIN_MS) } },
       orderBy: { createdAt: 'desc' },
     });
     const before = same && (await this.view(same));
     if (before && before.status !== 'FAILED') return before;
 
-    const kept = await this.fromLibrary(key, title);
+    // "Fresh" means they've seen this exact AI guess before and want another —
+    // an OFFICIAL row is real content, not a guess, so it's still reused.
+    const allowAi = !input.fresh && (await this.features.isOn('shared_ai_syllabus', p));
+    const kept = await this.fromLibrary(key, title, allowAi);
     if (!kept) return null;
     return this.view(
       await this.prisma.syllabusDraft.create({
-        data: { ...base, status: 'READY', source: 'OFFICIAL', sourceName: kept.sourceTitle, sourceUrl: kept.sourceUrl, readAt: kept.builtAt, checkedAt: kept.checkedAt, topics: kept.topics as Prisma.InputJsonValue },
+        data: { ...base, status: 'READY', source: kept.source as SyllabusSource, sourceName: kept.sourceTitle, sourceUrl: kept.sourceUrl, readAt: kept.builtAt, checkedAt: kept.checkedAt, topics: kept.topics as Prisma.InputJsonValue },
       }),
     );
   }
@@ -231,10 +240,15 @@ export class SyllabusDraftService {
     };
   }
 
-  /** Reused for 90 days, unless a newer official notice has come out. */
-  private async fromLibrary(key: string, title: string) {
+  /** An OFFICIAL row is reused for 90 days; an AI one (shared_ai_syllabus),
+   *  only offered when `allowAi`, for 30. Either way, a newer official notice
+   *  for the same exam means reading it again. */
+  private async fromLibrary(key: string, title: string, allowAi: boolean) {
     const kept = await this.prisma.syllabusLibrary.findUnique({ where: { key } });
-    if (!kept || kept.builtAt.getTime() < Date.now() - LIBRARY_DAYS * 86_400_000) return null;
+    if (!kept) return null;
+    if (kept.source !== 'OFFICIAL' && !allowAi) return null;
+    const days = kept.source === 'OFFICIAL' ? LIBRARY_DAYS : AI_LIBRARY_DAYS;
+    if (kept.builtAt.getTime() < Date.now() - days * 86_400_000) return null;
     const exam = await examNamed(this.prisma, title, null);
     const newer = exam && (await this.prisma.officialNotice.findFirst({ where: { examId: exam.id, status: 'PUBLISHED', publishedAt: { gt: kept.builtAt } }, select: { id: true } }));
     return newer ? null : kept;
@@ -245,8 +259,17 @@ export class SyllabusDraftService {
       const { topics, official } = await this.write(client, p, input);
       const now = new Date();
       if (official) {
-        const kept = { title: draft.title, locale: draft.locale, sourceTitle: official.title || new URL(official.url).hostname, sourceUrl: official.url, topics: topics as unknown as Prisma.InputJsonValue, builtAt: now, checkedAt: null, checkedById: null };
+        // A real page always wins, replacing any earlier AI guess for the key.
+        const kept = { title: draft.title, locale: draft.locale, source: 'OFFICIAL', sourceTitle: official.title || new URL(official.url).hostname, sourceUrl: official.url, topics: topics as unknown as Prisma.InputJsonValue, builtAt: now, checkedAt: null, checkedById: null };
         await this.prisma.syllabusLibrary.upsert({ where: { key: input.key }, create: { key: input.key, ...kept }, update: kept });
+      } else if (!p.orgId && (await this.features.isOn('shared_ai_syllabus', p))) {
+        // Institute content never enters a shared store (as AU-03's question
+        // bank), and an AI guess never downgrades an existing OFFICIAL row.
+        const existing = await this.prisma.syllabusLibrary.findUnique({ where: { key: input.key }, select: { source: true } });
+        if (!existing || existing.source !== 'OFFICIAL') {
+          const kept = { title: draft.title, locale: draft.locale, source: 'AI', sourceTitle: null, sourceUrl: null, topics: topics as unknown as Prisma.InputJsonValue, builtAt: now, checkedAt: null, checkedById: null };
+          await this.prisma.syllabusLibrary.upsert({ where: { key: input.key }, create: { key: input.key, ...kept }, update: kept });
+        }
       }
       await this.prisma.syllabusDraft.update({
         where: { id: draft.id },

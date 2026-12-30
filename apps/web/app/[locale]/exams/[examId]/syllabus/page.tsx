@@ -102,13 +102,17 @@ function CheckedAiSyllabus({ draft, hi }: { draft: PublicCheckedSyllabus; hi: bo
   return (
     <>
       <div className="mt-3 flex flex-wrap gap-1.5">
-        <span className={`${chip} bg-[#FFF4E8] text-[#7A3E00]`}>{L('AI ड्राफ़्ट: आधिकारिक नोटिस से मिलाएँ', 'AI draft: check the official notice')}</span>
+        <span className={`${chip} bg-[#FFF4E8] text-[#7A3E00]`}>{draft.source === 'AI' ? L('AI ड्राफ़्ट: इसकी कोई आधिकारिक पुष्टि नहीं', 'AI draft: not confirmed by any official page') : L('AI ड्राफ़्ट: आधिकारिक नोटिस से मिलाएँ', 'AI draft: check the official notice')}</span>
         <span className={`${chip} bg-teal-100 text-success`}>{L('RajyaRank ने जाँचा', 'Checked by RajyaRank')}</span>
-        <span className={`${chip} min-w-0 break-words bg-[#EEF1F7] text-[#28407A]`}>
-          {L('स्रोत: ', 'Source: ')}
-          <a href={draft.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{draft.sourceTitle}</a>
-          {L(`, ${day(draft.checkedAt)} को जाँचा गया`, `, checked on ${day(draft.checkedAt)}`)}
-        </span>
+        {draft.sourceUrl ? (
+          <span className={`${chip} min-w-0 break-words bg-[#EEF1F7] text-[#28407A]`}>
+            {L('स्रोत: ', 'Source: ')}
+            <a href={draft.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{draft.sourceTitle}</a>
+            {L(`, ${day(draft.checkedAt)} को जाँचा गया`, `, checked on ${day(draft.checkedAt)}`)}
+          </span>
+        ) : (
+          <span className={`${chip} bg-[#EEF1F7] text-[#28407A]`}>{L(`${day(draft.checkedAt)} को जाँचा गया`, `checked on ${day(draft.checkedAt)}`)}</span>
+        )}
       </div>
       <div className="mt-4">
         {[...bySubject].map(([subject, chapters]) => (

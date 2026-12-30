@@ -84,8 +84,10 @@ export interface SyllabusLibraryView {
   id: string;
   title: string;
   locale: 'hi' | 'en';
-  sourceTitle: string;
-  sourceUrl: string;
+  /** OFFICIAL or AI (shared_ai_syllabus, no page to cite). */
+  source: 'OFFICIAL' | 'AI';
+  sourceTitle: string | null;
+  sourceUrl: string | null;
   builtAt: string;
   checkedAt: string | null;
   topics: SyllabusTopic[];
@@ -122,8 +124,9 @@ export interface AskedExam {
   students: number;
   /** Set when RajyaRank has the exam but no syllabus for it. */
   examId: string | null;
-  /** A syllabus the tutor read on an official page and kept. */
-  kept: { sourceUrl: string; checked: boolean } | null;
+  /** A syllabus the tutor read on an official page, or wrote itself
+   *  (shared_ai_syllabus), and kept. */
+  kept: { sourceUrl: string | null; checked: boolean } | null;
 }
 export interface AskedExamsView {
   exams: AskedExam[];

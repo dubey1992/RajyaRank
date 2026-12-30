@@ -45,8 +45,8 @@ export function SyllabusLibraryPanel({ initial, locale }: { initial: SyllabusLib
       <h2 id="syllabus-library" className="text-base font-extrabold text-navy-900">{L('ट्यूटर के बनाए सिलेबस', 'Syllabuses written by the tutor')}</h2>
       <p className="mt-1 text-sm text-muted">
         {L(
-          'ये आधिकारिक पेज पढ़कर बने हैं और 90 दिन तक दूसरे विद्यार्थियों को भी दिखते हैं। पेज से मिलाकर जाँचा हुआ निशान लगाएँ, या गलत हो तो हटाएँ। विद्यार्थी आपकी जाँच का इंतज़ार नहीं करते।',
-          'Each was read from an official page and is shown to other students for 90 days. Compare it with the page and mark it checked, or remove it if it is wrong. Students don’t wait for your check.',
+          'ये आधिकारिक पेज पढ़कर बने हैं (90 दिन तक दिखते हैं) या, कोई पेज न मिलने पर, AI के अपने ज्ञान से लिखे गए हैं ("AI से लिखा", 30 दिन तक)। दूसरे विद्यार्थियों को भी दिखते हैं। मिलाकर जाँचा हुआ निशान लगाएँ, या गलत हो तो हटाएँ। विद्यार्थी आपकी जाँच का इंतज़ार नहीं करते।',
+          'Each was either read from an official page (shown for 90 days) or, when no page was found, written from the AI’s own knowledge ("AI-written", shown for 30 days). Both are shown to other students. Compare and mark one checked, or remove it if it is wrong. Students don’t wait for your check.',
         )}
       </p>
       {message ? <div className="mt-3"><Alert tone={message.tone}>{message.text}</Alert></div> : null}
@@ -58,10 +58,11 @@ export function SyllabusLibraryPanel({ initial, locale }: { initial: SyllabusLib
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-bold text-navy-900">
                     {r.title} <span className="text-xs font-normal text-muted">({r.locale === 'hi' ? L('हिंदी', 'Hindi') : L('अंग्रेज़ी', 'English')})</span>
+                    {r.source === 'AI' ? <span className="ml-2 text-xs font-bold text-[#7A3E00]">{L('AI से लिखा', 'AI-written')}</span> : null}
                     {r.checkedAt ? <span className="ml-2 text-xs font-bold text-teal-700">{L('जाँचा हुआ', 'Checked')}</span> : null}
                   </p>
                   <p className="break-words text-xs text-muted">
-                    <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{r.sourceTitle}</a> · {L(`${day(r.builtAt)} को पढ़ा`, `read ${day(r.builtAt)}`)}
+                    {r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{r.sourceTitle}</a> : L('कोई आधिकारिक पेज नहीं — AI के अपने ज्ञान से', 'No official page — from the AI’s own knowledge')} · {L(`${day(r.builtAt)} को पढ़ा`, `read ${day(r.builtAt)}`)}
                   </p>
                 </div>
                 <button type="button" disabled={busy} aria-label={r.checkedAt ? L(`${r.title} से निशान हटाएँ`, `Unmark ${r.title}`) : L(`${r.title} जाँचा हुआ`, `Mark ${r.title} as checked`)} onClick={() => void check(r)} className={`${action} text-orange-600`}>{r.checkedAt ? L('निशान हटाएँ', 'Unmark') : L('जाँचा हुआ', 'Mark checked')}</button>
