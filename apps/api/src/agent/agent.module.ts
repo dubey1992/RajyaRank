@@ -32,6 +32,8 @@ import { PaperReaderController } from './paper-reader.controller';
 import { PaperReaderService } from './paper-reader.service';
 import { WrittenAnswerMarkingController } from './written-answer-marking.controller';
 import { WrittenAnswerMarkingService } from './written-answer-marking.service';
+import { RevisionSheetController, RevisionSheetListController } from './revision-sheet.controller';
+import { RevisionSheetService } from './revision-sheet.service';
 import { StudentModule } from '../student/student.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -53,7 +55,7 @@ import { BatchesModule } from '../batches/batches.module';
 // @Global() modules already — no explicit import needed for those.
 @Module({
   imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule, TutorOpsModule],
-  controllers: [AgentController, AgentFeedbackController, AgentFeedbackAdminController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController, AiTestsController, SharedTopicContentController, PaperReaderController, WrittenAnswerMarkingController],
-  providers: [AgentService, AgentQuotaService, AgentFeedbackService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AiTestsService, SharedTopicContentService, PaperReaderService, WrittenAnswerMarkingService],
+  controllers: [AgentController, AgentFeedbackController, AgentFeedbackAdminController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController, AiTestsController, SharedTopicContentController, PaperReaderController, WrittenAnswerMarkingController, RevisionSheetController, RevisionSheetListController],
+  providers: [AgentService, AgentQuotaService, AgentFeedbackService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AiTestsService, SharedTopicContentService, PaperReaderService, WrittenAnswerMarkingService, RevisionSheetService],
 })
 export class AgentModule {}

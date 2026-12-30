@@ -49,6 +49,7 @@ export const FEATURE_KEYS = [
   'shared_ai_syllabus',
   'ai_paper_reading',
   'written_answer_marking',
+  'ai_revision_notes',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -362,6 +363,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'लिखित उत्तर की जाँच (AU-06)', nameEn: 'Written answer marking (AU-06)',
     descHi: '"मेरे पेपर" में लिखित (वर्णनात्मक) उत्तर जाँच के लिए भेजने का विकल्प नहीं दिखेगा, जैसा पहले होता था। चालू होने पर, छात्र टाइप किया या फ़ोटो खींचा उत्तर भेज सकता है, और ट्यूटर उस बोर्ड/परीक्षा की रूब्रिक के हिसाब से अंक और सुधार के सुझाव देता है — यह सिर्फ़ एक मार्गदर्शक है, आधिकारिक अंक नहीं।',
     descEn: 'The option to send a written (descriptive) answer in for marking disappears from My papers, as before. When on, the student can submit a typed or photographed answer, and the tutor gives marks and what to add against a rubric for that board/exam — shown as a guide, never an official mark.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  ai_revision_notes: {
+    nameHi: 'नोट्स और फ़्लैशकार्ड (AU-07)', nameEn: 'Notes and flashcards (AU-07)',
+    descHi: 'टॉपिक सेशन में "रिवीज़न शीट बनाएँ" का विकल्प नहीं दिखेगा। चालू होने पर, एक टॉपिक सीख लेने के बाद छात्र उससे छोटे नोट्स, फ़्लैशकार्ड और एक-पेज की रिवीज़न शीट बनवा सकता है — सिर्फ़ जो पहले ही पढ़ाया गया है उस पर आधारित, रिवीज़न के लिए हमेशा सेव रहता है।',
+    descEn: 'The option to make a revision sheet disappears from a topic session. When on, once a student has read a topic, they can turn it into short notes, flashcards and a one-page revision sheet — built only from what was already taught, kept for revision from then on.',
     defaultOn: false, orgs: true, percent: true,
   },
 };

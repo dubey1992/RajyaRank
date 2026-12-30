@@ -795,6 +795,7 @@ model User {
   studentPapers           StudentPaper[]
   studentPaperAttempts    StudentPaperAttempt[]
   studentWrittenAnswers   StudentWrittenAnswer[]
+  topicRevisionSheets     TopicRevisionSheet[]
   courseRatings           CourseRating[]
   wishlist                Wishlist[]
   conceptMastery          StudentConceptMastery[]
@@ -1456,6 +1457,28 @@ model StudentWrittenAnswer {
   @@index([paperId])
   @@index([studentId])
   @@map("student_written_answers")
+}
+
+/// AU-07: notes, flashcards and a one-page revision sheet, built once from a
+/// topic session's own Learn content (TopicSession.content[locale].teaching)
+/// after the student has read it — never a new fact, only what was already
+/// taught. One row per session per language; kept for revision, never
+/// regenerated once written (the source explanation doesn't change).
+model TopicRevisionSheet {
+  id             String   @id @default(uuid())
+  topicSessionId String   @map("topic_session_id")
+  studentId      String   @map("student_id")
+  locale         String
+  /// { notes, flashcards: {front,back}[], onePage } — see revision-sheet.service.ts.
+  content        Json
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  topicSession TopicSession @relation(fields: [topicSessionId], references: [id], onDelete: Cascade)
+  student      User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([topicSessionId, locale])
+  @@index([studentId])
+  @@map("topic_revision_sheets")
 }
 
 // ── Phase 5: question bank, tests, attempts ─────────────────────────────────
@@ -3724,10 +3747,11 @@ model TopicSession {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  student     User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  customTopic CustomTopic?   @relation(fields: [customTopicId], references: [id], onDelete: Cascade)
-  topic       Topic?         @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  retest      MistakeRetest?
+  student        User                 @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  customTopic    CustomTopic?         @relation(fields: [customTopicId], references: [id], onDelete: Cascade)
+  topic          Topic?               @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  retest         MistakeRetest?
+  revisionSheets TopicRevisionSheet[]
 
   @@unique([studentId, customTopicId])
   @@unique([studentId, topicId])

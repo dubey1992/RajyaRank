@@ -26,6 +26,9 @@ const JOBS = {
   // AU-06's written-answer marking — same tier as answer_check: marking
   // quality against a board/exam rubric matters as much as a question check.
   written_answer_marking: 'strong',
+  // AU-07's revision sheet — same everyday tier as a topic's own Learn
+  // content: it only restates what was already taught, nothing to evaluate.
+  revision_sheet: 'everyday',
 } as const;
 export type TutorJob = keyof typeof JOBS;
 

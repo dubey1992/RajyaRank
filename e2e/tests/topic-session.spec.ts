@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { expect, request, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 import { createClaudeStandIn, isStructured, isHindi, wantsFields, text, json } from '../support/claude-stand-in';
+import { expectNoAxeViolations } from '../support/axe';
 
 /** OL-05: a topic opens a session with Learn, Examples, Practice and Check.
  *  Claude is this file's own small server, so nothing is ever sent out: start
@@ -32,6 +33,12 @@ const TEXT = {
 };
 /** Every right option is n/9 with n = 5; the rest are wrong. */
 const RIGHT = '5/9';
+// AU-07 — fixed replies for a revision sheet request (wants 'flashcards', not
+// 'explanation' or 'practice'/'check'), built only from TEXT's own facts.
+const SHEET = {
+  en: { notes: '- A fraction is a part of a whole.\n- The bottom number is how many equal parts.', flashcards: [{ front: 'What is a fraction?', back: 'A part of a whole.' }, { front: '1/4 + 2/4 = ?', back: '3/4' }, { front: 'What do you add when the bottoms match?', back: 'The top numbers.' }, { front: 'What must the bottom numbers be?', back: 'The same.' }], onePage: 'Fractions are parts of a whole. Same bottom numbers add directly: 1/4 + 2/4 = 3/4.' },
+  hi: { notes: '- भिन्न किसी पूरी चीज़ का एक हिस्सा है।\n- नीचे की संख्या बताती है कि कुल कितने हिस्से हैं।', flashcards: [{ front: 'भिन्न क्या है?', back: 'पूरी चीज़ का एक हिस्सा।' }, { front: '1/4 + 2/4 = ?', back: '3/4' }, { front: 'नीचे एक जैसी हो तो क्या जोड़ें?', back: 'ऊपर की संख्याएँ।' }, { front: 'नीचे की संख्या कैसी होनी चाहिए?', back: 'एक जैसी।' }], onePage: 'भिन्न किसी पूरी चीज़ का हिस्सा है। नीचे एक जैसी हो तो सीधे जोड़ें: 1/4 + 2/4 = 3/4।' },
+} as const;
 const sums = (lang: 'hi' | 'en', name: string, count: number) =>
   Array.from({ length: count }, (_, i) => ({ working: 'x', question: `${name} ${calls.length}.${i + 1}: 2/9 + 3/9 ${lang === 'hi' ? 'कितना होगा?' : '= ?'}`, options: [RIGHT, '5/18', '6/9', '1/9'], correct: 0, explanation: TEXT[lang].why }));
 const claude = createClaudeStandIn();
@@ -41,6 +48,7 @@ claude.respond((body) => {
   if (!isStructured(body)) return { content: [text(CHAT)], stopReason }; // the ordinary tutor chat
   const lang = isHindi(body) ? 'hi' : 'en';
   const wants = wantsFields(body);
+  if (wants.includes('flashcards')) return { content: [fail ? text('not json') : json(SHEET[lang])], stopReason };
   const made = wants.includes('explanation')
     ? { known: true, explanation: TEXT[lang].explanation, examples: TEXT[lang].examples }
     : { ...(wants.includes('practice') ? { practice: sums(lang, lang === 'hi' ? 'अभ्यास' : 'Practice', 4) } : {}), check: sums(lang, lang === 'hi' ? 'जाँच' : 'Check', 2) };
@@ -297,5 +305,76 @@ test('with the switch off, everything is as it was', async ({ page }) => {
     await shot(page, 'off-en');
   } finally {
     await setSwitch('topic_sessions', true);
+  }
+});
+
+/** Walks a brand-new topic straight to "done", answering every check right
+ *  first try — AU-07's revision sheet only ever shows once a topic is done. */
+async function finishTopic(page: Page, me: Student, topicName: string, locale: 'en' | 'hi' = 'en'): Promise<string> {
+  const w = W[locale];
+  const own = await addTopic(me, topicName);
+  await page.context().addCookies(me.cookies);
+  await page.goto(`/${locale}/self-learning/session?own=${own}`);
+  await expect(page.getByRole('button', { name: w.examples })).toBeVisible();
+  await page.getByRole('button', { name: w.examples }).click();
+  await page.getByRole('button', { name: w.practice }).click();
+  await expect(page.getByRole('group')).toHaveCount(4);
+  await answer(page, RIGHT, w.mark);
+  await page.getByRole('button', { name: w.check }).click();
+  await expect(page.getByRole('group')).toHaveCount(2);
+  await answer(page, RIGHT, w.mark);
+  await expect(page.getByText(w.done)).toBeVisible();
+  return own;
+}
+
+test('AU-07: a revision sheet is made from the done topic’s own Learn content, and kept across a reload', async ({ page }) => {
+  await setSwitch('ai_revision_notes', true);
+  try {
+    const me = await student('revision');
+    await finishTopic(page, me, 'Ratios for revision');
+
+    await page.getByRole('button', { name: 'Make a revision sheet' }).click();
+    await expect(page.getByText('A fraction is a part of a whole.')).toBeVisible();
+    await shot(page, 'revision-sheet-notes-en');
+
+    await page.getByRole('tab', { name: 'Flashcards' }).click();
+    await expect(page.getByText('What is a fraction?')).toBeVisible();
+    await page.getByText('What is a fraction?').click();
+    await expect(page.getByText('A part of a whole.')).toBeVisible();
+    await shot(page, 'revision-sheet-flashcards-en');
+
+    await page.getByRole('tab', { name: 'One-page sheet' }).click();
+    await expect(page.getByText(SHEET.en.onePage)).toBeVisible();
+
+    // Coming back reads the sheet already made — no new call, no regenerate button.
+    const before = calls.length;
+    await page.reload();
+    await expect(page.getByText('For revision')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Make a revision sheet' })).toHaveCount(0);
+    expect(calls).toHaveLength(before);
+  } finally {
+    await setSwitch('ai_revision_notes', false);
+  }
+});
+
+test('AU-07: with the switch off, no revision-sheet button appears, and nothing else changes', async ({ page }) => {
+  const me = await student('revision-off');
+  await finishTopic(page, me, 'Decimals for revision off');
+  await expect(page.getByRole('button', { name: /revision sheet/i })).toHaveCount(0);
+  expect(calls.some((c) => wantsFields(c).includes('flashcards'))).toBe(false);
+});
+
+test('AU-07: renders in Hindi with no new axe violations', async ({ page }) => {
+  await setSwitch('ai_revision_notes', true);
+  try {
+    const me = await student('revision-hi');
+    await finishTopic(page, me, 'भिन्न जोड़ना रिवीज़न', 'hi');
+    await page.getByRole('button', { name: 'रिवीज़न शीट बनाएँ' }).click();
+    await expect(page.getByText('भिन्न किसी पूरी चीज़ का एक हिस्सा है।')).toBeVisible();
+    await noSideScroll(page);
+    await expectNoAxeViolations(page, ['[data-testid="revision-sheet"]']);
+    await shot(page, 'revision-sheet-hi');
+  } finally {
+    await setSwitch('ai_revision_notes', false);
   }
 });
