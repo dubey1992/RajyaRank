@@ -17,7 +17,7 @@ import { lacksParentConsent } from '../student/parent-consent.util';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AgentQuotaService } from './agent-quota.service';
 import { AnswerCheckService } from './answer-check.service';
-import { createClaudeClient, describeClaudeError, LONG_TIMEOUT_MS } from './claude-client';
+import { claudeFailure, createClaudeClient, describeClaudeError, LONG_TIMEOUT_MS } from './claude-client';
 import { modelFor } from './models';
 import { TutorOpsService } from './tutor-ops.service';
 
@@ -58,7 +58,7 @@ const STYLE: Record<AgeMode, string> = {
 function prompt(mode: AgeMode, locale: Locale, level: string | null, allocation: { label: string; count: number }[]): { system: string; user: string } {
   const options = mode === 'early' ? 3 : 4;
   const system = `You are RajyaRank's AI test maker. Write multiple-choice practice questions for one student.
-- For each question, first solve it fully in "working" and check your answer a second way. Then write the options.
+- For each question, put the full solution in "working", making sure the answer is right. Then write the options.
 - "options": ${options} different ones, of which exactly one is right. Never "all of these" or "none of these". "correct" is the position of the right one, counting from 0.
 - "difficulty": spread roughly 40% EASY, 35% MEDIUM and 25% HARD across the whole set.
 - "topic": copy exactly one of the topic names you were given.
@@ -144,6 +144,21 @@ function batchesOf(allocation: { label: string; count: number }[]): { label: str
   return batches;
 }
 
+/** Splits one allocation in half by question count, not by row — a single
+ *  row asking for 10 of the same topic splits 5/5, rather than the whole
+ *  row landing in one half. Used to retry a batch that got cut off at
+ *  max_tokens as two smaller requests instead of giving up on it whole. */
+function splitInHalf(batch: { label: string; count: number }[]): [{ label: string; count: number }[], { label: string; count: number }[]] {
+  const units = batch.flatMap((row) => Array<string>(row.count).fill(row.label));
+  const mid = Math.ceil(units.length / 2);
+  const toAllocation = (units: string[]): { label: string; count: number }[] => {
+    const counts = new Map<string, number>();
+    for (const label of units) counts.set(label, (counts.get(label) ?? 0) + 1);
+    return [...counts.entries()].map(([label, count]) => ({ label, count }));
+  };
+  return [toAllocation(units.slice(0, mid)), toAllocation(units.slice(mid))];
+}
+
 /** Leaves out questions that can't be marked, drops duplicates, and shuffles
  *  the options — a model tends to put the right answer in the same place. */
 function usable(made: z.infer<typeof batchSchema>['questions'], knownTopics: Set<string>, seen: Set<string>): GeneratedQuestion[] {
@@ -174,6 +189,7 @@ const MESSAGES = {
   resting: { hi: 'AI टेस्ट मेकर सुबह 6 बजे तक आराम कर रहा है।', en: 'The AI test maker is resting until 6 AM.' },
   notSetUp: { hi: 'AI टेस्ट मेकर अभी चालू नहीं हुआ है।', en: 'The AI test maker isn’t switched on yet.' },
   unusable: { hi: 'टेस्ट नहीं बन सका। फिर कोशिश करें। आज की गिनती में यह नहीं जुड़ा।', en: 'The test couldn’t be made. Try again — it wasn’t counted against today’s tests.' },
+  busy: { hi: 'AI टेस्ट मेकर अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें। आज की गिनती में यह नहीं जुड़ा।', en: 'The AI test maker is busy, try again in a minute. It wasn’t counted against today’s tests.' },
 };
 
 /**
@@ -288,7 +304,8 @@ export class AiTestsService {
     let fresh: GeneratedQuestion[] = [];
     if (leftover.length) {
       const raw = await this.requestBatches(p, mode, dto.locale, level, model, leftover);
-      const made = usable(raw, known, seen);
+      if (raw.busy) throw AppError.tutor('TUTOR_BUSY', MESSAGES.busy[dto.locale]);
+      const made = usable(raw.questions, known, seen);
       fresh = await this.checkedQuestions(p, made, dto.size - drawn.length, { mode, locale: dto.locale, level, model, labels, known, seen });
     }
     await this.feedBank(p, topics, dto.locale, fresh);
@@ -363,36 +380,82 @@ export class AiTestsService {
     }
   }
 
+  /** One Claude call for one batch, plus the parse step. The 30 Dec 2026 live
+   *  failure (claude-tasks/ai-test-maker-fix.md) traced to `stop_reason:
+   *  'refusal'` with 0 output tokens, not a token-limit cut-off: confirmed
+   *  with the real model (AI_EVAL=1 run of test/ai-eval/ai-test-maker.eval.ts)
+   *  that `prompt()`'s old instruction — "first solve it fully ... and check
+   *  your answer a second way" — reliably triggers Claude's own refusal the
+   *  moment `output_config.format` (structured JSON) is also set, regardless
+   *  of topic, locale or `effort`; rephrasing it to "making sure the answer
+   *  is right" (no "check"/"verify"/"double-check" wording) stopped the
+   *  refusal in every case tried. max_tokens is still sized generously here
+   *  (thinking plus each question's full "working" field) as a second,
+   *  independent robustness fix — the old flat 1200 + 220/question was well
+   *  under topic-session.service.ts's own per-question budget for the same
+   *  kind of reply, and a genuine `stop_reason === 'max_tokens'` cut-off
+   *  still gets one retry as two smaller batches below. */
+  private async callBatch(p: Principal, mode: AgeMode, locale: Locale, level: string | null, model: string, batch: { label: string; count: number }[]): Promise<{ questions: z.infer<typeof questionItemSchema>[]; cutOff: boolean }> {
+    const asked = batch.reduce((n, a) => n + a.count, 0);
+    const { system, user } = prompt(mode, locale, level, batch);
+    const body = {
+      model,
+      max_tokens: Math.min(16_000, 4000 + asked * 450),
+      system,
+      messages: [{ role: 'user' as const, content: user }],
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: BATCH_SCHEMA } },
+    };
+    const res = await this.client!.messages.create(body as Anthropic.MessageCreateParamsNonStreaming, { signal: AbortSignal.timeout(LONG_TIMEOUT_MS), timeout: LONG_TIMEOUT_MS });
+    await this.ops.recordUsage(res.usage, model, p);
+    const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').at(-1)?.text;
+    let json: unknown = null;
+    try {
+      json = JSON.parse(text ?? 'null');
+    } catch {
+      // Cut off mid-JSON (stop_reason === 'max_tokens') looks exactly like a
+      // parse failure — logged below by stop_reason, never as "unexpected".
+    }
+    const parsed = batchSchema.safeParse(json);
+    if (!parsed.success) {
+      const why = res.stop_reason === 'max_tokens' ? 'cut off (max_tokens)' : `unusable reply (stopped: ${res.stop_reason})`;
+      this.logger.warn(`AI test maker batch gave a ${why} — asked ${asked}, output tokens ${res.usage?.output_tokens ?? '?'}`);
+      return { questions: [], cutOff: res.stop_reason === 'max_tokens' };
+    }
+    this.logger.log(`AI test maker batch ok — asked ${asked}, parsed ${parsed.data.questions.length}, output tokens ${res.usage?.output_tokens ?? '?'}, stopped ${res.stop_reason}`);
+    return { questions: parsed.data.questions, cutOff: false };
+  }
+
+  /** A batch cut off at max_tokens gets one retry as two half-sized batches
+   *  (run in parallel) before giving up on it — never a second split. A
+   *  single-question batch that still cuts off can't be split smaller, so
+   *  it's left as-is. */
+  private async requestBatchWithRetry(p: Principal, mode: AgeMode, locale: Locale, level: string | null, model: string, batch: { label: string; count: number }[]): Promise<z.infer<typeof questionItemSchema>[]> {
+    const first = await this.callBatch(p, mode, locale, level, model, batch);
+    if (!first.cutOff) return first.questions;
+    const asked = batch.reduce((n, a) => n + a.count, 0);
+    if (asked <= 1) return first.questions;
+    this.logger.warn(`AI test maker batch cut off for ${asked} questions — retrying as two smaller batches`);
+    const [a, b] = splitInHalf(batch);
+    const [ra, rb] = await Promise.all([this.callBatch(p, mode, locale, level, model, a), this.callBatch(p, mode, locale, level, model, b)]);
+    return [...ra.questions, ...rb.questions];
+  }
+
   /** The Claude call + parse step alone, split out of write() so the AU-02
-   *  remake round below can ask for a fresh batch the same way. */
-  private async requestBatches(p: Principal, mode: AgeMode, locale: Locale, level: string | null, model: string, allocation: { label: string; count: number }[]): Promise<z.infer<typeof questionItemSchema>[]> {
+   *  remake round below can ask for a fresh batch the same way. `busy` is
+   *  true only when every batch failed and at least one failure was Claude
+   *  itself being overloaded (claudeFailure() === 'busy', e.g. 429/5xx) —
+   *  generate() shows a distinct "busy, try again in a minute" message for
+   *  that, rather than the generic "couldn't be made". */
+  private async requestBatches(p: Principal, mode: AgeMode, locale: Locale, level: string | null, model: string, allocation: { label: string; count: number }[]): Promise<{ questions: z.infer<typeof questionItemSchema>[]; busy: boolean }> {
     const batches = batchesOf(allocation);
-    const results = await Promise.allSettled(
-      batches.map(async (batch) => {
-        const { system, user } = prompt(mode, locale, level, batch);
-        const body = {
-          model,
-          max_tokens: 1200 + batch.reduce((n, a) => n + a.count, 0) * 220,
-          system,
-          messages: [{ role: 'user' as const, content: user }],
-          output_config: { effort: 'medium', format: { type: 'json_schema', schema: BATCH_SCHEMA } },
-        };
-        const res = await this.client!.messages.create(body as Anthropic.MessageCreateParamsNonStreaming, { signal: AbortSignal.timeout(LONG_TIMEOUT_MS), timeout: LONG_TIMEOUT_MS });
-        await this.ops.recordUsage(res.usage, model, p);
-        const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').at(-1)?.text;
-        const parsed = batchSchema.safeParse(JSON.parse(text ?? 'null'));
-        if (!parsed.success) {
-          this.logger.warn(`AI test maker batch gave an unusable reply (stopped: ${res.stop_reason})`);
-          return [];
-        }
-        return parsed.data.questions;
-      }),
-    );
-    return results.flatMap((r) => {
+    const results = await Promise.allSettled(batches.map((batch) => this.requestBatchWithRetry(p, mode, locale, level, model, batch)));
+    const questions = results.flatMap((r) => {
       if (r.status === 'fulfilled') return r.value;
       this.logger.warn(`AI test maker batch did not run: ${describeClaudeError(r.reason)}`);
       return [];
     });
+    const busy = questions.length === 0 && results.some((r) => r.status === 'rejected' && claudeFailure(r.reason) === 'busy');
+    return { questions, busy };
   }
 
   /** AU-02: a second, stronger model pass solves each question itself
@@ -413,7 +476,7 @@ export class AiTestsService {
     const kept = await this.checkOnce(p, made);
     if (kept.length >= wanted) return kept;
     const raw = await this.requestBatches(p, ctx.mode, ctx.locale, ctx.level, ctx.model, allocate(ctx.labels, wanted));
-    const more = usable(raw, ctx.known, ctx.seen);
+    const more = usable(raw.questions, ctx.known, ctx.seen);
     const moreKept = more.length ? await this.checkOnce(p, more) : [];
     return [...kept, ...moreKept];
   }

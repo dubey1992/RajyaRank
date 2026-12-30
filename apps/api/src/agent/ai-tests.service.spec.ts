@@ -1,3 +1,4 @@
+import { APIError } from '@anthropic-ai/sdk/error';
 import type { Principal } from '@rajyarank/auth';
 import type { GenerateAiTest } from '@rajyarank/contracts';
 import { AiTestsService } from './ai-tests.service';
@@ -58,6 +59,9 @@ function buildService(overrides: { on?: Record<string, boolean>; topics?: { id: 
 }
 
 const reply = (questions: object[]) => ({ stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: JSON.stringify({ questions }) }] });
+// A reply cut off mid-JSON at max_tokens — content is whatever text Claude had
+// written before the limit hit, which never parses as valid JSON.
+const cutOffReply = () => ({ stop_reason: 'max_tokens', usage: { input_tokens: 10, output_tokens: 4000 }, content: [{ type: 'text', text: '{"questions": [{"topic": "Fractions", "quest' }] });
 const q = (topic: string, text: string) => ({ topic, difficulty: 'EASY', working: '1+1=2', question: text, options: ['right', 'wrong', 'also wrong', 'very wrong'], correct: 0, explanation: 'because' });
 const dto = (over: Partial<GenerateAiTest> = {}): GenerateAiTest => ({ scope: 'topic', customTopicId: 't1', size: 10, locale: 'en', ...over } as GenerateAiTest);
 
@@ -216,5 +220,58 @@ describe('AiTestsService — AU-02: the second, stronger check', () => {
     // 2 + 1 = 3 kept, under the 50% floor for a 10-question test.
     await expect(service.generate(studentPrincipal(), dto())).rejects.toThrow();
     expect(quota.giveBackAiTest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AiTestsService — reliability fix (30 Dec 2026 live failure)', () => {
+  it('a reply cut off at max_tokens is retried once as two smaller batches, then succeeds', async () => {
+    const { service, mockMessagesCreate } = buildService();
+    mockMessagesCreate
+      .mockResolvedValueOnce(cutOffReply())
+      .mockResolvedValueOnce(reply(Array.from({ length: 5 }, (_, i) => q('Fractions', `A${i}`))))
+      .mockResolvedValueOnce(reply(Array.from({ length: 5 }, (_, i) => q('Fractions', `B${i}`))));
+    const view = await service.generate(studentPrincipal(), dto());
+    expect(view.questionCount).toBe(10);
+    expect(mockMessagesCreate).toHaveBeenCalledTimes(3);
+  });
+
+  it('a reply cut off twice in a row is left short rather than split forever', async () => {
+    const { service, mockMessagesCreate } = buildService();
+    mockMessagesCreate.mockResolvedValue(cutOffReply());
+    await expect(service.generate(studentPrincipal(), dto())).rejects.toThrow();
+    // One retry only: the original batch, plus its two halves — never a third split.
+    expect(mockMessagesCreate).toHaveBeenCalledTimes(3);
+  });
+
+  it('Claude itself being busy (429/5xx) shows a distinct busy message, not "couldn’t be made"', async () => {
+    const { service, quota, mockMessagesCreate } = buildService();
+    mockMessagesCreate.mockRejectedValue(new APIError(429, undefined, 'rate limited', undefined));
+    await expect(service.generate(studentPrincipal(), dto())).rejects.toMatchObject({ message: expect.stringMatching(/busy/i) });
+    expect(quota.giveBackAiTest).toHaveBeenCalled();
+  });
+
+  it('a 5xx partway through (not every batch busy) still falls back to the generic message, not busy', async () => {
+    // 4 topics spread a 100-question "chapter" test across 4 batches of 25
+    // (batchesOf splits between rows, each exactly BATCH_SIZE here). Only
+    // some batches failing busy, with others returning real questions, must
+    // not be reported as "Claude is busy" — some content did come back, it
+    // was just short.
+    const topics = ['A', 'B', 'C', 'D'].map((n, i) => ({ id: `t${i}`, name: n }));
+    const { service, mockMessagesCreate } = buildService({ topics, plan: { code: 'FREE', aiTestsPerDay: 1, aiTestMaxQuestions: 100 } });
+    mockMessagesCreate
+      .mockResolvedValueOnce(reply(Array.from({ length: 25 }, (_, i) => q('A', `Q${i}`))))
+      .mockRejectedValueOnce(new APIError(503, undefined, 'overloaded', undefined))
+      .mockRejectedValueOnce(new APIError(503, undefined, 'overloaded', undefined))
+      .mockRejectedValueOnce(new APIError(503, undefined, 'overloaded', undefined));
+    await expect(service.generate(studentPrincipal(), dto({ scope: 'chapter', customTopicId: undefined, moduleName: 'Algebra', size: 100 }))).rejects.toThrow(/couldn.t be made/i);
+  });
+
+  it('a good reply is saved in full, with Hindi working the same way as English', async () => {
+    const { service, prisma, mockMessagesCreate } = buildService();
+    mockMessagesCreate.mockResolvedValue(reply(Array.from({ length: 10 }, (_, i) => q('Fractions', `Q${i}`))));
+    const view = await service.generate(studentPrincipal(), dto({ locale: 'hi' }));
+    expect(view.questionCount).toBe(10);
+    expect(view.durationMinutes).toBe(10);
+    expect(prisma.personalQuizQuestion.createMany.mock.calls[0]![0].data).toHaveLength(10);
   });
 });
