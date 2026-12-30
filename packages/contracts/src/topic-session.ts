@@ -60,11 +60,24 @@ export interface TopicSessionView {
   retestDue: boolean;
 }
 
+/** The official topic a shared row belongs to, for display — bilingual, with
+ *  its subject and (school-track only) class level, when available. Null
+ *  only if the topic itself could not be looked up; the viewer falls back to
+ *  the raw topicId in that case. */
+export interface SharedTopicRef {
+  nameHi: string;
+  nameEn: string;
+  subjectHi: string | null;
+  subjectEn: string | null;
+  classLevel: number | null;
+}
+
 /** Learn/Examples content kept for other students on the same official topic
  *  and (optional) lesson — OL shared-content reuse, on the Super Admin page. */
 export interface SharedTopicLessonView {
   id: string;
   topicId: string;
+  topic: SharedTopicRef | null;
   locale: 'hi' | 'en';
   ageMode: AgeMode;
   level: string;
@@ -78,6 +91,7 @@ export interface SharedTopicLessonView {
 export interface SharedTopicQuestionSetView {
   id: string;
   topicId: string;
+  topic: SharedTopicRef | null;
   locale: 'hi' | 'en';
   ageMode: AgeMode;
   level: string;

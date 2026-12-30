@@ -139,6 +139,14 @@ const SUPER_ADMIN_NAV = new Set([
   '/admin/organizations',
   '/admin/billing/plans',
   '/admin/roles',
+  // Super Admin already holds syllabus.moderate and shared_content.moderate
+  // (see SUPER_ADMIN in packages/auth/src/permissions.ts) and the page itself
+  // already lets them in (exam-syllabus-coverage/page.tsx) — this entry was
+  // missing from this allowlist, so Super Admin had no way to reach a page
+  // they were already permitted to open. Counts as "platform-oversight" per
+  // the doc comment above: course.manage/syllabus.moderate/shared_content.moderate
+  // are all platform-wide permissions, not institute-scoped ones.
+  '/admin/exam-syllabus-coverage',
   '/admin/payments',
   '/admin/support',
   '/admin/customer-lookup',

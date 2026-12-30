@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import type { SharedTopicLesson, SharedTopicQuestionSet } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import type { AgeMode, TopicSessionView } from '@rajyarank/contracts';
 import { AppError } from '../common/errors/app-error';
@@ -38,6 +37,13 @@ export interface ShareKey {
   level: string | null;
   lesson: LessonRef;
 }
+
+/** For the Super Admin moderation list — the topic's name, subject and
+ *  (school-track only) class level, so the panel can show a human name
+ *  instead of a raw topicId. Both models hold a required, cascading FK to
+ *  Topic, so this is never null in practice; the view type still allows
+ *  null for the viewer's own fallback-to-id safety net. */
+const TOPIC_INCLUDE = { topic: { select: { nameHi: true, nameEn: true, chapter: { select: { subject: { select: { nameHi: true, nameEn: true, course: { select: { classLevel: true } } } } } } } } } as const;
 
 const lessonId = (lesson: LessonRef): string => lesson?.id ?? NO_LESSON;
 const lessonHash = (lesson: LessonRef): string | null => (lesson ? createHash('sha256').update(`${lesson.title}\n${lesson.summary ?? ''}`).digest('hex') : null);
@@ -141,8 +147,8 @@ export class SharedTopicContentService {
   // --- Super Admin moderation (platform-wide, see permissions.ts's
   // shared_content.moderate — same shape as SyllabusLibraryController). ---
 
-  async listLessons(): Promise<SharedTopicLesson[]> {
-    return this.prisma.sharedTopicLesson.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
+  async listLessons() {
+    return this.prisma.sharedTopicLesson.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: TOPIC_INCLUDE });
   }
 
   async removeLesson(p: Principal, id: string): Promise<void> {
@@ -152,8 +158,8 @@ export class SharedTopicContentService {
     await this.audit.record({ actorUserId: p.userId, action: 'shared_topic_lesson.removed', targetType: 'SharedTopicLesson', targetId: row.id, result: 'SUCCESS', after: { topicId: row.topicId, locale: row.locale } });
   }
 
-  async listQuestionSets(): Promise<SharedTopicQuestionSet[]> {
-    return this.prisma.sharedTopicQuestionSet.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
+  async listQuestionSets() {
+    return this.prisma.sharedTopicQuestionSet.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: TOPIC_INCLUDE });
   }
 
   async removeQuestionSet(p: Principal, id: string): Promise<void> {

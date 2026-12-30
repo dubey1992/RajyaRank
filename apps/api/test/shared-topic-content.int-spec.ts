@@ -24,7 +24,7 @@ import { AgentService } from '../src/agent/agent.service';
 import { AnswerCheckService } from '../src/agent/answer-check.service';
 import { FeatureFlagsService } from '../src/feature-flags/feature-flags.service';
 import { VisitorThrottlerGuard } from '../src/common/guards/visitor-throttler.guard';
-import { institute } from './staff-fixture';
+import { institute, signInStaff } from './staff-fixture';
 
 const prisma = new PrismaClient();
 const tag = `ol-shared-${randomUUID().slice(0, 8)}`;
@@ -274,4 +274,21 @@ it('expired rows never count toward the shared-set limit of 3, so sharing can re
   await write(a, (await open(a, topicId)).id, 'questions');
   expect(claude).toHaveBeenCalledTimes(1); // nothing current to reuse, written fresh rather than blocked
   expect(await prisma.sharedTopicQuestionSet.count({ where: { topicId, kind: 'check' } })).toBe(1); // the 3 stale rows were cleaned up; one current row remains
+});
+
+it("the admin moderation list shows each row's own topic name and subject (bilingual), not just its raw topicId", async () => {
+  const name = `Named ${tag}`;
+  const topicId = await officialTopic(name);
+  const a = await student('named-a');
+  await write(a, (await open(a, topicId)).id, 'lesson');
+  await write(a, (await open(a, topicId)).id, 'questions');
+
+  const staff = await signInStaff(app, prisma, `${tag}-sa@example.com`, 'SUPER_ADMIN', null);
+  const expectedTopic = { nameHi: `${name} हिंदी`, nameEn: name, subjectHi: 'गणित', subjectEn: 'Maths', classLevel: null };
+
+  const lessons = (await staff.call('get', 'admin/shared-topic-content/lessons').expect(200)).body.data as { topicId: string; topic: unknown }[];
+  expect(lessons.find((l) => l.topicId === topicId)?.topic).toEqual(expectedTopic);
+
+  const sets = (await staff.call('get', 'admin/shared-topic-content/question-sets').expect(200)).body.data as { topicId: string; topic: unknown }[];
+  expect(sets.find((s) => s.topicId === topicId)?.topic).toEqual(expectedTopic);
 });
