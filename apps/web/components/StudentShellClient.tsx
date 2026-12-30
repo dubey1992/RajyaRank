@@ -135,6 +135,17 @@ export function StudentShellClient({
         </div>
       </div>
 
+      <Link
+        href={p('/dashboard')}
+        aria-current={active('/dashboard') ? 'page' : undefined}
+        className={`mb-4 flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-bold transition ${
+          active('/dashboard') ? 'bg-site-saffron text-site-ink' : 'text-site-soft hover:bg-white/10 hover:text-white'
+        }`}
+      >
+        <span className="grid h-[19px] w-[19px] flex-none place-items-center"><Icon name="home" /></span>
+        <span className="flex-1 truncate">{L('डैशबोर्ड', 'Dashboard')}</span>
+      </Link>
+
       <nav className="grid gap-4" aria-label={L('मुख्य मेन्यू', 'Main menu')}>
         {groups.map((g) => (
           <div key={g.key}>

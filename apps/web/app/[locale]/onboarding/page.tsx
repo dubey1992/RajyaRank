@@ -115,21 +115,24 @@ export default function OnboardingPage() {
 
   if (institutionNote) {
     return (
-      <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
-        <h1 className="mb-1 text-2xl font-black text-navy-950">{hi ? 'चलिए शुरू करें' : "Let's set you up"}</h1>
-        <div className="mb-4"><Alert tone="error">{institutionNote}</Alert></div>
-        <p className="mb-6 text-sm text-muted">
-          {hi ? 'आपकी बाकी प्रोफ़ाइल सहेज ली गई है। आप संस्थान से बाद में प्रोफ़ाइल व सेटिंग्स से जुड़ सकते हैं।' : 'The rest of your profile was saved. You can join an institution later from Profile & Settings.'}
-        </p>
-        <Button type="button" className="w-full" onClick={goToDashboard}>{t('common.continue')}</Button>
+      <main id="main" className="flex min-h-screen flex-col items-center justify-center bg-site-mist px-4 py-10">
+        <div className="w-full max-w-md rounded-panel border border-site-rule bg-white p-6 shadow-card sm:p-7">
+          <h1 className="font-display mb-1 text-2xl font-extrabold text-site-ink">{hi ? 'चलिए शुरू करें' : "Let's set you up"}</h1>
+          <div className="mb-4"><Alert tone="error">{institutionNote}</Alert></div>
+          <p className="mb-6 text-sm text-site-body">
+            {hi ? 'आपकी बाकी प्रोफ़ाइल सहेज ली गई है। आप संस्थान से बाद में प्रोफ़ाइल व सेटिंग्स से जुड़ सकते हैं।' : 'The rest of your profile was saved. You can join an institution later from Profile & Settings.'}
+          </p>
+          <Button type="button" className="w-full" onClick={goToDashboard}>{t('common.continue')}</Button>
+        </div>
       </main>
     );
   }
 
   return (
-    <main id="main" className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
-      <h1 className="mb-1 text-2xl font-black text-navy-950">{hi ? 'चलिए शुरू करें' : "Let's set you up"}</h1>
-      <p className="mb-6 text-sm text-muted">{t('dashboard.whatToStudy')}</p>
+    <main id="main" className="flex min-h-screen flex-col items-center justify-center bg-site-mist px-4 py-10">
+      <div className="w-full max-w-md rounded-panel border border-site-rule bg-white p-6 shadow-card sm:p-7">
+      <h1 className="font-display mb-1 text-2xl font-extrabold text-site-ink">{hi ? 'चलिए शुरू करें' : "Let's set you up"}</h1>
+      <p className="mb-6 text-sm text-site-body">{t('dashboard.whatToStudy')}</p>
 
       {errors._form ? <div className="mb-4"><Alert tone="error">{errors._form}</Alert></div> : null}
 
@@ -160,7 +163,7 @@ export default function OnboardingPage() {
         <button
           type="button"
           onClick={() => { setOwnExam((v) => !v); setTargetExamId(''); setCustomExamName(''); }}
-          className="-mt-2 mb-4 text-xs font-bold text-orange-600 hover:underline"
+          className="-ml-1 mb-2 flex min-h-[44px] items-center px-1 text-left text-xs font-bold text-site-saffron-deep hover:underline"
         >
           {ownExam
             ? hi ? '← सूची में से चुनें' : '← Pick from the list instead'
@@ -191,10 +194,10 @@ export default function OnboardingPage() {
             placeholder={hi ? 'अपने संस्थान से मिला कोड' : 'Code from your institution'}
             readOnly={!!myInstitution}
             disabled={!!myInstitution}
-            className={`${selectCls} ${myInstitution ? 'cursor-not-allowed bg-surface-soft text-muted' : ''}`}
+            className={`${selectCls} ${myInstitution ? 'cursor-not-allowed bg-site-mist text-site-body' : ''}`}
           />
         </Label>
-        <p className="-mt-2 mb-4 text-xs text-muted">
+        <p className="-mt-2 mb-4 text-xs text-site-body">
           {myInstitution
             ? hi
               ? `आप पहले से ${myInstitution.name} के सदस्य हैं।`
@@ -211,26 +214,27 @@ export default function OnboardingPage() {
           type="button"
           disabled={busy}
           onClick={() => void skip()}
-          className="mt-3 w-full rounded-md px-3 py-2 text-center text-sm font-bold text-muted hover:bg-surface-soft disabled:opacity-50"
+          className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-md px-3 text-center text-sm font-bold text-site-body hover:bg-site-mist disabled:opacity-50"
         >
           {hi ? 'अभी नहीं, बाद में करूँगा/करूँगी' : 'Skip for now'}
         </button>
-        <p className="mt-1 text-center text-xs text-muted">
+        <p className="mt-1 text-center text-xs text-site-body">
           {hi
             ? 'आप यह विवरण बाद में प्रोफ़ाइल व सेटिंग्स से भर सकते हैं।'
             : 'You can fill these details in anytime from Profile & Settings.'}
         </p>
       </form>
+      </div>
     </main>
   );
 }
 
-const selectCls = 'mb-4 w-full rounded-md border border-line bg-white px-3 py-3 outline-none focus:border-orange-500';
+const selectCls = 'mb-4 w-full rounded-md border border-site-rule bg-white px-3 py-3 outline-none focus:border-site-saffron';
 
 function Label({ text, children }: { text: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-extrabold text-ink">{text}</span>
+      <span className="mb-1 block text-sm font-extrabold text-site-ink">{text}</span>
       {children}
     </label>
   );

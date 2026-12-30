@@ -46,18 +46,18 @@ export default async function LearnPage(props: { params: Promise<{ locale: strin
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('पाठ', 'Lesson')} planNotice={!lesson.planEnded}>
       {/* Breadcrumb */}
-      <nav className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-muted">
-        <Link href={`/${locale}/dashboard`} className="font-bold text-orange-600">{L('डैशबोर्ड', 'Dashboard')}</Link>
+      <nav className="mb-3 flex flex-wrap items-center gap-2 text-xs text-site-body">
+        <Link href={`/${locale}/dashboard`} className="font-bold text-site-saffron-deep">{L('डैशबोर्ड', 'Dashboard')}</Link>
         <span>›</span>
-        <Link href={`/${locale}/my-courses`} className="font-bold text-orange-600">{L('मेरे कोर्स', 'My Courses')}</Link>
+        <Link href={`/${locale}/my-courses`} className="font-bold text-site-saffron-deep">{L('मेरे कोर्स', 'My Courses')}</Link>
         <span>›</span>
         <span className="truncate">{title}</span>
       </nav>
 
       <div className="mb-4 flex flex-col justify-between gap-3 md:flex-row md:items-start">
-        <h1 className="text-2xl font-black tracking-tight text-navy-950">{title}</h1>
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-site-ink">{title}</h1>
         {lesson.freePreview ? (
-          <span className="inline-flex self-start rounded-full bg-teal-100 px-2.5 py-1 text-[10px] font-black text-teal-600">{L('मुफ़्त प्रीव्यू', 'FREE PREVIEW')}</span>
+          <span className="inline-flex self-start rounded-full bg-site-mint px-2.5 py-1 text-xs font-black text-site-mint-ink">{L('मुफ़्त प्रीव्यू', 'FREE PREVIEW')}</span>
         ) : null}
       </div>
 

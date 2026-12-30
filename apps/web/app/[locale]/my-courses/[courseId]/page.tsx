@@ -28,8 +28,8 @@ export default async function EnrolledCoursePage(props: { params: Promise<{ loca
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={title}>
-      <nav className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-muted">
-        <Link href={`/${locale}/my-courses`} className="font-bold text-orange-600">{L('मेरे कोर्स', 'My Courses')}</Link>
+      <nav className="mb-3 flex flex-wrap items-center gap-2 text-xs text-site-body">
+        <Link href={`/${locale}/my-courses`} className="font-bold text-site-saffron-deep">{L('मेरे कोर्स', 'My Courses')}</Link>
         <span>›</span>
         <span className="truncate">{title}</span>
       </nav>
@@ -37,12 +37,12 @@ export default async function EnrolledCoursePage(props: { params: Promise<{ loca
       <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="grid gap-[18px]">
           {/* Banner */}
-          <article className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-navy-950 to-navy-700 p-6 text-white">
+          <article className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-site-ink to-site-deep p-6 text-white">
             <span aria-hidden className="pointer-events-none absolute -right-36 -top-40 h-[360px] w-[360px] rounded-full border-[70px] border-white/[0.035]" />
             <div className="relative">
-              <h1 className="text-[28px] font-black leading-tight tracking-tight">{title}</h1>
-              {desc ? <p className="mt-2.5 max-w-2xl text-[12px] text-[#c7d8e2]">{desc}</p> : null}
-              <div className="mt-5 flex flex-wrap gap-4 text-[10.5px] text-[#d8e5ec]">
+              <h1 className="font-display text-[28px] font-extrabold leading-tight tracking-tight">{title}</h1>
+              {desc ? <p className="mt-2.5 max-w-2xl text-xs text-white/75">{desc}</p> : null}
+              <div className="mt-5 flex flex-wrap gap-4 text-xs text-white/70">
                 <span>▶ {course.lessonsTotal} {L('पाठ', 'lessons')}</span>
                 <span>✓ {course.lessonsCompleted} {L('पूर्ण', 'completed')}</span>
                 <span>📈 {course.percentComplete}% {L('प्रगति', 'progress')}</span>
@@ -56,10 +56,10 @@ export default async function EnrolledCoursePage(props: { params: Promise<{ loca
         {/* Side */}
         <aside className="grid content-start gap-[16px]">
           <CourseProgressCard course={course} locale={locale} />
-          <article className="rounded-[20px] border border-line bg-white p-5">
-            <h3 className="text-sm font-black text-navy-950">{L('मदद चाहिए?', 'Need help?')}</h3>
-            <p className="mt-1 text-[11px] text-muted">{L('इस कोर्स से जुड़ा सवाल पूछें।', 'Ask a course-related doubt.')}</p>
-            <Link href={`/${locale}/doubts`} className="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-line bg-white px-4 py-2.5 text-[11px] font-extrabold text-navy-900 transition hover:bg-surface-soft">❓ {L('डाउट पूछें', 'Ask a doubt')}</Link>
+          <article className="rounded-[20px] border border-site-rule bg-white p-5">
+            <h3 className="text-sm font-bold text-site-ink">{L('मदद चाहिए?', 'Need help?')}</h3>
+            <p className="mt-1 text-xs text-site-body">{L('इस कोर्स से जुड़ा सवाल पूछें।', 'Ask a course-related doubt.')}</p>
+            <Link href={`/${locale}/doubts`} className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-xl border border-site-rule bg-white px-4 py-2.5 text-xs font-extrabold text-site-ink transition hover:bg-site-mist">❓ {L('डाउट पूछें', 'Ask a doubt')}</Link>
           </article>
         </aside>
       </div>

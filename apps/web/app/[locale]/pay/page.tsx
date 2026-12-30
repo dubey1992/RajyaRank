@@ -18,7 +18,7 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
 export default async function PayPage(props: { params: Promise<{ locale: string }> }) {
   const params = await props.params;
   return (
-    <main id="main" className="min-h-screen bg-surface-soft px-4 py-8 md:py-14">
+    <main id="main" className="min-h-screen bg-site-mist px-4 py-8 md:py-14">
       <div className="mx-auto max-w-md">
         <div className="mb-6 flex justify-center"><Logo size={36} /></div>
         <PayClient locale={resolveLocale(params.locale)} />

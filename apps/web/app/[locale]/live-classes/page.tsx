@@ -23,8 +23,8 @@ export default async function LiveClassesPage(props: { params: Promise<{ locale:
   return (
     <StudentShell locale={locale} name={me.displayName ?? ''} initials="S" target="">
       <div className="mb-6">
-        <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{hi ? 'लाइव क्लासेस' : 'Live Classes'}</h1>
-        <p className="mt-1 text-sm text-muted">
+        <h1 className="font-display text-[26px] font-extrabold tracking-tight text-site-ink md:text-[32px]">{hi ? 'लाइव क्लासेस' : 'Live Classes'}</h1>
+        <p className="mt-1 text-sm text-site-body">
           {hi ? 'आपके कोर्स की सभी लाइव और आगामी कक्षाएँ यहाँ दिखाई देती हैं।' : "Every live and upcoming class across your courses shows up here."}
         </p>
       </div>

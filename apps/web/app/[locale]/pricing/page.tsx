@@ -74,39 +74,39 @@ export default async function PricingPage(props: { params: Promise<{ locale: str
           return (
             <article
               key={p.id}
-              className={`flex flex-col rounded-xl border bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.05)] ${active ? 'border-teal-500/50 ring-1 ring-teal-500/20' : 'border-line'}`}
+              className={`flex flex-col rounded-xl border bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.05)] ${active ? 'border-site-mint-soft ring-1 ring-site-mint-soft/40' : 'border-site-rule'}`}
             >
               <div className="flex items-start justify-between gap-2">
                 {p.kind === 'SUBSCRIPTION' ? (
-                  <span className="inline-block w-fit rounded-full bg-orange-100 px-2.5 py-1 text-[11px] font-extrabold text-orange-600">
+                  <span className="inline-block w-fit rounded-full bg-site-cream px-2.5 py-1 text-xs font-extrabold text-site-saffron-deep">
                     {p.examId ? (hi ? 'Plus · एक परीक्षा' : 'Plus · one exam') : (hi ? 'Pro · सभी परीक्षाएँ' : 'Pro · all exams')}
                   </span>
                 ) : <span />}
                 {active ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2.5 py-1 text-[11px] font-extrabold text-success">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-site-mint px-2.5 py-1 text-xs font-extrabold text-site-mint-ink">
                     ✓ {hi ? 'सक्रिय' : 'Active'}
                   </span>
                 ) : null}
               </div>
-              <h2 className="mt-3 text-lg font-black text-navy-900">{hi ? p.titleHi : p.titleEn}</h2>
+              <h2 className="mt-3 text-lg font-bold text-site-ink">{hi ? p.titleHi : p.titleEn}</h2>
               <div className="my-3 flex items-end gap-2">
                 {p.priceMinor === 0 ? (
-                  <span className="text-3xl font-black text-navy-950">{hi ? 'नि:शुल्क' : 'Free'}</span>
+                  <span className="font-display text-3xl font-extrabold text-site-ink">{hi ? 'नि:शुल्क' : 'Free'}</span>
                 ) : (
                   <>
-                    <span className="text-3xl font-black text-navy-950">₹{(p.priceMinor / 100).toLocaleString('en-IN')}</span>
+                    <span className="font-display text-3xl font-extrabold text-site-ink">₹{(p.priceMinor / 100).toLocaleString('en-IN')}</span>
                     {p.originalPriceMinor && p.originalPriceMinor > p.priceMinor ? (
-                      <span className="mb-1 text-sm text-muted line-through">₹{(p.originalPriceMinor / 100).toLocaleString('en-IN')}</span>
+                      <span className="mb-1 text-sm text-site-body line-through">₹{(p.originalPriceMinor / 100).toLocaleString('en-IN')}</span>
                     ) : null}
                   </>
                 )}
               </div>
-              <p className="mb-4 text-xs text-muted">
+              <p className="mb-4 text-xs text-site-body">
                 {p.validityDays ? `${p.validityDays} ${hi ? 'दिन वैधता' : 'days validity'}` : hi ? 'आजीवन' : 'Lifetime'} · {p.accessType}
               </p>
-              <div className="mt-auto border-t border-line pt-4">
+              <div className="mt-auto border-t border-site-rule pt-4">
                 {active ? (
-                  <p className="text-center text-sm font-bold text-navy-900">
+                  <p className="text-center text-sm font-bold text-site-ink">
                     {active.endsAt
                       ? `${hi ? 'तक मान्य' : 'Valid till'} ${formatDate(active.endsAt)}`
                       : hi ? 'आजीवन मान्य' : 'Valid for life'}
@@ -131,29 +131,29 @@ export default async function PricingPage(props: { params: Promise<{ locale: str
       <PublicHeader locale={locale} me={me} />
       <main id="main" className="mx-auto max-w-5xl px-4 py-10 md:py-14">
         <div className="mx-auto mb-9 max-w-2xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-teal-500/40 bg-teal-100 px-3 py-1.5 text-[13px] font-extrabold text-teal-600">
+          <span className="inline-flex items-center gap-2 rounded-full border border-site-mint-soft/60 bg-site-mint px-3 py-1.5 text-[13px] font-extrabold text-site-mint-ink">
             {hi ? 'सरल मूल्य' : 'Simple pricing'}
           </span>
-          <h1 className="mt-3 text-3xl font-black tracking-tight text-navy-950 md:text-[40px]">{t('nav.pricing')}</h1>
-          <p className="mt-2 text-muted">{hi ? 'पारदर्शी मूल्य — कोई छिपा शुल्क नहीं।' : 'Transparent pricing — no hidden charges.'}</p>
+          <h1 className="font-display mt-3 text-3xl font-extrabold tracking-tight text-site-ink md:text-[40px]">{t('nav.pricing')}</h1>
+          <p className="mt-2 text-site-body">{hi ? 'पारदर्शी मूल्य — कोई छिपा शुल्क नहीं।' : 'Transparent pricing — no hidden charges.'}</p>
         </div>
 
         <WaitingForParent me={me} locale={locale} />
         {sellsPlans ? (
           <section className="mb-12">
-            <h2 className="mb-1 text-xl font-extrabold text-navy-950">{hi ? 'छात्र प्लान' : 'Student plans'}</h2>
-            <p className="mb-4 text-sm text-muted">{hi ? 'स्कूल और परीक्षा, दोनों के लिए एक ही सूची।' : 'One list for school and exams.'}</p>
+            <h2 className="mb-1 text-xl font-extrabold text-site-ink">{hi ? 'छात्र प्लान' : 'Student plans'}</h2>
+            <p className="mb-4 text-sm text-site-body">{hi ? 'स्कूल और परीक्षा, दोनों के लिए एक ही सूची।' : 'One list for school and exams.'}</p>
             <PlanShop plans={facts.plans} exams={exams} mine={mine} access={me?.planAccess} locale={locale} loggedIn={loggedIn} isMinor={me?.isMinor} />
           </section>
         ) : null}
         {allProducts.length === 0 ? sellsPlans ? null : (
-          <p className="text-center text-sm text-muted">{hi ? 'अभी कोई प्लान उपलब्ध नहीं है।' : 'No plans available yet.'}</p>
+          <p className="text-center text-sm text-site-body">{hi ? 'अभी कोई प्लान उपलब्ध नहीं है।' : 'No plans available yet.'}</p>
         ) : (
           <div className="grid gap-12">
             {plans.length > 0 ? (
               <section>
-                <h2 className="mb-1 text-xl font-extrabold text-navy-950">{hi ? 'प्लान' : 'Plans'}</h2>
-                <p className="mb-4 text-sm text-muted">
+                <h2 className="mb-1 text-xl font-extrabold text-site-ink">{hi ? 'प्लान' : 'Plans'}</h2>
+                <p className="mb-4 text-sm text-site-body">
                   {hi ? 'एक बार भुगतान करें, तय दिनों तक पहुँच पाएं — कोई ऑटो-रिन्यू नहीं।' : 'Pay once, get access for a fixed number of days — no auto-renewal.'}
                 </p>
                 <ProductGrid items={plans} />
@@ -161,8 +161,8 @@ export default async function PricingPage(props: { params: Promise<{ locale: str
             ) : null}
             {courses.length > 0 ? (
               <section>
-                <h2 className="mb-1 text-xl font-extrabold text-navy-950">{hi ? 'कोर्स और टेस्ट सीरीज़' : 'Courses & Test Series'}</h2>
-                <p className="mb-4 text-sm text-muted">{hi ? 'एक विशिष्ट कोर्स या टेस्ट सीरीज़ खरीदें।' : 'Buy access to one specific course or test series.'}</p>
+                <h2 className="mb-1 text-xl font-extrabold text-site-ink">{hi ? 'कोर्स और टेस्ट सीरीज़' : 'Courses & Test Series'}</h2>
+                <p className="mb-4 text-sm text-site-body">{hi ? 'एक विशिष्ट कोर्स या टेस्ट सीरीज़ खरीदें।' : 'Buy access to one specific course or test series.'}</p>
                 <ProductGrid items={courses} />
               </section>
             ) : null}
