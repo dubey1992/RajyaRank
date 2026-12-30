@@ -1,11 +1,13 @@
 import { Controller, Delete, Get, Param } from '@nestjs/common';
-import type { SharedTopicLesson, SharedTopicQuestionSet } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
-import type { AgeMode, SharedTopicLessonView, SharedTopicQuestionSetView } from '@rajyarank/contracts';
+import type { AgeMode, SharedTopicLessonView, SharedTopicQuestionSetView, SharedTopicRef } from '@rajyarank/contracts';
 import { AppError } from '../common/errors/app-error';
 import { RequirePermission } from '../authz/decorators';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { SharedTopicContentService } from './shared-topic-content.service';
+
+type LessonRow = Awaited<ReturnType<SharedTopicContentService['listLessons']>>[number];
+type QuestionSetRow = Awaited<ReturnType<SharedTopicContentService['listQuestionSets']>>[number];
 
 /** RajyaRank's own staff only: these are shared by students everywhere,
  *  never institute-scoped — same reasoning as SyllabusLibraryController's
@@ -52,9 +54,25 @@ export class SharedTopicContentController {
   }
 }
 
-const viewLesson = (r: SharedTopicLesson): SharedTopicLessonView => ({
+/** `r.topic` comes from a required, cascading FK (see TOPIC_INCLUDE in
+ *  shared-topic-content.service.ts) so it is never actually null — still
+ *  guarded here so a client never has to trust that forever. */
+function topicRef(topic: LessonRow['topic'] | QuestionSetRow['topic']): SharedTopicRef | null {
+  if (!topic) return null;
+  const subject = topic.chapter?.subject ?? null;
+  return {
+    nameHi: topic.nameHi,
+    nameEn: topic.nameEn,
+    subjectHi: subject?.nameHi ?? null,
+    subjectEn: subject?.nameEn ?? null,
+    classLevel: subject?.course?.classLevel ?? null,
+  };
+}
+
+const viewLesson = (r: LessonRow): SharedTopicLessonView => ({
   id: r.id,
   topicId: r.topicId,
+  topic: topicRef(r.topic),
   locale: r.locale === 'hi' ? 'hi' : 'en',
   ageMode: r.ageMode as AgeMode,
   level: r.level,
@@ -63,9 +81,10 @@ const viewLesson = (r: SharedTopicLesson): SharedTopicLessonView => ({
   content: r.content as unknown as SharedTopicLessonView['content'],
 });
 
-const viewQuestionSet = (r: SharedTopicQuestionSet): SharedTopicQuestionSetView => ({
+const viewQuestionSet = (r: QuestionSetRow): SharedTopicQuestionSetView => ({
   id: r.id,
   topicId: r.topicId,
+  topic: topicRef(r.topic),
   locale: r.locale === 'hi' ? 'hi' : 'en',
   ageMode: r.ageMode as AgeMode,
   level: r.level,
