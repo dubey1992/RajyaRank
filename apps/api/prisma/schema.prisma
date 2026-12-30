@@ -581,6 +581,7 @@ model Topic {
   learningPathTopics LearningPathTopic[]
   customTopics       CustomTopic[]
   sessions           TopicSession[]
+  sharedAiQuestions  SharedAiQuestion[]
 
   @@index([chapterId])
   @@index([strand])
@@ -1234,6 +1235,38 @@ model PersonalQuizQuestion {
 
   @@index([quizId])
   @@map("personal_quiz_questions")
+}
+
+// AU-03: a confirmed, AI-written question kept per official syllabus Topic
+// and reused for other students, so tests come faster, cost less and get
+// better with use. Fed only from a question AU-02 (tutor_answer_check) has
+// confirmed, and only for an independent student (no orgId) — an institute
+// student's own questions never enter this bank, though an institute
+// student can still be served questions from it like anyone else.
+model SharedAiQuestion {
+  id            String     @id @default(uuid())
+  topicId       String     @map("topic_id")
+  locale        String
+  difficulty    Difficulty @default(MEDIUM)
+  text          String
+  /// Same [{key, text}] shape as QuestionVersion.options.
+  options       Json
+  /// Same shape as QuestionVersion.correctAnswer.
+  correctAnswer Json       @map("correct_answer")
+  explanation   String?
+  /// sha256("SINGLE_CHOICE:{locale}:{normalizedText}") — QuestionBankService
+  /// .fingerprint()'s own recipe, scoped additionally by topic+locale via
+  /// the unique index below so two topics never collide on one hash.
+  fingerprint   String
+  timesUsed     Int        @default(0) @map("times_used")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  lastUsedAt    DateTime?  @map("last_used_at")
+
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, fingerprint])
+  @@index([topicId, locale, difficulty, timesUsed])
+  @@map("shared_ai_questions")
 }
 
 model PersonalQuizAttempt {

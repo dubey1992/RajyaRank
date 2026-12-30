@@ -42,6 +42,7 @@ export const FEATURE_KEYS = [
   'tutor_draft_retry',
   'offline_indicator',
   'ai_tests',
+  'ai_test_question_bank',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -313,6 +314,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'AI टेस्ट मेकर (AU-01)', nameEn: 'AI test maker (AU-01)',
     descHi: '"मेरे टेस्ट" में "टेस्ट बनाएँ" नहीं दिखेगा। पहले बनाए गए टेस्ट खुलते रहेंगे और लिए जा सकेंगे।',
     descEn: '"Make a test" disappears from My tests. Tests already made still open and can be taken.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  ai_test_question_bank: {
+    nameHi: 'साझा सवाल भंडार (AU-03)', nameEn: 'Shared question bank (AU-03)',
+    descHi: 'AI टेस्ट मेकर हर सवाल नया बनाएगा, जैसा पहले होता था। चालू होने पर, जाँचे गए सवाल हर टॉपिक के लिए भंडार में रखे और दोबारा इस्तेमाल किए जाते हैं — टेस्ट जल्दी बनते हैं और लागत कम होती है। किसी संस्थान के विद्यार्थी के सवाल कभी भंडार में नहीं जुड़ते।',
+    descEn: 'The AI test maker writes every question fresh, as before. When on, a checked question is kept per topic and reused — tests come faster and cost less. An institute student\u2019s own questions never enter the bank.',
     defaultOn: false, orgs: true, percent: true,
   },
 };
