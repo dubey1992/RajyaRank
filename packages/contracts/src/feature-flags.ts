@@ -44,6 +44,7 @@ export const FEATURE_KEYS = [
   'ai_tests',
   'ai_test_question_bank',
   'adaptive_mastery',
+  'tutor_prompt_cache',
   'shared_topic_lessons',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
@@ -328,6 +329,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'अनुकूल अभ्यास और मास्टरी (AU-04)', nameEn: 'Adaptive practice and mastery (AU-04)',
     descHi: 'टॉपिक दोबारा जाँचने के दिन हमेशा 3 और 10 दिन पर रहेंगे, जैसा पहले होता था। चालू होने पर, ये दिन मास्टरी के साथ बढ़ते हैं (1, 3, 7, 14, 30 दिन) और टॉपिक सेशन के अभ्यास सवाल विद्यार्थी के स्तर के हिसाब से बनते हैं।',
     descEn: 'Re-test checkpoints for a topic stay fixed at 3 and 10 days, as before. When on, the gaps grow with mastery (1, 3, 7, 14, 30 days) and a topic session\u2019s practice questions follow the student\u2019s own level.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  tutor_prompt_cache: {
+    nameHi: 'ट्यूटर प्रॉम्प्ट कैश', nameEn: 'Tutor prompt cache',
+    descHi: 'हर सवाल पर टूल और सिस्टम प्रॉम्प्ट (लगभग 5,000 टोकन) पूरे भेजे जाते रहेंगे, जैसा पहले होता था। चालू होने पर, ये Claude के पास कैश होकर बार-बार कम लागत में भेजे जाते हैं — जवाब की गुणवत्ता नहीं बदलती।',
+    descEn: 'Tool definitions and the system prompt (about 5,000 tokens) keep going out in full on every question, as before. When on, Claude caches them so repeat sends cost less — the answer itself is unchanged.',
     defaultOn: false, orgs: true, percent: true,
   },
   shared_topic_lessons: {
