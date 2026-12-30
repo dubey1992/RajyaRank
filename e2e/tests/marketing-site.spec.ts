@@ -174,6 +174,11 @@ test('the numbers row is hidden with fewer than three numbers', async ({ page, r
 });
 
 test('the header stays the same while the page scrolls, and Pricing, Blog and FAQ are in the footer', async ({ page }) => {
+  // The inline nav (checked below) only shows at 1200px and up — below that
+  // it's behind the hamburger menu instead (PublicHeaderMobileMenu's job,
+  // covered by its own spec) — so pin a desktop width for these assertions
+  // regardless of which project (phone or desktop default) runs this file.
+  await page.setViewportSize(SIZES.desktop);
   for (const path of ['', '/courses']) {
     await page.goto(`/en${path}`);
     const header = page.locator('header').first();
