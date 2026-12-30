@@ -4,6 +4,14 @@ const LOCALES = ['hi', 'en'];
 const DEFAULT = 'en';
 
 const IS_DEV = process.env.NODE_ENV !== 'production';
+// Distinct from IS_DEV: `next build && next start` (CI's e2e job, and this
+// file's own request-time env read, not build-time inlined) always forces
+// NODE_ENV=production even when APP_ENV=local — so IS_DEV alone never fires
+// there. APP_ENV=local is this codebase's own "never real" convention (same
+// one '555555' sign-in and the SMS/Redis/MFA stand-ins already key off, see
+// apps/api/src/auth/otp.service.ts) and staging/production never set it, so
+// this never widens what a real deployment allows.
+const ALLOW_LOCAL_S3 = process.env.APP_ENV === 'local';
 
 /** Per-request nonce CSP: in production, scripts run only via the nonce
  *  (+ strict-dynamic) — no 'unsafe-inline'. In development we must allow
@@ -29,8 +37,9 @@ function buildCsp(nonce: string): string {
     // origin for that fetch() to succeed, same origin frame-src below already
     // trusts for *reading* presigned PDFs back. Caught live: without this,
     // the browser silently blocks the PUT with "Failed to fetch" and no
-    // hint it was CSP, not a network/S3 problem.
-    `connect-src 'self' ${api} https://*.s3.ap-south-1.amazonaws.com${IS_DEV ? ' http://localhost:9000' : ''} https://api.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://www.facebook.com https://connect.facebook.net`,
+    // hint it was CSP, not a network/S3 problem. Gated on ALLOW_LOCAL_S3, not
+    // IS_DEV — a CI/e2e run against a built app needs this too.
+    `connect-src 'self' ${api} https://*.s3.ap-south-1.amazonaws.com${ALLOW_LOCAL_S3 ? ' http://localhost:9000' : ''} https://api.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://www.facebook.com https://connect.facebook.net`,
     // Lesson playback renders VIDEO-embed and PDF-notes assets in an <iframe>
     // (LessonPlayer.tsx) — those need their own frame-src entries or the
     // browser silently blocks the frame with no visible error beyond the
@@ -40,7 +49,7 @@ function buildCsp(nonce: string): string {
     // load from a short-lived presigned S3 URL, always on this AWS account's
     // region — safe to allow broadly since every URL is individually signed
     // and expiring, not a standing grant to arbitrary bucket content.
-    `frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.youtube.com https://www.youtube-nocookie.com https://*.s3.ap-south-1.amazonaws.com${IS_DEV ? ' http://localhost:9000' : ''}`,
+    `frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.youtube.com https://www.youtube-nocookie.com https://*.s3.ap-south-1.amazonaws.com${ALLOW_LOCAL_S3 ? ' http://localhost:9000' : ''}`,
     "media-src 'self' blob: https:",
     "object-src 'none'",
     "base-uri 'self'",
