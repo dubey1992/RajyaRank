@@ -78,3 +78,29 @@ it('fails open, marked not checked, when the reply has the wrong number of resul
   expect(await service.checkQuestions(QUESTIONS)).toEqual([{ ok: true, checked: false }, { ok: true, checked: false }]);
   expect(ops.recordAnswerCheckMiss).toHaveBeenCalledWith(2);
 });
+
+it('splits a batch over 50 questions into several calls, in order, each failing open on its own (a live eval found one call that large unreliable)', async () => {
+  const { service, ops } = buildService();
+  const many = Array.from({ length: 120 }, (_, i) => ({ text: `${i} + 1 = ?`, correctAnswer: String(i + 1) }));
+  mockMessagesCreate.mockImplementation(async ({ messages }: { messages: { content: string }[] }) => {
+    const count = messages[0]!.content.split('\n\n').length;
+    return { content: [{ type: 'text', text: JSON.stringify({ results: Array.from({ length: count }, () => ({ ok: true })) }) }], usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: 'end_turn' };
+  });
+  const result = await service.checkQuestions(many);
+  expect(result).toEqual(many.map(() => ({ ok: true, checked: true })));
+  expect(mockMessagesCreate).toHaveBeenCalledTimes(3); // 50 + 50 + 20
+  expect(ops.recordUsage).toHaveBeenCalledTimes(3);
+  expect(ops.recordAnswerCheckMiss).not.toHaveBeenCalled();
+});
+
+it('one failing chunk of a large batch fails open only for that chunk, not the rest', async () => {
+  const { service, ops } = buildService();
+  const many = Array.from({ length: 60 }, (_, i) => ({ text: `${i} + 1 = ?`, correctAnswer: String(i + 1) }));
+  mockMessagesCreate
+    .mockResolvedValueOnce({ content: [{ type: 'text', text: 'not json' }], usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: 'end_turn' })
+    .mockResolvedValueOnce({ content: [{ type: 'text', text: JSON.stringify({ results: Array.from({ length: 10 }, () => ({ ok: true })) }) }], usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: 'end_turn' });
+  const result = await service.checkQuestions(many);
+  expect(result.slice(0, 50)).toEqual(Array.from({ length: 50 }, () => ({ ok: true, checked: false })));
+  expect(result.slice(50)).toEqual(Array.from({ length: 10 }, () => ({ ok: true, checked: true })));
+  expect(ops.recordAnswerCheckMiss).toHaveBeenCalledWith(50);
+});

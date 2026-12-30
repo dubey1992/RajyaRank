@@ -1,32 +1,5568 @@
 [
-  { "topic": "Real Numbers", "text": "What is the HCF of 12 and 18?", "options": [{ "key": "A", "text": "2" }, { "key": "B", "text": "6" }, { "key": "C", "text": "36" }, { "key": "D", "text": "1" }], "correctKey": "B" },
-  { "topic": "Real Numbers", "text": "What is the LCM of 4 and 6?", "options": [{ "key": "A", "text": "24" }, { "key": "B", "text": "12" }, { "key": "C", "text": "10" }, { "key": "D", "text": "2" }], "correctKey": "B" },
-  { "topic": "Real Numbers", "text": "Is \u221a2 a rational or an irrational number?", "options": [{ "key": "A", "text": "Rational" }, { "key": "B", "text": "Irrational" }, { "key": "C", "text": "Both" }, { "key": "D", "text": "Neither" }], "correctKey": "B" },
-  { "topic": "Polynomials", "text": "At most how many zeroes can a quadratic polynomial have?", "options": [{ "key": "A", "text": "1" }, { "key": "B", "text": "2" }, { "key": "C", "text": "3" }, { "key": "D", "text": "0" }], "correctKey": "B" },
-  { "topic": "Polynomials", "text": "What is the sum of the zeroes of x\u00b2 - 5x + 6?", "options": [{ "key": "A", "text": "5" }, { "key": "B", "text": "-5" }, { "key": "C", "text": "6" }, { "key": "D", "text": "-6" }], "correctKey": "A" },
-  { "topic": "Polynomials", "text": "What is the product of the zeroes of x\u00b2 - 5x + 6?", "options": [{ "key": "A", "text": "5" }, { "key": "B", "text": "6" }, { "key": "C", "text": "-6" }, { "key": "D", "text": "-5" }], "correctKey": "B" },
-  { "topic": "Pair of Linear Equations", "text": "How many solutions does the pair 2x + 3y = 5 and 4x + 6y = 10 have?", "options": [{ "key": "A", "text": "A unique solution" }, { "key": "B", "text": "No solution" }, { "key": "C", "text": "Infinitely many solutions" }, { "key": "D", "text": "Exactly two solutions" }], "correctKey": "C" },
-  { "topic": "Pair of Linear Equations", "text": "Solve x + y = 5 and x - y = 1. What is x?", "options": [{ "key": "A", "text": "2" }, { "key": "B", "text": "3" }, { "key": "C", "text": "4" }, { "key": "D", "text": "1" }], "correctKey": "B" },
-  { "topic": "Quadratic Equations", "text": "What are the roots of x\u00b2 - 7x + 12 = 0?", "options": [{ "key": "A", "text": "3 and 4" }, { "key": "B", "text": "2 and 6" }, { "key": "C", "text": "1 and 12" }, { "key": "D", "text": "-3 and -4" }], "correctKey": "A" },
-  { "topic": "Quadratic Equations", "text": "What is the discriminant of 2x\u00b2 + 3x + 1 = 0?", "options": [{ "key": "A", "text": "1" }, { "key": "B", "text": "-1" }, { "key": "C", "text": "9" }, { "key": "D", "text": "17" }], "correctKey": "A" },
-  { "topic": "Arithmetic Progressions", "text": "What is the common difference of the AP 3, 7, 11, 15, ...?", "options": [{ "key": "A", "text": "3" }, { "key": "B", "text": "4" }, { "key": "C", "text": "5" }, { "key": "D", "text": "7" }], "correctKey": "B" },
-  { "topic": "Arithmetic Progressions", "text": "What is the 10th term of the AP 2, 4, 6, 8, ...?", "options": [{ "key": "A", "text": "18" }, { "key": "B", "text": "20" }, { "key": "C", "text": "22" }, { "key": "D", "text": "24" }], "correctKey": "B" },
-  { "topic": "Arithmetic Progressions", "text": "What is the sum of the first 10 natural numbers?", "options": [{ "key": "A", "text": "45" }, { "key": "B", "text": "55" }, { "key": "C", "text": "65" }, { "key": "D", "text": "50" }], "correctKey": "B" },
-  { "topic": "Triangles", "text": "A right triangle has legs 3 cm and 4 cm. What is its hypotenuse?", "options": [{ "key": "A", "text": "5 cm" }, { "key": "B", "text": "6 cm" }, { "key": "C", "text": "7 cm" }, { "key": "D", "text": "25 cm" }], "correctKey": "A" },
-  { "topic": "Triangles", "text": "Which of these sets of side lengths forms a right triangle?", "options": [{ "key": "A", "text": "5, 12, 13" }, { "key": "B", "text": "4, 5, 6" }, { "key": "C", "text": "7, 8, 9" }, { "key": "D", "text": "2, 3, 4" }], "correctKey": "A" },
-  { "topic": "Coordinate Geometry", "text": "What is the distance between (0, 0) and (3, 4)?", "options": [{ "key": "A", "text": "5" }, { "key": "B", "text": "7" }, { "key": "C", "text": "25" }, { "key": "D", "text": "1" }], "correctKey": "A" },
-  { "topic": "Coordinate Geometry", "text": "What is the midpoint of (2, 4) and (6, 8)?", "options": [{ "key": "A", "text": "(4, 6)" }, { "key": "B", "text": "(8, 12)" }, { "key": "C", "text": "(4, 4)" }, { "key": "D", "text": "(3, 6)" }], "correctKey": "A" },
-  { "topic": "Coordinate Geometry", "text": "What is the distance between (1, 2) and (4, 6)?", "options": [{ "key": "A", "text": "5" }, { "key": "B", "text": "4" }, { "key": "C", "text": "3" }, { "key": "D", "text": "7" }], "correctKey": "A" },
-  { "topic": "Trigonometry", "text": "What is the value of sin 30\u00b0?", "options": [{ "key": "A", "text": "1/2" }, { "key": "B", "text": "\u221a3/2" }, { "key": "C", "text": "1" }, { "key": "D", "text": "0" }], "correctKey": "A" },
-  { "topic": "Trigonometry", "text": "What is the value of cos 60\u00b0?", "options": [{ "key": "A", "text": "1/2" }, { "key": "B", "text": "\u221a3/2" }, { "key": "C", "text": "1" }, { "key": "D", "text": "0" }], "correctKey": "A" },
-  { "topic": "Trigonometry", "text": "What is the value of tan 45\u00b0?", "options": [{ "key": "A", "text": "1" }, { "key": "B", "text": "0" }, { "key": "C", "text": "\u221a3" }, { "key": "D", "text": "1/\u221a3" }], "correctKey": "A" },
-  { "topic": "Trigonometry", "text": "What is sin\u00b2\u03b8 + cos\u00b2\u03b8 equal to, for any angle \u03b8?", "options": [{ "key": "A", "text": "0" }, { "key": "B", "text": "1" }, { "key": "C", "text": "2" }, { "key": "D", "text": "\u03b8" }], "correctKey": "B" },
-  { "topic": "Circles", "text": "At how many points does a tangent touch a circle?", "options": [{ "key": "A", "text": "1" }, { "key": "B", "text": "2" }, { "key": "C", "text": "0" }, { "key": "D", "text": "Infinitely many" }], "correctKey": "A" },
-  { "topic": "Circles", "text": "The tangent at a point of a circle is always _____ to the radius drawn to that point.", "options": [{ "key": "A", "text": "Parallel" }, { "key": "B", "text": "Perpendicular" }, { "key": "C", "text": "Equal" }, { "key": "D", "text": "Half" }], "correctKey": "B" },
-  { "topic": "Areas Related to Circles", "text": "What is the circumference of a circle of radius 7 cm? (use \u03c0 = 22/7)", "options": [{ "key": "A", "text": "44 cm" }, { "key": "B", "text": "22 cm" }, { "key": "C", "text": "154 cm" }, { "key": "D", "text": "49 cm" }], "correctKey": "A" },
-  { "topic": "Areas Related to Circles", "text": "What is the area of a circle of radius 7 cm? (use \u03c0 = 22/7)", "options": [{ "key": "A", "text": "154 cm\u00b2" }, { "key": "B", "text": "44 cm\u00b2" }, { "key": "C", "text": "49 cm\u00b2" }, { "key": "D", "text": "22 cm\u00b2" }], "correctKey": "A" },
-  { "topic": "Surface Areas and Volumes", "text": "What is the volume of a cube with side 4 cm?", "options": [{ "key": "A", "text": "64 cm\u00b3" }, { "key": "B", "text": "16 cm\u00b3" }, { "key": "C", "text": "48 cm\u00b3" }, { "key": "D", "text": "12 cm\u00b3" }], "correctKey": "A" },
-  { "topic": "Surface Areas and Volumes", "text": "What is the total surface area of a cube with side 3 cm?", "options": [{ "key": "A", "text": "54 cm\u00b2" }, { "key": "B", "text": "27 cm\u00b2" }, { "key": "C", "text": "18 cm\u00b2" }, { "key": "D", "text": "36 cm\u00b2" }], "correctKey": "A" },
-  { "topic": "Statistics", "text": "What is the mean of 2, 4, 6, 8 and 10?", "options": [{ "key": "A", "text": "6" }, { "key": "B", "text": "5" }, { "key": "C", "text": "8" }, { "key": "D", "text": "30" }], "correctKey": "A" },
-  { "topic": "Probability", "text": "A single fair die is thrown once. What is the probability of getting an even number?", "options": [{ "key": "A", "text": "1/2" }, { "key": "B", "text": "1/3" }, { "key": "C", "text": "1/6" }, { "key": "D", "text": "2/3" }], "correctKey": "A" }
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 12 and 18?",
+    "options": [
+      {
+        "key": "A",
+        "text": "2"
+      },
+      {
+        "key": "B",
+        "text": "6"
+      },
+      {
+        "key": "C",
+        "text": "36"
+      },
+      {
+        "key": "D",
+        "text": "1"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the LCM of 4 and 6?",
+    "options": [
+      {
+        "key": "A",
+        "text": "24"
+      },
+      {
+        "key": "B",
+        "text": "12"
+      },
+      {
+        "key": "C",
+        "text": "10"
+      },
+      {
+        "key": "D",
+        "text": "2"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "Is √2 a rational or an irrational number?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Rational"
+      },
+      {
+        "key": "B",
+        "text": "Irrational"
+      },
+      {
+        "key": "C",
+        "text": "Both"
+      },
+      {
+        "key": "D",
+        "text": "Neither"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "At most how many zeroes can a quadratic polynomial have?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "2"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "0"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² - 5x + 6?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "-5"
+      },
+      {
+        "key": "C",
+        "text": "6"
+      },
+      {
+        "key": "D",
+        "text": "-6"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the product of the zeroes of x² - 5x + 6?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "6"
+      },
+      {
+        "key": "C",
+        "text": "-6"
+      },
+      {
+        "key": "D",
+        "text": "-5"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "How many solutions does the pair 2x + 3y = 5 and 4x + 6y = 10 have?",
+    "options": [
+      {
+        "key": "A",
+        "text": "A unique solution"
+      },
+      {
+        "key": "B",
+        "text": "No solution"
+      },
+      {
+        "key": "C",
+        "text": "Infinitely many solutions"
+      },
+      {
+        "key": "D",
+        "text": "Exactly two solutions"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve x + y = 5 and x - y = 1. What is x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "2"
+      },
+      {
+        "key": "B",
+        "text": "3"
+      },
+      {
+        "key": "C",
+        "text": "4"
+      },
+      {
+        "key": "D",
+        "text": "1"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What are the roots of x² - 7x + 12 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3 and 4"
+      },
+      {
+        "key": "B",
+        "text": "2 and 6"
+      },
+      {
+        "key": "C",
+        "text": "1 and 12"
+      },
+      {
+        "key": "D",
+        "text": "-3 and -4"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What is the discriminant of 2x² + 3x + 1 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "-1"
+      },
+      {
+        "key": "C",
+        "text": "9"
+      },
+      {
+        "key": "D",
+        "text": "17"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the common difference of the AP 3, 7, 11, 15, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3"
+      },
+      {
+        "key": "B",
+        "text": "4"
+      },
+      {
+        "key": "C",
+        "text": "5"
+      },
+      {
+        "key": "D",
+        "text": "7"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the 10th term of the AP 2, 4, 6, 8, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "18"
+      },
+      {
+        "key": "B",
+        "text": "20"
+      },
+      {
+        "key": "C",
+        "text": "22"
+      },
+      {
+        "key": "D",
+        "text": "24"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the sum of the first 10 natural numbers?",
+    "options": [
+      {
+        "key": "A",
+        "text": "45"
+      },
+      {
+        "key": "B",
+        "text": "55"
+      },
+      {
+        "key": "C",
+        "text": "65"
+      },
+      {
+        "key": "D",
+        "text": "50"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Triangles",
+    "text": "A right triangle has legs 3 cm and 4 cm. What is its hypotenuse?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5 cm"
+      },
+      {
+        "key": "B",
+        "text": "6 cm"
+      },
+      {
+        "key": "C",
+        "text": "7 cm"
+      },
+      {
+        "key": "D",
+        "text": "25 cm"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Triangles",
+    "text": "Which of these sets of side lengths forms a right triangle?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5, 12, 13"
+      },
+      {
+        "key": "B",
+        "text": "4, 5, 6"
+      },
+      {
+        "key": "C",
+        "text": "7, 8, 9"
+      },
+      {
+        "key": "D",
+        "text": "2, 3, 4"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the distance between (0, 0) and (3, 4)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "7"
+      },
+      {
+        "key": "C",
+        "text": "25"
+      },
+      {
+        "key": "D",
+        "text": "1"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the midpoint of (2, 4) and (6, 8)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(4, 6)"
+      },
+      {
+        "key": "B",
+        "text": "(8, 12)"
+      },
+      {
+        "key": "C",
+        "text": "(4, 4)"
+      },
+      {
+        "key": "D",
+        "text": "(3, 6)"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the distance between (1, 2) and (4, 6)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "4"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "7"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of sin 30°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1/2"
+      },
+      {
+        "key": "B",
+        "text": "√3/2"
+      },
+      {
+        "key": "C",
+        "text": "1"
+      },
+      {
+        "key": "D",
+        "text": "0"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of cos 60°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1/2"
+      },
+      {
+        "key": "B",
+        "text": "√3/2"
+      },
+      {
+        "key": "C",
+        "text": "1"
+      },
+      {
+        "key": "D",
+        "text": "0"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of tan 45°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "0"
+      },
+      {
+        "key": "C",
+        "text": "√3"
+      },
+      {
+        "key": "D",
+        "text": "1/√3"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is sin²θ + cos²θ equal to, for any angle θ?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "2"
+      },
+      {
+        "key": "D",
+        "text": "θ"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Circles",
+    "text": "At how many points does a tangent touch a circle?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "2"
+      },
+      {
+        "key": "C",
+        "text": "0"
+      },
+      {
+        "key": "D",
+        "text": "Infinitely many"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Circles",
+    "text": "The tangent at a point of a circle is always _____ to the radius drawn to that point.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Parallel"
+      },
+      {
+        "key": "B",
+        "text": "Perpendicular"
+      },
+      {
+        "key": "C",
+        "text": "Equal"
+      },
+      {
+        "key": "D",
+        "text": "Half"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the circumference of a circle of radius 7 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "44 cm"
+      },
+      {
+        "key": "B",
+        "text": "22 cm"
+      },
+      {
+        "key": "C",
+        "text": "154 cm"
+      },
+      {
+        "key": "D",
+        "text": "49 cm"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the area of a circle of radius 7 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "154 cm²"
+      },
+      {
+        "key": "B",
+        "text": "44 cm²"
+      },
+      {
+        "key": "C",
+        "text": "49 cm²"
+      },
+      {
+        "key": "D",
+        "text": "22 cm²"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cube with side 4 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "64 cm³"
+      },
+      {
+        "key": "B",
+        "text": "16 cm³"
+      },
+      {
+        "key": "C",
+        "text": "48 cm³"
+      },
+      {
+        "key": "D",
+        "text": "12 cm³"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the total surface area of a cube with side 3 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "54 cm²"
+      },
+      {
+        "key": "B",
+        "text": "27 cm²"
+      },
+      {
+        "key": "C",
+        "text": "18 cm²"
+      },
+      {
+        "key": "D",
+        "text": "36 cm²"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the mean of 2, 4, 6, 8 and 10?",
+    "options": [
+      {
+        "key": "A",
+        "text": "6"
+      },
+      {
+        "key": "B",
+        "text": "5"
+      },
+      {
+        "key": "C",
+        "text": "8"
+      },
+      {
+        "key": "D",
+        "text": "30"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Probability",
+    "text": "A single fair die is thrown once. What is the probability of getting an even number?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1/2"
+      },
+      {
+        "key": "B",
+        "text": "1/3"
+      },
+      {
+        "key": "C",
+        "text": "1/6"
+      },
+      {
+        "key": "D",
+        "text": "2/3"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 20 and 28?",
+    "options": [
+      {
+        "key": "A",
+        "text": "6"
+      },
+      {
+        "key": "B",
+        "text": "20"
+      },
+      {
+        "key": "C",
+        "text": "4"
+      },
+      {
+        "key": "D",
+        "text": "28"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 24 and 36?",
+    "options": [
+      {
+        "key": "A",
+        "text": "14"
+      },
+      {
+        "key": "B",
+        "text": "24"
+      },
+      {
+        "key": "C",
+        "text": "12"
+      },
+      {
+        "key": "D",
+        "text": "36"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 45 and 60?",
+    "options": [
+      {
+        "key": "A",
+        "text": "17"
+      },
+      {
+        "key": "B",
+        "text": "15"
+      },
+      {
+        "key": "C",
+        "text": "45"
+      },
+      {
+        "key": "D",
+        "text": "60"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 16 and 40?",
+    "options": [
+      {
+        "key": "A",
+        "text": "8"
+      },
+      {
+        "key": "B",
+        "text": "10"
+      },
+      {
+        "key": "C",
+        "text": "16"
+      },
+      {
+        "key": "D",
+        "text": "40"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 35 and 49?",
+    "options": [
+      {
+        "key": "A",
+        "text": "9"
+      },
+      {
+        "key": "B",
+        "text": "35"
+      },
+      {
+        "key": "C",
+        "text": "7"
+      },
+      {
+        "key": "D",
+        "text": "49"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 63 and 84?",
+    "options": [
+      {
+        "key": "A",
+        "text": "21"
+      },
+      {
+        "key": "B",
+        "text": "23"
+      },
+      {
+        "key": "C",
+        "text": "63"
+      },
+      {
+        "key": "D",
+        "text": "84"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 18 and 42?",
+    "options": [
+      {
+        "key": "A",
+        "text": "8"
+      },
+      {
+        "key": "B",
+        "text": "6"
+      },
+      {
+        "key": "C",
+        "text": "18"
+      },
+      {
+        "key": "D",
+        "text": "42"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 27 and 63?",
+    "options": [
+      {
+        "key": "A",
+        "text": "11"
+      },
+      {
+        "key": "B",
+        "text": "9"
+      },
+      {
+        "key": "C",
+        "text": "27"
+      },
+      {
+        "key": "D",
+        "text": "63"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 32 and 48?",
+    "options": [
+      {
+        "key": "A",
+        "text": "18"
+      },
+      {
+        "key": "B",
+        "text": "32"
+      },
+      {
+        "key": "C",
+        "text": "48"
+      },
+      {
+        "key": "D",
+        "text": "16"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 54 and 72?",
+    "options": [
+      {
+        "key": "A",
+        "text": "20"
+      },
+      {
+        "key": "B",
+        "text": "18"
+      },
+      {
+        "key": "C",
+        "text": "54"
+      },
+      {
+        "key": "D",
+        "text": "72"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the HCF of 21 and 35?",
+    "options": [
+      {
+        "key": "A",
+        "text": "9"
+      },
+      {
+        "key": "B",
+        "text": "7"
+      },
+      {
+        "key": "C",
+        "text": "21"
+      },
+      {
+        "key": "D",
+        "text": "35"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the LCM of 4 and 5?",
+    "options": [
+      {
+        "key": "A",
+        "text": "21"
+      },
+      {
+        "key": "B",
+        "text": "20"
+      },
+      {
+        "key": "C",
+        "text": "19"
+      },
+      {
+        "key": "D",
+        "text": "1"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the LCM of 6 and 8?",
+    "options": [
+      {
+        "key": "A",
+        "text": "24"
+      },
+      {
+        "key": "B",
+        "text": "25"
+      },
+      {
+        "key": "C",
+        "text": "23"
+      },
+      {
+        "key": "D",
+        "text": "2"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the LCM of 9 and 12?",
+    "options": [
+      {
+        "key": "A",
+        "text": "37"
+      },
+      {
+        "key": "B",
+        "text": "35"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "36"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the LCM of 10 and 15?",
+    "options": [
+      {
+        "key": "A",
+        "text": "31"
+      },
+      {
+        "key": "B",
+        "text": "30"
+      },
+      {
+        "key": "C",
+        "text": "29"
+      },
+      {
+        "key": "D",
+        "text": "5"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the LCM of 14 and 21?",
+    "options": [
+      {
+        "key": "A",
+        "text": "43"
+      },
+      {
+        "key": "B",
+        "text": "41"
+      },
+      {
+        "key": "C",
+        "text": "42"
+      },
+      {
+        "key": "D",
+        "text": "7"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the LCM of 8 and 12?",
+    "options": [
+      {
+        "key": "A",
+        "text": "24"
+      },
+      {
+        "key": "B",
+        "text": "25"
+      },
+      {
+        "key": "C",
+        "text": "23"
+      },
+      {
+        "key": "D",
+        "text": "4"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the LCM of 15 and 20?",
+    "options": [
+      {
+        "key": "A",
+        "text": "61"
+      },
+      {
+        "key": "B",
+        "text": "59"
+      },
+      {
+        "key": "C",
+        "text": "60"
+      },
+      {
+        "key": "D",
+        "text": "5"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the LCM of 6 and 10?",
+    "options": [
+      {
+        "key": "A",
+        "text": "31"
+      },
+      {
+        "key": "B",
+        "text": "30"
+      },
+      {
+        "key": "C",
+        "text": "29"
+      },
+      {
+        "key": "D",
+        "text": "2"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "Is √3 a rational or an irrational number?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Irrational"
+      },
+      {
+        "key": "B",
+        "text": "Rational"
+      },
+      {
+        "key": "C",
+        "text": "Both"
+      },
+      {
+        "key": "D",
+        "text": "Neither"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "Is √5 a rational or an irrational number?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Rational"
+      },
+      {
+        "key": "B",
+        "text": "Both"
+      },
+      {
+        "key": "C",
+        "text": "Neither"
+      },
+      {
+        "key": "D",
+        "text": "Irrational"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "Is √7 a rational or an irrational number?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Rational"
+      },
+      {
+        "key": "B",
+        "text": "Both"
+      },
+      {
+        "key": "C",
+        "text": "Irrational"
+      },
+      {
+        "key": "D",
+        "text": "Neither"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "Is 2 + √3 a rational or an irrational number?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Rational"
+      },
+      {
+        "key": "B",
+        "text": "Irrational"
+      },
+      {
+        "key": "C",
+        "text": "Both"
+      },
+      {
+        "key": "D",
+        "text": "Neither"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "Is 5 - √2 a rational or an irrational number?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Rational"
+      },
+      {
+        "key": "B",
+        "text": "Both"
+      },
+      {
+        "key": "C",
+        "text": "Irrational"
+      },
+      {
+        "key": "D",
+        "text": "Neither"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "Is π a rational or an irrational number?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Irrational"
+      },
+      {
+        "key": "B",
+        "text": "Rational"
+      },
+      {
+        "key": "C",
+        "text": "Both"
+      },
+      {
+        "key": "D",
+        "text": "Neither"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is the fundamental theorem of arithmetic about, in one phrase?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Every composite number can be expressed as a product of primes, uniquely (up to order)"
+      },
+      {
+        "key": "B",
+        "text": "Every number is either prime or irrational"
+      },
+      {
+        "key": "C",
+        "text": "Every prime number is odd"
+      },
+      {
+        "key": "D",
+        "text": "Every number has exactly two factors"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "What is 0.6666... (repeating) expressed as a fraction in lowest terms?",
+    "options": [
+      {
+        "key": "A",
+        "text": "6/10"
+      },
+      {
+        "key": "B",
+        "text": "2/3"
+      },
+      {
+        "key": "C",
+        "text": "2/5"
+      },
+      {
+        "key": "D",
+        "text": "3/5"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Real Numbers",
+    "text": "For two positive integers a and b, what is HCF(a,b) × LCM(a,b) equal to?",
+    "options": [
+      {
+        "key": "A",
+        "text": "a + b"
+      },
+      {
+        "key": "B",
+        "text": "a - b"
+      },
+      {
+        "key": "C",
+        "text": "(a × b) / 2"
+      },
+      {
+        "key": "D",
+        "text": "a × b"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² - 5x + 4?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-5"
+      },
+      {
+        "key": "B",
+        "text": "6"
+      },
+      {
+        "key": "C",
+        "text": "5"
+      },
+      {
+        "key": "D",
+        "text": "4"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² - 4x - 5?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-4"
+      },
+      {
+        "key": "B",
+        "text": "5"
+      },
+      {
+        "key": "C",
+        "text": "4"
+      },
+      {
+        "key": "D",
+        "text": "3"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² + 5x + 6?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-5"
+      },
+      {
+        "key": "B",
+        "text": "5"
+      },
+      {
+        "key": "C",
+        "text": "-4"
+      },
+      {
+        "key": "D",
+        "text": "-6"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² - 10x + 21?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-10"
+      },
+      {
+        "key": "B",
+        "text": "10"
+      },
+      {
+        "key": "C",
+        "text": "11"
+      },
+      {
+        "key": "D",
+        "text": "9"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² - 2x - 24?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-2"
+      },
+      {
+        "key": "B",
+        "text": "2"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "1"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² - 3x - 10?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-3"
+      },
+      {
+        "key": "B",
+        "text": "3"
+      },
+      {
+        "key": "C",
+        "text": "4"
+      },
+      {
+        "key": "D",
+        "text": "2"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² - 15x + 54?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-15"
+      },
+      {
+        "key": "B",
+        "text": "15"
+      },
+      {
+        "key": "C",
+        "text": "16"
+      },
+      {
+        "key": "D",
+        "text": "14"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² + 7x - 8?",
+    "options": [
+      {
+        "key": "A",
+        "text": "7"
+      },
+      {
+        "key": "B",
+        "text": "-6"
+      },
+      {
+        "key": "C",
+        "text": "-7"
+      },
+      {
+        "key": "D",
+        "text": "-8"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² + 3x - 10?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3"
+      },
+      {
+        "key": "B",
+        "text": "-2"
+      },
+      {
+        "key": "C",
+        "text": "-3"
+      },
+      {
+        "key": "D",
+        "text": "-4"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the sum of the zeroes of x² - 8x + 16?",
+    "options": [
+      {
+        "key": "A",
+        "text": "8"
+      },
+      {
+        "key": "B",
+        "text": "-8"
+      },
+      {
+        "key": "C",
+        "text": "9"
+      },
+      {
+        "key": "D",
+        "text": "7"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the product of the zeroes of x² - 5x + 4?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-4"
+      },
+      {
+        "key": "B",
+        "text": "5"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "4"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the product of the zeroes of x² - 4x - 5?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "-4"
+      },
+      {
+        "key": "C",
+        "text": "-5"
+      },
+      {
+        "key": "D",
+        "text": "-6"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the product of the zeroes of x² + 5x + 6?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-6"
+      },
+      {
+        "key": "B",
+        "text": "6"
+      },
+      {
+        "key": "C",
+        "text": "7"
+      },
+      {
+        "key": "D",
+        "text": "5"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the product of the zeroes of x² - 10x + 21?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-21"
+      },
+      {
+        "key": "B",
+        "text": "22"
+      },
+      {
+        "key": "C",
+        "text": "21"
+      },
+      {
+        "key": "D",
+        "text": "20"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the product of the zeroes of x² - 2x - 24?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-24"
+      },
+      {
+        "key": "B",
+        "text": "24"
+      },
+      {
+        "key": "C",
+        "text": "-23"
+      },
+      {
+        "key": "D",
+        "text": "-25"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the product of the zeroes of x² - 3x - 10?",
+    "options": [
+      {
+        "key": "A",
+        "text": "10"
+      },
+      {
+        "key": "B",
+        "text": "-9"
+      },
+      {
+        "key": "C",
+        "text": "-10"
+      },
+      {
+        "key": "D",
+        "text": "-11"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What is the product of the zeroes of x² - 15x + 54?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-54"
+      },
+      {
+        "key": "B",
+        "text": "55"
+      },
+      {
+        "key": "C",
+        "text": "54"
+      },
+      {
+        "key": "D",
+        "text": "53"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "At most how many zeroes can a cubic polynomial have?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "2"
+      },
+      {
+        "key": "D",
+        "text": "4"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "What shape is the graph of a quadratic polynomial?",
+    "options": [
+      {
+        "key": "A",
+        "text": "A straight line"
+      },
+      {
+        "key": "B",
+        "text": "A parabola"
+      },
+      {
+        "key": "C",
+        "text": "A circle"
+      },
+      {
+        "key": "D",
+        "text": "A hyperbola"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Polynomials",
+    "text": "If a quadratic polynomial’s graph touches the x-axis at exactly one point, how many real zeroes does it have (counted with multiplicity)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "No real zeroes"
+      },
+      {
+        "key": "B",
+        "text": "Two distinct zeroes"
+      },
+      {
+        "key": "C",
+        "text": "Three zeroes"
+      },
+      {
+        "key": "D",
+        "text": "Two equal zeroes"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve x + y = 8 and x - y = 2. What is x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3"
+      },
+      {
+        "key": "B",
+        "text": "5"
+      },
+      {
+        "key": "C",
+        "text": "6"
+      },
+      {
+        "key": "D",
+        "text": "4"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve x + y = 10 and x - y = 4. What is x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3"
+      },
+      {
+        "key": "B",
+        "text": "8"
+      },
+      {
+        "key": "C",
+        "text": "6"
+      },
+      {
+        "key": "D",
+        "text": "7"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve x + y = 12 and x - y = 6. What is x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3"
+      },
+      {
+        "key": "B",
+        "text": "9"
+      },
+      {
+        "key": "C",
+        "text": "10"
+      },
+      {
+        "key": "D",
+        "text": "8"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve x + y = 14 and x - y = 2. What is x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "8"
+      },
+      {
+        "key": "B",
+        "text": "6"
+      },
+      {
+        "key": "C",
+        "text": "9"
+      },
+      {
+        "key": "D",
+        "text": "7"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve x + y = 16 and x - y = 8. What is x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "4"
+      },
+      {
+        "key": "B",
+        "text": "13"
+      },
+      {
+        "key": "C",
+        "text": "12"
+      },
+      {
+        "key": "D",
+        "text": "11"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve x + y = 20 and x - y = 10. What is x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "16"
+      },
+      {
+        "key": "C",
+        "text": "14"
+      },
+      {
+        "key": "D",
+        "text": "15"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve x + y = 9 and x - y = 3. What is x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3"
+      },
+      {
+        "key": "B",
+        "text": "6"
+      },
+      {
+        "key": "C",
+        "text": "7"
+      },
+      {
+        "key": "D",
+        "text": "5"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve x + y = 15 and x - y = 5. What is x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "11"
+      },
+      {
+        "key": "C",
+        "text": "9"
+      },
+      {
+        "key": "D",
+        "text": "10"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "How many solutions does the pair 3x + 2y = 6 and 6x + 4y = 12 have?",
+    "options": [
+      {
+        "key": "A",
+        "text": "A unique solution"
+      },
+      {
+        "key": "B",
+        "text": "No solution"
+      },
+      {
+        "key": "C",
+        "text": "Exactly two solutions"
+      },
+      {
+        "key": "D",
+        "text": "Infinitely many solutions"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "How many solutions does the pair x + y = 4 and 2x + 2y = 10 have?",
+    "options": [
+      {
+        "key": "A",
+        "text": "No solution"
+      },
+      {
+        "key": "B",
+        "text": "A unique solution"
+      },
+      {
+        "key": "C",
+        "text": "Infinitely many solutions"
+      },
+      {
+        "key": "D",
+        "text": "Exactly two solutions"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "How many solutions does the pair x + 2y = 3 and 2x - y = 1 have?",
+    "options": [
+      {
+        "key": "A",
+        "text": "A unique solution"
+      },
+      {
+        "key": "B",
+        "text": "No solution"
+      },
+      {
+        "key": "C",
+        "text": "Infinitely many solutions"
+      },
+      {
+        "key": "D",
+        "text": "Exactly three solutions"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "On a graph, two lines representing a pair of linear equations with a unique solution look like what?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Two parallel lines"
+      },
+      {
+        "key": "B",
+        "text": "Two lines that intersect at exactly one point"
+      },
+      {
+        "key": "C",
+        "text": "Two coincident lines"
+      },
+      {
+        "key": "D",
+        "text": "Two lines that never meet"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "On a graph, two lines representing a pair of linear equations with infinitely many solutions look like what?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Two parallel lines"
+      },
+      {
+        "key": "B",
+        "text": "Two intersecting lines"
+      },
+      {
+        "key": "C",
+        "text": "Two coincident (overlapping) lines"
+      },
+      {
+        "key": "D",
+        "text": "Two perpendicular lines"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "If a1/a2 = b1/b2 ≠ c1/c2 for a pair of linear equations a1x+b1y=c1 and a2x+b2y=c2, what does the pair have?",
+    "options": [
+      {
+        "key": "A",
+        "text": "No solution"
+      },
+      {
+        "key": "B",
+        "text": "A unique solution"
+      },
+      {
+        "key": "C",
+        "text": "Infinitely many solutions"
+      },
+      {
+        "key": "D",
+        "text": "Exactly two solutions"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "The cost of 2 pencils and 1 pen is ₹15, and the cost of 1 pencil and 2 pens is ₹21. What is the cost of one pen?",
+    "options": [
+      {
+        "key": "A",
+        "text": "₹6"
+      },
+      {
+        "key": "B",
+        "text": "₹3"
+      },
+      {
+        "key": "C",
+        "text": "₹9"
+      },
+      {
+        "key": "D",
+        "text": "₹12"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Pair of Linear Equations",
+    "text": "Solve 2x + y = 7 and x - y = 2. What is y?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "3"
+      },
+      {
+        "key": "C",
+        "text": "5"
+      },
+      {
+        "key": "D",
+        "text": "2"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What are the roots of x² - 8x + 12 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "2 and 6"
+      },
+      {
+        "key": "B",
+        "text": "2 and -6"
+      },
+      {
+        "key": "C",
+        "text": "-2 and 6"
+      },
+      {
+        "key": "D",
+        "text": "3 and 6"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What are the roots of x² + 7x + 12 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(-3) and 4"
+      },
+      {
+        "key": "B",
+        "text": "(-3) and (-4)"
+      },
+      {
+        "key": "C",
+        "text": "3 and (-4)"
+      },
+      {
+        "key": "D",
+        "text": "-2 and -4"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What are the roots of x² - 10x + 9 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1 and -9"
+      },
+      {
+        "key": "B",
+        "text": "-1 and 9"
+      },
+      {
+        "key": "C",
+        "text": "1 and 9"
+      },
+      {
+        "key": "D",
+        "text": "2 and 9"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What are the roots of x² - 10x + 25 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5 and -5"
+      },
+      {
+        "key": "B",
+        "text": "5 and 5"
+      },
+      {
+        "key": "C",
+        "text": "-5 and 5"
+      },
+      {
+        "key": "D",
+        "text": "6 and 5"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What are the roots of x² - 6x - 16 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(-2) and -8"
+      },
+      {
+        "key": "B",
+        "text": "2 and 8"
+      },
+      {
+        "key": "C",
+        "text": "(-2) and 8"
+      },
+      {
+        "key": "D",
+        "text": "-1 and 8"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What are the roots of x² - 6x - 7 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "7 and 1"
+      },
+      {
+        "key": "B",
+        "text": "7 and (-1)"
+      },
+      {
+        "key": "C",
+        "text": "-7 and (-1)"
+      },
+      {
+        "key": "D",
+        "text": "8 and -1"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What are the roots of x² + 2x - 15 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3 and (-5)"
+      },
+      {
+        "key": "B",
+        "text": "3 and 5"
+      },
+      {
+        "key": "C",
+        "text": "-3 and (-5)"
+      },
+      {
+        "key": "D",
+        "text": "4 and -5"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What is the discriminant of 1x² - 5x + 6 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "-3"
+      },
+      {
+        "key": "D",
+        "text": "9"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What is the discriminant of 1x² + 4x + 4 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "4"
+      },
+      {
+        "key": "B",
+        "text": "-4"
+      },
+      {
+        "key": "C",
+        "text": "8"
+      },
+      {
+        "key": "D",
+        "text": "0"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What is the discriminant of 3x² - 2x - 1 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "20"
+      },
+      {
+        "key": "B",
+        "text": "12"
+      },
+      {
+        "key": "C",
+        "text": "24"
+      },
+      {
+        "key": "D",
+        "text": "16"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What is the discriminant of 1x² + 1x + 1 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-3"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "-7"
+      },
+      {
+        "key": "D",
+        "text": "5"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What is the discriminant of 2x² - 7x + 3 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "29"
+      },
+      {
+        "key": "B",
+        "text": "21"
+      },
+      {
+        "key": "C",
+        "text": "33"
+      },
+      {
+        "key": "D",
+        "text": "25"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What is the discriminant of 1x² - 6x + 9 = 0?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "4"
+      },
+      {
+        "key": "C",
+        "text": "-4"
+      },
+      {
+        "key": "D",
+        "text": "8"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "If a quadratic equation’s discriminant is negative, how many real roots does it have?",
+    "options": [
+      {
+        "key": "A",
+        "text": "One real root"
+      },
+      {
+        "key": "B",
+        "text": "No real roots"
+      },
+      {
+        "key": "C",
+        "text": "Two real roots"
+      },
+      {
+        "key": "D",
+        "text": "Three real roots"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "If a quadratic equation’s discriminant is exactly zero, what kind of roots does it have?",
+    "options": [
+      {
+        "key": "A",
+        "text": "No real roots"
+      },
+      {
+        "key": "B",
+        "text": "Two distinct real roots"
+      },
+      {
+        "key": "C",
+        "text": "Two equal real roots"
+      },
+      {
+        "key": "D",
+        "text": "Two imaginary roots"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Quadratic Equations",
+    "text": "What is the standard form of a quadratic equation in x?",
+    "options": [
+      {
+        "key": "A",
+        "text": "ax² + bx + c = 0, where a ≠ 0"
+      },
+      {
+        "key": "B",
+        "text": "ax + b = 0, where a ≠ 0"
+      },
+      {
+        "key": "C",
+        "text": "ax³ + bx² + cx + d = 0"
+      },
+      {
+        "key": "D",
+        "text": "ax² + b = 0, where b ≠ 0"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the common difference of the AP 2, 5, 8, 11, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-3"
+      },
+      {
+        "key": "B",
+        "text": "2"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "5"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the common difference of the AP 5, 9, 13, 17, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "4"
+      },
+      {
+        "key": "B",
+        "text": "-4"
+      },
+      {
+        "key": "C",
+        "text": "5"
+      },
+      {
+        "key": "D",
+        "text": "9"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the common difference of the AP 1, 6, 11, 16, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-5"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "5"
+      },
+      {
+        "key": "D",
+        "text": "6"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the common difference of the AP 10, 8, 6, 4, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-2"
+      },
+      {
+        "key": "B",
+        "text": "2"
+      },
+      {
+        "key": "C",
+        "text": "10"
+      },
+      {
+        "key": "D",
+        "text": "8"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the common difference of the AP 7, 10, 13, 16, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-3"
+      },
+      {
+        "key": "B",
+        "text": "7"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "10"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the common difference of the AP -5, -3, -1, 1, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-2"
+      },
+      {
+        "key": "B",
+        "text": "-5"
+      },
+      {
+        "key": "C",
+        "text": "-3"
+      },
+      {
+        "key": "D",
+        "text": "2"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the common difference of the AP 100, 95, 90, 85, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "100"
+      },
+      {
+        "key": "C",
+        "text": "-5"
+      },
+      {
+        "key": "D",
+        "text": "95"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the common difference of the AP 3, 9, 15, 21, ...?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-6"
+      },
+      {
+        "key": "B",
+        "text": "3"
+      },
+      {
+        "key": "C",
+        "text": "9"
+      },
+      {
+        "key": "D",
+        "text": "6"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the 10th term of the AP starting at 2 with common difference 4?",
+    "options": [
+      {
+        "key": "A",
+        "text": "2"
+      },
+      {
+        "key": "B",
+        "text": "30"
+      },
+      {
+        "key": "C",
+        "text": "46"
+      },
+      {
+        "key": "D",
+        "text": "38"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the 12th term of the AP starting at 5 with common difference 3?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "32"
+      },
+      {
+        "key": "C",
+        "text": "38"
+      },
+      {
+        "key": "D",
+        "text": "44"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the 20th term of the AP starting at 1 with common difference 2?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "35"
+      },
+      {
+        "key": "C",
+        "text": "43"
+      },
+      {
+        "key": "D",
+        "text": "39"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the 15th term of the AP starting at 10 with common difference -1?",
+    "options": [
+      {
+        "key": "A",
+        "text": "10"
+      },
+      {
+        "key": "B",
+        "text": "-2"
+      },
+      {
+        "key": "C",
+        "text": "-4"
+      },
+      {
+        "key": "D",
+        "text": "-6"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the 8th term of the AP starting at 7 with common difference 5?",
+    "options": [
+      {
+        "key": "A",
+        "text": "7"
+      },
+      {
+        "key": "B",
+        "text": "42"
+      },
+      {
+        "key": "C",
+        "text": "32"
+      },
+      {
+        "key": "D",
+        "text": "52"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the 11th term of the AP starting at -3 with common difference 4?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-3"
+      },
+      {
+        "key": "B",
+        "text": "29"
+      },
+      {
+        "key": "C",
+        "text": "37"
+      },
+      {
+        "key": "D",
+        "text": "45"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the sum of the first 15 natural numbers?",
+    "options": [
+      {
+        "key": "A",
+        "text": "120"
+      },
+      {
+        "key": "B",
+        "text": "135"
+      },
+      {
+        "key": "C",
+        "text": "105"
+      },
+      {
+        "key": "D",
+        "text": "225"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the sum of the first 20 natural numbers?",
+    "options": [
+      {
+        "key": "A",
+        "text": "230"
+      },
+      {
+        "key": "B",
+        "text": "190"
+      },
+      {
+        "key": "C",
+        "text": "400"
+      },
+      {
+        "key": "D",
+        "text": "210"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the sum of the first 25 natural numbers?",
+    "options": [
+      {
+        "key": "A",
+        "text": "350"
+      },
+      {
+        "key": "B",
+        "text": "325"
+      },
+      {
+        "key": "C",
+        "text": "300"
+      },
+      {
+        "key": "D",
+        "text": "625"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the sum of the first 50 natural numbers?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1325"
+      },
+      {
+        "key": "B",
+        "text": "1225"
+      },
+      {
+        "key": "C",
+        "text": "2500"
+      },
+      {
+        "key": "D",
+        "text": "1275"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the sum of the first 10 terms of an AP with first term 3 and common difference 2?",
+    "options": [
+      {
+        "key": "A",
+        "text": "120"
+      },
+      {
+        "key": "B",
+        "text": "122"
+      },
+      {
+        "key": "C",
+        "text": "110"
+      },
+      {
+        "key": "D",
+        "text": "21"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the sum of the first 8 terms of an AP with first term 1 and common difference 3?",
+    "options": [
+      {
+        "key": "A",
+        "text": "95"
+      },
+      {
+        "key": "B",
+        "text": "84"
+      },
+      {
+        "key": "C",
+        "text": "92"
+      },
+      {
+        "key": "D",
+        "text": "22"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Arithmetic Progressions",
+    "text": "What is the sum of the first 6 terms of an AP with first term 5 and common difference -1?",
+    "options": [
+      {
+        "key": "A",
+        "text": "14"
+      },
+      {
+        "key": "B",
+        "text": "15"
+      },
+      {
+        "key": "C",
+        "text": "9"
+      },
+      {
+        "key": "D",
+        "text": "0"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Triangles",
+    "text": "A right triangle has legs 6 cm and 8 cm. What is its hypotenuse?",
+    "options": [
+      {
+        "key": "A",
+        "text": "14 cm"
+      },
+      {
+        "key": "B",
+        "text": "11 cm"
+      },
+      {
+        "key": "C",
+        "text": "9 cm"
+      },
+      {
+        "key": "D",
+        "text": "10 cm"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Triangles",
+    "text": "A right triangle has legs 5 cm and 12 cm. What is its hypotenuse?",
+    "options": [
+      {
+        "key": "A",
+        "text": "17 cm"
+      },
+      {
+        "key": "B",
+        "text": "14 cm"
+      },
+      {
+        "key": "C",
+        "text": "12 cm"
+      },
+      {
+        "key": "D",
+        "text": "13 cm"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Triangles",
+    "text": "A right triangle has legs 8 cm and 15 cm. What is its hypotenuse?",
+    "options": [
+      {
+        "key": "A",
+        "text": "23 cm"
+      },
+      {
+        "key": "B",
+        "text": "18 cm"
+      },
+      {
+        "key": "C",
+        "text": "17 cm"
+      },
+      {
+        "key": "D",
+        "text": "16 cm"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Triangles",
+    "text": "A right triangle has legs 7 cm and 24 cm. What is its hypotenuse?",
+    "options": [
+      {
+        "key": "A",
+        "text": "31 cm"
+      },
+      {
+        "key": "B",
+        "text": "26 cm"
+      },
+      {
+        "key": "C",
+        "text": "25 cm"
+      },
+      {
+        "key": "D",
+        "text": "24 cm"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Triangles",
+    "text": "A right triangle has legs 9 cm and 12 cm. What is its hypotenuse?",
+    "options": [
+      {
+        "key": "A",
+        "text": "21 cm"
+      },
+      {
+        "key": "B",
+        "text": "15 cm"
+      },
+      {
+        "key": "C",
+        "text": "16 cm"
+      },
+      {
+        "key": "D",
+        "text": "14 cm"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Triangles",
+    "text": "A right triangle has legs 20 cm and 21 cm. What is its hypotenuse?",
+    "options": [
+      {
+        "key": "A",
+        "text": "41 cm"
+      },
+      {
+        "key": "B",
+        "text": "29 cm"
+      },
+      {
+        "key": "C",
+        "text": "30 cm"
+      },
+      {
+        "key": "D",
+        "text": "28 cm"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Triangles",
+    "text": "Which of these sets of side lengths forms a right triangle? (Set 1)",
+    "options": [
+      {
+        "key": "A",
+        "text": "3, 4, 5"
+      },
+      {
+        "key": "B",
+        "text": "4, 5, 6"
+      },
+      {
+        "key": "C",
+        "text": "7, 8, 9"
+      },
+      {
+        "key": "D",
+        "text": "2, 3, 4"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Triangles",
+    "text": "Which of these sets of side lengths forms a right triangle? (Set 2)",
+    "options": [
+      {
+        "key": "A",
+        "text": "6, 8, 10"
+      },
+      {
+        "key": "B",
+        "text": "7, 8, 9"
+      },
+      {
+        "key": "C",
+        "text": "2, 3, 4"
+      },
+      {
+        "key": "D",
+        "text": "5, 6, 7"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Triangles",
+    "text": "Which of these sets of side lengths forms a right triangle? (Set 3)",
+    "options": [
+      {
+        "key": "A",
+        "text": "5, 12, 13"
+      },
+      {
+        "key": "B",
+        "text": "2, 3, 4"
+      },
+      {
+        "key": "C",
+        "text": "5, 6, 7"
+      },
+      {
+        "key": "D",
+        "text": "4, 5, 6"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Triangles",
+    "text": "Which of these sets of side lengths forms a right triangle? (Set 4)",
+    "options": [
+      {
+        "key": "A",
+        "text": "8, 15, 17"
+      },
+      {
+        "key": "B",
+        "text": "5, 6, 7"
+      },
+      {
+        "key": "C",
+        "text": "4, 5, 6"
+      },
+      {
+        "key": "D",
+        "text": "7, 8, 9"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Triangles",
+    "text": "Which of these sets of side lengths forms a right triangle? (Set 5)",
+    "options": [
+      {
+        "key": "A",
+        "text": "7, 24, 25"
+      },
+      {
+        "key": "B",
+        "text": "4, 5, 6"
+      },
+      {
+        "key": "C",
+        "text": "7, 8, 9"
+      },
+      {
+        "key": "D",
+        "text": "2, 3, 4"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Triangles",
+    "text": "Which of these sets of side lengths forms a right triangle? (Set 6)",
+    "options": [
+      {
+        "key": "A",
+        "text": "9, 12, 15"
+      },
+      {
+        "key": "B",
+        "text": "7, 8, 9"
+      },
+      {
+        "key": "C",
+        "text": "2, 3, 4"
+      },
+      {
+        "key": "D",
+        "text": "5, 6, 7"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Triangles",
+    "text": "Two triangles are similar if their corresponding angles are equal and their corresponding sides are in what relationship?",
+    "options": [
+      {
+        "key": "A",
+        "text": "The same ratio (proportional)"
+      },
+      {
+        "key": "B",
+        "text": "Exactly equal"
+      },
+      {
+        "key": "C",
+        "text": "Perpendicular"
+      },
+      {
+        "key": "D",
+        "text": "Supplementary"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Triangles",
+    "text": "In similar triangles, what is the ratio of their areas equal to?",
+    "options": [
+      {
+        "key": "A",
+        "text": "The ratio of their corresponding sides"
+      },
+      {
+        "key": "B",
+        "text": "The cube of the ratio of their corresponding sides"
+      },
+      {
+        "key": "C",
+        "text": "The square of the ratio of their corresponding sides"
+      },
+      {
+        "key": "D",
+        "text": "Twice the ratio of their corresponding sides"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Triangles",
+    "text": "The Basic Proportionality Theorem (Thales’ theorem) says a line drawn parallel to one side of a triangle, intersecting the other two sides, divides those two sides in what way?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Into two equal halves"
+      },
+      {
+        "key": "B",
+        "text": "Into unrelated parts"
+      },
+      {
+        "key": "C",
+        "text": "In the ratio of the triangle’s perimeter"
+      },
+      {
+        "key": "D",
+        "text": "In the same ratio"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Triangles",
+    "text": "In a triangle, if the square of one side equals the sum of the squares of the other two sides, what can you conclude?",
+    "options": [
+      {
+        "key": "A",
+        "text": "The triangle is equilateral"
+      },
+      {
+        "key": "B",
+        "text": "The angle opposite that side is a right angle"
+      },
+      {
+        "key": "C",
+        "text": "The triangle is obtuse-angled"
+      },
+      {
+        "key": "D",
+        "text": "The triangle is not valid"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the distance between (0, 0) and (6, 8)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "11"
+      },
+      {
+        "key": "B",
+        "text": "10"
+      },
+      {
+        "key": "C",
+        "text": "9"
+      },
+      {
+        "key": "D",
+        "text": "20"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the distance between (1, 1) and (4, 5)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "6"
+      },
+      {
+        "key": "B",
+        "text": "4"
+      },
+      {
+        "key": "C",
+        "text": "10"
+      },
+      {
+        "key": "D",
+        "text": "5"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the distance between (2, 3) and (5, 7)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "6"
+      },
+      {
+        "key": "B",
+        "text": "4"
+      },
+      {
+        "key": "C",
+        "text": "5"
+      },
+      {
+        "key": "D",
+        "text": "10"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the distance between (0, 0) and (5, 12)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "14"
+      },
+      {
+        "key": "B",
+        "text": "13"
+      },
+      {
+        "key": "C",
+        "text": "12"
+      },
+      {
+        "key": "D",
+        "text": "26"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the distance between (3, 0) and (0, 4)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "6"
+      },
+      {
+        "key": "B",
+        "text": "5"
+      },
+      {
+        "key": "C",
+        "text": "4"
+      },
+      {
+        "key": "D",
+        "text": "10"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the distance between (-1, -1) and (2, 3)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "6"
+      },
+      {
+        "key": "B",
+        "text": "4"
+      },
+      {
+        "key": "C",
+        "text": "10"
+      },
+      {
+        "key": "D",
+        "text": "5"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the midpoint of (0, 0) and (4, 6)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(2, 3)"
+      },
+      {
+        "key": "B",
+        "text": "(4, 6)"
+      },
+      {
+        "key": "C",
+        "text": "(3, 3)"
+      },
+      {
+        "key": "D",
+        "text": "(2, 4)"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the midpoint of (2, 2) and (8, 10)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(8, 10)"
+      },
+      {
+        "key": "B",
+        "text": "(6, 6)"
+      },
+      {
+        "key": "C",
+        "text": "(5, 7)"
+      },
+      {
+        "key": "D",
+        "text": "(5, 6)"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the midpoint of (1, 3) and (5, 9)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(5, 9)"
+      },
+      {
+        "key": "B",
+        "text": "(4, 6)"
+      },
+      {
+        "key": "C",
+        "text": "(3, 7)"
+      },
+      {
+        "key": "D",
+        "text": "(3, 6)"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the midpoint of (-2, 4) and (6, 0)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(6, 0)"
+      },
+      {
+        "key": "B",
+        "text": "(2, 2)"
+      },
+      {
+        "key": "C",
+        "text": "(3, 2)"
+      },
+      {
+        "key": "D",
+        "text": "(2, 3)"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the midpoint of (3, 3) and (7, 7)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(7, 7)"
+      },
+      {
+        "key": "B",
+        "text": "(6, 5)"
+      },
+      {
+        "key": "C",
+        "text": "(5, 5)"
+      },
+      {
+        "key": "D",
+        "text": "(5, 6)"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What is the distance formula between points (x₁, y₁) and (x₂, y₂)?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(x₂ - x₁) + (y₂ - y₁)"
+      },
+      {
+        "key": "B",
+        "text": "√[(x₂ + x₁)² + (y₂ + y₁)²]"
+      },
+      {
+        "key": "C",
+        "text": "(x₂ - x₁)² + (y₂ - y₁)²"
+      },
+      {
+        "key": "D",
+        "text": "√[(x₂ - x₁)² + (y₂ - y₁)²]"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "What are the coordinates of the origin?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(1, 1)"
+      },
+      {
+        "key": "B",
+        "text": "(0, 1)"
+      },
+      {
+        "key": "C",
+        "text": "(1, 0)"
+      },
+      {
+        "key": "D",
+        "text": "(0, 0)"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Coordinate Geometry",
+    "text": "If three points are collinear, what is the area of the \"triangle\" they form?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Undefined"
+      },
+      {
+        "key": "B",
+        "text": "Zero"
+      },
+      {
+        "key": "C",
+        "text": "Negative"
+      },
+      {
+        "key": "D",
+        "text": "Always 1 square unit"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of sin 0°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "0"
+      },
+      {
+        "key": "C",
+        "text": "1/2"
+      },
+      {
+        "key": "D",
+        "text": "√3/2"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of sin 45°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1/√2"
+      },
+      {
+        "key": "C",
+        "text": "1"
+      },
+      {
+        "key": "D",
+        "text": "1/2"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of sin 60°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "√3/2"
+      },
+      {
+        "key": "D",
+        "text": "1/2"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of sin 90°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1/2"
+      },
+      {
+        "key": "C",
+        "text": "√3/2"
+      },
+      {
+        "key": "D",
+        "text": "1"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of cos 0°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "0"
+      },
+      {
+        "key": "C",
+        "text": "1/2"
+      },
+      {
+        "key": "D",
+        "text": "√3/2"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of cos 30°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "√3/2"
+      },
+      {
+        "key": "C",
+        "text": "1"
+      },
+      {
+        "key": "D",
+        "text": "1/2"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of cos 45°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1/√2"
+      },
+      {
+        "key": "C",
+        "text": "1"
+      },
+      {
+        "key": "D",
+        "text": "1/2"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of cos 90°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "1/2"
+      },
+      {
+        "key": "D",
+        "text": "√3/2"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of tan 0°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "1/2"
+      },
+      {
+        "key": "C",
+        "text": "√3/2"
+      },
+      {
+        "key": "D",
+        "text": "0"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of tan 30°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "1/2"
+      },
+      {
+        "key": "D",
+        "text": "1/√3"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is the value of tan 60°?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "√3"
+      },
+      {
+        "key": "C",
+        "text": "1"
+      },
+      {
+        "key": "D",
+        "text": "1/2"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is 1 + tan²θ equal to, for any angle θ?",
+    "options": [
+      {
+        "key": "A",
+        "text": "sec²θ"
+      },
+      {
+        "key": "B",
+        "text": "cosec²θ"
+      },
+      {
+        "key": "C",
+        "text": "sin²θ"
+      },
+      {
+        "key": "D",
+        "text": "1 - tan²θ"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is 1 + cot²θ equal to, for any angle θ?",
+    "options": [
+      {
+        "key": "A",
+        "text": "cosec²θ"
+      },
+      {
+        "key": "B",
+        "text": "sec²θ"
+      },
+      {
+        "key": "C",
+        "text": "cos²θ"
+      },
+      {
+        "key": "D",
+        "text": "1 - cot²θ"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "As an angle θ increases from 0° to 90°, how does sin θ change?",
+    "options": [
+      {
+        "key": "A",
+        "text": "It decreases"
+      },
+      {
+        "key": "B",
+        "text": "It increases"
+      },
+      {
+        "key": "C",
+        "text": "It stays the same"
+      },
+      {
+        "key": "D",
+        "text": "It increases then decreases"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "As an angle θ increases from 0° to 90°, how does cos θ change?",
+    "options": [
+      {
+        "key": "A",
+        "text": "It decreases"
+      },
+      {
+        "key": "B",
+        "text": "It increases"
+      },
+      {
+        "key": "C",
+        "text": "It stays the same"
+      },
+      {
+        "key": "D",
+        "text": "It decreases then increases"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "What is tan θ equal to, in terms of sin θ and cos θ?",
+    "options": [
+      {
+        "key": "A",
+        "text": "cos θ / sin θ"
+      },
+      {
+        "key": "B",
+        "text": "sin θ / cos θ"
+      },
+      {
+        "key": "C",
+        "text": "sin θ × cos θ"
+      },
+      {
+        "key": "D",
+        "text": "sin θ + cos θ"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Trigonometry",
+    "text": "From the top of a tower, the angle of depression to a point on the ground equals what, as seen from that point on the ground up to the top of the tower?",
+    "options": [
+      {
+        "key": "A",
+        "text": "90° minus the angle of elevation"
+      },
+      {
+        "key": "B",
+        "text": "Twice the angle of elevation"
+      },
+      {
+        "key": "C",
+        "text": "The angle of elevation"
+      },
+      {
+        "key": "D",
+        "text": "The angle of depression is unrelated to the angle of elevation"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Circles",
+    "text": "The tangent at a point of a circle is always in what relationship to the radius drawn to that point?",
+    "options": [
+      {
+        "key": "A",
+        "text": "Perpendicular"
+      },
+      {
+        "key": "B",
+        "text": "Parallel"
+      },
+      {
+        "key": "C",
+        "text": "Equal in length"
+      },
+      {
+        "key": "D",
+        "text": "At 45°"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Circles",
+    "text": "How many tangents can be drawn to a circle from a point inside it?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "2"
+      },
+      {
+        "key": "C",
+        "text": "0"
+      },
+      {
+        "key": "D",
+        "text": "Infinitely many"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Circles",
+    "text": "How many tangents can be drawn to a circle from a point on it?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "2"
+      },
+      {
+        "key": "D",
+        "text": "Infinitely many"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Circles",
+    "text": "How many tangents can be drawn to a circle from a point outside it?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1"
+      },
+      {
+        "key": "C",
+        "text": "2"
+      },
+      {
+        "key": "D",
+        "text": "Infinitely many"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Circles",
+    "text": "If two tangents are drawn to a circle from an external point, what is true about their lengths?",
+    "options": [
+      {
+        "key": "A",
+        "text": "One is always twice the other"
+      },
+      {
+        "key": "B",
+        "text": "They are unrelated"
+      },
+      {
+        "key": "C",
+        "text": "They are equal"
+      },
+      {
+        "key": "D",
+        "text": "Their sum equals the radius"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Circles",
+    "text": "A line that intersects a circle at exactly two points is called what?",
+    "options": [
+      {
+        "key": "A",
+        "text": "A secant"
+      },
+      {
+        "key": "B",
+        "text": "A tangent"
+      },
+      {
+        "key": "C",
+        "text": "A chord of contact"
+      },
+      {
+        "key": "D",
+        "text": "A diameter"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Circles",
+    "text": "What do we call the common point of a tangent and the circle?",
+    "options": [
+      {
+        "key": "A",
+        "text": "The point of contact"
+      },
+      {
+        "key": "B",
+        "text": "The center"
+      },
+      {
+        "key": "C",
+        "text": "The point of intersection"
+      },
+      {
+        "key": "D",
+        "text": "The vertex"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the circumference of a circle of radius 14 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "88 cm"
+      },
+      {
+        "key": "B",
+        "text": "44 cm"
+      },
+      {
+        "key": "C",
+        "text": "95 cm"
+      },
+      {
+        "key": "D",
+        "text": "616 cm"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the area of a circle of radius 14 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "88 cm²"
+      },
+      {
+        "key": "B",
+        "text": "616 cm²"
+      },
+      {
+        "key": "C",
+        "text": "308 cm²"
+      },
+      {
+        "key": "D",
+        "text": "623 cm²"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the circumference of a circle of radius 21 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "66 cm"
+      },
+      {
+        "key": "B",
+        "text": "139 cm"
+      },
+      {
+        "key": "C",
+        "text": "132 cm"
+      },
+      {
+        "key": "D",
+        "text": "1386 cm"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the area of a circle of radius 21 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "132 cm²"
+      },
+      {
+        "key": "B",
+        "text": "693 cm²"
+      },
+      {
+        "key": "C",
+        "text": "1386 cm²"
+      },
+      {
+        "key": "D",
+        "text": "1393 cm²"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the circumference of a circle of radius 3.5 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "11 cm"
+      },
+      {
+        "key": "B",
+        "text": "29 cm"
+      },
+      {
+        "key": "C",
+        "text": "38.5 cm"
+      },
+      {
+        "key": "D",
+        "text": "22 cm"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the circumference of a circle of radius 28 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "176 cm"
+      },
+      {
+        "key": "B",
+        "text": "88 cm"
+      },
+      {
+        "key": "C",
+        "text": "183 cm"
+      },
+      {
+        "key": "D",
+        "text": "2464 cm"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the area of a circle of radius 28 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "176 cm²"
+      },
+      {
+        "key": "B",
+        "text": "2464 cm²"
+      },
+      {
+        "key": "C",
+        "text": "1232 cm²"
+      },
+      {
+        "key": "D",
+        "text": "2471 cm²"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the area of a semicircle of radius r, in terms of π and r?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(1/2)πr²"
+      },
+      {
+        "key": "B",
+        "text": "πr²"
+      },
+      {
+        "key": "C",
+        "text": "2πr²"
+      },
+      {
+        "key": "D",
+        "text": "πr"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the length of an arc of a circle that subtends an angle of 90° at the centre, as a fraction of the circumference?",
+    "options": [
+      {
+        "key": "A",
+        "text": "One half of the circumference"
+      },
+      {
+        "key": "B",
+        "text": "One quarter of the circumference"
+      },
+      {
+        "key": "C",
+        "text": "One third of the circumference"
+      },
+      {
+        "key": "D",
+        "text": "The whole circumference"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "What is the area of a quadrant (a quarter) of a circle of radius r, in terms of π and r?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(1/2)πr²"
+      },
+      {
+        "key": "B",
+        "text": "πr²"
+      },
+      {
+        "key": "C",
+        "text": "(1/4)πr²"
+      },
+      {
+        "key": "D",
+        "text": "(1/3)πr²"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Areas Related to Circles",
+    "text": "A sector of a circle is the region bounded by two radii and what else?",
+    "options": [
+      {
+        "key": "A",
+        "text": "The arc between them"
+      },
+      {
+        "key": "B",
+        "text": "A chord"
+      },
+      {
+        "key": "C",
+        "text": "The diameter"
+      },
+      {
+        "key": "D",
+        "text": "Another sector"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cube with side 2 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "24 cm³"
+      },
+      {
+        "key": "B",
+        "text": "4 cm³"
+      },
+      {
+        "key": "C",
+        "text": "8 cm³"
+      },
+      {
+        "key": "D",
+        "text": "18 cm³"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the total surface area of a cube with side 2 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "8 cm²"
+      },
+      {
+        "key": "B",
+        "text": "4 cm²"
+      },
+      {
+        "key": "C",
+        "text": "24 cm²"
+      },
+      {
+        "key": "D",
+        "text": "34 cm²"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cube with side 3 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "54 cm³"
+      },
+      {
+        "key": "B",
+        "text": "9 cm³"
+      },
+      {
+        "key": "C",
+        "text": "27 cm³"
+      },
+      {
+        "key": "D",
+        "text": "37 cm³"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the total surface area of a cube with side 4 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "64 cm²"
+      },
+      {
+        "key": "B",
+        "text": "96 cm²"
+      },
+      {
+        "key": "C",
+        "text": "16 cm²"
+      },
+      {
+        "key": "D",
+        "text": "106 cm²"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cube with side 5 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "150 cm³"
+      },
+      {
+        "key": "B",
+        "text": "25 cm³"
+      },
+      {
+        "key": "C",
+        "text": "135 cm³"
+      },
+      {
+        "key": "D",
+        "text": "125 cm³"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the total surface area of a cube with side 5 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "150 cm²"
+      },
+      {
+        "key": "B",
+        "text": "125 cm²"
+      },
+      {
+        "key": "C",
+        "text": "25 cm²"
+      },
+      {
+        "key": "D",
+        "text": "160 cm²"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cube with side 8 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "384 cm³"
+      },
+      {
+        "key": "B",
+        "text": "64 cm³"
+      },
+      {
+        "key": "C",
+        "text": "522 cm³"
+      },
+      {
+        "key": "D",
+        "text": "512 cm³"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the total surface area of a cube with side 8 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "512 cm²"
+      },
+      {
+        "key": "B",
+        "text": "64 cm²"
+      },
+      {
+        "key": "C",
+        "text": "394 cm²"
+      },
+      {
+        "key": "D",
+        "text": "384 cm²"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cube with side 10 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "600 cm³"
+      },
+      {
+        "key": "B",
+        "text": "100 cm³"
+      },
+      {
+        "key": "C",
+        "text": "1010 cm³"
+      },
+      {
+        "key": "D",
+        "text": "1000 cm³"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the total surface area of a cube with side 10 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1000 cm²"
+      },
+      {
+        "key": "B",
+        "text": "600 cm²"
+      },
+      {
+        "key": "C",
+        "text": "100 cm²"
+      },
+      {
+        "key": "D",
+        "text": "610 cm²"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cuboid with length 4 cm, breadth 3 cm and height 2 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "9 cm³"
+      },
+      {
+        "key": "B",
+        "text": "24 cm³"
+      },
+      {
+        "key": "C",
+        "text": "52 cm³"
+      },
+      {
+        "key": "D",
+        "text": "28 cm³"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cuboid with length 5 cm, breadth 4 cm and height 3 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "60 cm³"
+      },
+      {
+        "key": "B",
+        "text": "12 cm³"
+      },
+      {
+        "key": "C",
+        "text": "94 cm³"
+      },
+      {
+        "key": "D",
+        "text": "65 cm³"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cuboid with length 10 cm, breadth 5 cm and height 2 cm?",
+    "options": [
+      {
+        "key": "A",
+        "text": "17 cm³"
+      },
+      {
+        "key": "B",
+        "text": "100 cm³"
+      },
+      {
+        "key": "C",
+        "text": "160 cm³"
+      },
+      {
+        "key": "D",
+        "text": "110 cm³"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a sphere of radius 7 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "718.5 cm³"
+      },
+      {
+        "key": "B",
+        "text": "616 cm³"
+      },
+      {
+        "key": "C",
+        "text": "1437 cm³"
+      },
+      {
+        "key": "D",
+        "text": "1444 cm³"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a sphere of radius 14 cm? (use π = 22/7)",
+    "options": [
+      {
+        "key": "A",
+        "text": "5749.5 cm³"
+      },
+      {
+        "key": "B",
+        "text": "2464 cm³"
+      },
+      {
+        "key": "C",
+        "text": "11499 cm³"
+      },
+      {
+        "key": "D",
+        "text": "11513 cm³"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the curved surface area of a cylinder of radius r and height h, in terms of π?",
+    "options": [
+      {
+        "key": "A",
+        "text": "πr²h"
+      },
+      {
+        "key": "B",
+        "text": "πr(r + h)"
+      },
+      {
+        "key": "C",
+        "text": "2πr²"
+      },
+      {
+        "key": "D",
+        "text": "2πrh"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cylinder of radius r and height h, in terms of π?",
+    "options": [
+      {
+        "key": "A",
+        "text": "2πrh"
+      },
+      {
+        "key": "B",
+        "text": "(1/3)πr²h"
+      },
+      {
+        "key": "C",
+        "text": "2πr²h"
+      },
+      {
+        "key": "D",
+        "text": "πr²h"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Surface Areas and Volumes",
+    "text": "What is the volume of a cone of radius r and height h, in terms of π?",
+    "options": [
+      {
+        "key": "A",
+        "text": "(1/3)πr²h"
+      },
+      {
+        "key": "B",
+        "text": "πr²h"
+      },
+      {
+        "key": "C",
+        "text": "(2/3)πr²h"
+      },
+      {
+        "key": "D",
+        "text": "2πrh"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the mean of 2, 4, 6, 8, 10?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "7"
+      },
+      {
+        "key": "C",
+        "text": "6"
+      },
+      {
+        "key": "D",
+        "text": "10"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the mean of 3, 5, 7, 9?",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "7"
+      },
+      {
+        "key": "C",
+        "text": "6"
+      },
+      {
+        "key": "D",
+        "text": "9"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the mean of 10, 20, 30, 40, 50?",
+    "options": [
+      {
+        "key": "A",
+        "text": "29"
+      },
+      {
+        "key": "B",
+        "text": "31"
+      },
+      {
+        "key": "C",
+        "text": "50"
+      },
+      {
+        "key": "D",
+        "text": "30"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the mean of 6, 7, 8, 9, 10?",
+    "options": [
+      {
+        "key": "A",
+        "text": "7"
+      },
+      {
+        "key": "B",
+        "text": "8"
+      },
+      {
+        "key": "C",
+        "text": "9"
+      },
+      {
+        "key": "D",
+        "text": "10"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the median of 2, 4, 6, 8, 10?",
+    "options": [
+      {
+        "key": "A",
+        "text": "7"
+      },
+      {
+        "key": "B",
+        "text": "2"
+      },
+      {
+        "key": "C",
+        "text": "8"
+      },
+      {
+        "key": "D",
+        "text": "6"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the median of 3, 5, 7, 9?",
+    "options": [
+      {
+        "key": "A",
+        "text": "7"
+      },
+      {
+        "key": "B",
+        "text": "6"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "8"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the median of 1, 2, 2, 3, 4?",
+    "options": [
+      {
+        "key": "A",
+        "text": "2.4"
+      },
+      {
+        "key": "B",
+        "text": "2"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "1"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the median of 5, 5, 6, 7, 8, 9?",
+    "options": [
+      {
+        "key": "A",
+        "text": "6.67"
+      },
+      {
+        "key": "B",
+        "text": "7.5"
+      },
+      {
+        "key": "C",
+        "text": "6.5"
+      },
+      {
+        "key": "D",
+        "text": "5"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the median of 10, 20, 30, 40, 50?",
+    "options": [
+      {
+        "key": "A",
+        "text": "31"
+      },
+      {
+        "key": "B",
+        "text": "10"
+      },
+      {
+        "key": "C",
+        "text": "32"
+      },
+      {
+        "key": "D",
+        "text": "30"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the median of 2, 2, 3, 4, 4, 4?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3.17"
+      },
+      {
+        "key": "B",
+        "text": "4.5"
+      },
+      {
+        "key": "C",
+        "text": "3.5"
+      },
+      {
+        "key": "D",
+        "text": "2"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the median of 6, 7, 8, 9, 10?",
+    "options": [
+      {
+        "key": "A",
+        "text": "9"
+      },
+      {
+        "key": "B",
+        "text": "8"
+      },
+      {
+        "key": "C",
+        "text": "6"
+      },
+      {
+        "key": "D",
+        "text": "10"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the mode of 2, 2, 3, 4, 4, 4?",
+    "options": [
+      {
+        "key": "A",
+        "text": "3.17"
+      },
+      {
+        "key": "B",
+        "text": "4"
+      },
+      {
+        "key": "C",
+        "text": "3.5"
+      },
+      {
+        "key": "D",
+        "text": "6"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the mode of 1, 1, 2, 3?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1.75"
+      },
+      {
+        "key": "B",
+        "text": "1.5"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "1"
+      }
+    ],
+    "correctKey": "D"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the mode of 5, 6, 6, 6, 7?",
+    "options": [
+      {
+        "key": "A",
+        "text": "6"
+      },
+      {
+        "key": "B",
+        "text": "7"
+      },
+      {
+        "key": "C",
+        "text": "8"
+      },
+      {
+        "key": "D",
+        "text": "9"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Statistics",
+    "text": "What is the range of a data set?",
+    "options": [
+      {
+        "key": "A",
+        "text": "The average of all values"
+      },
+      {
+        "key": "B",
+        "text": "The most frequently occurring value"
+      },
+      {
+        "key": "C",
+        "text": "The difference between the highest and lowest values"
+      },
+      {
+        "key": "D",
+        "text": "The middle value when sorted"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Statistics",
+    "text": "In a frequency distribution, the class mark of a class interval is calculated as what?",
+    "options": [
+      {
+        "key": "A",
+        "text": "The sum of its upper and lower limits"
+      },
+      {
+        "key": "B",
+        "text": "The difference of its upper and lower limits"
+      },
+      {
+        "key": "C",
+        "text": "The average of its upper and lower limits"
+      },
+      {
+        "key": "D",
+        "text": "Its frequency"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Probability",
+    "text": "A single fair die is thrown once. What is the probability of getting a number greater than 4?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1/2"
+      },
+      {
+        "key": "B",
+        "text": "1/6"
+      },
+      {
+        "key": "C",
+        "text": "1/3"
+      },
+      {
+        "key": "D",
+        "text": "2/3"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Probability",
+    "text": "A single fair die is thrown once. What is the probability of getting a 6?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1/3"
+      },
+      {
+        "key": "B",
+        "text": "1/2"
+      },
+      {
+        "key": "C",
+        "text": "1/6"
+      },
+      {
+        "key": "D",
+        "text": "5/6"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Probability",
+    "text": "A single fair coin is tossed once. What is the probability of getting heads?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "0"
+      },
+      {
+        "key": "C",
+        "text": "1/2"
+      },
+      {
+        "key": "D",
+        "text": "1/4"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Probability",
+    "text": "A bag has 3 red and 2 blue balls. One ball is drawn at random. What is the probability it is red?",
+    "options": [
+      {
+        "key": "A",
+        "text": "2/5"
+      },
+      {
+        "key": "B",
+        "text": "1/2"
+      },
+      {
+        "key": "C",
+        "text": "3/5"
+      },
+      {
+        "key": "D",
+        "text": "3/2"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Probability",
+    "text": "A bag has 4 red and 6 black balls. One ball is drawn at random. What is the probability it is black?",
+    "options": [
+      {
+        "key": "A",
+        "text": "2/5"
+      },
+      {
+        "key": "B",
+        "text": "6/10"
+      },
+      {
+        "key": "C",
+        "text": "3/5"
+      },
+      {
+        "key": "D",
+        "text": "1/2"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Probability",
+    "text": "A card is drawn at random from a well-shuffled deck of 52 playing cards. What is the probability it is an ace?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1/4"
+      },
+      {
+        "key": "B",
+        "text": "1/52"
+      },
+      {
+        "key": "C",
+        "text": "1/13"
+      },
+      {
+        "key": "D",
+        "text": "4/13"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Probability",
+    "text": "A card is drawn at random from a well-shuffled deck of 52 playing cards. What is the probability it is a king or a queen?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1/13"
+      },
+      {
+        "key": "B",
+        "text": "2/13"
+      },
+      {
+        "key": "C",
+        "text": "4/13"
+      },
+      {
+        "key": "D",
+        "text": "1/26"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Probability",
+    "text": "What is the probability of an event that is certain to happen?",
+    "options": [
+      {
+        "key": "A",
+        "text": "0"
+      },
+      {
+        "key": "B",
+        "text": "1/2"
+      },
+      {
+        "key": "C",
+        "text": "1"
+      },
+      {
+        "key": "D",
+        "text": "Undefined"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "topic": "Probability",
+    "text": "What is the probability of an impossible event?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "0"
+      },
+      {
+        "key": "C",
+        "text": "1/2"
+      },
+      {
+        "key": "D",
+        "text": "Undefined"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Probability",
+    "text": "For any event E, what range must P(E) always fall within?",
+    "options": [
+      {
+        "key": "A",
+        "text": "-1 ≤ P(E) ≤ 1"
+      },
+      {
+        "key": "B",
+        "text": "0 ≤ P(E) ≤ 1"
+      },
+      {
+        "key": "C",
+        "text": "0 < P(E) < 1"
+      },
+      {
+        "key": "D",
+        "text": "P(E) ≥ 1"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "topic": "Probability",
+    "text": "If P(E) is the probability of an event E happening, what is the probability of E not happening?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1 - P(E)"
+      },
+      {
+        "key": "B",
+        "text": "P(E)"
+      },
+      {
+        "key": "C",
+        "text": "1 + P(E)"
+      },
+      {
+        "key": "D",
+        "text": "1 / P(E)"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "topic": "Probability",
+    "text": "Two unbiased coins are tossed together. What is the probability of getting exactly two heads?",
+    "options": [
+      {
+        "key": "A",
+        "text": "1/2"
+      },
+      {
+        "key": "B",
+        "text": "1/4"
+      },
+      {
+        "key": "C",
+        "text": "1/3"
+      },
+      {
+        "key": "D",
+        "text": "3/4"
+      }
+    ],
+    "correctKey": "B"
+  }
 ]
