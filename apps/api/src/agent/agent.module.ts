@@ -7,7 +7,6 @@ import { AgentFeedbackAdminController } from './agent-feedback-admin.controller'
 import { AgentFeedbackService } from './agent-feedback.service';
 import { TutorAvailabilityController } from './tutor-availability.controller';
 import { TutorOpsController } from './tutor-ops.controller';
-import { TutorOpsService } from './tutor-ops.service';
 import { OfficialSitesController } from './official-sites.controller';
 import { OfficialSitesService } from './official-sites.service';
 import { SyllabusPhotoController } from './syllabus-photo.controller';
@@ -24,12 +23,13 @@ import { TutorPhotosService } from './tutor-photos.service';
 import { TopicSessionController } from './topic-session.controller';
 import { TopicSessionService } from './topic-session.service';
 import { ToolRegistryService } from './tools/tool-registry.service';
-import { AnswerCheckService } from './answer-check.service';
-import { AccuracySetService } from './accuracy-set.service';
+import { TutorOpsModule } from './tutor-ops.module';
 import { AiTestsController } from './ai-tests.controller';
 import { AiTestsService } from './ai-tests.service';
 import { SharedTopicContentController } from './shared-topic-content.controller';
 import { SharedTopicContentService } from './shared-topic-content.service';
+import { PaperReaderController } from './paper-reader.controller';
+import { PaperReaderService } from './paper-reader.service';
 import { StudentModule } from '../student/student.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -50,8 +50,8 @@ import { BatchesModule } from '../batches/batches.module';
 // AuthorizationService/PrismaService/AuditService/RedisService are all
 // @Global() modules already — no explicit import needed for those.
 @Module({
-  imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule],
-  controllers: [AgentController, AgentFeedbackController, AgentFeedbackAdminController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController, AiTestsController, SharedTopicContentController],
-  providers: [AgentService, AgentQuotaService, AgentFeedbackService, TutorOpsService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AnswerCheckService, AccuracySetService, AiTestsService, SharedTopicContentService],
+  imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule, TutorOpsModule],
+  controllers: [AgentController, AgentFeedbackController, AgentFeedbackAdminController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController, AiTestsController, SharedTopicContentController, PaperReaderController],
+  providers: [AgentService, AgentQuotaService, AgentFeedbackService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AiTestsService, SharedTopicContentService, PaperReaderService],
 })
 export class AgentModule {}

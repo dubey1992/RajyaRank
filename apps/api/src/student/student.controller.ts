@@ -46,8 +46,10 @@ import { MistakeDnaService } from './mistake-dna.service';
 import { PersonalQuizzesService } from './personal-quizzes.service';
 import { StudentPapersService } from './student-papers.service';
 
-// Student uploads are always DOCUMENT (PDF) — unlike the staff
-// upload-intents route, assetType is never client-supplied here.
+// Student uploads never trust a client-supplied assetType — unlike the
+// staff upload-intents route. A paper can be a PDF or a photo of the page
+// (AU-05); StudentPapersService.createUploadIntent derives which from the
+// declared mimeType itself, server-side.
 const studentUploadIntentSchema = uploadIntentSchema.omit({ assetType: true });
 type StudentUploadIntent = Omit<UploadIntent, 'assetType'>;
 

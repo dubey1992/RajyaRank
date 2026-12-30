@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { MyPapersList } from '@/components/MyPapersList';
 import type { StudentPaperView } from '@rajyarank/contracts';
@@ -32,7 +32,7 @@ export default async function MyPapersPage(props: { params: Promise<{ locale: st
           )}
         </p>
       </div>
-      <MyPapersList initial={papers ?? []} locale={locale} />
+      <MyPapersList initial={papers ?? []} locale={locale} aiReadOff={isPaused(me, 'ai_paper_reading')} />
     </StudentShell>
   );
 }
