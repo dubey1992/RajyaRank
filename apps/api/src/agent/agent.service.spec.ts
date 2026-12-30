@@ -49,6 +49,11 @@ function buildService(overrides: {
   usedToday?: number;
   profile?: { isMinor: boolean; parentConsent?: { otpVerifiedAt: Date | null; revokedAt: Date | null } | null };
   consentSwitch?: boolean;
+  // Dedicated, like consentSwitch above: always off here regardless of the
+  // generic `off` array's own content, so none of this file's many existing
+  // `off: [...]` overrides need to start naming this switch just to keep
+  // `sent().system` a plain string.
+  promptCache?: boolean;
   locale?: 'hi' | 'en';
   apiKey?: string;
   resting?: boolean;
@@ -96,7 +101,7 @@ function buildService(overrides: {
     getBalance: jest.fn().mockResolvedValue({ balance: overrides.balance ?? 0, assistantPaused: false, studentDailyTutorLimit: 10 }),
   };
   const photos = { assertOwn: jest.fn(), read: jest.fn().mockResolvedValue(overrides.photoFile === undefined ? Buffer.from('PHOTO') : overrides.photoFile), gone: jest.fn(async () => AppError.conflict('This photo is no longer here.')) };
-  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => !off.includes(key) && (key !== 'tutor_parent_consent' || !!overrides.consentSwitch)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue(off) } as never, ops as never, { active: jest.fn().mockResolvedValue(overrides.sites ?? SITES) } as never, photos as never);
+  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => !off.includes(key) && (key !== 'tutor_parent_consent' || !!overrides.consentSwitch) && (key !== 'tutor_prompt_cache' || !!overrides.promptCache)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue(off) } as never, ops as never, { active: jest.fn().mockResolvedValue(overrides.sites ?? SITES) } as never, photos as never);
   return { photos, service, prisma, quota, studentSubscriptions, aiCredits, tools, ops };
 }
 
@@ -714,5 +719,95 @@ describe('AgentService.chat — says when it isn’t sure (OL-13 part 5)', () =>
     prisma.agentChatMessage.findMany.mockResolvedValue([]);
     await service.chat({ ...studentPrincipal(null), kind: 'STAFF', orgId: 'org-1' } as never, { message: 'hello' });
     expect(lastCall().system).not.toMatch(/aren't confident an answer is right/);
+  });
+});
+
+describe('AgentService.chat — a long chat still reaches the model with its newest question', () => {
+  /** 45 stored messages, oldest to newest, alternating USER/ASSISTANT —
+   *  Q1,A1,Q2,A2,...,Q23 (the newest, a brand-new question). A mock that
+   *  actually respects `orderBy`/`take`, the way Postgres would, rather than
+   *  always handing back the same array regardless of the query: otherwise
+   *  this test cannot tell the old bug (oldest 40) from the fix (newest 40). */
+  const full = Array.from({ length: 45 }, (_, idx) => {
+    const i = idx + 1;
+    return i % 2 === 1
+      ? { id: `m${i}`, role: 'USER', bodyText: `Q${(i + 1) / 2}`, photo: null }
+      : { id: `m${i}`, role: 'ASSISTANT', bodyText: `A${i / 2}`, photo: null };
+  });
+
+  it('loads the newest 40 messages, not the oldest 40, and never starts the request on an ASSISTANT reply', async () => {
+    const { service, prisma } = buildService({});
+    prisma.agentChat.findFirst.mockResolvedValue({ id: 'chat-1' });
+    prisma.agentChatMessage.findMany.mockImplementation((args: { orderBy: { createdAt: 'asc' | 'desc' }; take: number }) =>
+      Promise.resolve((args.orderBy.createdAt === 'desc' ? full.slice().reverse() : full.slice()).slice(0, args.take)),
+    );
+    await service.chat(studentPrincipal(null), { chatId: 'chat-1', message: 'Q23' });
+    const sent = mockMessagesCreate.mock.calls.at(-1)![0] as { messages: { role: string; content: string }[] };
+    // The newest 40 of 45 is items 6..45; item 6 (ASSISTANT) is then dropped
+    // as a leading ASSISTANT message, leaving items 7..45 — 39 messages,
+    // starting on a USER message and ending on the brand-new question.
+    expect(sent.messages).toHaveLength(39);
+    expect(sent.messages[0]).toEqual({ role: 'user', content: 'Q4' });
+    expect(sent.messages.at(-1)).toEqual({ role: 'user', content: 'Q23' });
+    expect(sent.messages.every((m, i) => (i === 0 ? true : m.role !== sent.messages[i - 1]!.role))).toBe(true); // still strictly alternating
+  });
+
+  it('a short chat (under 40 messages) is unaffected', async () => {
+    const { service, prisma } = buildService({});
+    prisma.agentChat.findFirst.mockResolvedValue({ id: 'chat-1' });
+    const short = full.slice(0, 5); // Q1,A1,Q2,A2,Q3
+    prisma.agentChatMessage.findMany.mockImplementation((args: { orderBy: { createdAt: 'asc' | 'desc' }; take: number }) =>
+      Promise.resolve((args.orderBy.createdAt === 'desc' ? short.slice().reverse() : short.slice()).slice(0, args.take)),
+    );
+    await service.chat(studentPrincipal(null), { chatId: 'chat-1', message: 'Q3' });
+    const sent = mockMessagesCreate.mock.calls.at(-1)![0] as { messages: { role: string; content: string }[] };
+    expect(sent.messages).toHaveLength(5);
+    expect(sent.messages[0]).toEqual({ role: 'user', content: 'Q1' });
+    expect(sent.messages.at(-1)).toEqual({ role: 'user', content: 'Q3' });
+  });
+});
+
+describe('AgentService.chat — prompt caching (tutor_prompt_cache)', () => {
+  it('with the switch off, the request is exactly as before — system stays a plain string', async () => {
+    const { service, prisma } = buildService({});
+    prisma.agentChatMessage.findMany.mockResolvedValue([]);
+    await service.chat(studentPrincipal(null), { message: 'hello' });
+    const sent = mockMessagesCreate.mock.calls.at(-1)![0] as { system: unknown };
+    expect(typeof sent.system).toBe('string');
+  });
+
+  it('with the switch on, system becomes one cached text block — tools stay ahead of it in the request, so the same breakpoint covers them', async () => {
+    const { service, prisma, tools } = buildService({ promptCache: true });
+    prisma.agentChatMessage.findMany.mockResolvedValue([]);
+    tools.specsFor.mockReturnValue([{ name: 'get_readiness', description: 'd', inputSchema: { type: 'object', properties: {} } }]);
+    await service.chat(studentPrincipal(null), { message: 'hello' });
+    const sent = mockMessagesCreate.mock.calls.at(-1)![0] as { system: { type: string; text: string; cache_control?: { type: string } }[]; tools: { name: string }[] };
+    expect(sent.system).toHaveLength(1);
+    expect(sent.system[0]!.cache_control).toEqual({ type: 'ephemeral' });
+    expect(typeof sent.system[0]!.text).toBe('string');
+    expect(sent.tools.map((t) => t.name)).toEqual(['get_readiness']); // tool order unchanged
+  });
+
+  it('with the switch on, the second round of a tool call is cached too', async () => {
+    const { service, prisma, tools } = buildService({ promptCache: true });
+    prisma.agentChatMessage.findMany.mockResolvedValue([]);
+    tools.execute.mockResolvedValue({ allowed: true, result: {} });
+    mockMessagesCreate.mockClear();
+    mockMessagesCreate.mockResolvedValueOnce({ content: [{ type: 'tool_use', id: 't1', name: 'get_readiness', input: {} }] }).mockResolvedValueOnce({ content: [{ type: 'text', text: 'ok' }] });
+    await service.chat(studentPrincipal(null), { message: 'hello' });
+    expect(mockMessagesCreate).toHaveBeenCalledTimes(2);
+    for (const call of mockMessagesCreate.mock.calls) {
+      const body = call[0] as { system: { cache_control?: object }[] };
+      expect(Array.isArray(body.system)).toBe(true);
+      expect(body.system[0]!.cache_control).toEqual({ type: 'ephemeral' });
+    }
+  });
+
+  it('with the switch on, nothing about the individual student is in the cached system prompt', async () => {
+    const { service, prisma } = buildService({ promptCache: true, profile: { isMinor: false } });
+    prisma.agentChatMessage.findMany.mockResolvedValue([]);
+    await service.chat(studentPrincipal(null), { message: 'hello' });
+    const sent = mockMessagesCreate.mock.calls.at(-1)![0] as { system: { text: string }[] };
+    expect(sent.system[0]!.text).not.toContain('student-1'); // the principal's own userId
   });
 });

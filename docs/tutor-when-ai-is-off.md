@@ -50,6 +50,23 @@ A student who has used up the day's questions gets `TUTOR_LIMIT` while `fair_lim
 
 The cost is worked out from the tokens Claude reports and the price list in `claude-client.ts`. **When you change `ANTHROPIC_AGENT_MODEL` or `ANTHROPIC_STRONG_MODEL`, add its price there.** A model with no price is counted at $10 in and $50 out per million tokens, so the guard stops early rather than late. Compare with the Anthropic Console bill now and then: tries that time out may be billed but can't be counted here.
 
+With `tutor_prompt_cache` on (see below), Claude's own reported `input_tokens` **excludes** anything served from or written to its prompt cache — those are reported separately, as `cache_creation_input_tokens` and `cache_read_input_tokens`. `costUsd()` counts both: a cache write at 1.25x the input price (the 5-minute kind this app always asks for), a cache read at a tenth of the input price for either Haiku model or a twentieth for Sonnet 5.6/Opus 5.6, and at the **full** input price for a model not in the price list — same "stop early, not late" reasoning as the unmodelled-model row above. Haiku 5.5's own higher long-prompt rate (over 100,000 tokens) now looks at uncached input plus cache writes plus cache reads together, not uncached input alone — a mostly-cached long conversation is still a long conversation.
+
+## Prompt caching (`tutor_prompt_cache`)
+
+Off by default, under the same Feature Switches page. Tool definitions and
+the system prompt — about 5,000 tokens on every call, including every tool
+round of the same turn — cost the same every time with the switch off, as
+today. With it on, `agent.service.ts`'s `ask()` sends `system` as a single
+cached text block (`cache_control: { type: 'ephemeral' }`) instead of a
+plain string; because a request's blocks are always ordered tools, then
+system, then messages, that one breakpoint also covers the tool
+definitions ahead of it. Nothing about the individual student is in the
+cached text, so the cache is shared across every student asking the same
+kind of question. The `@anthropic-ai/sdk` version this app pins predates
+`cache_control` in its own request types, so the request body is cast past
+it, the same way `output_config` already is a few lines above.
+
 ## Health check
 
 The question is "What is 7 + 5?". It uses no student account, chat or tools, so it can't use up anyone's questions or show up in reports. It costs less than $0.01 a day at Haiku 5.5 prices. With several API copies running, only one sends it.

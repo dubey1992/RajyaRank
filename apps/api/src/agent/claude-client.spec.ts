@@ -61,4 +61,39 @@ describe('costUsd', () => {
     expect(costUsd('claude-haiku-5-5', { ...usage(1000, 0), server_tool_use: null } as never)).toBeCloseTo(0.0001, 8);
   });
   it('counts an unknown model at a high price', () => expect(costUsd('new-model', usage(1_000_000, 0))).toBe(10));
+
+  describe('with prompt caching', () => {
+    it('is unchanged when cache fields are absent', () => expect(costUsd('claude-haiku-5-5', usage(1000, 100))).toBeCloseTo(costUsd('claude-haiku-5-5', { ...usage(1000, 100), cache_creation_input_tokens: null, cache_read_input_tokens: null }), 10));
+
+    it('charges a cache write at 1.25x the input price', () => {
+      // 1000 cache-write tokens at 0.1 * 1.25 USD/million, nothing else.
+      expect(costUsd('claude-haiku-5-5', { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 1000 })).toBeCloseTo((1000 * 0.1 * 1.25) / 1_000_000, 10);
+    });
+
+    it('charges a cache read at 0.1x the input price for a Haiku model', () => {
+      expect(costUsd('claude-haiku-5-5', { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1000 })).toBeCloseTo((1000 * 0.1 * 0.1) / 1_000_000, 10);
+      expect(costUsd('claude-haiku-4-5', { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1000 })).toBeCloseTo((1000 * 1 * 0.1) / 1_000_000, 10);
+    });
+
+    it('charges a cache read at 0.05x the input price for a Sonnet or Opus model', () => {
+      expect(costUsd('claude-sonnet-5-6', { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1000 })).toBeCloseTo((1000 * 2 * 0.05) / 1_000_000, 10);
+      expect(costUsd('claude-opus-5-6', { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1000 })).toBeCloseTo((1000 * 4 * 0.05) / 1_000_000, 10);
+    });
+
+    it('charges an unknown model’s cache read at the full input price, not a discount', () => {
+      expect(costUsd('new-model', { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1000 })).toBeCloseTo((1000 * 10) / 1_000_000, 10);
+    });
+
+    it('Haiku 5.5’s long-prompt price turns on from cache tokens too, not just uncached input', () => {
+      // 60,000 uncached + 50,000 cache-read = 110,000 > 100,000: the long
+      // (more expensive) input/output rate applies to all of it, same as if
+      // all 110,000 had been ordinary uncached input.
+      const withCache = costUsd('claude-haiku-5-5', { input_tokens: 60_000, output_tokens: 1000, cache_read_input_tokens: 50_000 });
+      const expected = (60_000 * 0.5 + 50_000 * 0.5 * 0.1 + 1000 * 2.5) / 1_000_000;
+      expect(withCache).toBeCloseTo(expected, 10);
+      // Below the 100,000 boundary (no cache tokens pushing it over), the
+      // same 60,000 uncached input is still priced at the short rate.
+      expect(costUsd('claude-haiku-5-5', { input_tokens: 60_000, output_tokens: 1000 })).toBeCloseTo((60_000 * 0.1 + 1000 * 0.5) / 1_000_000, 10);
+    });
+  });
 });
