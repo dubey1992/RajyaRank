@@ -9,7 +9,7 @@ const ADMIN = process.env.ADMIN_URL ?? 'http://localhost:3001';
 // that mutate shared seed/DB state (bulk-mock-test.spec.ts), actively racy:
 // two workers touching the same rows concurrently caused real timeouts, not
 // just slow runs.
-const WEB_SPECS = /(student-login|student-sign-in|student-start|my-subjects|feature-switches|marketing-site|sitemap|tutor-accuracy|tutor-syllabus|tutor-photos-voice|tutor-draft-retry|tutor-answer-check-label|topic-session|student-menu|student-shell-rv01|student-home-rv03|student-learn-rv04|student-topic-tutor-rv05|student-practice-rv06|student-ai-tests-au01|student-ai-tests-au02|student-plans|student-free-days|fair-limits|parent-link|any-exam|offline-indicator|student-papers-au05|student-remaining-pages-rv08)\.spec\.ts$/;
+const WEB_SPECS = /(student-login|student-sign-in|student-start|my-subjects|feature-switches|marketing-site|sitemap|tutor-accuracy|tutor-syllabus|tutor-photos-voice|tutor-draft-retry|tutor-answer-check-label|topic-session|student-menu|student-shell-rv01|student-home-rv03|student-learn-rv04|student-topic-tutor-rv05|student-practice-rv06|student-ai-tests-au01|student-ai-tests-au02|student-plans|student-free-days|fair-limits|parent-link|any-exam|offline-indicator|student-papers-au05|student-account-rv07|student-remaining-pages-rv08)\.spec\.ts$/;
 const ADMIN_SPECS = /(staff-login|bulk-mock-test|support-tickets|student-plans-admin|performance-metrics|admin-nav-and-topic-names)\.spec\.ts$/;
 
 export default defineConfig({
