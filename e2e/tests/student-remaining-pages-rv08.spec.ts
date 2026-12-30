@@ -159,9 +159,14 @@ test('current-affairs detail page renders with no regressions', async ({ page })
   try {
     await page.context().addCookies(student.cookies);
     await page.goto('/en/current-affairs');
-    const firstLink = page.locator('#main-content a[href*="/current-affairs/"]').first();
-    const href = await firstLink.getAttribute('href');
-    test.skip(!href, 'no current affairs seeded locally');
+    const links = page.locator('#main-content a[href*="/current-affairs/"]');
+    // .count() reads the DOM as it stands, with no actionability wait --
+    // unlike calling .getAttribute() straight on .first(), which hangs for
+    // the full default timeout (then throws, instead of skipping) when
+    // nothing is seeded, as CI's database has none.
+    const count = await links.count();
+    test.skip(count === 0, 'no current affairs seeded locally');
+    const href = await links.first().getAttribute('href');
     await page.goto(href!);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await noSideScroll(page);
