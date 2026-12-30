@@ -48,6 +48,7 @@ export const FEATURE_KEYS = [
   'shared_topic_lessons',
   'shared_ai_syllabus',
   'ai_paper_reading',
+  'written_answer_marking',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -355,6 +356,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'पेपर खुद पढ़ना और जाँचना (AU-05)', nameEn: 'Papers read and marked by themselves (AU-05)',
     descHi: '"मेरे पेपर" में अपलोड की गई फ़ाइल से सवाल और उत्तर-कुंजी पढ़ने का विकल्प नहीं दिखेगा, जैसा पहले होता था — छात्र को उत्तर-कुंजी खुद टाइप करनी होगी, या बिना जाँचे जमा करनी होगी। चालू होने पर, ट्यूटर फ़ोटो या PDF से सवाल और उत्तर-कुंजी खुद पढ़ लेता है, और जहाँ कोई उत्तर-कुंजी न मिले, वहाँ खुद हल करके जवाबों की जाँच करता है।',
     descEn: 'The option to read questions and an answer key straight from an uploaded file disappears from My papers, as before — the student must type the key themselves, or submit unmarked. When on, the tutor reads the questions and any answer key from a photo or PDF itself, and where no key is shown, solves the paper itself to mark the student\u2019s answers.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  written_answer_marking: {
+    nameHi: 'लिखित उत्तर की जाँच (AU-06)', nameEn: 'Written answer marking (AU-06)',
+    descHi: '"मेरे पेपर" में लिखित (वर्णनात्मक) उत्तर जाँच के लिए भेजने का विकल्प नहीं दिखेगा, जैसा पहले होता था। चालू होने पर, छात्र टाइप किया या फ़ोटो खींचा उत्तर भेज सकता है, और ट्यूटर उस बोर्ड/परीक्षा की रूब्रिक के हिसाब से अंक और सुधार के सुझाव देता है — यह सिर्फ़ एक मार्गदर्शक है, आधिकारिक अंक नहीं।',
+    descEn: 'The option to send a written (descriptive) answer in for marking disappears from My papers, as before. When on, the student can submit a typed or photographed answer, and the tutor gives marks and what to add against a rubric for that board/exam — shown as a guide, never an official mark.',
     defaultOn: false, orgs: true, percent: true,
   },
 };
