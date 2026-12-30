@@ -247,10 +247,18 @@ test('AU-04: with adaptive_mastery on, a wrong check comes back in 1 day, not 3,
   try {
     await page.context().addCookies(me.cookies);
     await page.goto(`/en/self-learning/session?own=${own}`);
+    // A new topic always starts at Learn, then Examples — see TopicSession's
+    // own startAt()/go(): Practice only shows once those two are stepped past.
+    await expect(page.getByRole('button', { name: W.en.examples })).toBeVisible();
+    await page.getByRole('button', { name: W.en.examples }).click();
     await expect(page.getByRole('button', { name: W.en.practice })).toBeVisible();
     await page.getByRole('button', { name: W.en.practice }).click();
+    // The questions are fetched asynchronously — wait for them to actually
+    // render before answer() queries for groups, or it races the write().
+    await expect(page.getByRole('group')).toHaveCount(4);
     await answer(page, RIGHT, W.en.mark);
     await page.getByRole('button', { name: W.en.check }).click();
+    await expect(page.getByRole('group')).toHaveCount(2);
     await answer(page, '1/9', W.en.mark);
     await expect(page.getByText(/This topic comes back on/)).toBeVisible();
     await shot(page, 'mastery-wrong-en');
