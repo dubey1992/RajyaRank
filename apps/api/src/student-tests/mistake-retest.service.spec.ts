@@ -91,6 +91,14 @@ describe('MistakeRetestService#advanceDue — adaptive_mastery off (legacy ladde
     await service.advanceDue(studentPrincipal());
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
+
+  it('a row sitting on an AU-04-only stage (e.g. adaptive_mastery was switched off after it advanced there) is left untouched, not force-resolved to DONE', async () => {
+    const { service, prisma } = buildService(false);
+    prisma.mistakeRetest.findMany.mockResolvedValue([{ id: 'r4', stage: 'DAY_7', wrongAt: new Date('2026-12-01T00:00:00.000Z') }]);
+    await service.advanceDue(studentPrincipal());
+    expect(prisma.mistakeRetest.update).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
 });
 
 describe('MistakeRetestService#advanceDue — adaptive_mastery on (AU-04 five-stage ladder)', () => {
@@ -153,6 +161,13 @@ describe('MistakeRetestService#topicChecked', () => {
   it('a passed check with no due row is a no-op', async () => {
     const { service, prisma } = buildService(true);
     prisma.mistakeRetest.findFirst.mockResolvedValue(null);
+    await service.topicChecked(studentPrincipal('s1'), 'session-1', true);
+    expect(prisma.mistakeRetest.update).not.toHaveBeenCalled();
+  });
+
+  it('a passed check whose due row sits on a stage the now-active ladder does not have is left untouched, not force-resolved to DONE', async () => {
+    const { service, prisma } = buildService(false);
+    prisma.mistakeRetest.findFirst.mockResolvedValue({ id: 'r1', stage: 'DAY_7', wrongAt: new Date('2026-12-01T00:00:00.000Z') });
     await service.topicChecked(studentPrincipal('s1'), 'session-1', true);
     expect(prisma.mistakeRetest.update).not.toHaveBeenCalled();
   });

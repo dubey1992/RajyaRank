@@ -108,7 +108,11 @@ export class MistakeRetestService {
     });
     if (!due.length) return;
     const adaptive = await this.features.isOn('adaptive_mastery', p);
-    await this.prisma.$transaction(due.map((d) => this.prisma.mistakeRetest.update({ where: { id: d.id }, data: nextStage(d, adaptive) })));
+    const updates = due
+      .map((d) => ({ id: d.id, data: nextStage(d, adaptive) }))
+      .filter((u): u is { id: string; data: Prisma.MistakeRetestUpdateInput } => u.data !== null);
+    if (!updates.length) return;
+    await this.prisma.$transaction(updates.map((u) => this.prisma.mistakeRetest.update({ where: { id: u.id }, data: u.data })));
   }
 
   /** A topic session's check was answered (OL-05). Wrong: the topic comes
@@ -127,21 +131,30 @@ export class MistakeRetestService {
       return;
     }
     const due = await this.prisma.mistakeRetest.findFirst({ where: { topicSessionId, stage: { not: 'DONE' }, nextDueAt: { lte: now } } });
-    if (due) await this.prisma.mistakeRetest.update({ where: { id: due.id }, data: nextStage(due, adaptive) });
+    if (due) {
+      const data = nextStage(due, adaptive);
+      if (data) await this.prisma.mistakeRetest.update({ where: { id: due.id }, data });
+    }
   }
 }
 
 /** `adaptive` picks the active ladder (AU-04's 5-stage one, or the original
- *  AT-07 pair). A stage not found on the active ladder — e.g. a leftover
- *  DAY_10 row, remapped here to DAY_30's position when adaptive, since
- *  that's the stage the schema migration data-migrated it to — falls
- *  straight through to DONE. */
-function nextStage(d: { stage: MistakeRetestStage; wrongAt: Date }, adaptive: boolean): Prisma.MistakeRetestUpdateInput {
+ *  AT-07 pair). A leftover DAY_10 row is remapped here to DAY_30's position
+ *  when adaptive, since that's the stage the schema migration data-migrated
+ *  it to. A stage not found on the active ladder for any other reason — the
+ *  row last advanced while on the other ladder (adaptive_mastery paused, an
+ *  org/rollout change, ...) and sits on a stage the now-active ladder
+ *  doesn't have — returns null rather than treating "not on this ladder" as
+ *  "ladder complete": that would wrongly fast-track the row to DONE on a
+ *  flag flip instead of leaving it for the next check under whichever
+ *  ladder is active then. */
+function nextStage(d: { stage: MistakeRetestStage; wrongAt: Date }, adaptive: boolean): Prisma.MistakeRetestUpdateInput | null {
   const stages = adaptive ? RETEST_STAGES : LEGACY_RETEST_STAGES;
   const gaps = adaptive ? RETEST_GAPS_MS : LEGACY_RETEST_GAPS_MS;
   const effectiveStage = d.stage === 'DAY_10' && adaptive ? 'DAY_30' : d.stage;
   const i = stages.indexOf(effectiveStage);
+  if (i === -1) return null;
   const next = i + 1;
-  if (i === -1 || next >= stages.length) return { stage: 'DONE', resolvedAt: new Date() };
+  if (next >= stages.length) return { stage: 'DONE', resolvedAt: new Date() };
   return { stage: stages[next]!, nextDueAt: new Date(d.wrongAt.getTime() + gaps[next]!) };
 }
