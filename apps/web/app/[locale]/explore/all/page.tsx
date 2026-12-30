@@ -24,10 +24,10 @@ export default async function ExploreAllPage(props: { params: Promise<{ locale: 
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सभी सुविधाएँ', 'All features')}>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('सभी सुविधाएँ', 'All features')}</h1>
-          <p className="mt-1 text-sm text-muted">{L('हर सुविधा की पूरी जानकारी एक ही पन्ने पर।', 'Every feature, fully expanded, on one page.')}</p>
+          <h1 className="font-display text-[26px] font-extrabold tracking-tight text-site-ink md:text-[32px]">{L('सभी सुविधाएँ', 'All features')}</h1>
+          <p className="mt-1 text-sm text-site-body">{L('हर सुविधा की पूरी जानकारी एक ही पन्ने पर।', 'Every feature, fully expanded, on one page.')}</p>
         </div>
-        <Link href={`/${locale}/explore`} className="flex-none text-sm font-bold text-orange-600 hover:underline">
+        <Link href={`/${locale}/explore`} className="flex-none text-sm font-bold text-site-sky-ink hover:underline">
           {L('← वापस', '← Back')}
         </Link>
       </div>

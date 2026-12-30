@@ -5,6 +5,7 @@ import type { MeResponse, ProfileResponse, TicketView } from '@rajyarank/contrac
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { StudentShell } from '@/components/StudentShell';
+import { SiteCard, EmptyState } from '@rajyarank/ui';
 import { SupportTicketComposer } from './composer';
 import { TicketCard } from './ticket-card';
 
@@ -14,6 +15,15 @@ function initialsOf(name: string | null): string {
   if (!name) return 'S';
   return name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || 'S';
 }
+
+function Icon({ path, className }: { path: React.ReactNode; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className={className ?? 'h-5 w-5'} aria-hidden>
+      {path}
+    </svg>
+  );
+}
+const PHONE_ICON = <><rect x="6" y="2" width="12" height="20" rx="2.5" /><path d="M10 18h4" /></>;
 
 export default async function SupportPage(props: { params: Promise<{ locale: string }> }) {
   const params = await props.params;
@@ -39,10 +49,10 @@ export default async function SupportPage(props: { params: Promise<{ locale: str
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सहायता केंद्र', 'Help centre')}>
       <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-start">
         <div>
-          <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('सहायता और सपोर्ट', 'Help & Support')}</h1>
-          <p className="mt-1 text-sm text-muted">{L('उत्तर पाएँ या हमारी स्टूडेंट-सपोर्ट टीम से संपर्क करें।', 'Find answers or contact our student-support team.')}</p>
+          <h1 className="font-display text-[26px] font-extrabold tracking-tight text-site-ink md:text-[32px]">{L('सहायता और सपोर्ट', 'Help & Support')}</h1>
+          <p className="mt-1 text-sm text-site-body">{L('उत्तर पाएँ या हमारी स्टूडेंट-सपोर्ट टीम से संपर्क करें।', 'Find answers or contact our student-support team.')}</p>
         </div>
-        <Link href={`/${locale}/doubts`} className="inline-flex min-h-[42px] items-center gap-2 self-start rounded-xl bg-orange-500 px-4 text-xs font-extrabold text-white shadow-[0_9px_20px_rgba(245,116,23,0.2)] transition hover:-translate-y-0.5 hover:bg-orange-600">
+        <Link href={`/${locale}/doubts`} className="inline-flex min-h-[44px] items-center gap-2 self-start rounded-xl bg-site-saffron px-4 text-sm font-extrabold text-site-ink transition hover:bg-site-saffron-deep hover:text-white">
           + {L('डाउट पूछें', 'Ask a doubt')}
         </Link>
       </div>
@@ -51,13 +61,9 @@ export default async function SupportPage(props: { params: Promise<{ locale: str
           takes the spare height, so a tall form leaves no gap under the tickets. */}
       <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr]">
         <section className="min-w-0">
-          <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('मेरे सपोर्ट टिकट', 'My support tickets')}</h2>
+          <h2 className="mb-3 font-display text-base font-extrabold text-site-ink">{L('मेरे सपोर्ट टिकट', 'My support tickets')}</h2>
           {(tickets ?? []).length === 0 ? (
-            <div className="rounded-[18px] border border-line bg-white p-10 text-center">
-              <div className="mx-auto grid h-16 w-16 place-items-center rounded-[20px] bg-surface-soft text-2xl">🎫</div>
-              <h3 className="mt-3.5 text-[15px] font-black text-navy-900">{L('अभी कोई टिकट नहीं', 'No tickets yet')}</h3>
-              <p className="mx-auto mt-1 max-w-xs text-xs text-muted">{L('फ़ॉर्म भरकर अपना पहला टिकट भेजें।', 'Use the form to send your first ticket.')}</p>
-            </div>
+            <EmptyState message={L('फ़ॉर्म भरकर अपना पहला टिकट भेजें।', 'Use the form to send your first ticket.')} />
           ) : (
             <div className="grid gap-2.5">
               {(tickets ?? []).map((t) => (
@@ -66,39 +72,41 @@ export default async function SupportPage(props: { params: Promise<{ locale: str
             </div>
           )}
         </section>
-        <aside className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)] lg:sticky lg:top-[94px] lg:row-span-2 lg:self-start">
-          <h2 className="mb-3 text-base font-black tracking-tight text-navy-950">{L('नया टिकट भेजें', 'Submit a new ticket')}</h2>
-          <SupportTicketComposer locale={locale} />
+        <aside className="lg:sticky lg:top-[94px] lg:row-span-2 lg:self-start">
+          <SiteCard>
+            <h2 className="mb-3 font-display text-base font-extrabold text-site-ink">{L('नया टिकट भेजें', 'Submit a new ticket')}</h2>
+            <SupportTicketComposer locale={locale} />
+          </SiteCard>
         </aside>
 
         <div className="grid min-w-0 content-start gap-[18px]">
-          <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-            <span aria-hidden="true" className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-[15px] bg-navy-100 text-xl">📞</span>
+          <SiteCard className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <span aria-hidden="true" className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-[15px] bg-site-sky text-site-sky-ink"><Icon path={PHONE_ICON} /></span>
             <div className="min-w-0 flex-1 basis-52">
-              <h2 className="text-sm font-black text-navy-900">{L('कॉल सपोर्ट', 'Call support')}</h2>
-              <p className="mt-0.5 text-xs text-muted">
+              <h2 className="text-sm font-extrabold text-site-ink">{L('कॉल सपोर्ट', 'Call support')}</h2>
+              <p className="mt-0.5 text-xs text-site-body">
                 {headPhone
                   ? L('लॉगिन या भुगतान-एक्सेस की तत्काल समस्याओं के लिए अपने संस्थान से संपर्क करें।', 'For urgent login or payment-access issues, contact your institute.')
                   : L('आपका खाता अभी किसी संस्थान से जुड़ा नहीं है, इसलिए कोई कॉल सपोर्ट नंबर उपलब्ध नहीं है।', "Your account isn't linked to an institute yet, so no call support number is available.")}
               </p>
             </div>
-            {headPhone ? <a href={`tel:${headPhone}`} className="text-lg font-black text-orange-600 hover:underline">{headPhone}</a> : null}
-          </section>
+            {headPhone ? <a href={`tel:${headPhone}`} className="text-lg font-black text-site-saffron-deep hover:underline">{headPhone}</a> : null}
+          </SiteCard>
 
-          <section className="rounded-[18px] border border-line bg-white p-5 shadow-[0_7px_22px_rgba(6,29,49,0.04)]">
-            <h2 className="mb-4 text-base font-black tracking-tight text-navy-950">{L('अक्सर पूछे जाने वाले प्रश्न', 'Frequently asked questions')}</h2>
+          <SiteCard>
+            <h2 className="mb-4 font-display text-base font-extrabold text-site-ink">{L('अक्सर पूछे जाने वाले प्रश्न', 'Frequently asked questions')}</h2>
             <div className="grid gap-3">
               {faqs.map((f) => (
-                <details key={f.q} className="group rounded-md border border-line">
-                  <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-[13px] font-extrabold text-navy-900 [&::-webkit-details-marker]:hidden">
+                <details key={f.q} className="group rounded-md border border-site-rule">
+                  <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm font-extrabold text-site-ink [&::-webkit-details-marker]:hidden">
                     <span>{f.q}</span>
-                    <span className="text-lg text-orange-500 transition-transform group-open:rotate-45">+</span>
+                    <span className="text-lg text-site-saffron-deep transition-transform group-open:rotate-45">+</span>
                   </summary>
-                  <p className="px-4 pb-3.5 text-[13px] text-muted">{f.a}</p>
+                  <p className="px-4 pb-3.5 text-sm text-site-body">{f.a}</p>
                 </details>
               ))}
             </div>
-          </section>
+          </SiteCard>
         </div>
       </div>
     </StudentShell>
