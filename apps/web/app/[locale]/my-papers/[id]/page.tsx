@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect, notFound } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe, initialsOf } from '@/lib/student';
+import { getMe, initialsOf, isPaused } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { StudentPaperDetail } from '@/components/StudentPaperDetail';
 import type { StudentPaperView } from '@rajyarank/contracts';
@@ -28,7 +28,7 @@ export default async function MyPaperDetailPage(props: { params: Promise<{ local
       <div className="mb-6">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{paper.title}</h1>
       </div>
-      <StudentPaperDetail initial={paper} locale={locale} />
+      <StudentPaperDetail initial={paper} locale={locale} aiReadOff={isPaused(me, 'ai_paper_reading')} />
     </StudentShell>
   );
 }

@@ -5,6 +5,9 @@ import type { ApiEnv } from '@rajyarank/config/env';
 const JOBS = {
   chat: 'everyday',
   syllabus_photo: 'everyday',
+  // AU-05's own paper reader — same tier as a syllabus photo; its marking
+  // fallback reuses the 'answer_check' job below, not a job of its own.
+  paper_reader: 'everyday',
   health_check: 'everyday',
   topic_lesson: 'everyday',
   topic_questions: 'everyday',

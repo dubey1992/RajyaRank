@@ -1380,6 +1380,10 @@ model StudentPaper {
   /// attempts stay unscored forever (manual self-review against the paper's
   /// own solutions), never guessed at server-side.
   answerKey     Json?     @map("answer_key")
+  /// Questions the tutor's own paper reader (AU-05) extracted — set only
+  /// when the paper showed no answer key, so a later attempt can still be
+  /// marked (by solving each question itself) without re-reading the file.
+  questions     Json?     @map("questions")
   createdAt     DateTime  @default(now()) @map("created_at")
   deletedAt     DateTime? @map("deleted_at")
 
@@ -1401,6 +1405,13 @@ model StudentPaperAttempt {
   answers         Json?
   score           Int?
   maxScore        Int?      @map("max_score")
+  /// True when `score` came from the tutor marking each answer itself
+  /// against StudentPaper.questions (AU-05), not a straight answer-key
+  /// comparison — never set alongside a real answer-key-matched score.
+  markedByAi      Boolean   @default(false) @map("marked_by_ai")
+  /// One entry per question marked that way: [{ number, ok }]. Absent
+  /// unless markedByAi is true.
+  markNotes       Json?     @map("mark_notes")
   startedAt       DateTime  @default(now()) @map("started_at")
   submittedAt     DateTime? @map("submitted_at")
 

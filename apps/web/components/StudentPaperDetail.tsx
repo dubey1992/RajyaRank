@@ -5,9 +5,10 @@ import type { PyqPaperDownload, StudentPaperAttemptResult, StudentPaperView } fr
 import { apiFetch, type ApiError } from '@/lib/api';
 import { SeePlans } from './PlanPaused';
 
-export function StudentPaperDetail({ initial, locale }: { initial: StudentPaperView; locale: 'hi' | 'en' }) {
+export function StudentPaperDetail({ initial, locale, aiReadOff }: { initial: StudentPaperView; locale: 'hi' | 'en'; aiReadOff: boolean }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
+  const aiWillMark = !initial.hasAnswerKey && initial.hasQuestions && !aiReadOff;
 
   const [downloading, setDownloading] = useState(false);
   const [mode, setMode] = useState<'view' | 'take' | 'result'>('view');
@@ -71,11 +72,24 @@ export function StudentPaperDetail({ initial, locale }: { initial: StudentPaperV
             <>
               <div className="text-[10px] font-black uppercase text-muted">{L('आपका स्कोर', 'Your score')}</div>
               <div className="mt-1 text-3xl font-black text-navy-950">{result.score}/{result.maxScore}</div>
+              {result.aiMarked ? <div className="mt-2 text-[10.5px] font-bold text-teal-600">{L('RajyaRank AI ट्यूटर द्वारा जाँचा गया', 'Marked by RajyaRank AI Tutor')}</div> : null}
             </>
           ) : (
             <div className="text-sm font-bold text-ink">{L('जमा हो गया — कोई उत्तर कुंजी नहीं थी, इसलिए इसे खुद जाँचें।', 'Submitted — no answer key was set, so review it yourself against the paper.')}</div>
           )}
         </div>
+        {result.aiMarked && result.markNotes?.length ? (
+          <div className="rounded-[15px] border border-line bg-white p-4">
+            <div className="mb-2 text-[10px] font-black uppercase text-muted">{L('सवाल-दर-सवाल', 'Question by question')}</div>
+            <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
+              {result.markNotes.map((n) => (
+                <div key={n.number} className={`rounded-md p-2 text-center text-[11px] font-black ${n.ok ? 'bg-teal-100 text-teal-700' : 'bg-rose-100 text-rose-700'}`}>
+                  {n.number}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <Button type="button" onClick={() => setMode('view')}>{L('वापस जाएँ', 'Back')}</Button>
       </div>
     );
@@ -96,6 +110,7 @@ export function StudentPaperDetail({ initial, locale }: { initial: StudentPaperV
               <input
                 className="mt-1 w-full rounded border border-line px-1 py-1 text-center text-xs"
                 maxLength={3}
+                aria-label={L(`सवाल ${n}`, `Question ${n}`)}
                 value={answers[n] ?? ''}
                 onChange={(e) => setAnswers((prev) => ({ ...prev, [n]: e.target.value.toUpperCase() }))}
               />
@@ -117,12 +132,25 @@ export function StudentPaperDetail({ initial, locale }: { initial: StudentPaperV
         <div className="flex items-center gap-2">
           {initial.year ? <span className="rounded-full bg-surface-soft px-2 py-0.5 text-[9px] font-black text-muted">{initial.year}</span> : null}
           {initial.hasAnswerKey ? <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[9px] font-black text-teal-600">{L('उत्तर कुंजी है', 'Has answer key')}</span> : null}
+          {aiWillMark ? <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[9px] font-black text-teal-600">{L('AI ट्यूटर जाँचेगा', 'AI Tutor will mark it')}</span> : null}
         </div>
         {initial.questionCount ? <p className="mt-2 text-sm text-muted">{initial.questionCount} {L('सवाल', 'questions')}</p> : null}
         <p className="mt-3 text-xs leading-relaxed text-muted">
           {L(
-            `पेपर खोलकर पढ़ें, फिर साथ-साथ जवाब देने के लिए अभ्यास शुरू करें — गति आपकी अपनी है, कोई उल्टी गिनती नहीं है। ${initial.hasAnswerKey ? 'इस पेपर में उत्तर कुंजी है, तो आपको तुरंत स्कोर मिलेगा।' : 'इस पेपर में उत्तर कुंजी नहीं है, तो यह आपकी खुद की समीक्षा के लिए चिह्नित होगा।'}`,
-            `Open the paper to read it, then start practice to answer alongside it — you set your own pace, there's no countdown. ${initial.hasAnswerKey ? "This paper has an answer key, so you'll get an instant score." : "This paper has no answer key, so it's marked for your own review."}`,
+            `पेपर खोलकर पढ़ें, फिर साथ-साथ जवाब देने के लिए अभ्यास शुरू करें — गति आपकी अपनी है, कोई उल्टी गिनती नहीं है। ${
+              initial.hasAnswerKey
+                ? 'इस पेपर में उत्तर कुंजी है, तो आपको तुरंत स्कोर मिलेगा।'
+                : aiWillMark
+                  ? 'RajyaRank AI ट्यूटर खुद हल करके आपके जवाब जाँचेगा।'
+                  : 'इस पेपर में उत्तर कुंजी नहीं है, तो यह आपकी खुद की समीक्षा के लिए चिह्नित होगा।'
+            }`,
+            `Open the paper to read it, then start practice to answer alongside it — you set your own pace, there's no countdown. ${
+              initial.hasAnswerKey
+                ? "This paper has an answer key, so you'll get an instant score."
+                : aiWillMark
+                  ? 'RajyaRank AI Tutor will solve it itself and mark your answers.'
+                  : "This paper has no answer key, so it's marked for your own review."
+            }`,
           )}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">

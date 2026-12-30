@@ -47,6 +47,7 @@ export const FEATURE_KEYS = [
   'tutor_prompt_cache',
   'shared_topic_lessons',
   'shared_ai_syllabus',
+  'ai_paper_reading',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -348,6 +349,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'साझा AI सिलेबस', nameEn: 'Shared AI syllabuses',
     descHi: 'कोई आधिकारिक पेज न मिलने पर हर विद्यार्थी के लिए सिलेबस नया बनेगा, जैसा पहले होता था। चालू होने पर, AI से लिखा सिलेबस 30 दिन तक दूसरे विद्यार्थियों के लिए भी रखा जाता है (हमेशा "AI" के रूप में दिखेगा, कभी "आधिकारिक" नहीं) — एक असली आधिकारिक पेज मिलने पर यह उसकी जगह ले लेता है, कभी उल्टा नहीं। "नया सिलेबस" माँगने पर हमेशा ताज़ा बनेगा।',
     descEn: 'When no official page is found, a syllabus is written fresh for every student, as before. When on, an AI-written syllabus is also kept for other students for 30 days (always shown as source "AI", never "Official") — a real official page, once found, replaces it, never the other way round. Asking for a fresh syllabus always writes a new one.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  ai_paper_reading: {
+    nameHi: 'पेपर खुद पढ़ना और जाँचना (AU-05)', nameEn: 'Papers read and marked by themselves (AU-05)',
+    descHi: '"मेरे पेपर" में अपलोड की गई फ़ाइल से सवाल और उत्तर-कुंजी पढ़ने का विकल्प नहीं दिखेगा, जैसा पहले होता था — छात्र को उत्तर-कुंजी खुद टाइप करनी होगी, या बिना जाँचे जमा करनी होगी। चालू होने पर, ट्यूटर फ़ोटो या PDF से सवाल और उत्तर-कुंजी खुद पढ़ लेता है, और जहाँ कोई उत्तर-कुंजी न मिले, वहाँ खुद हल करके जवाबों की जाँच करता है।',
+    descEn: 'The option to read questions and an answer key straight from an uploaded file disappears from My papers, as before — the student must type the key themselves, or submit unmarked. When on, the tutor reads the questions and any answer key from a photo or PDF itself, and where no key is shown, solves the paper itself to mark the student\u2019s answers.',
     defaultOn: false, orgs: true, percent: true,
   },
 };

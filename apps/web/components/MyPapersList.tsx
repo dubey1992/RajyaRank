@@ -2,32 +2,45 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@rajyarank/ui';
-import type { StudentPaperView, UploadIntentResponse } from '@rajyarank/contracts';
+import type { StudentPaperQuestion, StudentPaperReadResult, StudentPaperView, UploadIntentResponse } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { tutorErrorText } from '@/lib/tutor';
+import { ParentConsentGate } from './ParentConsentGate';
 
 const inputCls = 'mb-3 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500';
 const MAX_BYTES = 100 * 1024 * 1024;
+const PAPER_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
-export function MyPapersList({ initial, locale }: { initial: StudentPaperView[]; locale: 'hi' | 'en' }) {
+export function MyPapersList({ initial, locale, aiReadOff }: { initial: StudentPaperView[]; locale: 'hi' | 'en'; aiReadOff: boolean }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [papers, setPapers] = useState(initial);
   const [uploading, setUploading] = useState(false);
+  const [assetId, setAssetId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [year, setYear] = useState('');
   const [questionCount, setQuestionCount] = useState('');
   const [answerKeyText, setAnswerKeyText] = useState('');
+  const [questions, setQuestions] = useState<StudentPaperQuestion[] | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [askConsent, setAskConsent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  async function uploadAndCreate() {
-    setError(null);
+  function resetForm() {
+    setAssetId(null); setTitle(''); setYear(''); setQuestionCount(''); setAnswerKeyText(''); setQuestions(null);
+    if (fileRef.current) fileRef.current.value = '';
+    setUploading(false);
+  }
+
+  /** Step 1: store the file so it can be read or saved — no title needed yet. */
+  async function upload() {
+    setError(null); setAskConsent(false);
     const file = fileRef.current?.files?.[0];
-    if (!file) return setError(L('कृपया एक PDF चुनें।', 'Please choose a PDF.'));
-    if (!title.trim()) return setError(L('कृपया शीर्षक दर्ज करें।', 'Please enter a title.'));
-    if (file.type !== 'application/pdf') return setError(L('केवल PDF फ़ाइलें समर्थित हैं।', 'Only PDF files are supported.'));
+    if (!file) return setError(L('कृपया एक PDF या फ़ोटो चुनें।', 'Please choose a PDF or a photo.'));
+    if (!PAPER_FILE_TYPES.includes(file.type)) return setError(L('केवल PDF, JPEG, PNG या WebP फ़ाइलें समर्थित हैं।', 'Only PDF, JPEG, PNG or WebP files are supported.'));
     if (file.size > MAX_BYTES) return setError(L('फ़ाइल बहुत बड़ी है (अधिकतम 100MB)।', 'File is too large (max 100MB).'));
 
     setBusy(true);
@@ -44,26 +57,61 @@ export function MyPapersList({ initial, locale }: { initial: StudentPaperView[];
 
       setProgress(L('पूरा किया जा रहा है…', 'Finalizing…'));
       await apiFetch(`/student/my-papers/assets/${intent.assetId}/complete`, { method: 'POST', body: JSON.stringify({}) });
-
-      const created = await apiFetch<StudentPaperView>('/student/my-papers', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: title.trim(),
-          assetId: intent.assetId,
-          year: year ? Number(year) : undefined,
-          questionCount: questionCount ? Number(questionCount) : undefined,
-          answerKeyText: answerKeyText.trim() || undefined,
-        }),
-      });
-      setPapers((prev) => [created, ...prev]);
-      setTitle(''); setYear(''); setQuestionCount(''); setAnswerKeyText('');
-      if (fileRef.current) fileRef.current.value = '';
-      setUploading(false);
+      setAssetId(intent.assetId);
     } catch (e) {
       setError((e as ApiError).message ?? (e as Error).message);
     } finally {
       setBusy(false);
       setProgress(null);
+    }
+  }
+
+  /** Step 2 (optional): let the tutor read the questions and, where printed,
+   *  the answer key out of the file already uploaded above (AU-05) — pre-fills
+   *  the details below rather than saving anything itself. */
+  async function readWithAi() {
+    if (!assetId) return;
+    setError(null); setAskConsent(false); setReading(true);
+    try {
+      const read = await apiFetch<StudentPaperReadResult>(`/student/my-papers/assets/${assetId}/read`, { method: 'POST' });
+      if (read.title && !title.trim()) setTitle(read.title);
+      if (read.year) setYear(String(read.year));
+      if (read.questionCount) setQuestionCount(String(read.questionCount));
+      if (read.answerKeyText) setAnswerKeyText(read.answerKeyText);
+      setQuestions(read.questions.length ? read.questions : null);
+    } catch (e) {
+      if ((e as ApiError).code === 'PARENT_CONSENT_REQUIRED') setAskConsent(true);
+      else setError(tutorErrorText(e, locale));
+    } finally {
+      setReading(false);
+    }
+  }
+
+  /** Step 3: save the paper — with whatever the student typed, kept the
+   *  tutor's own reading of, or both. */
+  async function save() {
+    setError(null);
+    if (!assetId) return;
+    if (!title.trim()) return setError(L('कृपया शीर्षक दर्ज करें।', 'Please enter a title.'));
+    setBusy(true);
+    try {
+      const created = await apiFetch<StudentPaperView>('/student/my-papers', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: title.trim(),
+          assetId,
+          year: year ? Number(year) : undefined,
+          questionCount: questionCount ? Number(questionCount) : undefined,
+          answerKeyText: answerKeyText.trim() || undefined,
+          questions: questions ?? undefined,
+        }),
+      });
+      setPapers((prev) => [created, ...prev]);
+      resetForm();
+    } catch (e) {
+      setError((e as ApiError).message ?? (e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -79,27 +127,56 @@ export function MyPapersList({ initial, locale }: { initial: StudentPaperView[];
         {uploading ? (
           <div>
             <h2 className="mb-3 text-sm font-black text-navy-950">{L('पेपर अपलोड करें', 'Upload a paper')}</h2>
-            <input ref={fileRef} type="file" accept="application/pdf" className={inputCls} />
-            <input className={inputCls} placeholder={L('शीर्षक, जैसे: BPSC 2023 प्रारंभिक पेपर', 'Title, e.g. BPSC 2023 Prelims Paper')} value={title} onChange={(e) => setTitle(e.target.value)} />
-            <div className="mb-3 grid grid-cols-2 gap-2">
-              <input type="number" className="rounded-md border border-line bg-white px-3 py-2.5 text-sm" placeholder={L('वर्ष (वैकल्पिक)', 'Year (optional)')} value={year} onChange={(e) => setYear(e.target.value)} />
-              <input type="number" className="rounded-md border border-line bg-white px-3 py-2.5 text-sm" placeholder={L('कुल सवाल (वैकल्पिक)', 'Question count (optional)')} value={questionCount} onChange={(e) => setQuestionCount(e.target.value)} />
-            </div>
-            <label className="mb-1 block text-xs font-extrabold text-ink">{L('उत्तर कुंजी (वैकल्पिक)', 'Answer key (optional)')}</label>
-            <textarea
-              className={`${inputCls} h-20`}
-              placeholder={L('जैसे: 1:A, 2:C, 3:B', 'e.g. 1:A, 2:C, 3:B')}
-              value={answerKeyText}
-              onChange={(e) => setAnswerKeyText(e.target.value)}
-            />
-            <p className="-mt-2 mb-3 text-[10.5px] text-muted">
-              {L('बिना उत्तर कुंजी के भी आप टाइम देकर अभ्यास कर सकते हैं — बस स्कोर अपने आप नहीं बनेगा।', "Without an answer key you can still practice timed — it just won't auto-score.")}
-            </p>
+            {!assetId ? (
+              <>
+                <input ref={fileRef} type="file" accept={PAPER_FILE_TYPES.join(',')} aria-label={L('फ़ाइल चुनें', 'Choose a file')} className={inputCls} />
+                <p className="-mt-2 mb-3 text-[10.5px] text-muted">{L('PDF या किसी भी पेज की फ़ोटो चलेगी।', 'A PDF or a photo of the page both work.')}</p>
+              </>
+            ) : null}
+            {assetId && !aiReadOff ? (
+              <div className="mb-3 rounded-md border border-dashed border-orange-300 bg-orange-50 p-3">
+                <Button type="button" loading={reading} onClick={() => void readWithAi()}>
+                  🤖 {L('RajyaRank AI ट्यूटर से पढ़वाएँ', 'Let RajyaRank AI Tutor read it')}
+                </Button>
+                <p className="mt-2 text-[10.5px] text-muted">
+                  {L('यह पेपर में सवाल और, अगर छपी हो, उत्तर कुंजी पढ़कर नीचे भर देगा — आप इसे बदल सकते हैं।', 'This reads the questions and, if printed, the answer key, and fills them in below — you can still change anything.')}
+                </p>
+                {questions ? (
+                  <p className="mt-2 text-[10.5px] font-bold text-teal-600">
+                    {L(`${questions.length} सवाल पढ़े गए — कोई उत्तर कुंजी नहीं मिली, तो आपके जवाब RajyaRank AI ट्यूटर द्वारा जाँचे जाएँगे।`, `${questions.length} questions read — no answer key found, so your answers will be marked by RajyaRank AI Tutor.`)}
+                  </p>
+                ) : null}
+                {askConsent ? <div className="mt-2"><ParentConsentGate locale={locale} /></div> : null}
+              </div>
+            ) : null}
+            {assetId ? (
+              <>
+                <input className={inputCls} placeholder={L('शीर्षक, जैसे: BPSC 2023 प्रारंभिक पेपर', 'Title, e.g. BPSC 2023 Prelims Paper')} value={title} onChange={(e) => setTitle(e.target.value)} />
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  <input type="number" className="rounded-md border border-line bg-white px-3 py-2.5 text-sm" placeholder={L('वर्ष (वैकल्पिक)', 'Year (optional)')} value={year} onChange={(e) => setYear(e.target.value)} />
+                  <input type="number" className="rounded-md border border-line bg-white px-3 py-2.5 text-sm" placeholder={L('कुल सवाल (वैकल्पिक)', 'Question count (optional)')} value={questionCount} onChange={(e) => setQuestionCount(e.target.value)} />
+                </div>
+                <label className="mb-1 block text-xs font-extrabold text-ink">{L('उत्तर कुंजी (वैकल्पिक)', 'Answer key (optional)')}</label>
+                <textarea
+                  className={`${inputCls} h-20`}
+                  placeholder={L('जैसे: 1:A, 2:C, 3:B', 'e.g. 1:A, 2:C, 3:B')}
+                  value={answerKeyText}
+                  onChange={(e) => setAnswerKeyText(e.target.value)}
+                />
+                <p className="-mt-2 mb-3 text-[10.5px] text-muted">
+                  {L('बिना उत्तर कुंजी के भी आप टाइम देकर अभ्यास कर सकते हैं — बस स्कोर अपने आप नहीं बनेगा।', "Without an answer key you can still practice timed — it just won't auto-score.")}
+                </p>
+              </>
+            ) : null}
             {progress ? <p className="mb-2 text-xs font-bold text-orange-600">{progress}</p> : null}
             {error ? <p className="mb-2 text-xs font-bold text-danger">{error}</p> : null}
             <div className="flex gap-2">
-              <Button type="button" loading={busy} onClick={() => void uploadAndCreate()}>{L('अपलोड करें', 'Upload')}</Button>
-              <button type="button" onClick={() => setUploading(false)} className="rounded-md px-3 py-2 text-xs font-bold text-muted hover:bg-surface-soft">{L('रद्द करें', 'Cancel')}</button>
+              {!assetId ? (
+                <Button type="button" loading={busy} onClick={() => void upload()}>{L('अपलोड करें', 'Upload')}</Button>
+              ) : (
+                <Button type="button" loading={busy} onClick={() => void save()}>{L('सेव करें', 'Save')}</Button>
+              )}
+              <button type="button" onClick={resetForm} className="rounded-md px-3 py-2 text-xs font-bold text-muted hover:bg-surface-soft">{L('रद्द करें', 'Cancel')}</button>
             </div>
           </div>
         ) : (
@@ -129,6 +206,9 @@ export function MyPapersList({ initial, locale }: { initial: StudentPaperView[];
                 <div className="flex items-center gap-2">
                   {p.year ? <span className="rounded-full bg-surface-soft px-2 py-0.5 text-[9px] font-black text-muted">{p.year}</span> : null}
                   {p.hasAnswerKey ? <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[9px] font-black text-teal-600">{L('उत्तर कुंजी है', 'Has answer key')}</span> : null}
+                  {!p.hasAnswerKey && p.hasQuestions && !aiReadOff ? (
+                    <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[9px] font-black text-teal-600">{L('AI ट्यूटर जाँचेगा', 'AI Tutor will mark it')}</span>
+                  ) : null}
                   {p.bestScore !== null ? <span className="rounded-full bg-[#f1e9ff] px-2 py-0.5 text-[9px] font-black text-[#7c3aed]">{Math.round(p.bestScore)}%</span> : null}
                 </div>
                 <div className="mt-1 truncate text-[14px] font-extrabold text-ink">{p.title}</div>
