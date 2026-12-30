@@ -14,7 +14,7 @@ export default async function FeaturePausedPage(props: { params: Promise<{ local
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   return (
-    <main className="min-h-screen bg-surface-soft">
+    <main className="min-h-screen bg-site-mist">
       <PublicHeader locale={locale} />
       <div className="px-5 py-14">
         <FeaturePaused savedWork={false} locale={locale} title={hi ? 'सिलेबस पेज' : 'The syllabus page'} backHref={`/${locale}/exams`} backLabel={hi ? 'सभी परीक्षाएँ देखें' : 'See all exams'} />

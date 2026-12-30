@@ -8,7 +8,7 @@ import { StudentShell } from '@/components/StudentShell';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { topicHref } from '@/lib/topic-session';
 import { FeaturePaused } from '@/components/FeaturePaused';
-import { Button, Card } from '@rajyarank/ui';
+import { Button, SiteCard } from '@rajyarank/ui';
 import type { MySubjectsView, PlacementResultView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
@@ -47,18 +47,18 @@ export default async function SelfLearningPathPage(props: { params: Promise<{ lo
   const own = (mine?.topics ?? []).filter((t) => !t.done && !(t.match && onPath.has(t.match.topicId)));
   /** Null while My subjects is off. */
   const ownTopics = mine ? (
-    <Card>
-      <h2 className="mb-2 text-base font-bold text-navy-950">{L('आपके अपने टॉपिक', 'Your own topics')}</h2>
+    <SiteCard>
+      <h2 className="mb-2 text-base font-bold text-site-ink">{L('आपके अपने टॉपिक', 'Your own topics')}</h2>
       {own.length ? (
-        <ul className="mb-2 grid gap-1 text-sm text-ink">
-          {own.slice(0, 5).map((t) => <li key={t.id} className="break-words">{sessions ? <Link href={topicHref(locale, { customTopicId: t.id })} className="inline-flex min-h-[44px] items-center font-bold text-navy-900 underline decoration-orange-500 underline-offset-4">{t.name}</Link> : t.name}{t.subject ? <span className="text-muted"> · {t.subject}</span> : null}</li>)}
-          {own.length > 5 ? <li className="text-muted">{L(`और ${own.length - 5}`, `and ${own.length - 5} more`)}</li> : null}
+        <ul className="mb-2 grid gap-1 text-sm text-site-ink">
+          {own.slice(0, 5).map((t) => <li key={t.id} className="break-words">{sessions ? <Link href={topicHref(locale, { customTopicId: t.id })} className="inline-flex min-h-[44px] items-center font-bold text-site-ink underline decoration-site-saffron underline-offset-4">{t.name}</Link> : t.name}{t.subject ? <span className="text-site-body"> · {t.subject}</span> : null}</li>)}
+          {own.length > 5 ? <li className="text-site-body">{L(`और ${own.length - 5}`, `and ${own.length - 5} more`)}</li> : null}
         </ul>
       ) : (
-        <p className="mb-2 text-sm text-muted">{L('स्कूल या परीक्षा के सिलेबस से टॉपिक जोड़ें।', 'Add topics from your school or exam syllabus.')}</p>
+        <p className="mb-2 text-sm text-site-body">{L('स्कूल या परीक्षा के सिलेबस से टॉपिक जोड़ें।', 'Add topics from your school or exam syllabus.')}</p>
       )}
-      <Link href={`/${locale}/my-subjects`} className="inline-flex min-h-[44px] items-center text-sm font-bold text-orange-600 hover:underline">{own.length ? L('मेरे विषय खोलें', 'Open My subjects') : L('टॉपिक जोड़ें', 'Add topics')}</Link>
-    </Card>
+      <Link href={`/${locale}/my-subjects`} className="inline-flex min-h-[44px] items-center text-sm font-bold text-site-saffron-deep hover:underline">{own.length ? L('मेरे विषय खोलें', 'Open My subjects') : L('टॉपिक जोड़ें', 'Add topics')}</Link>
+    </SiteCard>
   ) : null;
 
   // A completed placement with zero gaps is a real, reachable outcome (every
@@ -70,13 +70,13 @@ export default async function SelfLearningPathPage(props: { params: Promise<{ lo
       <StudentShell {...shellProps}>
         <Breadcrumbs items={breadcrumbItems} />
         <div className="mx-auto max-w-md">
-          <Card className="bg-orange-50">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-600">{L('प्लेसमेंट टेस्ट पूरा', 'Placement test done')}</p>
-            <h1 className="mb-2 text-xl font-bold leading-snug text-navy-950">{L('शानदार! अभी कोई कमज़ोर टॉपिक नहीं मिला', "Great result! We didn't find any gaps")}</h1>
-            <p className="text-sm text-muted">
+          <SiteCard className="bg-site-cream">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-site-saffron-deep">{L('प्लेसमेंट टेस्ट पूरा', 'Placement test done')}</p>
+            <h1 className="mb-2 text-xl font-bold leading-snug text-site-ink">{L('शानदार! अभी कोई कमज़ोर टॉपिक नहीं मिला', "Great result! We didn't find any gaps")}</h1>
+            <p className="text-sm text-site-body">
               {L('आपने प्लेसमेंट टेस्ट के सभी सवाल सही किए। जैसे ही इस स्तर के लिए नए टॉपिक जुड़ेंगे, हम आपको बताएंगे।', "You answered every placement question correctly. We'll let you know as soon as more topics open up at your level.")}
             </p>
-          </Card>
+          </SiteCard>
           <Link href={`/${locale}/dashboard`} className="mt-4 block">
             <Button type="button" className="w-full">{L('डैशबोर्ड पर जाएँ', 'Go to dashboard')}</Button>
           </Link>
@@ -91,8 +91,8 @@ export default async function SelfLearningPathPage(props: { params: Promise<{ lo
       <StudentShell {...shellProps}>
         <Breadcrumbs items={breadcrumbItems} />
         <div className="mx-auto max-w-md">
-          <h1 className="mb-3 text-xl font-bold text-navy-950">{L('अभी कोई प्लेसमेंट नतीजा नहीं है', 'No placement result yet')}</h1>
-          <p className="mb-6 text-sm text-muted">{L('पहले अपनी कक्षा चुनकर प्लेसमेंट टेस्ट पूरा करें।', 'Pick your class and complete the placement test first.')}</p>
+          <h1 className="mb-3 text-xl font-bold text-site-ink">{L('अभी कोई प्लेसमेंट नतीजा नहीं है', 'No placement result yet')}</h1>
+          <p className="mb-6 text-sm text-site-body">{L('पहले अपनी कक्षा चुनकर प्लेसमेंट टेस्ट पूरा करें।', 'Pick your class and complete the placement test first.')}</p>
           <Link href={`/${locale}/self-learning/start`}>
             <Button type="button" className="w-full">{L('शुरू करें', 'Get started')}</Button>
           </Link>
@@ -113,29 +113,29 @@ export default async function SelfLearningPathPage(props: { params: Promise<{ lo
     <StudentShell {...shellProps}>
       <Breadcrumbs items={breadcrumbItems} />
       <div className="mx-auto flex max-w-md flex-col gap-4">
-        <Card className="bg-orange-50">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-600">{L('प्लेसमेंट टेस्ट पूरा', 'Placement test done')}</p>
-          <h1 className="mb-2 text-xl font-bold leading-snug text-navy-950">
+        <SiteCard className="bg-site-cream">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-site-saffron-deep">{L('प्लेसमेंट टेस्ट पूरा', 'Placement test done')}</p>
+          <h1 className="mb-2 text-xl font-bold leading-snug text-site-ink">
             {L(
               `आपका गणित का रास्ता ${classLabel} के ${result.path.length} विषयों से शुरू होता है`,
               `Your maths path starts with ${result.path.length} topic${result.path.length > 1 ? 's' : ''} from ${classLabel}`,
             )}
           </h1>
-          <p className="text-sm text-muted">
+          <p className="text-sm text-site-body">
             {L('इन्हें पूरा करें और आप अपनी कक्षा के स्तर के लिए तैयार होंगे।', "Finish them and you'll be ready for your class level.")}
           </p>
-        </Card>
+        </SiteCard>
 
         <div className="flex flex-col">
           {result.path.map((topic, i) => (
             <div key={topic.topicId} className="flex gap-3">
               <div className="flex w-6 flex-col items-center">
-                <div className={`h-5 w-5 rounded-full border-[3px] ${i === 0 ? 'border-orange-100 bg-orange-500' : 'border-line bg-white'}`} />
-                {i < result.path.length - 1 ? <div className="w-0.5 flex-1 bg-line" /> : null}
+                <div className={`h-5 w-5 rounded-full border-[3px] ${i === 0 ? 'border-site-saffron-soft bg-site-saffron' : 'border-site-rule bg-white'}`} />
+                {i < result.path.length - 1 ? <div className="w-0.5 flex-1 bg-site-rule" /> : null}
               </div>
               <div className="pb-4">
-                <div className="font-semibold text-navy-900">{sessions ? <Link href={topicHref(locale, { topicId: topic.topicId })} className="underline decoration-orange-500 underline-offset-4">{hi ? topic.nameHi : topic.nameEn}</Link> : hi ? topic.nameHi : topic.nameEn}</div>
-                <div className="text-sm text-muted">
+                <div className="font-semibold text-site-ink">{sessions ? <Link href={topicHref(locale, { topicId: topic.topicId })} className="underline decoration-site-saffron underline-offset-4">{hi ? topic.nameHi : topic.nameEn}</Link> : hi ? topic.nameHi : topic.nameEn}</div>
+                <div className="text-sm text-site-body">
                   {topic.classLevel ? L(`कक्षा ${topic.classLevel}`, `Class ${topic.classLevel}`) : ''}
                   {i === 0 ? L(' · आज', ' · Today') : ''}
                 </div>
@@ -145,7 +145,7 @@ export default async function SelfLearningPathPage(props: { params: Promise<{ lo
         </div>
 
         <div className="flex flex-col gap-3">
-          <div className="flex justify-between text-sm text-muted">
+          <div className="flex justify-between text-sm text-site-body">
             <span>{L('दैनिक लक्ष्य', 'Daily goal')}</span>
             <span>{L('15 मिनट', '15 minutes')}</span>
           </div>

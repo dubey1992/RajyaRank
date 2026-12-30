@@ -24,8 +24,8 @@ export default async function MyBatchPage(props: { params: Promise<{ locale: str
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरा बैच', 'My Batch')}>
       <div className="mb-6">
-        <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('मेरा बैच', 'My Batch')}</h1>
-        <p className="mt-1 text-sm text-muted">{L('अपने बैच, जॉइन कोड और उपस्थिति की जानकारी यहाँ देखें।', 'See your batch, join code, and attendance here.')}</p>
+        <h1 className="font-display text-[26px] font-extrabold tracking-tight text-site-ink md:text-[32px]">{L('मेरा बैच', 'My Batch')}</h1>
+        <p className="mt-1 text-sm text-site-body">{L('अपने बैच, जॉइन कोड और उपस्थिति की जानकारी यहाँ देखें।', 'See your batch, join code, and attendance here.')}</p>
       </div>
       <MyBatchView initialBatches={batches} locale={locale} />
     </StudentShell>

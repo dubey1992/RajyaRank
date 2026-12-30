@@ -5,7 +5,7 @@ import { apiFetchServer } from '@/lib/api';
 import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { ExamNoticeEligibility } from '@/components/ExamNoticeEligibility';
-import { formatDate } from '@rajyarank/ui';
+import { SiteCard, EmptyState, formatDate } from '@rajyarank/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,24 +34,24 @@ export default async function ExamNoticesPage(props: { params: Promise<{ locale:
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('परीक्षा सूचनाएँ', 'Exam Notices')}>
       <div className="mb-6">
-        <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('परीक्षा सूचनाएँ', 'Exam Notices')}</h1>
-        <p className="mt-1 text-sm text-muted">{L('आपकी लक्ष्य परीक्षा से संबंधित आधिकारिक अपडेट, समीक्षा के बाद प्रकाशित।', 'Official updates about your target exam, published after academic review.')}</p>
+        <h1 className="font-display text-[26px] font-extrabold tracking-tight text-site-ink md:text-[32px]">{L('परीक्षा सूचनाएँ', 'Exam Notices')}</h1>
+        <p className="mt-1 text-sm text-site-body">{L('आपकी लक्ष्य परीक्षा से संबंधित आधिकारिक अपडेट, समीक्षा के बाद प्रकाशित।', 'Official updates about your target exam, published after academic review.')}</p>
       </div>
       {items.length === 0 ? (
-        <p className="rounded-xl border border-line bg-white p-6 text-center text-sm text-muted">
-          {L('अभी कोई सूचना नहीं। लक्ष्य परीक्षा सेट करें या बाद में देखें।', 'No notices yet. Set your target exam, or check back later.')}
-        </p>
+        <EmptyState message={L('अभी कोई सूचना नहीं। लक्ष्य परीक्षा सेट करें या बाद में देखें।', 'No notices yet. Set your target exam, or check back later.')} />
       ) : (
         <ul className="grid gap-4">
           {items.map((n) => (
-            <li key={n.id} className="rounded-lg border border-line bg-white p-5">
-              <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-                <span className="rounded-full bg-navy-100 px-2 py-0.5 font-extrabold text-navy-900">{n.noticeNumber}</span>
-                <span className="text-muted">{formatDate(n.publishedDate)}</span>
-              </div>
-              <h2 className="text-lg font-black text-navy-900">{hi ? n.titleHi : n.titleEn}</h2>
-              <p className="mt-1 text-sm text-ink">{hi ? n.bodyHi : n.bodyEn}</p>
-              <ExamNoticeEligibility noticeId={n.id} locale={locale} />
+            <li key={n.id}>
+              <SiteCard>
+                <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded-full bg-site-sky px-2 py-0.5 font-extrabold text-site-sky-ink">{n.noticeNumber}</span>
+                  <span className="text-site-body">{formatDate(n.publishedDate)}</span>
+                </div>
+                <h2 className="text-lg font-bold text-site-ink">{hi ? n.titleHi : n.titleEn}</h2>
+                <p className="mt-1 text-sm text-site-body">{hi ? n.bodyHi : n.bodyEn}</p>
+                <ExamNoticeEligibility noticeId={n.id} locale={locale} />
+              </SiteCard>
             </li>
           ))}
         </ul>

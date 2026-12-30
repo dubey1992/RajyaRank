@@ -29,10 +29,10 @@ export default async function TestAttemptPage(props: { params: Promise<{ locale:
   const me = await getMe((await cookies()).toString());
   if (!me) redirect(`/${locale}/login`);
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="sticky top-0 z-20 flex h-[64px] items-center justify-between border-b border-line bg-white/95 px-4 backdrop-blur-xl sm:px-7">
-        <div className="flex items-center gap-2.5"><LogoMark size={34} /><span className="text-lg font-black tracking-tight text-navy-950">Rajya<span className="text-orange-500">Rank</span></span></div>
-        <Link href={`/${locale}/tests`} className="rounded-xl border border-line bg-white px-3.5 py-2 text-[11px] font-extrabold text-navy-900 transition hover:bg-surface-soft">
+    <div className="min-h-screen bg-site-mist">
+      <header className="sticky top-0 z-20 flex h-[64px] items-center justify-between border-b border-site-rule bg-white/95 px-4 backdrop-blur-xl sm:px-7">
+        <div className="flex items-center gap-2.5"><LogoMark size={34} /><span className="font-display text-lg font-extrabold tracking-tight text-site-ink">Rajya<span className="text-site-saffron-deep">Rank</span></span></div>
+        <Link href={`/${locale}/tests`} className="flex min-h-[44px] items-center rounded-xl border border-site-rule bg-white px-3.5 text-xs font-extrabold text-site-ink transition hover:bg-site-mist">
           {hi ? 'बाहर निकलें' : 'Exit test'}
         </Link>
       </header>

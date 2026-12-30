@@ -83,30 +83,30 @@ export default async function CurrentAffairDetailPage(props: { params: Promise<{
 
   const content = (
     <>
-      <nav className="mb-4 text-sm text-muted">
-        <Link href={`/${locale}/current-affairs`} className="font-bold text-orange-600 hover:underline">
+      <nav className="mb-4 text-sm text-site-body">
+        <Link href={`/${locale}/current-affairs`} className="font-bold text-site-saffron-deep hover:underline">
           ← {L('करेंट अफेयर्स पर वापस जाएँ', 'Back to current affairs')}
         </Link>
       </nav>
 
       <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-        <span className="rounded-full bg-navy-100 px-2 py-0.5 font-extrabold text-navy-900">{item.category}</span>
-        <span className="rounded-full bg-teal-100 px-2 py-0.5 font-extrabold text-teal-600">{item.scope}</span>
+        <span className="rounded-full bg-site-sky px-2 py-0.5 font-extrabold text-site-sky-ink">{item.category}</span>
+        <span className="rounded-full bg-site-mint px-2 py-0.5 font-extrabold text-site-mint-ink">{item.scope}</span>
         {item.orgName ? (
-          <span className="rounded-full bg-orange-100 px-2 py-0.5 font-extrabold text-orange-600">{item.orgName}</span>
+          <span className="rounded-full bg-site-cream px-2 py-0.5 font-extrabold text-site-saffron-deep">{item.orgName}</span>
         ) : (
-          <span className="rounded-full bg-surface-soft px-2 py-0.5 font-extrabold text-muted">{L('RajyaRank संपादकीय', 'RajyaRank Editorial')}</span>
+          <span className="rounded-full bg-site-mist px-2 py-0.5 font-extrabold text-site-body">{L('RajyaRank संपादकीय', 'RajyaRank Editorial')}</span>
         )}
-        {isNew ? <span className="rounded-full bg-navy-100 px-2 py-0.5 font-extrabold text-navy-800">{L('नया', 'New')}</span> : null}
-        <span className="text-muted">{formatDate(item.dateFor)}</span>
+        {isNew ? <span className="rounded-full bg-site-sky px-2 py-0.5 font-extrabold text-site-sky-ink">{L('नया', 'New')}</span> : null}
+        <span className="text-site-body">{formatDate(item.dateFor)}</span>
       </div>
 
-      <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight text-navy-950 md:text-4xl">{title}</h1>
+      <h1 className="font-display mt-3 text-3xl font-extrabold leading-tight tracking-tight text-site-ink md:text-4xl">{title}</h1>
 
-      <div className="mt-6 whitespace-pre-line text-[15px] leading-relaxed text-ink">{body}</div>
+      <div className="mt-6 whitespace-pre-line text-[15px] leading-relaxed text-site-ink">{body}</div>
 
       {item.source ? (
-        <p className="mt-6 text-xs text-muted">
+        <p className="mt-6 text-xs text-site-body">
           {L('स्रोत:', 'Source:')} {item.source}
         </p>
       ) : null}
