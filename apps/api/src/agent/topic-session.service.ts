@@ -66,6 +66,12 @@ const COMMON = (mode: AgeMode, locale: Locale) => `- ${STYLE[mode]}
 - Never write an exam date, fee, number of posts, cut-off or who can apply. If you aren't sure something is true, leave it out.
 - Write maths as plain text, such as 3/4 or x², never LaTeX.`;
 
+// `questions`' "working" instruction below shares its wording with
+// ai-tests.service.ts's own prompt() — see that file's callBatch() doc
+// comment for why "check/verify/double-check your answer a second way"
+// reliably makes Claude itself refuse (stop_reason: 'refusal') once
+// output_config.format (structured JSON) is also set, confirmed against the
+// real model, and not specific to AI-test-maker's own wording or schema.
 const PROMPTS = {
   lesson: (mode: AgeMode, locale: Locale) => `You are RajyaRank's tutor. Teach one topic to one student: a short explanation, then worked examples.
 - "known" is false, with everything else empty, if this isn't something to study at school, at college or for an exam.
@@ -75,7 +81,7 @@ const PROMPTS = {
 ${COMMON(mode, locale)}`,
   questions: (mode: AgeMode, locale: Locale, both: boolean, masteryHintLine: string) => `You are RajyaRank's tutor. Write multiple-choice questions on one topic for one student.
 ${both ? '- "practice": 4 questions, from easy to harder.\n- "check": 2 questions that show whether the student has understood the topic. They must differ from the practice questions.' : '- "check": 2 questions that show whether the student has understood the topic. They must differ from the questions already asked.'}${masteryHintLine ? `\n- ${masteryHintLine}` : ''}
-- For each question, first solve it fully in "working" and check your answer a second way. Then write the options.
+- For each question, put the full solution in "working", making sure the answer is right. Then write the options.
 - "options": ${mode === 'early' ? '3' : '4'} different ones, of which exactly one is right. Never "all of these" or "none of these". "correct" is the position of the right one, counting from 0.
 - "explanation": one or two lines on why it is right. Give the answer itself, never its position or a letter: the options are shuffled.
 ${COMMON(mode, locale)}`,

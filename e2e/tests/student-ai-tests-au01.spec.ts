@@ -145,7 +145,7 @@ test('Claude failing mid-test loses nothing and counts nothing against the day',
     await page.goto('/en/my-quizzes/make');
     await page.getByLabel('One topic').check();
     await page.getByRole('button', { name: 'Make test' }).click();
-    await expect(page.getByText('The test couldn’t be made. Try again — it wasn’t counted against today’s tests.')).toBeVisible();
+    await expect(page.getByText('The AI test maker is busy, try again in a minute. It wasn’t counted against today’s tests.')).toBeVisible();
     await shot(page, 'au01-claude-fails');
 
     expect(await limitsOf(student)).toMatchObject({ usedToday: 0 });
