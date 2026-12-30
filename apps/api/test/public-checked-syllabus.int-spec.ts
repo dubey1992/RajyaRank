@@ -82,6 +82,15 @@ it('falls back to a checked AI draft, matched by the exam’s name, while tutor_
   await prisma.syllabusLibrary.delete({ where: { id: library.id } });
 });
 
+it('a checked AI-written row (shared_ai_syllabus, no official page) shows as source AI with no source link', async () => {
+  const library = await prisma.syllabusLibrary.create({
+    data: { key: `${nameKey(examNameEn)}|en`, title: `${tag} ai-draft`, locale: 'en', source: 'AI', topics, checkedAt: new Date() },
+  });
+  const res = await api(`exams/${examId}/syllabus`).expect(200);
+  expect(res.body.data.checkedAiDraft).toMatchObject({ title: `${tag} ai-draft`, source: 'AI', sourceTitle: null, sourceUrl: null, topics });
+  await prisma.syllabusLibrary.delete({ where: { id: library.id } });
+});
+
 it('an unchecked draft is never shown on the public page or the sitemap', async () => {
   await prisma.syllabusLibrary.create({
     data: { key: `${nameKey(examNameEn)}|en`, title: `${tag} unchecked`, locale: 'en', sourceTitle: 'Official notice', sourceUrl: 'https://example.gov.in/notice', topics, checkedAt: null },

@@ -45,6 +45,7 @@ export const FEATURE_KEYS = [
   'ai_test_question_bank',
   'adaptive_mastery',
   'tutor_prompt_cache',
+  'shared_ai_syllabus',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -334,6 +335,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'ट्यूटर प्रॉम्प्ट कैश', nameEn: 'Tutor prompt cache',
     descHi: 'हर सवाल पर टूल और सिस्टम प्रॉम्प्ट (लगभग 5,000 टोकन) पूरे भेजे जाते रहेंगे, जैसा पहले होता था। चालू होने पर, ये Claude के पास कैश होकर बार-बार कम लागत में भेजे जाते हैं — जवाब की गुणवत्ता नहीं बदलती।',
     descEn: 'Tool definitions and the system prompt (about 5,000 tokens) keep going out in full on every question, as before. When on, Claude caches them so repeat sends cost less — the answer itself is unchanged.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  shared_ai_syllabus: {
+    nameHi: 'साझा AI सिलेबस', nameEn: 'Shared AI syllabuses',
+    descHi: 'कोई आधिकारिक पेज न मिलने पर हर विद्यार्थी के लिए सिलेबस नया बनेगा, जैसा पहले होता था। चालू होने पर, AI से लिखा सिलेबस 30 दिन तक दूसरे विद्यार्थियों के लिए भी रखा जाता है (हमेशा "AI" के रूप में दिखेगा, कभी "आधिकारिक" नहीं) — एक असली आधिकारिक पेज मिलने पर यह उसकी जगह ले लेता है, कभी उल्टा नहीं। "नया सिलेबस" माँगने पर हमेशा ताज़ा बनेगा।',
+    descEn: 'When no official page is found, a syllabus is written fresh for every student, as before. When on, an AI-written syllabus is also kept for other students for 30 days (always shown as source "AI", never "Official") — a real official page, once found, replaces it, never the other way round. Asking for a fresh syllabus always writes a new one.',
     defaultOn: false, orgs: true, percent: true,
   },
 };

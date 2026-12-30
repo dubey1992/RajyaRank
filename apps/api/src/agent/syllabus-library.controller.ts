@@ -65,6 +65,7 @@ const view = (s: SyllabusLibrary): SyllabusLibraryView => ({
   id: s.id,
   title: s.title,
   locale: s.locale === 'hi' ? 'hi' : 'en',
+  source: s.source === 'AI' ? 'AI' : 'OFFICIAL',
   sourceTitle: s.sourceTitle,
   sourceUrl: s.sourceUrl,
   builtAt: s.builtAt.toISOString(),

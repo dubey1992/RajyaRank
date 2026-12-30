@@ -86,18 +86,31 @@ describe('ConceptsService.checkedAiDraftFor (OL-12 follow-up)', () => {
     const { service, prisma } = buildService();
     prisma.exam.findUnique.mockResolvedValue({ code: 'SBI_PO', nameHi: 'एसबीआई पीओ', nameEn: 'SBI PO' });
     const en = {
-      title: 'SBI PO', locale: 'en', sourceTitle: 'Official notice', sourceUrl: 'https://sbi.co.in/notice',
+      title: 'SBI PO', locale: 'en', source: 'OFFICIAL', sourceTitle: 'Official notice', sourceUrl: 'https://sbi.co.in/notice',
       builtAt: new Date('2027-01-01T00:00:00.000Z'), checkedAt: new Date('2027-01-05T00:00:00.000Z'),
       topics: [{ subject: 'Reasoning', chapter: null, name: 'Puzzles', minutes: 60 }],
     };
     prisma.syllabusLibrary.findMany.mockResolvedValue([en]);
     const result = await service.checkedAiDraftFor('exam-1');
     expect(result).toEqual({
-      title: 'SBI PO', locale: 'en', sourceTitle: 'Official notice', sourceUrl: 'https://sbi.co.in/notice',
+      title: 'SBI PO', locale: 'en', source: 'OFFICIAL', sourceTitle: 'Official notice', sourceUrl: 'https://sbi.co.in/notice',
       builtAt: '2027-01-01T00:00:00.000Z', checkedAt: '2027-01-05T00:00:00.000Z',
       topics: en.topics,
     });
     expect(prisma.syllabusLibrary.findMany.mock.calls[0]![0].where.key.in).toEqual(expect.arrayContaining(['po sbi|en', 'po sbi|hi']));
+  });
+
+  it('shows an AI-written row (shared_ai_syllabus) as source AI, with no page to cite', async () => {
+    const { service, prisma } = buildService();
+    prisma.exam.findUnique.mockResolvedValue({ code: 'NDA', nameHi: 'एनडीए', nameEn: 'NDA' });
+    const ai = {
+      title: 'NDA', locale: 'en', source: 'AI', sourceTitle: null, sourceUrl: null,
+      builtAt: new Date('2027-02-01T00:00:00.000Z'), checkedAt: new Date('2027-02-02T00:00:00.000Z'),
+      topics: [{ subject: 'GK', chapter: null, name: 'Current affairs', minutes: 40 }],
+    };
+    prisma.syllabusLibrary.findMany.mockResolvedValue([ai]);
+    const result = await service.checkedAiDraftFor('exam-2');
+    expect(result).toMatchObject({ source: 'AI', sourceTitle: null, sourceUrl: null });
   });
 });
 

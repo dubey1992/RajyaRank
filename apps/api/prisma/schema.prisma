@@ -3643,16 +3643,20 @@ model SyllabusDraft {
   @@map("syllabus_drafts")
 }
 
-/// A syllabus read on an official site, reused for other students (OL-12).
-/// Holds nothing about any student.
+/// A syllabus read on an official site, or (shared_ai_syllabus) the AI's own
+/// knowledge when no official page was found, reused for other students
+/// (OL-12). Holds nothing about any student.
 model SyllabusLibrary {
   id          String    @id @default(uuid())
   /// The exam or class and board as sorted words, and the language.
   key         String    @unique
   title       String
   locale      String
-  sourceTitle String    @map("source_title")
-  sourceUrl   String    @map("source_url")
+  /// OFFICIAL or AI. An OFFICIAL row is never replaced by a later AI one.
+  source      String    @default("OFFICIAL")
+  /// Null for an AI row: there is no page to cite.
+  sourceTitle String?   @map("source_title")
+  sourceUrl   String?   @map("source_url")
   topics      Json
   builtAt     DateTime  @default(now()) @map("built_at")
   checkedAt   DateTime? @map("checked_at")
