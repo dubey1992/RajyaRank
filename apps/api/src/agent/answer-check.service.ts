@@ -45,6 +45,18 @@ For each one, solve it yourself from first principles — never trust the given 
 Mark "ok": true only when the given answer is the one right answer to the question as written. If the question has no single right answer, is unclear, or you aren't confident, mark it false and say why in "reason".
 Reply with exactly one result for each question, in the same order they were given.`;
 
+/** A live run of AU-02's by-hand eval (242 real questions, answer-check.eval.ts)
+ *  found that a single call sent much past this many questions at once gets
+ *  unreliable — the model sometimes returns the wrong number of results
+ *  (even on a normal `stop_reason: end_turn`, not a token-budget truncation),
+ *  which this service's own schema-length check then (correctly) treats as
+ *  unusable and fails open on. At 100 questions — the real ceiling
+ *  AiTestsService's `size` can reach — about a third of calls failed that
+ *  way across two full eval runs; at 50, zero did across ten calls. Chunking
+ *  here, rather than in each caller, means every caller is protected the
+ *  same way without needing to know about this limit. */
+const MAX_QUESTIONS_PER_CALL = 50;
+
 /**
  * A second, stronger model pass before a practice or check question reaches
  * a student (OL-13 part 3) — it solves the question itself rather than
@@ -64,13 +76,24 @@ export class AnswerCheckService {
     this.client = createClaudeClient(env);
   }
 
+  /** One entry per question, in the same order given. Chunks internally
+   *  (see MAX_QUESTIONS_PER_CALL) so a large batch is several reliable calls
+   *  rather than one unreliable one; each chunk fails open independently. */
+  async checkQuestions(questions: CheckableQuestion[], asker?: Pick<Principal, 'kind' | 'userId'>): Promise<AnswerCheckResult[]> {
+    if (!questions.length) return [];
+    if (questions.length <= MAX_QUESTIONS_PER_CALL) return this.checkBatch(questions, asker);
+    const chunks: CheckableQuestion[][] = [];
+    for (let i = 0; i < questions.length; i += MAX_QUESTIONS_PER_CALL) chunks.push(questions.slice(i, i + MAX_QUESTIONS_PER_CALL));
+    const results = await Promise.all(chunks.map((chunk) => this.checkBatch(chunk, asker)));
+    return results.flat();
+  }
+
   /** One entry per question. Fails open — keeps every question, `checked:
    *  false` — when the checker itself can't be reached: a safety net that
    *  can't run must never be the reason a student sees nothing, but the
    *  caller (and, from there, the student) must be able to tell the two
    *  apart (FX-03). */
-  async checkQuestions(questions: CheckableQuestion[], asker?: Pick<Principal, 'kind' | 'userId'>): Promise<AnswerCheckResult[]> {
-    if (!questions.length) return [];
+  private async checkBatch(questions: CheckableQuestion[], asker?: Pick<Principal, 'kind' | 'userId'>): Promise<AnswerCheckResult[]> {
     if (!this.client) {
       await this.ops.recordAnswerCheckMiss(questions.length);
       return questions.map(() => ({ ok: true, checked: false }));
