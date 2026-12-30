@@ -59,3 +59,30 @@ export interface TopicSessionView {
   retestAt: string | null;
   retestDue: boolean;
 }
+
+/** Learn/Examples content kept for other students on the same official topic
+ *  and (optional) lesson — OL shared-content reuse, on the Super Admin page. */
+export interface SharedTopicLessonView {
+  id: string;
+  topicId: string;
+  locale: 'hi' | 'en';
+  ageMode: AgeMode;
+  level: string;
+  timesUsed: number;
+  createdAt: string;
+  content: { explanation: string; examples: { question: string; steps: string; answer: string }[] };
+}
+
+/** A checked Practice or Check question set kept for other students — same
+ *  reuse as SharedTopicLessonView, on the Super Admin page. */
+export interface SharedTopicQuestionSetView {
+  id: string;
+  topicId: string;
+  locale: 'hi' | 'en';
+  ageMode: AgeMode;
+  level: string;
+  kind: 'practice' | 'check';
+  timesUsed: number;
+  createdAt: string;
+  questions: { id: string; text: string; options: { key: string; text: string }[]; correctKey: string; explanation: string | null }[];
+}

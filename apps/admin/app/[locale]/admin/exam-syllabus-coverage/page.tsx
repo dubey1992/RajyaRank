@@ -6,7 +6,8 @@ import { can } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { SyllabusLibraryPanel } from '@/components/SyllabusLibraryPanel';
-import type { ExamSyllabusCoverage, SyllabusLibraryView } from '@rajyarank/contracts';
+import { SharedTopicContentPanel } from '@/components/SharedTopicContentPanel';
+import type { ExamSyllabusCoverage, SharedTopicLessonView, SharedTopicQuestionSetView, SyllabusLibraryView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,12 +20,14 @@ export default async function ExamSyllabusCoveragePage(props: { params: Promise<
   const title = L('सिलेबस कवरेज', 'Syllabus Coverage');
 
   // The concept-coverage table is course.manage (Content Admin/Academic
-  // Head); the syllabus library panel below is syllabus.moderate (Content
-  // Admin/Super Admin — the library is platform-wide, see permissions.ts).
-  // A user needs only one of the two to see this page at all.
+  // Head); the syllabus library panel is syllabus.moderate, and the shared
+  // topic-session content panel below is shared_content.moderate (both
+  // Content Admin/Super Admin — both platform-wide, see permissions.ts).
+  // A user needs only one of the three to see this page at all.
   const hasCoverage = can(me, 'course.manage');
   const hasLibrary = can(me, 'syllabus.moderate');
-  if (!hasCoverage && !hasLibrary) {
+  const hasSharedContent = can(me, 'shared_content.moderate');
+  if (!hasCoverage && !hasLibrary && !hasSharedContent) {
     return (
       <Shell me={me} locale={locale} title={title}>
         <AccessDenied locale={locale} permission="course.manage" />
@@ -36,6 +39,8 @@ export default async function ExamSyllabusCoveragePage(props: { params: Promise<
   const rows = hasCoverage ? ((await apiFetchServer<ExamSyllabusCoverage[]>('/admin/concepts/coverage', cookie)) ?? []) : [];
   // Null for an institute's staff: these are shared by students everywhere.
   const kept = hasLibrary ? await apiFetchServer<SyllabusLibraryView[]>('/admin/syllabus-library', cookie) : null;
+  const sharedLessons = hasSharedContent ? await apiFetchServer<SharedTopicLessonView[]>('/admin/shared-topic-content/lessons', cookie) : null;
+  const sharedSets = hasSharedContent ? await apiFetchServer<SharedTopicQuestionSetView[]>('/admin/shared-topic-content/question-sets', cookie) : null;
 
   return (
     <Shell me={me} locale={locale} title={title}>
@@ -81,6 +86,7 @@ export default async function ExamSyllabusCoveragePage(props: { params: Promise<
         </>
       ) : null}
       {kept ? <SyllabusLibraryPanel initial={kept} locale={locale} /> : null}
+      {sharedLessons && sharedSets ? <SharedTopicContentPanel initialLessons={sharedLessons} initialQuestionSets={sharedSets} locale={locale} /> : null}
     </Shell>
   );
 }

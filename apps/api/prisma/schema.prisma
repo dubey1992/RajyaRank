@@ -582,6 +582,8 @@ model Topic {
   customTopics       CustomTopic[]
   sessions           TopicSession[]
   sharedAiQuestions  SharedAiQuestion[]
+  sharedTopicLessons SharedTopicLesson[]
+  sharedTopicQuestionSets SharedTopicQuestionSet[]
 
   @@index([chapterId])
   @@index([strand])
@@ -1267,6 +1269,73 @@ model SharedAiQuestion {
   @@unique([topicId, fingerprint])
   @@index([topicId, locale, difficulty, timesUsed])
   @@map("shared_ai_questions")
+}
+
+/// Learn/Examples content for an official topic (OL-05's TopicSessionService),
+/// shared across students who resolve to the same optional lesson. A cache,
+/// never a record of any student — see TopicSessionService's "ask" for the
+/// read/write paths and shared-topic-content.service.ts for the lookup.
+model SharedTopicLesson {
+  id        String   @id @default(uuid())
+  topicId   String   @map("topic_id")
+  locale    String
+  ageMode   String   @map("age_mode")
+  /// studyLabel()'s own free-text class/board/exam label, never per-student —
+  /// see TopicSessionService#facts. Part of the key: a different level is
+  /// taught differently.
+  level     String
+  /// The lesson this was written against, or the literal "NONE" sentinel —
+  /// never SQL NULL, so two "no lesson" rows for the same key collide on the
+  /// unique index below instead of silently piling up (Postgres treats NULL
+  /// as distinct from NULL in a unique index). Deliberately not a foreign key:
+  /// a deleted lesson just stops matching at read time (TopicSessionService's
+  /// own lesson() already excludes it), so this cache needs no cascade.
+  lessonId  String   @map("lesson_id")
+  /// sha256 of the lesson's title+summary when this was written, or null for
+  /// the "NONE" sentinel. A later lesson edit changes the hash, so a stale
+  /// row simply stops being read before it is overwritten by the next write.
+  lessonHash String? @map("lesson_hash")
+  promptVersion Int  @map("prompt_version")
+  /// { explanation, examples } — same shape as Written['teaching'] minus
+  /// fromLesson, which is derived at read time from lessonId.
+  content   Json
+  timesUsed Int       @default(0) @map("times_used")
+  createdAt DateTime  @default(now()) @map("created_at")
+  lastUsedAt DateTime? @map("last_used_at")
+
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, locale, ageMode, level, lessonId, promptVersion])
+  @@map("shared_topic_lessons")
+}
+
+/// A checked practice-or-check question set written for a shared topic
+/// lesson (see SharedTopicLesson above for the key shape), reused only by
+/// later students with no adaptive-mastery hint. Holds nothing about any
+/// student: no given/answered/passed flag, no quiz id — those are copied in
+/// fresh per student by TopicSessionService before use.
+model SharedTopicQuestionSet {
+  id        String   @id @default(uuid())
+  topicId   String   @map("topic_id")
+  locale    String
+  ageMode   String   @map("age_mode")
+  level     String
+  lessonId  String   @map("lesson_id")
+  lessonHash String? @map("lesson_hash")
+  promptVersion Int  @map("prompt_version")
+  /// 'practice' or 'check'.
+  kind      String
+  /// Question[] (topic-session.service.ts's own shape) minus `given` — ids
+  /// are regenerated per copy at read time, never reused across students.
+  questions Json
+  timesUsed Int       @default(0) @map("times_used")
+  createdAt DateTime  @default(now()) @map("created_at")
+  lastUsedAt DateTime? @map("last_used_at")
+
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([topicId, locale, ageMode, level, lessonId, promptVersion, kind, createdAt])
+  @@map("shared_topic_question_sets")
 }
 
 model PersonalQuizAttempt {

@@ -478,8 +478,8 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
   },
   '/admin/exam-syllabus-coverage': {
     summary: { hi: 'हर परीक्षा में कितने कॉन्सेप्ट में अभी तक कोई पाठ नहीं जुड़ा, यह देखें।', en: 'See how many concepts in each exam still have no lesson linked.' },
-    whoUses: { hi: 'course.manage वाला स्टाफ़ (कवरेज तालिका) या syllabus.moderate वाला स्टाफ़ — Content Admin, Super Admin (ट्यूटर की बनाई सिलेबस लाइब्रेरी)।', en: 'Staff holding course.manage (coverage table) or syllabus.moderate — Content Admin, Super Admin (the tutor\u2019s kept syllabus library).' },
-    whatYouCanDo: { hi: ['हर परीक्षा के लिए कॉन्सेप्ट और बिना-पाठ कॉन्सेप्ट की संख्या देखें।'], en: ['See each exam’s concept count and how many have no lesson yet.'] },
+    whoUses: { hi: 'course.manage वाला स्टाफ़ (कवरेज तालिका), syllabus.moderate वाला स्टाफ़ (ट्यूटर की बनाई सिलेबस लाइब्रेरी) या shared_content.moderate वाला स्टाफ़ (साझा टॉपिक सेशन कंटेंट) — Content Admin, Super Admin।', en: 'Staff holding course.manage (coverage table), syllabus.moderate (the tutor\u2019s kept syllabus library) or shared_content.moderate (shared topic-session content) — Content Admin, Super Admin.' },
+    whatYouCanDo: { hi: ['हर परीक्षा के लिए कॉन्सेप्ट और बिना-पाठ कॉन्सेप्ट की संख्या देखें।', 'साझा टॉपिक सेशन कंटेंट देखें और गलत होने पर हटाएँ।'], en: ['See each exam’s concept count and how many have no lesson yet.', 'See shared topic-session content and remove it if wrong.'] },
     firstSteps: { hi: ['सबसे ज़्यादा खाली कॉन्सेप्ट वाली परीक्षा खोलें और कॉन्सेप्ट ग्राफ़ में पाठ जोड़ें।'], en: ['Open the exam with the most uncovered concepts and link lessons to them in the Concept Graph.'] },
     related: ['/admin/concepts'],
   },
