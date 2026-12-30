@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Alert } from '@rajyarank/ui';
-import type { SharedTopicLessonView, SharedTopicQuestionSetView } from '@rajyarank/contracts';
+import type { SharedTopicLessonView, SharedTopicQuestionSetView, SharedTopicRef } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 
 /** Learn/Examples content and checked Practice/Check question sets a topic
@@ -14,6 +14,16 @@ export function SharedTopicContentPanel({ initialLessons, initialQuestionSets, l
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const day = (d: string) => new Intl.DateTimeFormat(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(d));
+  // The topic's own name in the viewer's language, falling back to the raw
+  // id only if the topic itself couldn't be looked up.
+  const topicName = (topic: SharedTopicRef | null, topicId: string) => (topic ? (hi ? topic.nameHi : topic.nameEn) : topicId);
+  // Subject + class level (school-track only), folded into the same
+  // parenthetical the row already shows its locale/level details in.
+  const topicMeta = (topic: SharedTopicRef | null): string[] => {
+    if (!topic) return [];
+    const subject = hi ? topic.subjectHi : topic.subjectEn;
+    return [subject, topic.classLevel != null ? L(`कक्षा ${topic.classLevel}`, `Class ${topic.classLevel}`) : null].filter((x): x is string => !!x);
+  };
 
   async function run(work: () => Promise<string>) {
     setBusy(true);
@@ -63,7 +73,7 @@ export function SharedTopicContentPanel({ initialLessons, initialQuestionSets, l
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-bold text-navy-900">
-                    {L('टॉपिक', 'Topic')} {r.topicId} <span className="text-xs font-normal text-muted">({r.locale === 'hi' ? L('हिंदी', 'Hindi') : L('अंग्रेज़ी', 'English')}, {r.ageMode}, {r.level || L('—', '—')})</span>
+                    {topicName(r.topic, r.topicId)} <span className="text-xs font-normal text-muted">({[...topicMeta(r.topic), r.locale === 'hi' ? L('हिंदी', 'Hindi') : L('अंग्रेज़ी', 'English'), r.ageMode, r.level || L('—', '—')].join(', ')})</span>
                   </p>
                   <p className="text-xs text-muted">{L(`${r.timesUsed} बार इस्तेमाल · ${day(r.createdAt)} को बना`, `used ${r.timesUsed} times \u00b7 made ${day(r.createdAt)}`)}</p>
                 </div>
@@ -86,7 +96,7 @@ export function SharedTopicContentPanel({ initialLessons, initialQuestionSets, l
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-bold text-navy-900">
-                    {L('टॉपिक', 'Topic')} {r.topicId} <span className="text-xs font-normal text-muted">({r.kind === 'practice' ? L('अभ्यास', 'Practice') : L('जाँच', 'Check')}, {r.locale === 'hi' ? L('हिंदी', 'Hindi') : L('अंग्रेज़ी', 'English')})</span>
+                    {topicName(r.topic, r.topicId)} <span className="text-xs font-normal text-muted">({[...topicMeta(r.topic), r.kind === 'practice' ? L('अभ्यास', 'Practice') : L('जाँच', 'Check'), r.locale === 'hi' ? L('हिंदी', 'Hindi') : L('अंग्रेज़ी', 'English')].join(', ')})</span>
                   </p>
                   <p className="text-xs text-muted">{L(`${r.timesUsed} बार इस्तेमाल · ${day(r.createdAt)} को बना · ${r.questions.length} सवाल`, `used ${r.timesUsed} times \u00b7 made ${day(r.createdAt)} \u00b7 ${r.questions.length} questions`)}</p>
                 </div>
