@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { formatDate } from '@rajyarank/ui';
+import { formatDate, LogoMark } from '@rajyarank/ui';
 import { studentNavGroups, studentFooterLinks, studentBottomTabs, type StudentIconName, type StudentMenu } from '@rajyarank/contracts';
 import type { PlanAccessView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
@@ -120,7 +120,7 @@ export function StudentShellClient({
   const navContent = (
     <>
       <Link href={p('/dashboard')} className="flex items-center gap-3 border-b border-white/10 px-2.5 pb-5">
-        <span className="grid h-11 w-11 flex-none place-items-center rounded-2xl bg-site-saffron font-black text-site-ink">RR</span>
+        <span className="flex flex-none rounded-2xl ring-1 ring-white/20" aria-hidden="true"><LogoMark size={44} /></span>
         <div>
           <div className="text-xl font-black tracking-tight font-display">Rajya<span className="text-site-saffron">Rank</span></div>
           <div className="mt-0.5 text-xs font-bold text-site-soft">{L('सीखें • अभ्यास • सुधारें', 'Learn • Practise • Improve')}</div>
@@ -280,7 +280,7 @@ export function StudentShellClient({
                 <Icon name="menu" />
               </button>
               <Link href={p('/dashboard')} className="flex min-w-0 items-center gap-2">
-                <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-site-ink font-black text-site-saffron">RR</span>
+                <span className="flex flex-none rounded-xl" aria-hidden="true"><LogoMark size={36} /></span>
                 <span className="truncate text-base font-black tracking-tight font-display">Rajya<span className="text-site-saffron-deep">Rank</span></span>
               </Link>
             </div>

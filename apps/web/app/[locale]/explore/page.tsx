@@ -24,10 +24,10 @@ export default async function ExplorePage(props: { params: Promise<{ locale: str
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('सभी सुविधाएँ', 'Explore features')}>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{L('RajyaRank में क्या-क्या है', 'Everything in RajyaRank')}</h1>
-          <p className="mt-1 text-sm text-muted">{L('हर सुविधा एक जगह — जो चाहिए वह खोलें।', 'Every feature in one place — open whatever you need.')}</p>
+          <h1 className="font-display text-[26px] font-extrabold tracking-tight text-site-ink md:text-[32px]">{L('RajyaRank में क्या-क्या है', 'Everything in RajyaRank')}</h1>
+          <p className="mt-1 text-sm text-site-body">{L('हर सुविधा एक जगह — जो चाहिए वह खोलें।', 'Every feature in one place — open whatever you need.')}</p>
         </div>
-        <Link href={`/${locale}/explore/all`} className="flex-none text-sm font-bold text-orange-600 hover:underline">
+        <Link href={`/${locale}/explore/all`} className="flex-none text-sm font-bold text-site-sky-ink hover:underline">
           {L('सभी देखें →', 'View all →')}
         </Link>
       </div>

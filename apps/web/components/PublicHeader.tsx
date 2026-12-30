@@ -1,18 +1,19 @@
 import Link from 'next/link';
 import { LogoMark } from '@rajyarank/ui';
 import { LanguageSwitch } from './LanguageSwitch';
+import { PublicHeaderMobileMenu } from './PublicHeaderMobileMenu';
 import { initialsOf } from '@/lib/student';
 import { SITE_CLASS } from '@/lib/site-fonts';
 import type { Locale } from '@/lib/i18n';
 import type { MeResponse } from '@rajyarank/contracts';
 
 /** Shared header for every public page, so the links and the look can't drift
- *  between pages. It stays at the top, unchanged, while the page scrolls. There
- *  is no menu button: on narrower screens the links get their own row, which
- *  scrolls sideways; on wide ones the links are spread evenly. The header is as
- *  wide as the page content (`wrap` in site/ui). Pricing, Blog and FAQ are in the footer. Signed-out
- *  visitors get one Log in button (staff switch tabs on the login page). The
- *  hero, the demo section and the footer offer the demo.
+ *  between pages. It stays at the top, unchanged, while the page scrolls. At
+ *  1200px and up the links sit inline, spread evenly; below that a hamburger
+ *  button opens a drawer with every link instead. The header is as wide as
+ *  the page content (`wrap` in site/ui). Pricing, Blog and FAQ are in the
+ *  footer. Signed-out visitors get one Log in button (staff switch tabs on
+ *  the login page). The hero, the demo section and the footer offer the demo.
  *
  *  `me` is a prop, not fetched here: pass it wherever the page already has it.
  *  Without it the signed-out header is shown. */
@@ -39,11 +40,8 @@ export function PublicHeader({ locale, me = null }: { locale: Locale; me?: MeRes
           <span className="hidden font-display text-[21px] font-extrabold min-[480px]:inline">RajyaRank</span>
         </Link>
 
-        <nav
-          className="order-last -mx-5 w-[calc(100%+40px)] overflow-x-auto border-t border-site-line px-5 text-[14.5px] font-medium [scrollbar-width:none] md:-mx-6 md:w-[calc(100%+48px)] md:px-6 min-[1200px]:order-none min-[1200px]:mx-0 min-[1200px]:w-auto min-[1200px]:flex-1 min-[1200px]:overflow-visible min-[1200px]:border-0 min-[1200px]:px-0 [&::-webkit-scrollbar]:hidden"
-          aria-label={L('मुख्य', 'Primary')}
-        >
-          <ul className="mx-auto flex w-max gap-5 min-[1200px]:w-full min-[1200px]:justify-evenly min-[1200px]:gap-0">
+        <nav className="hidden min-[1200px]:flex min-[1200px]:flex-1 text-[14.5px] font-medium" aria-label={L('मुख्य', 'Primary')}>
+          <ul className="flex w-full justify-evenly gap-0">
             {links.map((item) => (
               <li key={item.href}>
                 <Link href={item.href} prefetch={false} className="flex min-h-[44px] items-center whitespace-nowrap text-site-soft hover:text-white hover:underline hover:underline-offset-4">{item.label}</Link>
@@ -62,6 +60,7 @@ export function PublicHeader({ locale, me = null }: { locale: Locale; me?: MeRes
           ) : (
             <Link href={`/${locale}/login`} prefetch={false} className={`${pill} border border-site-edge text-white hover:bg-site-raised`}>{L('लॉगिन', 'Log in')}</Link>
           )}
+          <PublicHeaderMobileMenu links={links} hi={hi} />
         </div>
       </div>
     </header>
