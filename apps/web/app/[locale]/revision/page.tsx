@@ -10,10 +10,16 @@ import { StudentShell } from '@/components/StudentShell';
 
 export const dynamic = 'force-dynamic';
 
+// AT-07/AU-04 — DAY_10 is a deprecated stage (see schema.prisma's
+// MistakeRetestStage comment): no row is created or advanced to it any
+// more, but the type stays here so an old cached response, or a row from
+// before the AU-04 migration finished, still renders instead of crashing.
+type RetestStage = 'DAY_1' | 'DAY_3' | 'DAY_7' | 'DAY_14' | 'DAY_30' | 'DAY_10';
+
 interface DueRetest {
   retestId: string;
   topic?: { customTopicId?: string; topicId?: string };
-  stage: 'DAY_3' | 'DAY_10';
+  stage: RetestStage;
   mistakeType: string;
   conceptIds: string[];
   conceptNames: { id: string; nameHi: string; nameEn: string }[];
@@ -27,6 +33,15 @@ interface RevisionResponse {
   // get_due_retests tool reads, so this page and the tutor always agree.
   dueRetests: DueRetest[];
 }
+
+const STAGE_LABEL: Record<RetestStage, { hi: string; en: string }> = {
+  DAY_1: { hi: '1-दिन पुनः-परीक्षण', en: '1-day re-test' },
+  DAY_3: { hi: '3-दिन पुनः-परीक्षण', en: '3-day re-test' },
+  DAY_7: { hi: '7-दिन पुनः-परीक्षण', en: '7-day re-test' },
+  DAY_14: { hi: '14-दिन पुनः-परीक्षण', en: '14-day re-test' },
+  DAY_30: { hi: '30-दिन पुनः-परीक्षण', en: '30-day re-test' },
+  DAY_10: { hi: '10-दिन पुनः-परीक्षण', en: '10-day re-test' },
+};
 
 function initialsOf(name: string | null): string {
   if (!name) return 'S';
@@ -67,7 +82,7 @@ export default async function RevisionPage(props: { params: Promise<{ locale: st
             {dueRetests.map((r) => (
               <article key={r.retestId} className="rounded-[15px] border border-orange-200 bg-orange-50 p-4">
                 <div className="mb-1.5 text-[10px] font-black uppercase tracking-wide text-orange-600">
-                  {r.stage === 'DAY_3' ? L('3-दिन पुनः-परीक्षण', '3-day re-test') : L('10-दिन पुनः-परीक्षण', '10-day re-test')}
+                  {L(STAGE_LABEL[r.stage].hi, STAGE_LABEL[r.stage].en)}
                 </div>
                 <div className="text-[12.5px] font-bold text-navy-900">{r.conceptNames.map((c) => (hi ? c.nameHi : c.nameEn)).join(', ') || L('सामान्य समीक्षा', 'General review')}</div>
                 {r.topic ? <Link href={topicHref(locale, r.topic)} className="mt-2 inline-flex min-h-[44px] items-center text-xs font-extrabold text-orange-700 hover:underline">

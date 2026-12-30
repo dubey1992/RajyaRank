@@ -43,6 +43,7 @@ export const FEATURE_KEYS = [
   'offline_indicator',
   'ai_tests',
   'ai_test_question_bank',
+  'adaptive_mastery',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -320,6 +321,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'साझा सवाल भंडार (AU-03)', nameEn: 'Shared question bank (AU-03)',
     descHi: 'AI टेस्ट मेकर हर सवाल नया बनाएगा, जैसा पहले होता था। चालू होने पर, जाँचे गए सवाल हर टॉपिक के लिए भंडार में रखे और दोबारा इस्तेमाल किए जाते हैं — टेस्ट जल्दी बनते हैं और लागत कम होती है। किसी संस्थान के विद्यार्थी के सवाल कभी भंडार में नहीं जुड़ते।',
     descEn: 'The AI test maker writes every question fresh, as before. When on, a checked question is kept per topic and reused — tests come faster and cost less. An institute student\u2019s own questions never enter the bank.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  adaptive_mastery: {
+    nameHi: 'अनुकूल अभ्यास और मास्टरी (AU-04)', nameEn: 'Adaptive practice and mastery (AU-04)',
+    descHi: 'टॉपिक दोबारा जाँचने के दिन हमेशा 3 और 10 दिन पर रहेंगे, जैसा पहले होता था। चालू होने पर, ये दिन मास्टरी के साथ बढ़ते हैं (1, 3, 7, 14, 30 दिन) और टॉपिक सेशन के अभ्यास सवाल विद्यार्थी के स्तर के हिसाब से बनते हैं।',
+    descEn: 'Re-test checkpoints for a topic stay fixed at 3 and 10 days, as before. When on, the gaps grow with mastery (1, 3, 7, 14, 30 days) and a topic session\u2019s practice questions follow the student\u2019s own level.',
     defaultOn: false, orgs: true, percent: true,
   },
 };

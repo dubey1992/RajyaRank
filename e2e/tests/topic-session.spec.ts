@@ -240,6 +240,36 @@ test('a child waits for the parent before anything is asked', async ({ page }) =
   expect(calls).toHaveLength(0);
 });
 
+test('AU-04: with adaptive_mastery on, a wrong check comes back in 1 day, not 3, and the next check follows that', async ({ page }) => {
+  const me = await student('mastery');
+  const own = await addTopic(me, 'Ratios');
+  await setSwitch('adaptive_mastery', true);
+  try {
+    await page.context().addCookies(me.cookies);
+    await page.goto(`/en/self-learning/session?own=${own}`);
+    await expect(page.getByRole('button', { name: W.en.practice })).toBeVisible();
+    await page.getByRole('button', { name: W.en.practice }).click();
+    await answer(page, RIGHT, W.en.mark);
+    await page.getByRole('button', { name: W.en.check }).click();
+    await answer(page, '1/9', W.en.mark);
+    await expect(page.getByText(/This topic comes back on/)).toBeVisible();
+    await shot(page, 'mastery-wrong-en');
+
+    // AU-04's first checkpoint is 1 day away, not the old 3.
+    const retest = await prisma.mistakeRetest.findFirstOrThrow({ where: { topicSession: { studentId: me.id, customTopicId: own } } });
+    expect(retest.stage).toBe('DAY_1');
+    expect(retest.nextDueAt.getTime() - retest.wrongAt.getTime()).toBeLessThan(1.1 * 86_400_000);
+
+    // Trying again straight away (not yet due) regenerates the check — AU-04
+    // follows the student's just-shown mistake and skews it easier.
+    await page.getByRole('button', { name: 'Check again with new questions' }).click();
+    await expect(page.getByRole('button', { name: W.en.mark })).toBeVisible();
+    expect(calls.at(-1)!.system).toContain('recently got this topic wrong');
+  } finally {
+    await setSwitch('adaptive_mastery', false);
+  }
+});
+
 test('with the switch off, everything is as it was', async ({ page }) => {
   const me = await student('second');
   await setSwitch('topic_sessions', false);

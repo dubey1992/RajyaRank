@@ -29,7 +29,7 @@ function question(text: string, options: [string, string], correctIndex: 0 | 1) 
   return { working: '...', question: text, options, correct: correctIndex, explanation: 'because' };
 }
 
-function buildService(overrides: { checkerOn?: boolean; checkResults?: { ok: boolean; checked: boolean }[][] } = {}) {
+function buildService(overrides: { checkerOn?: boolean; checkResults?: { ok: boolean; checked: boolean }[][]; adaptiveMasteryOn?: boolean; masteryLevel?: { level: number; hasRow: boolean } } = {}) {
   const row = structuredClone(SESSION_ROW);
   const env = { ANTHROPIC_AGENT_MODEL: 'claude-haiku-5-5', ANTHROPIC_STRONG_MODEL: 'claude-sonnet-5-6' };
   const prisma = {
@@ -45,14 +45,15 @@ function buildService(overrides: { checkerOn?: boolean; checkResults?: { ok: boo
     customTopic: { findFirst: jest.fn() },
   };
   const checkOn = overrides.checkerOn ?? true;
-  const features = { assertOn: jest.fn(), isOn: jest.fn().mockResolvedValue(checkOn) };
+  const adaptiveMasteryOn = overrides.adaptiveMasteryOn ?? false;
+  const features = { assertOn: jest.fn(), isOn: jest.fn((key: string) => Promise.resolve(key === 'adaptive_mastery' ? adaptiveMasteryOn : checkOn)) };
   const mockMessagesCreate = jest.fn();
   const mockClient = { messages: { create: mockMessagesCreate } };
   const agent = { runStudentTurn: jest.fn((_p: Principal, work: (client: unknown, giveBack: () => Promise<void>) => unknown) => work(mockClient, async () => undefined)) };
   const ops = { recordUsage: jest.fn() };
   const quizzes = { create: jest.fn(), addQuestion: jest.fn() };
   const studyPlan = { completeTopic: jest.fn() };
-  const retests = { topicChecked: jest.fn() };
+  const retests = { topicChecked: jest.fn(), masteryLevel: jest.fn().mockResolvedValue(overrides.masteryLevel ?? { level: 5, hasRow: false }) };
   const entitlements = { hasLessonAccess: jest.fn() };
   const calls = overrides.checkResults ?? [];
   let call = 0;
@@ -70,7 +71,7 @@ function buildService(overrides: { checkerOn?: boolean; checkResults?: { ok: boo
     entitlements as never,
     answerCheck as never,
   );
-  return { service, prisma, mockMessagesCreate, answerCheck, features };
+  return { service, prisma, mockMessagesCreate, answerCheck, features, retests };
 }
 
 const anthropicReply = (body: object) => ({ content: [{ type: 'text', text: JSON.stringify(body) }], usage: { input_tokens: 10, output_tokens: 10 }, stop_reason: 'end_turn' });
@@ -120,5 +121,42 @@ describe('TopicSessionService — check before showing (OL-13 part 3)', () => {
     expect(saved).toHaveLength(2);
     expect(saved.find((q: { text: string }) => q.text === '2+2').checked).toBe(false);
     expect(saved.find((q: { text: string }) => q.text === '3+3').checked).toBe(true);
+  });
+});
+
+describe('TopicSessionService — AU-04 adaptive mastery (practice/check prompt)', () => {
+  it('with the switch off, the prompt is unchanged even when a mastery level is available', async () => {
+    const { service, mockMessagesCreate, retests } = buildService({ adaptiveMasteryOn: false, masteryLevel: { level: 0, hasRow: true } });
+    mockMessagesCreate.mockResolvedValueOnce(anthropicReply({ check: [question('2+2', ['4', '5'], 0), question('3+3', ['6', '7'], 1)] }));
+    await service.write(studentPrincipal(), 'session-1', { part: 'check', locale: 'en' });
+    expect(retests.masteryLevel).not.toHaveBeenCalled();
+    const system = mockMessagesCreate.mock.calls[0]![0].system as string;
+    expect(system).not.toContain('recently got this topic wrong');
+    expect(system).not.toContain('mastered this topic');
+  });
+
+  it('with the switch on and no mastery row yet (never gotten this topic wrong), the prompt is unchanged', async () => {
+    const { service, mockMessagesCreate } = buildService({ adaptiveMasteryOn: true, masteryLevel: { level: 5, hasRow: false } });
+    mockMessagesCreate.mockResolvedValueOnce(anthropicReply({ check: [question('2+2', ['4', '5'], 0), question('3+3', ['6', '7'], 1)] }));
+    await service.write(studentPrincipal(), 'session-1', { part: 'check', locale: 'en' });
+    const system = mockMessagesCreate.mock.calls[0]![0].system as string;
+    expect(system).not.toContain('recently got this topic wrong');
+    expect(system).not.toContain('mastered this topic');
+  });
+
+  it('with the switch on and a low mastery level (just failed), the prompt asks for easier questions', async () => {
+    const { service, mockMessagesCreate } = buildService({ adaptiveMasteryOn: true, masteryLevel: { level: 0, hasRow: true } });
+    mockMessagesCreate.mockResolvedValueOnce(anthropicReply({ check: [question('2+2', ['4', '5'], 0), question('3+3', ['6', '7'], 1)] }));
+    await service.write(studentPrincipal(), 'session-1', { part: 'check', locale: 'en' });
+    const system = mockMessagesCreate.mock.calls[0]![0].system as string;
+    expect(system).toContain('recently got this topic wrong');
+  });
+
+  it('with the switch on and a high mastery level (near graduation), the prompt asks for harder questions', async () => {
+    const { service, mockMessagesCreate } = buildService({ adaptiveMasteryOn: true, masteryLevel: { level: 4, hasRow: true } });
+    mockMessagesCreate.mockResolvedValueOnce(anthropicReply({ check: [question('2+2', ['4', '5'], 0), question('3+3', ['6', '7'], 1)] }));
+    await service.write(studentPrincipal(), 'session-1', { part: 'check', locale: 'en' });
+    const system = mockMessagesCreate.mock.calls[0]![0].system as string;
+    expect(system).toContain('mastered this topic');
   });
 });

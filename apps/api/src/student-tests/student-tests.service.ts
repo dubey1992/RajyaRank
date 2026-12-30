@@ -10,11 +10,7 @@ import { EntitlementService } from '../payments/entitlement.service';
 import { AppError } from '../common/errors/app-error';
 import { isResponseCorrect } from '../question-bank/answer-shape';
 import { classifyMistake } from './mistake-classifier';
-
-// AT-07 — first re-test checkpoint, 3 days after the wrong answer. The
-// second checkpoint (10 days) is computed from MistakeRetest.wrongAt when a
-// DAY_3 row is advanced — see MistakeRetestService#advanceDue.
-const RETEST_DAY_3_MS = 3 * 86_400_000;
+import { LEGACY_RETEST_STAGES, LEGACY_RETEST_GAPS_MS, RETEST_STAGES, RETEST_GAPS_MS } from './mistake-retest.service';
 
 const FULL_VERSION_INCLUDE = Prisma.validator<Prisma.TestVersionDefaultArgs>()({
   include: {
@@ -266,6 +262,9 @@ export class StudentTestsService {
     const accuracy = answeredTotal ? Math.round((correct / answeredTotal) * 100) : 0;
     const autoSubmitted = attempt.expiresAt.getTime() < Date.now();
     const now = new Date();
+    const adaptiveMastery = await this.features.isOn('adaptive_mastery', p);
+    const firstRetestStage = adaptiveMastery ? RETEST_STAGES[0]! : LEGACY_RETEST_STAGES[0]!;
+    const firstRetestGapMs = adaptiveMastery ? RETEST_GAPS_MS[0]! : LEGACY_RETEST_GAPS_MS[0]!;
 
     // Concept-mastery upserts run in the SAME transaction as the score write.
     // submit() short-circuits to a cached result for any non-IN_PROGRESS
@@ -298,9 +297,10 @@ export class StudentTestsService {
           update: { attemptsCount: { increment: 1 }, correctCount: { increment: cu.isCorrect ? 1 : 0 }, lastPracticedAt: now },
         }),
       ),
-      // AT-07 — schedule a 3-day re-test checkpoint for every classified wrong
-      // answer that names at least one concept (nothing to re-test against
-      // otherwise). The tutor's get_due_retests tool reads these later.
+      // AT-07/AU-04 — schedule the ladder's first re-test checkpoint for
+      // every classified wrong answer that names at least one concept
+      // (nothing to re-test against otherwise). The tutor's get_due_retests
+      // tool reads these later.
       ...perAnswerUpdates
         .filter((u) => u.mistakeType && u.conceptIds.length > 0)
         .map((u) =>
@@ -311,8 +311,8 @@ export class StudentTestsService {
               conceptIds: u.conceptIds,
               mistakeType: u.mistakeType!,
               wrongAt: now,
-              stage: 'DAY_3',
-              nextDueAt: new Date(now.getTime() + RETEST_DAY_3_MS),
+              stage: firstRetestStage,
+              nextDueAt: new Date(now.getTime() + firstRetestGapMs),
             },
           }),
         ),
