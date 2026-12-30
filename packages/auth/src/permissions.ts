@@ -39,6 +39,7 @@ export const PERMISSION_CODES = [
   'attendance.view',
   'attendance.override',
   'syllabus.moderate',
+  'shared_content.moderate',
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
@@ -76,6 +77,7 @@ export const PERMISSION_CATEGORY: Record<PermissionCode, string> = {
   'attendance.view': 'attendance',
   'attendance.override': 'attendance',
   'syllabus.moderate': 'syllabus',
+  'shared_content.moderate': 'shared_content',
 };
 
 /**
@@ -141,6 +143,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionCode[]> = {
     'batch.manage',
     'attendance.view',
     'syllabus.moderate',
+    'shared_content.moderate',
   ],
   SUPPORT_AGENT: ['support.manage', 'payment.status_view', 'doubt.respond'],
   // Per-institution admin: manages their org's staff, courses, and content
@@ -180,12 +183,15 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionCode[]> = {
   // real, enforced ceiling — course/content/question/test/staff/student
   // management are intentionally absent; an Academic Head or Content Admin
   // must do those. Marketing content (homepage testimonials/FAQ/study-content
-  // teaser), mobile app release management, and the shared AI-drafted
-  // syllabus library (syllabus.moderate — OL-12's SyllabusLibrary rows are
-  // never institute-scoped, see syllabus-library.controller.ts's assertOurs)
-  // are the exceptions kept with Super Admin rather than Content Admin/
-  // Academic Head: all three are platform-wide, not scoped to any institution.
-  SUPER_ADMIN: ['org.manage', 'role.manage', 'payment.manage', 'support.manage', 'audit.view', 'marketing.manage', 'app.manage', 'reports.view', 'syllabus.moderate'],
+  // teaser), mobile app release management, the shared AI-drafted syllabus
+  // library (syllabus.moderate — OL-12's SyllabusLibrary rows are never
+  // institute-scoped, see syllabus-library.controller.ts's assertOurs), and
+  // shared topic-session content (shared_content.moderate — the
+  // SharedTopicLesson/SharedTopicQuestionSet rows reused across students for
+  // an official topic, never institute-scoped either) are the exceptions
+  // kept with Super Admin rather than Content Admin/Academic Head: all four
+  // are platform-wide, not scoped to any institution.
+  SUPER_ADMIN: ['org.manage', 'role.manage', 'payment.manage', 'support.manage', 'audit.view', 'marketing.manage', 'app.manage', 'reports.view', 'syllabus.moderate', 'shared_content.moderate'],
 };
 
 export function isHighRisk(code: string): boolean {

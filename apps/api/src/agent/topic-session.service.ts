@@ -18,6 +18,7 @@ import { openTopics, topicMatcher } from '../student/topic-match';
 import { MistakeRetestService } from '../student-tests/mistake-retest.service';
 import { AgentService } from './agent.service';
 import { AnswerCheckService } from './answer-check.service';
+import { SharedTopicContentService, type ShareKey } from './shared-topic-content.service';
 import { LONG_TIMEOUT_MS, TURN_DEADLINE_MS } from './claude-client';
 import { modelFor } from './models';
 import { CRISIS_RESPONSE_EN, CRISIS_RESPONSE_HI, isCrisisMessage } from './self-harm.util';
@@ -31,10 +32,13 @@ const CHECK = { min: 1, max: 2 };
 /** Longer than one answer from the tutor can take. */
 const BUSY_MS = TURN_DEADLINE_MS + 10_000;
 
-/** What is kept in TopicSession.content for one language. */
-interface Question { id: string; text: string; options: { key: string; text: string }[]; correctKey: string; explanation: string | null; given?: string | null; /** Undefined for a question made before FX-03, or when the check never ran for it at all (the check switch is off). */ checked?: boolean }
+/** What is kept in TopicSession.content for one language. Exported for
+ *  shared-topic-content.service.ts, which caches copies of both shapes
+ *  across students (OL shared-content reuse). */
+export interface Question { id: string; text: string; options: { key: string; text: string }[]; correctKey: string; explanation: string | null; given?: string | null; /** Undefined for a question made before FX-03, or when the check never ran for it at all (the check switch is off). */ checked?: boolean }
+export type Teaching = NonNullable<TopicSessionView['teaching']>;
 interface Written {
-  teaching?: NonNullable<TopicSessionView['teaching']>;
+  teaching?: Teaching;
   practice?: { quizId: string; questions: Question[]; answered?: boolean };
   check?: { questions: Question[]; passed?: boolean };
 }
@@ -124,6 +128,7 @@ export class TopicSessionService {
     private readonly retests: MistakeRetestService,
     private readonly entitlements: EntitlementService,
     private readonly answerCheck: AnswerCheckService,
+    private readonly sharedContent: SharedTopicContentService,
   ) {}
 
   /** Opens the topic without asking the tutor, so it works while the AI is off. */
@@ -256,6 +261,27 @@ export class TopicSessionService {
     }
     const system = part === 'lesson' ? PROMPTS.lesson(facts.mode, locale) : PROMPTS.questions(facts.mode, locale, part === 'questions', hint);
 
+    // Shared content reuse (OL): only for an official topic (never a
+    // student-typed one), and never when a mastery hint steers this round —
+    // a shared set was only ever written, and is only ever offered, with no
+    // hint, so this never leaks a personalised remedial/challenge set.
+    const shareKey: ShareKey | null = session.topicId && (await this.features.isOn('shared_topic_lessons', p)) ? { topicId: session.topicId, locale, ageMode: facts.mode, level: facts.level, lesson } : null;
+    if (part === 'lesson') {
+      if (shareKey) {
+        const cached = await this.sharedContent.lessonFor(shareKey);
+        if (cached) return { teaching: cached };
+      }
+    } else if (shareKey && !hint) {
+      const avoid = new Set(askedBefore);
+      const sharedCheck = await this.sharedContent.questionsFor('check', shareKey, avoid);
+      if (sharedCheck) {
+        for (const q of sharedCheck) avoid.add(`- ${q.text}`);
+        if (part === 'check') return { check: sharedCheck };
+        const sharedPractice = await this.sharedContent.questionsFor('practice', shareKey, avoid);
+        if (sharedPractice) return { practice: sharedPractice, check: sharedCheck };
+      }
+    }
+
     const round = async (asked: string[]): Promise<{ teaching?: Written['teaching']; practice?: Question[]; check?: Question[] }> => {
       const lines = [
         `Topic: ${this.title(session, locale)}`,
@@ -299,7 +325,10 @@ export class TopicSessionService {
     };
 
     const made = await round(askedBefore);
-    if (part === 'lesson') return made;
+    if (part === 'lesson') {
+      if (shareKey) await this.sharedContent.saveLessonFor(p, shareKey, made.teaching!);
+      return made;
+    }
 
     // Check before showing (OL-13 part 3): a second, stronger model pass
     // solves each question itself, rather than trust the one that just
@@ -329,6 +358,17 @@ export class TopicSessionService {
     if (!made.check || made.check.length < CHECK.min || (part === 'questions' && (!made.practice || made.practice.length < PRACTICE.min))) {
       this.logger.warn(`Too few usable ${part} questions for a topic session, even after a remake`);
       throw AppError.conflict(MESSAGES.unusable[locale]);
+    }
+    // Only a set every question of which the answer-check model confirmed
+    // is kept for other students — and only when no mastery hint steered
+    // this round, mirroring the read side above.
+    if (shareKey && !hint) {
+      const checkOk = made.check.every((q) => q.checked === true);
+      const practiceOk = part !== 'questions' || (made.practice?.every((q) => q.checked === true) ?? false);
+      if (checkOk && practiceOk) {
+        await this.sharedContent.saveQuestionsFor(p, 'check', shareKey, made.check);
+        if (part === 'questions' && made.practice) await this.sharedContent.saveQuestionsFor(p, 'practice', shareKey, made.practice);
+      }
     }
     return made;
   }

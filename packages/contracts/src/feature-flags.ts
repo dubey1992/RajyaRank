@@ -44,6 +44,7 @@ export const FEATURE_KEYS = [
   'ai_tests',
   'ai_test_question_bank',
   'adaptive_mastery',
+  'shared_topic_lessons',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -327,6 +328,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'अनुकूल अभ्यास और मास्टरी (AU-04)', nameEn: 'Adaptive practice and mastery (AU-04)',
     descHi: 'टॉपिक दोबारा जाँचने के दिन हमेशा 3 और 10 दिन पर रहेंगे, जैसा पहले होता था। चालू होने पर, ये दिन मास्टरी के साथ बढ़ते हैं (1, 3, 7, 14, 30 दिन) और टॉपिक सेशन के अभ्यास सवाल विद्यार्थी के स्तर के हिसाब से बनते हैं।',
     descEn: 'Re-test checkpoints for a topic stay fixed at 3 and 10 days, as before. When on, the gaps grow with mastery (1, 3, 7, 14, 30 days) and a topic session\u2019s practice questions follow the student\u2019s own level.',
+    defaultOn: false, orgs: true, percent: true,
+  },
+  shared_topic_lessons: {
+    nameHi: 'साझा टॉपिक सेशन (OL)', nameEn: 'Shared topic sessions (OL)',
+    descHi: 'टॉपिक सेशन में हर सीखें/उदाहरण/अभ्यास/जाँच हर बार नई बनेगी, जैसा पहले होता था। चालू होने पर, किसी आधिकारिक टॉपिक के लिए पहले से लिखा और जाँचा हुआ कंटेंट उसी पाठ पर पहुँचने वाले दूसरे विद्यार्थियों के साथ फिर इस्तेमाल होता है — तेज़ और सस्ता। किसी संस्थान के विद्यार्थी का टॉपिक सेशन कभी साझा नहीं होता, न ही छात्र के अपने नाम से बना टॉपिक।',
+    descEn: 'A topic session\u2019s Learn, Examples, Practice and Check are written fresh every time, as before. When on, content already written and checked for an official topic is reused for other students who reach the same lesson — faster and cheaper. An institute student\u2019s topic session is never shared, and neither is a topic the student typed themselves.',
     defaultOn: false, orgs: true, percent: true,
   },
 };
