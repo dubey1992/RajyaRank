@@ -18,7 +18,7 @@ const WHERE = { topicId: 'topic-1', locale: 'en', ageMode: 'standard', level: 'C
 
 function buildService() {
   const sharedTopicLesson = { findUnique: jest.fn(), update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({}), findMany: jest.fn(), delete: jest.fn() };
-  const sharedTopicQuestionSet = { findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn().mockResolvedValue({}), count: jest.fn(), create: jest.fn().mockResolvedValue({}), delete: jest.fn() };
+  const sharedTopicQuestionSet = { findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn().mockResolvedValue({}), count: jest.fn(), create: jest.fn().mockResolvedValue({}), delete: jest.fn(), deleteMany: jest.fn().mockResolvedValue({ count: 0 }) };
   const prisma = { sharedTopicLesson, sharedTopicQuestionSet };
   const audit = { record: jest.fn() };
   const service = new SharedTopicContentService(prisma as never, audit as never);
@@ -134,11 +134,38 @@ describe('SharedTopicContentService — questionsFor/saveQuestionsFor', () => {
     expect(await service.questionsFor('check', KEY, new Set(['- already asked']))).toBeNull();
   });
 
+  it('questionsFor asks the database for only current rows (not expired, matching the lesson\u2019s current hash) — an expired or lesson-edited row can never occupy one of the 3 read slots', async () => {
+    const { service, prisma } = buildService();
+    prisma.sharedTopicQuestionSet.findMany.mockResolvedValueOnce([]);
+    await service.questionsFor('check', KEY, new Set());
+    const call = prisma.sharedTopicQuestionSet.findMany.mock.calls[0]![0];
+    expect(call.where).toMatchObject({ ...WHERE, kind: 'check', lessonHash: lessonHashOf(KEY.lesson!) });
+    expect(call.where.createdAt.gt).toBeInstanceOf(Date);
+    expect(call.take).toBe(3);
+  });
+
   it('saveQuestionsFor keeps only up to 3 sets per key+kind', async () => {
     const { service, prisma } = buildService();
     prisma.sharedTopicQuestionSet.count.mockResolvedValueOnce(3);
     await service.saveQuestionsFor(studentPrincipal(), 'check', KEY, [sharedQuestion('a', 'c1')]);
     expect(prisma.sharedTopicQuestionSet.create).not.toHaveBeenCalled();
+  });
+
+  it('saveQuestionsFor deletes stale rows for this exact key+kind before counting, so 3 old (expired or lesson-edited) rows never block a new one forever', async () => {
+    const { service, prisma } = buildService();
+    prisma.sharedTopicQuestionSet.deleteMany.mockResolvedValueOnce({ count: 3 }); // 3 stale rows cleaned up
+    prisma.sharedTopicQuestionSet.count.mockResolvedValueOnce(0); // none left that are still current
+    await service.saveQuestionsFor(studentPrincipal(), 'check', KEY, [sharedQuestion('a', 'c1')]);
+    expect(prisma.sharedTopicQuestionSet.deleteMany).toHaveBeenCalledTimes(1);
+    const deleteWhere = prisma.sharedTopicQuestionSet.deleteMany.mock.calls[0]![0].where;
+    expect(deleteWhere).toMatchObject({ ...WHERE, kind: 'check' });
+    expect(deleteWhere.OR).toEqual([{ lessonHash: { not: lessonHashOf(KEY.lesson!) } }, { createdAt: { lte: expect.any(Date) } }]);
+    // The count that decides the cap is taken only after the stale ones are
+    // gone, and is never itself re-filtered by hash/expiry (nothing stale
+    // remains to filter) — a plain count of what matches the key+kind.
+    const countWhere = prisma.sharedTopicQuestionSet.count.mock.calls[0]![0].where;
+    expect(countWhere).toEqual({ ...WHERE, kind: 'check' });
+    expect(prisma.sharedTopicQuestionSet.create).toHaveBeenCalledTimes(1); // not blocked, even though a naive raw count of 3 existed before cleanup
   });
 
   it('saveQuestionsFor strips the student-specific id/given before storing, and marks every question checked', async () => {
