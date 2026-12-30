@@ -1,0 +1,14 @@
+-- AU-04 — data migration, run in its own transaction after the previous
+-- migration added the three new enum values (Postgres can't use a brand
+-- new enum value in the same transaction that adds it).
+--
+-- Existing DAY_10 rows become DAY_30: both mean "one checkpoint away from
+-- DONE" on their respective ladders, which keeps the existing promise to
+-- students (how many checkpoints remain) closer than any other mapping.
+-- next_due_at is recomputed to match (wrong_at + 30 days, not the old 10),
+-- keeping MistakeRetest's own "always anchored to wrongAt" invariant true
+-- for the relabelled stage, and giving migrated students the new ladder's
+-- full, more generous gap rather than the stale 10-day one.
+-- Existing DAY_3 rows are left as DAY_3 — same meaning, same position short
+-- of the new ladder. See schema.prisma's MistakeRetestStage doc comment.
+UPDATE "mistake_retests" SET "stage" = 'DAY_30', "next_due_at" = "wrong_at" + INTERVAL '30 days' WHERE "stage" = 'DAY_10';

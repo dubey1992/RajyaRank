@@ -172,6 +172,60 @@ it('a wrong check brings the topic back in 3 days, then at 10', async () => {
   expect((await row()).stage).toBe('DONE');
 });
 
+it('AU-04: with adaptive_mastery on, a wrong check climbs the 1/3/7/14/30-day ladder, and the practice/check prompt follows the mastery level', async () => {
+  on.adaptive_mastery = true;
+  try {
+    const me = await student('mastery');
+    const giveBackQuota = () => quota.giveBack(me.userId, new Date());
+    const customTopicId = await addTopic(me, 'Decimals');
+    const { id } = await open(me, { customTopicId });
+    const set = (await write(me, id, 'questions')).body.data as TopicSessionView;
+    await giveBackQuota();
+
+    const failed = await answer(me, set, 'check', 'wrong');
+    expect(failed).toMatchObject({ doneAt: null, retestDue: false, check: { passed: false } });
+    // Reset to the ladder's FIRST stage (1 day), not the legacy DAY_3.
+    expect(new Date(failed.retestAt!).getTime() - Date.now()).toBeLessThan(1.1 * DAY);
+    expect(new Date(failed.retestAt!).getTime() - Date.now()).toBeGreaterThan(0.9 * DAY);
+
+    // Regenerating right away (still DAY_1, a recent miss) skews the prompt easier.
+    await write(me, id, 'check').expect(201);
+    await giveBackQuota();
+    expect(claude.mock.calls.at(-1)![0].system).toContain('recently got this topic wrong');
+
+    const row = () => prisma.mistakeRetest.findFirstOrThrow({ where: { topicSessionId: id } });
+    const revision = async () => (await api('get', 'student/revision', me.cookie).expect(200)).body.data.dueRetests;
+    const wrongAt = (await row()).wrongAt;
+    const forceDue = () => prisma.mistakeRetest.update({ where: { topicSessionId: id }, data: { nextDueAt: new Date(Date.now() - 1000) } });
+
+    const ladder: { stage: string; days: number }[] = [
+      { stage: 'DAY_1', days: 1 },
+      { stage: 'DAY_3', days: 3 },
+      { stage: 'DAY_7', days: 7 },
+      { stage: 'DAY_14', days: 14 },
+      { stage: 'DAY_30', days: 30 },
+    ];
+    for (let i = 0; i < ladder.length; i++) {
+      await forceDue();
+      expect(await revision()).toMatchObject([{ stage: ladder[i]!.stage }]);
+      const resp = await write(me, id, 'check').expect(201);
+      await giveBackQuota();
+      await answer(me, resp.body.data, 'check');
+      const next = ladder[i + 1];
+      if (next) expect(await row()).toMatchObject({ stage: next.stage, nextDueAt: new Date(wrongAt.getTime() + next.days * DAY) });
+      else expect((await row()).stage).toBe('DONE');
+    }
+
+    // Mastered (still DAY_30, one checkpoint shy of DONE): the prompt skews harder.
+    // Rewind to right before the final advance to catch that moment's prompt.
+    await prisma.mistakeRetest.update({ where: { topicSessionId: id }, data: { stage: 'DAY_30', nextDueAt: new Date(Date.now() - 1000), resolvedAt: null } });
+    await write(me, id, 'check').expect(201);
+    expect(claude.mock.calls.at(-1)![0].system).toContain('mastered this topic');
+  } finally {
+    on.adaptive_mastery = false;
+  }
+});
+
 it('uses RajyaRank’s lesson when the student can open one, at the topic’s own class', async () => {
   const me = await student('lesson', { classLevel: '2' });
   const lesson = await prisma.lesson.findFirstOrThrow({

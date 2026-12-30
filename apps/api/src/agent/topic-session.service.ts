@@ -69,8 +69,8 @@ const PROMPTS = {
 - "examples": 2 or 3, from easy to harder. "steps" shows the working, one step on each line. "answer" is only the answer.
 - If a RajyaRank lesson is given, follow its order and its words.
 ${COMMON(mode, locale)}`,
-  questions: (mode: AgeMode, locale: Locale, both: boolean) => `You are RajyaRank's tutor. Write multiple-choice questions on one topic for one student.
-${both ? '- "practice": 4 questions, from easy to harder.\n- "check": 2 questions that show whether the student has understood the topic. They must differ from the practice questions.' : '- "check": 2 questions that show whether the student has understood the topic. They must differ from the questions already asked.'}
+  questions: (mode: AgeMode, locale: Locale, both: boolean, masteryHintLine: string) => `You are RajyaRank's tutor. Write multiple-choice questions on one topic for one student.
+${both ? '- "practice": 4 questions, from easy to harder.\n- "check": 2 questions that show whether the student has understood the topic. They must differ from the practice questions.' : '- "check": 2 questions that show whether the student has understood the topic. They must differ from the questions already asked.'}${masteryHintLine ? `\n- ${masteryHintLine}` : ''}
 - For each question, first solve it fully in "working" and check your answer a second way. Then write the options.
 - "options": ${mode === 'early' ? '3' : '4'} different ones, of which exactly one is right. Never "all of these" or "none of these". "correct" is the position of the right one, counting from 0.
 - "explanation": one or two lines on why it is right. Give the answer itself, never its position or a letter: the options are shuffled.
@@ -87,6 +87,23 @@ const MESSAGES = {
 
 const tidy = (s: string, max: number) => s.trim().slice(0, max).trim();
 const oneLine = (s: string, max: number) => tidy(s.replace(/\s+/g, ' '), max);
+
+/** AU-04 — an extra instruction line, feature-gated by `adaptive_mastery`,
+ *  that follows the topic's own mastery score
+ *  (MistakeRetestService#masteryLevel). A topic never gotten wrong yet
+ *  (`!hasRow` — always true the very first time practice+check are written,
+ *  since nothing can have failed before then) or sitting in the middle of
+ *  the ladder gets no hint, i.e. today's behaviour, unchanged. The hint
+ *  actually starts to matter from the SECOND round on: the practice set is
+ *  only ever written once per topic session, but "check" is rewritten every
+ *  time a re-test comes due or a check is failed — that's the repeated
+ *  surface this steers. */
+function masteryHint(level: number, hasRow: boolean): string {
+  if (!hasRow) return '';
+  if (level <= 1) return 'The student recently got this topic wrong — keep new questions mostly easy, to rebuild the fundamentals before anything harder.';
+  if (level >= 4) return 'The student has shown they have mastered this topic — skew new questions medium to hard, to challenge them rather than repeat the basics.';
+  return '';
+}
 
 /** A topic session (OL-05): Learn, Examples, Practice and Check for one topic.
  *  Learn and Examples take one of the student's daily questions, Practice and
@@ -165,7 +182,7 @@ export class TopicSessionService {
       if (questions.some((q) => !q.given)) throw AppError.conflict(MESSAGES.answerFirst[locale]);
       const passed = questions.every((q) => q.given === q.correctKey);
       await this.save(session, locale, { check: { questions, passed } });
-      await this.retests.topicChecked(p.userId, session.id, passed);
+      await this.retests.topicChecked(p, session.id, passed);
       if (!passed) return;
       await this.prisma.topicSession.update({ where: { id: session.id }, data: { passedAt: session.passedAt ?? new Date() } });
       await this.studyPlan.completeTopic(p.userId, session.customTopicId ? { customTopicId: session.customTopicId } : { topicId: session.topicId! });
@@ -232,7 +249,12 @@ export class TopicSessionService {
     const askedBefore = [...(written.practice?.questions ?? []), ...(written.check?.questions ?? [])].map((q) => `- ${q.text}`);
     const model = modelFor(this.env, part === 'lesson' ? 'topic_lesson' : 'topic_questions');
     const schema = part === 'lesson' ? LESSON_SCHEMA : object(part === 'check' ? { check: QUESTIONS } : { practice: QUESTIONS, check: QUESTIONS });
-    const system = part === 'lesson' ? PROMPTS.lesson(facts.mode, locale) : PROMPTS.questions(facts.mode, locale, part === 'questions');
+    let hint = '';
+    if (part !== 'lesson' && (await this.features.isOn('adaptive_mastery', p))) {
+      const { level, hasRow } = await this.retests.masteryLevel(session.id);
+      hint = masteryHint(level, hasRow);
+    }
+    const system = part === 'lesson' ? PROMPTS.lesson(facts.mode, locale) : PROMPTS.questions(facts.mode, locale, part === 'questions', hint);
 
     const round = async (asked: string[]): Promise<{ teaching?: Written['teaching']; practice?: Question[]; check?: Question[] }> => {
       const lines = [

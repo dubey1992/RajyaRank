@@ -1599,18 +1599,34 @@ model AttemptAnswer {
   @@map("attempt_answers")
 }
 
-// AT-07 — "mistake to mastery": one row per classified wrong answer,
-// progressing through two re-test checkpoints (3 and 10 days after the
-// attempt it came from). `stage` is the checkpoint still owed; `nextDueAt`
-// is that checkpoint's due date. The tutor's get_due_retests tool reads rows
-// where stage != DONE and nextDueAt has passed; a practice quiz the student
-// accepts (create_practice_quiz) advances every then-due row to its next
-// stage — DAY_3 -> DAY_10 -> DONE. conceptIds (not a join table — this is a
-// small, denormalized snapshot of the wrong answer's own linked concepts,
+// AT-07/AU-04 — "mistake to mastery": one row per classified wrong answer,
+// progressing through a graduated ladder of re-test checkpoints (1, 3, 7, 14
+// and 30 days after the attempt it came from — AU-04's "adaptive mastery",
+// feature-gated by `adaptive_mastery`; flag off keeps the original 3/10-day
+// two-checkpoint schedule). `stage` is the checkpoint still owed; `nextDueAt`
+// is that checkpoint's due date, always anchored to `wrongAt`, never
+// recomputed from when a checkpoint actually resolves. The tutor's
+// get_due_retests tool reads rows where stage != DONE and nextDueAt has
+// passed; a practice quiz the student accepts (create_practice_quiz)
+// advances every then-due row to its next stage — DAY_1 -> DAY_3 -> DAY_7 ->
+// DAY_14 -> DAY_30 -> DONE. How far a topic-session row has climbed this
+// ladder is also read as that topic's mastery score (see
+// MistakeRetestService#masteryLevel). conceptIds (not a join table — this is
+// a small, denormalized snapshot of the wrong answer's own linked concepts,
 // same convention as OfficialNotice.eligibleQualifications) is what the
 // up-to-5-question re-test quiz should target.
+//
+// DAY_10 is deprecated by AU-04: no code writes it any more (existing rows
+// were data-migrated to DAY_30 in the migration that added the new stages).
+// It stays in the enum only because Postgres can't drop an enum value
+// without recreating the type — a deliberately minimal-risk choice, not an
+// oversight.
 enum MistakeRetestStage {
+  DAY_1
   DAY_3
+  DAY_7
+  DAY_14
+  DAY_30
   DAY_10
   DONE
 }
