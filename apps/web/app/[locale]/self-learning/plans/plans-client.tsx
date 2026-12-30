@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Alert, Button, Card, ConfirmDialog, Toast, formatDate } from '@rajyarank/ui';
+import { Alert, Button, SiteCard, ConfirmDialog, Toast, formatDate } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { planExtras } from '@/lib/plans';
 import { loadRazorpay } from '@/lib/razorpay';
@@ -126,14 +126,14 @@ export default function SelfLearningPlansClient({
           const isCurrent = Boolean(mine?.planId === p.id && isActiveOrTrialing);
           const monthly = rupees(p.priceMonthlyMinor);
           return (
-            <Card key={p.id} className={`flex flex-col ${isCurrent ? 'border-teal-500/50 ring-1 ring-teal-500/20' : ''}`}>
+            <SiteCard key={p.id} className={`flex flex-col ${isCurrent ? 'border-site-saffron ring-1 ring-site-saffron/20' : ''}`}>
               <div className="flex items-start justify-between gap-2">
-                <h2 className="text-base font-bold text-navy-950">{hi ? p.nameHi : p.nameEn}</h2>
+                <h2 className="text-base font-bold text-site-ink">{hi ? p.nameHi : p.nameEn}</h2>
                 {isCurrent ? (
-                  <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-extrabold text-success">{L('मौजूदा', 'Current')}</span>
+                  <span className="rounded-full bg-site-mint px-2 py-0.5 text-xs font-extrabold text-site-mint-ink">{L('मौजूदा', 'Current')}</span>
                 ) : null}
               </div>
-              <p className="mt-1 text-xs text-muted">
+              <p className="mt-1 text-xs text-site-body">
                 {p.dailyTutorQuestionCap == null
                   ? L('असीमित रोज़ाना ट्यूटर सवाल', 'Unlimited daily tutor questions')
                   : L(`रोज़ाना ${p.dailyTutorQuestionCap} ट्यूटर सवाल`, `${p.dailyTutorQuestionCap} tutor questions/day`)}
@@ -142,8 +142,8 @@ export default function SelfLearningPlansClient({
                 {p.trialDays ? L(` · ${p.trialDays} दिन का मुफ़्त ट्रायल`, ` · ${p.trialDays}-day free trial`) : ''}
               </p>
               <div className="mt-3 flex items-end gap-2">
-                <span className="text-xl font-black text-navy-950">{monthly ?? L('नि:शुल्क', 'Free')}</span>
-                {monthly ? <span className="pb-0.5 text-[11px] text-muted">/{L('माह', 'mo')}</span> : null}
+                <span className="text-xl font-black text-site-ink">{monthly ?? L('नि:शुल्क', 'Free')}</span>
+                {monthly ? <span className="pb-0.5 text-xs text-site-body">/{L('माह', 'mo')}</span> : null}
               </div>
               <div className="mt-auto grid gap-2 pt-3">
                 <Button
@@ -169,7 +169,7 @@ export default function SelfLearningPlansClient({
                 ) : null}
                 {askParent?.planId === p.id ? <AskParentToPay key={askParent.billingCycle} item={askParent} locale={locale} /> : null}
               </div>
-            </Card>
+            </SiteCard>
           );
         })}
       </div>
