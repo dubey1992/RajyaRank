@@ -23,6 +23,9 @@ const JOBS = {
   // The AI accuracy test set, run by a Super Admin, never automatically
   // (OL-13 part 7, accuracy-set.service.ts).
   accuracy_run: 'strong',
+  // AU-06's written-answer marking — same tier as answer_check: marking
+  // quality against a board/exam rubric matters as much as a question check.
+  written_answer_marking: 'strong',
 } as const;
 export type TutorJob = keyof typeof JOBS;
 

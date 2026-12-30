@@ -28,7 +28,7 @@ export default async function MyPaperDetailPage(props: { params: Promise<{ local
       <div className="mb-6">
         <h1 className="text-[26px] font-black tracking-tight text-navy-950 md:text-[34px]">{paper.title}</h1>
       </div>
-      <StudentPaperDetail initial={paper} locale={locale} aiReadOff={isPaused(me, 'ai_paper_reading')} />
+      <StudentPaperDetail initial={paper} locale={locale} aiReadOff={isPaused(me, 'ai_paper_reading')} writingPracticeOff={isPaused(me, 'written_answer_marking')} />
     </StudentShell>
   );
 }

@@ -1,11 +1,14 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rajyarank/ui';
-import type { PyqPaperDownload, StudentPaperAttemptResult, StudentPaperView } from '@rajyarank/contracts';
+import type { PyqPaperDownload, StudentPaperAttemptResult, StudentPaperView, StudentWrittenAnswerView, UploadIntentResponse } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { SeePlans } from './PlanPaused';
 
-export function StudentPaperDetail({ initial, locale, aiReadOff }: { initial: StudentPaperView; locale: 'hi' | 'en'; aiReadOff: boolean }) {
+const ANSWER_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_ANSWER_PHOTO_BYTES = 30 * 1024 * 1024;
+
+export function StudentPaperDetail({ initial, locale, aiReadOff, writingPracticeOff }: { initial: StudentPaperView; locale: 'hi' | 'en'; aiReadOff: boolean; writingPracticeOff: boolean }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const aiWillMark = !initial.hasAnswerKey && initial.hasQuestions && !aiReadOff;
@@ -18,6 +21,78 @@ export function StudentPaperDetail({ initial, locale, aiReadOff }: { initial: St
   const [error, setError] = useState<string | null>(null);
   const [planEnded, setPlanEnded] = useState(false);
   const [result, setResult] = useState<StudentPaperAttemptResult | null>(null);
+
+  const [waList, setWaList] = useState<StudentWrittenAnswerView[]>([]);
+  const [waOpen, setWaOpen] = useState(false);
+  const [waQuestionNumber, setWaQuestionNumber] = useState('');
+  const [waQuestionText, setWaQuestionText] = useState('');
+  const [waMaxMarks, setWaMaxMarks] = useState('');
+  const [waAnswerText, setWaAnswerText] = useState('');
+  const [waBusy, setWaBusy] = useState(false);
+  const [waError, setWaError] = useState<string | null>(null);
+  const [waPlanEnded, setWaPlanEnded] = useState(false);
+  const waFileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (writingPracticeOff) return;
+    apiFetch<StudentWrittenAnswerView[]>(`/student/my-papers/${initial.id}/written-answers`)
+      .then(setWaList)
+      .catch(() => {});
+  }, [initial.id, writingPracticeOff]);
+
+  function resetWaForm() {
+    setWaQuestionNumber(''); setWaQuestionText(''); setWaMaxMarks(''); setWaAnswerText(''); setWaError(null); setWaPlanEnded(false);
+    if (waFileRef.current) waFileRef.current.value = '';
+  }
+
+  /** Types or photographs one written answer and sends it for marking
+   *  against a rubric (AU-06) — a photo goes through the same
+   *  upload-intent/complete flow MyPapersList already uses for a whole
+   *  paper file, then the new assetId is passed instead of answerText. */
+  async function submitWrittenAnswer() {
+    setWaError(null); setWaPlanEnded(false);
+    if (!waQuestionNumber.trim() || !waQuestionText.trim()) return setWaError(L('कृपया सवाल नंबर और सवाल दोनों लिखें।', 'Please fill in both the question number and the question.'));
+    const file = waFileRef.current?.files?.[0];
+    if (!waAnswerText.trim() && !file) return setWaError(L('अपना जवाब टाइप करें, या उसकी फ़ोटो चुनें।', 'Type your answer, or choose a photo of it.'));
+    if (waAnswerText.trim() && file) return setWaError(L('या तो टाइप करें या फ़ोटो चुनें — दोनों नहीं।', 'Either type it or photograph it — not both.'));
+    if (file) {
+      if (!ANSWER_PHOTO_TYPES.includes(file.type)) return setWaError(L('केवल JPEG, PNG या WebP फ़ोटो चलेगी।', 'Only a JPEG, PNG or WebP photo works.'));
+      if (file.size > MAX_ANSWER_PHOTO_BYTES) return setWaError(L('यह फ़ोटो बहुत बड़ी है।', 'This photo is too large.'));
+    }
+
+    setWaBusy(true);
+    try {
+      let answerImageAssetId: string | undefined;
+      if (file) {
+        const intent = await apiFetch<UploadIntentResponse>('/student/my-papers/upload-intents', {
+          method: 'POST',
+          body: JSON.stringify({ fileName: file.name, mimeType: file.type, sizeBytes: file.size }),
+        });
+        const put = await fetch(intent.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+        if (!put.ok) throw new Error(L('अपलोड विफल रहा।', 'Upload failed.'));
+        await apiFetch(`/student/my-papers/assets/${intent.assetId}/complete`, { method: 'POST', body: JSON.stringify({}) });
+        answerImageAssetId = intent.assetId;
+      }
+      const saved = await apiFetch<StudentWrittenAnswerView>(`/student/my-papers/${initial.id}/written-answers`, {
+        method: 'POST',
+        body: JSON.stringify({
+          questionNumber: waQuestionNumber.trim(),
+          questionText: waQuestionText.trim(),
+          maxMarks: waMaxMarks ? Number(waMaxMarks) : undefined,
+          answerText: waAnswerText.trim() || undefined,
+          answerImageAssetId,
+        }),
+      });
+      setWaList((prev) => [saved, ...prev]);
+      resetWaForm();
+      setWaOpen(false);
+    } catch (e) {
+      setWaPlanEnded((e as ApiError).code === 'PLAN_ENDED');
+      setWaError((e as ApiError).message ?? (e as Error).message);
+    } finally {
+      setWaBusy(false);
+    }
+  }
 
   async function openPdf() {
     setDownloading(true);
@@ -167,6 +242,110 @@ export function StudentPaperDetail({ initial, locale, aiReadOff }: { initial: St
         </div>
         {error ? <div role="alert" className="mt-2 grid justify-items-start gap-2"><p className="text-xs font-bold text-danger">{error}</p>{planEnded ? <SeePlans locale={hi ? 'hi' : 'en'} /> : null}</div> : null}
       </div>
+
+      {!writingPracticeOff ? (
+        <div data-testid="written-answer-practice" className="rounded-[15px] border border-line bg-white p-4">
+          <h2 className="text-sm font-black text-navy-950">{L('लिखित उत्तर अभ्यास', 'Answer writing practice')}</h2>
+          <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
+            {L(
+              'किसी भी सवाल का जवाब टाइप करें या उसकी फ़ोटो खींचें — RajyaRank AI ट्यूटर उस बोर्ड/परीक्षा की रूब्रिक के हिसाब से अंक और सुधार के सुझाव देगा। यह सिर्फ़ एक मार्गदर्शक है, आधिकारिक अंक नहीं।',
+              'Type or photograph your answer to any question — RajyaRank AI Tutor gives marks and what to add, against a rubric for your board/exam. This is a guide, never an official mark.',
+            )}
+          </p>
+
+          {!waOpen ? (
+            <button type="button" onClick={() => setWaOpen(true)} className="mt-3 rounded-md border-2 border-orange-600 bg-white px-3 py-2 text-xs font-bold text-orange-700 hover:bg-orange-50">
+              + {L('जवाब जाँच के लिए भेजें', 'Submit an answer for marking')}
+            </button>
+          ) : (
+            <div className="mt-3 rounded-md border border-dashed border-line p-3">
+              <div className="mb-3 grid grid-cols-2 gap-2">
+                <input
+                  className="rounded-md border border-line bg-white px-3 py-2.5 text-sm"
+                  placeholder={L('सवाल नंबर, जैसे: 3', 'Question number, e.g. 3')}
+                  value={waQuestionNumber}
+                  onChange={(e) => setWaQuestionNumber(e.target.value)}
+                />
+                <input
+                  type="number"
+                  className="rounded-md border border-line bg-white px-3 py-2.5 text-sm"
+                  placeholder={L('कुल अंक (वैकल्पिक)', 'Marks available (optional)')}
+                  value={waMaxMarks}
+                  onChange={(e) => setWaMaxMarks(e.target.value)}
+                />
+              </div>
+              <textarea
+                className="mb-3 h-16 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm"
+                placeholder={L('सवाल यहाँ टाइप करें', 'Type the question here')}
+                value={waQuestionText}
+                onChange={(e) => setWaQuestionText(e.target.value)}
+              />
+              <label className="mb-1 block text-xs font-extrabold text-ink">{L('आपका जवाब', 'Your answer')}</label>
+              <textarea
+                className="mb-2 h-28 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm"
+                placeholder={L('यहाँ टाइप करें…', 'Type it here…')}
+                value={waAnswerText}
+                onChange={(e) => setWaAnswerText(e.target.value)}
+              />
+              <p className="mb-2 text-center text-[10px] font-black uppercase text-muted">{L('या', 'or')}</p>
+              <input
+                ref={waFileRef}
+                type="file"
+                accept={ANSWER_PHOTO_TYPES.join(',')}
+                aria-label={L('अपने जवाब की फ़ोटो चुनें', 'Choose a photo of your answer')}
+                className="mb-3 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm"
+              />
+              {waError ? (
+                <div role="alert" className="mb-2 grid justify-items-start gap-2">
+                  <p className="text-xs font-bold text-danger">{waError}</p>
+                  {waPlanEnded ? <SeePlans locale={hi ? 'hi' : 'en'} /> : null}
+                </div>
+              ) : null}
+              <div className="flex gap-2">
+                <Button type="button" loading={waBusy} onClick={() => void submitWrittenAnswer()}>{L('जाँच के लिए भेजें', 'Send for marking')}</Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWaOpen(false);
+                    resetWaForm();
+                  }}
+                  className="rounded-md px-3 py-2 text-xs font-bold text-muted hover:bg-surface-soft"
+                >
+                  {L('रद्द करें', 'Cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {waList.length ? (
+            <div className="mt-4 grid gap-2.5">
+              {waList.map((w) => (
+                <div key={w.id} className="rounded-md border border-line p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[11px] font-extrabold text-ink">{L('सवाल', 'Question')} {w.questionNumber}</div>
+                    {w.marksAwarded !== null ? (
+                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-black text-teal-600">{w.marksAwarded}/{w.maxMarks}</span>
+                    ) : (
+                      <span className="rounded-full bg-surface-soft px-2 py-0.5 text-[10px] font-black text-muted">{L('अभी जाँचा नहीं गया', 'Not marked yet')}</span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-muted">{w.questionText}</p>
+                  {w.feedback ? (
+                    <div className="mt-2 rounded-md bg-surface-soft p-2">
+                      <p className="text-[11px] leading-relaxed text-ink">{w.feedback}</p>
+                      {w.markedByAi ? (
+                        <p className="mt-1 text-[10px] font-bold text-teal-600">
+                          {L('RajyaRank AI ट्यूटर द्वारा — यह एक मार्गदर्शक है, आधिकारिक अंक नहीं।', 'By RajyaRank AI Tutor — a guide, not an official mark.')}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

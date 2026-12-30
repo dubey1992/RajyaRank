@@ -576,13 +576,13 @@ model Topic {
   // (no strand concept there) and for any self-learning topic not yet tagged.
   strand String?
 
-  chapter            Chapter             @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  lessons            Lesson[]
-  learningPathTopics LearningPathTopic[]
-  customTopics       CustomTopic[]
-  sessions           TopicSession[]
-  sharedAiQuestions  SharedAiQuestion[]
-  sharedTopicLessons SharedTopicLesson[]
+  chapter                 Chapter                  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  lessons                 Lesson[]
+  learningPathTopics      LearningPathTopic[]
+  customTopics            CustomTopic[]
+  sessions                TopicSession[]
+  sharedAiQuestions       SharedAiQuestion[]
+  sharedTopicLessons      SharedTopicLesson[]
   sharedTopicQuestionSets SharedTopicQuestionSet[]
 
   @@index([chapterId])
@@ -794,6 +794,7 @@ model User {
   personalQuizAttempts    PersonalQuizAttempt[]
   studentPapers           StudentPaper[]
   studentPaperAttempts    StudentPaperAttempt[]
+  studentWrittenAnswers   StudentWrittenAnswer[]
   courseRatings           CourseRating[]
   wishlist                Wishlist[]
   conceptMastery          StudentConceptMastery[]
@@ -1178,19 +1179,19 @@ model CustomTopic {
 // functions (question-bank/answer-shape.ts) work unmodified against this
 // table too — no new scoring logic, no touching the real bank.
 model PersonalQuiz {
-  id            String    @id @default(uuid())
-  studentId     String    @map("student_id")
-  title         String
-  customTopicId String?   @map("custom_topic_id") // optional link back to the topic it was made from
+  id              String    @id @default(uuid())
+  studentId       String    @map("student_id")
+  title           String
+  customTopicId   String?   @map("custom_topic_id") // optional link back to the topic it was made from
   // AU-01: true only for a quiz the test maker wrote. Shown to the student as
   // "Made by RajyaRank AI" — never claimed for a manually-built quiz.
-  madeByAi        Boolean  @default(false) @map("made_by_ai")
+  madeByAi        Boolean   @default(false) @map("made_by_ai")
   // AU-01: minutes the test maker's own timer runs for. Null for a quiz the
   // student built by hand, which has no timer.
-  durationMinutes Int?     @map("duration_minutes")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
-  deletedAt     DateTime? @map("deleted_at")
+  durationMinutes Int?      @map("duration_minutes")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
 
   student     User                   @relation(fields: [studentId], references: [id], onDelete: Cascade)
   customTopic CustomTopic?           @relation(fields: [customTopicId], references: [id])
@@ -1276,32 +1277,32 @@ model SharedAiQuestion {
 /// never a record of any student — see TopicSessionService's "ask" for the
 /// read/write paths and shared-topic-content.service.ts for the lookup.
 model SharedTopicLesson {
-  id        String   @id @default(uuid())
-  topicId   String   @map("topic_id")
-  locale    String
-  ageMode   String   @map("age_mode")
+  id            String    @id @default(uuid())
+  topicId       String    @map("topic_id")
+  locale        String
+  ageMode       String    @map("age_mode")
   /// studyLabel()'s own free-text class/board/exam label, never per-student —
   /// see TopicSessionService#facts. Part of the key: a different level is
   /// taught differently.
-  level     String
+  level         String
   /// The lesson this was written against, or the literal "NONE" sentinel —
   /// never SQL NULL, so two "no lesson" rows for the same key collide on the
   /// unique index below instead of silently piling up (Postgres treats NULL
   /// as distinct from NULL in a unique index). Deliberately not a foreign key:
   /// a deleted lesson just stops matching at read time (TopicSessionService's
   /// own lesson() already excludes it), so this cache needs no cascade.
-  lessonId  String   @map("lesson_id")
+  lessonId      String    @map("lesson_id")
   /// sha256 of the lesson's title+summary when this was written, or null for
   /// the "NONE" sentinel. A later lesson edit changes the hash, so a stale
   /// row simply stops being read before it is overwritten by the next write.
-  lessonHash String? @map("lesson_hash")
-  promptVersion Int  @map("prompt_version")
+  lessonHash    String?   @map("lesson_hash")
+  promptVersion Int       @map("prompt_version")
   /// { explanation, examples } — same shape as Written['teaching'] minus
   /// fromLesson, which is derived at read time from lessonId.
-  content   Json
-  timesUsed Int       @default(0) @map("times_used")
-  createdAt DateTime  @default(now()) @map("created_at")
-  lastUsedAt DateTime? @map("last_used_at")
+  content       Json
+  timesUsed     Int       @default(0) @map("times_used")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  lastUsedAt    DateTime? @map("last_used_at")
 
   topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
 
@@ -1315,22 +1316,22 @@ model SharedTopicLesson {
 /// student: no given/answered/passed flag, no quiz id — those are copied in
 /// fresh per student by TopicSessionService before use.
 model SharedTopicQuestionSet {
-  id        String   @id @default(uuid())
-  topicId   String   @map("topic_id")
-  locale    String
-  ageMode   String   @map("age_mode")
-  level     String
-  lessonId  String   @map("lesson_id")
-  lessonHash String? @map("lesson_hash")
-  promptVersion Int  @map("prompt_version")
+  id            String    @id @default(uuid())
+  topicId       String    @map("topic_id")
+  locale        String
+  ageMode       String    @map("age_mode")
+  level         String
+  lessonId      String    @map("lesson_id")
+  lessonHash    String?   @map("lesson_hash")
+  promptVersion Int       @map("prompt_version")
   /// 'practice' or 'check'.
-  kind      String
+  kind          String
   /// Question[] (topic-session.service.ts's own shape) minus `given` — ids
   /// are regenerated per copy at read time, never reused across students.
-  questions Json
-  timesUsed Int       @default(0) @map("times_used")
-  createdAt DateTime  @default(now()) @map("created_at")
-  lastUsedAt DateTime? @map("last_used_at")
+  questions     Json
+  timesUsed     Int       @default(0) @map("times_used")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  lastUsedAt    DateTime? @map("last_used_at")
 
   topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
 
@@ -1387,9 +1388,10 @@ model StudentPaper {
   createdAt     DateTime  @default(now()) @map("created_at")
   deletedAt     DateTime? @map("deleted_at")
 
-  student  User                  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  asset    MediaAsset            @relation(fields: [assetId], references: [id])
-  attempts StudentPaperAttempt[]
+  student        User                   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  asset          MediaAsset             @relation(fields: [assetId], references: [id])
+  attempts       StudentPaperAttempt[]
+  writtenAnswers StudentWrittenAnswer[]
 
   @@index([studentId])
   @@map("student_papers")
@@ -1421,6 +1423,39 @@ model StudentPaperAttempt {
   @@index([paperId])
   @@index([studentId])
   @@map("student_paper_attempts")
+}
+
+/// AU-06: a single written answer (typed or photographed) the student sent
+/// in for marking against a rubric for the paper's board/exam, separate from
+/// StudentPaperAttempt's MCQ-only answer-key scoring — a paper can carry
+/// both objective and subjective questions side by side. One row per
+/// submission, so a student can re-submit the same question and keep the
+/// earlier tries.
+model StudentWrittenAnswer {
+  id                 String   @id @default(uuid())
+  paperId            String   @map("paper_id")
+  studentId          String   @map("student_id")
+  questionNumber     String   @map("question_number")
+  questionText       String   @map("question_text")
+  answerText         String?  @map("answer_text")
+  /// Plain scalar, no FK — matches Doubt.imageAssetId's existing convention.
+  answerImageAssetId String?  @map("answer_image_asset_id")
+  /// Null exactly when marking didn't happen (AI off, or the checker
+  /// couldn't be reached/parsed) — the submission is still kept so the
+  /// student doesn't lose their answer, surfaced as "not marked yet", never
+  /// as a zero.
+  marksAwarded       Int?     @map("marks_awarded")
+  maxMarks           Int?     @map("max_marks")
+  feedback           String?
+  markedByAi         Boolean  @default(false) @map("marked_by_ai")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  paper   StudentPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  student User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([paperId])
+  @@index([studentId])
+  @@map("student_written_answers")
 }
 
 // ── Phase 5: question bank, tests, attempts ─────────────────────────────────
@@ -3625,17 +3660,17 @@ model AiSpendDay {
 
 // One row: the spending limit and the latest tutor health check (OL-06).
 model TutorOps {
-  id                 String    @id @default("default")
-  dailyLimitUsd      Int       @default(20) @map("daily_limit_usd")
-  healthClaimedAt    DateTime? @map("health_claimed_at") // so only one API copy sends each check
-  healthCheckedAt    DateTime? @map("health_checked_at")
-  healthOk           Boolean?  @map("health_ok")
-  healthError        String?   @map("health_error")
-  failAlertedAt      DateTime? @map("fail_alerted_at") // set while a failure has been emailed and not yet recovered
+  id                String    @id @default("default")
+  dailyLimitUsd     Int       @default(20) @map("daily_limit_usd")
+  healthClaimedAt   DateTime? @map("health_claimed_at") // so only one API copy sends each check
+  healthCheckedAt   DateTime? @map("health_checked_at")
+  healthOk          Boolean?  @map("health_ok")
+  healthError       String?   @map("health_error")
+  failAlertedAt     DateTime? @map("fail_alerted_at") // set while a failure has been emailed and not yet recovered
   // Practice/check questions shown without the second-pass answer check
   // actually running (checker down or its reply unusable) — not how many
   // were marked wrong, which the check running normally already drops (FX-03).
-  answerCheckMisses  Int       @default(0) @map("answer_check_misses")
+  answerCheckMisses Int       @default(0) @map("answer_check_misses")
 
   @@map("tutor_ops")
 }
@@ -4036,8 +4071,8 @@ model AgentChatMessage {
   // A photo the student asked about (OL-04). Emptied when the photo is deleted.
   photoAssetId String?          @map("photo_asset_id")
 
-  chat     AgentChat       @relation(fields: [chatId], references: [id], onDelete: Cascade)
-  photo    MediaAsset?     @relation(fields: [photoAssetId], references: [id], onDelete: SetNull)
+  chat     AgentChat      @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  photo    MediaAsset?    @relation(fields: [photoAssetId], references: [id], onDelete: SetNull)
   feedback AgentFeedback?
 
   @@index([chatId, createdAt])
@@ -4081,17 +4116,17 @@ enum AgentFeedbackStatus {
 // "This looks wrong" (OL-13 part 6). One row per message — reporting again
 // replaces the old report and reopens it, rather than piling up duplicates.
 model AgentFeedback {
-  id             String              @id @default(uuid())
-  chatId         String              @map("chat_id")
-  messageId      String              @unique @map("message_id")
-  rating         AgentFeedbackRating
-  comment        String?
-  status         AgentFeedbackStatus @default(OPEN)
-  reviewedAt     DateTime?           @map("reviewed_at")
+  id               String              @id @default(uuid())
+  chatId           String              @map("chat_id")
+  messageId        String              @unique @map("message_id")
+  rating           AgentFeedbackRating
+  comment          String?
+  status           AgentFeedbackStatus @default(OPEN)
+  reviewedAt       DateTime?           @map("reviewed_at")
   // Plain id, no relation: same pattern as FeatureFlag.updatedByUserId.
-  reviewedByUserId String?           @map("reviewed_by_user_id")
-  addedToTestSet Boolean             @default(false) @map("added_to_test_set")
-  createdAt      DateTime            @default(now()) @map("created_at")
+  reviewedByUserId String?             @map("reviewed_by_user_id")
+  addedToTestSet   Boolean             @default(false) @map("added_to_test_set")
+  createdAt        DateTime            @default(now()) @map("created_at")
 
   chat    AgentChat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
   message AgentChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
