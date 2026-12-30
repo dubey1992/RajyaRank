@@ -139,7 +139,7 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
               </p>
             ))}
             {oneList || isPaused(me, 'self_learning') ? null : (
-              <Link href={`/${locale}/self-learning/plans`} className="mt-3 inline-block text-xs font-extrabold text-site-sky-ink hover:underline">{L('रोज़ के ज़्यादा ट्यूटर सवालों के प्लान', 'Plans with more tutor questions a day')}</Link>
+              <Link href={`/${locale}/self-learning/plans`} className="-ml-1 mt-3 flex min-h-[44px] items-center px-1 text-xs font-extrabold text-site-sky-ink hover:underline">{L('रोज़ के ज़्यादा ट्यूटर सवालों के प्लान', 'Plans with more tutor questions a day')}</Link>
             )}
           </SiteCard>
 

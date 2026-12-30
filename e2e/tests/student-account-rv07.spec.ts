@@ -185,7 +185,10 @@ test('every seeded kind of student can open /account (switch-matrix)', async ({ 
       const res = await page.goto('/en/account');
       expect(res?.status()).toBeLessThan(400);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'My doubts' })).toHaveAttribute('href', '/en/doubts');
+      // Scoped to #main-content — the sidebar nav has its own standing
+      // "My doubts" link too (student-menu.ts), same as the HELP-links
+      // test above already scopes for this exact reason.
+      await expect(page.locator('#main-content').getByRole('link', { name: 'My doubts' })).toHaveAttribute('href', '/en/doubts');
     }
   } finally {
     await disposeSeededStudents(free, parentPaid, inst, minor);
