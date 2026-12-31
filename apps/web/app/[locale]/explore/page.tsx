@@ -31,7 +31,7 @@ export default async function ExplorePage(props: { params: Promise<{ locale: str
           {L('सभी देखें →', 'View all →')}
         </Link>
       </div>
-      <ExploreGrid groups={visibleGroups(offFeatures(me), studentMenu(me))} locale={locale} />
+      <ExploreGrid groups={visibleGroups(offFeatures(me), studentMenu(me), me.studentMenuVisibleKeys)} locale={locale} />
     </StudentShell>
   );
 }

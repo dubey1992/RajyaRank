@@ -1,4 +1,4 @@
-import type { FeatureKey, StudentMenu } from '@rajyarank/contracts';
+import { studentMenuShows, type FeatureKey, type StudentMenu, type StudentMenuItemKey } from '@rajyarank/contracts';
 
 export interface FeatureCard { href: string; icon: string; nameHi: string; nameEn: string; descHi: string; descEn: string }
 export interface Group { titleHi: string; titleEn: string; items: FeatureCard[] }
@@ -60,8 +60,20 @@ export type ExploreHref = (typeof GROUPS)[number]['items'][number]['href'];
 
 const FEATURE_BY_HREF: Partial<Record<string, FeatureKey>> = { '/tutor': 'student_tutor', '/my-subjects': 'my_subjects' };
 
+/** The menu item each card stands for. My papers is the student's own
+ *  practice, so it goes with My practice tests. */
+const MENU_KEY_BY_HREF: Partial<Record<string, StudentMenuItemKey>> = {
+  '/my-subjects': 'my-subjects', '/study-plan': 'study-plan', '/live-classes': 'live-classes', '/my-courses': 'my-courses',
+  '/my-quizzes': 'my-quizzes', '/my-papers': 'my-quizzes', '/pyq': 'pyq', '/tests': 'tests', '/revision': 'revision',
+  '/current-affairs': 'current-affairs', '/tutor': 'tutor', '/doubts': 'doubts',
+};
+
 /** GROUPS without the cards whose feature is paused for this student, or that
  *  are not in their menu. */
-export function visibleGroups(paused: readonly string[], menu: StudentMenu): Group[] {
-  return GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !paused.includes(FEATURE_BY_HREF[i.href] ?? '') && (menu.tests || i.href !== '/tests')) }));
+export function visibleGroups(paused: readonly string[], menu: StudentMenu, visibleKeys?: readonly string[]): Group[] {
+  const shown = (href: string) => {
+    const key = MENU_KEY_BY_HREF[href];
+    return !key || studentMenuShows(visibleKeys, key);
+  };
+  return GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !paused.includes(FEATURE_BY_HREF[i.href] ?? '') && (menu.tests || i.href !== '/tests') && shown(i.href)) })).filter((g) => g.items.length > 0);
 }

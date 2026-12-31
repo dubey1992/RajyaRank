@@ -188,6 +188,12 @@ export const meResponseSchema = z.object({
   /** What studentMenu() says for this student, for the app, which can't call
    *  it. Students only. */
   studentMenu: z.object({ tests: z.boolean(), myBatch: z.boolean() }).optional(),
+  /** RV-09: this student's menu items under the age-group grid, for the app,
+   *  which can't compute studentAgeGroup()/studentMenuVisibleKeys() itself.
+   *  Undefined while `student_menu_groups` is off, or for STAFF — every item
+   *  shows, same as before RV-09. An old Android build that has never heard
+   *  of this field keeps showing its own full menu regardless. */
+  studentMenuVisibleKeys: z.array(z.string()).optional(),
   /** Every switch this API version has. The websites are deployed first, and
    *  use it to keep a feature hidden until the API can serve it. */
   knownFeatures: z.array(z.string()).optional(),

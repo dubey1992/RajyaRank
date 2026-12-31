@@ -7,7 +7,7 @@ import { StudentShellClient } from './StudentShellClient';
 
 /** Adds the features paused for this student and the menu for their kind of
  *  student, without each page having to pass them. */
-export async function StudentShell({ planNotice = true, ...props }: Omit<ComponentProps<typeof StudentShellClient>, 'paused' | 'planAccess' | 'menu'> & {
+export async function StudentShell({ planNotice = true, ...props }: Omit<ComponentProps<typeof StudentShellClient>, 'paused' | 'planAccess' | 'menu' | 'visibleMenuKeys'> & {
   /** False where the page itself says how the plan stands. */
   planNotice?: boolean;
 }) {
@@ -21,7 +21,7 @@ export async function StudentShell({ planNotice = true, ...props }: Omit<Compone
     </p>
   ) : null;
   return (
-    <StudentShellClient {...props} paused={offFeatures(me)} menu={studentMenu(me)} planAccess={me?.planAccess}>
+    <StudentShellClient {...props} paused={offFeatures(me)} menu={studentMenu(me)} visibleMenuKeys={me?.studentMenuVisibleKeys} planAccess={me?.planAccess}>
       {notice}
       {planNotice && me?.planAccess ? <PlanNotice access={me.planAccess} locale={props.locale} /> : null}
       {props.children}

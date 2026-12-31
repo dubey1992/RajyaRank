@@ -31,7 +31,7 @@ export default async function ExploreAllPage(props: { params: Promise<{ locale: 
           {L('← वापस', '← Back')}
         </Link>
       </div>
-      <ExploreAllBrowser groups={visibleGroups(offFeatures(me), studentMenu(me))} locale={locale} />
+      <ExploreAllBrowser groups={visibleGroups(offFeatures(me), studentMenu(me), me.studentMenuVisibleKeys)} locale={locale} />
     </StudentShell>
   );
 }
