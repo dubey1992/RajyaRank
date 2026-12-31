@@ -75,6 +75,7 @@ export function Shell({
 }) {
   const sections = groupedNavSections(me, locale);
   const exploreItem = { href: '/admin/explore', label: locale === 'hi' ? 'खोजें' : 'Explore' };
+  const homeHref = `/${locale}${me.homeRoute}`;
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
@@ -124,7 +125,7 @@ export function Shell({
   return (
     <div className="flex min-h-screen">
       <aside className="hidden flex-none md:block">
-        <SideNav sections={sections} locale={locale} footerItem={exploreItem} collapsed={collapsed} />
+        <SideNav sections={sections} locale={locale} homeHref={homeHref} footerItem={exploreItem} collapsed={collapsed} />
       </aside>
 
       {/* Mobile slide-out drawer — same translate-x + backdrop pattern as
@@ -134,7 +135,7 @@ export function Shell({
       <aside
         className={`fixed inset-y-0 left-0 z-[90] md:hidden ${mobileOpen ? 'translate-x-0' : 'pointer-events-none -translate-x-full'} transition-transform duration-200 ease-out motion-reduce:transition-none`}
       >
-        <SideNav sections={sections} locale={locale} footerItem={exploreItem} collapsed={false} />
+        <SideNav sections={sections} locale={locale} homeHref={homeHref} footerItem={exploreItem} collapsed={false} />
       </aside>
       {mobileOpen ? <div aria-hidden className="fixed inset-0 z-[80] bg-navy-950/50 md:hidden" onClick={() => setMobileOpen(false)} /> : null}
 

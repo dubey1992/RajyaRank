@@ -104,7 +104,9 @@ for (const locale of ['en', 'hi'] as const) {
     for (const to of ['tests', `tests/${theirs?.id ?? '00000000-0000-4000-8000-000000000000'}`]) {
       await page.goto(`/${locale}/${to}`);
       await expect(page.getByText(w.line)).toBeVisible();
-      await expect(page.getByRole('link', { name: w.dashboard })).toHaveAttribute('href', `/${locale}/dashboard`);
+      // exact: true — the phone header's logo link now also has "RajyaRank, <dashboard>"
+      // as part of its own aria-label (clickable-logo), which would otherwise substring-match too.
+      await expect(page.getByRole('link', { name: w.dashboard, exact: true })).toHaveAttribute('href', `/${locale}/dashboard`);
     }
     await page.goto(`/${locale}/tests`);
     await shot(page, `independent-${locale}-tests`);

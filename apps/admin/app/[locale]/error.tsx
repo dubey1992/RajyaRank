@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { Logo } from '@rajyarank/ui';
 
 // error.tsx is forced to be a Client Component by Next.js and gets no route
@@ -17,7 +18,11 @@ export default function AdminError({ reset }: { error: Error & { digest?: string
   return (
     <div className="flex min-h-screen flex-col bg-surface-soft">
       <header className="flex h-[72px] items-center border-b border-line bg-white px-5 sm:px-7">
-        <Logo size={40} />
+        {/* No reliable locale here (see the file comment above) — a bare
+         *  /admin/login is middleware-redirected to the right locale. */}
+        <Link href="/admin/login" aria-label="RajyaRank" className="inline-flex min-h-[44px] items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <Logo size={40} />
+        </Link>
       </header>
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-4 py-16 text-center">
         <h1 className="text-xl font-black text-navy-950 md:text-2xl">कुछ गड़बड़ हो गई</h1>
