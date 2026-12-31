@@ -1,5 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 import { disposeSeededStudents, examAspirantOnFreeDays, type SeededStudent } from '../support/students';
+
+const API = process.env.API_URL ?? 'http://localhost:4000';
 
 /**
  * Clickable logo (web) — the RajyaRank logo is a real link (an <a href>,
@@ -20,10 +22,31 @@ import { disposeSeededStudents, examAspirantOnFreeDays, type SeededStudent } fro
  * not touch.
  */
 let student: SeededStudent;
+let admin: APIRequestContext;
+let signIn: boolean | undefined;
 test.beforeAll(async () => {
+  // Force sign_in_options on before signing anyone up — another spec in
+  // this single-worker e2e run can temporarily flip it off for its own
+  // test and restore it after (the same cross-spec race
+  // student-remaining-pages-rv08.spec.ts, student-shell-rv01.spec.ts and
+  // student-menu.spec.ts already guard against for their own switches).
+  admin = await request.newContext();
+  const login = await admin.post(`${API}/api/v1/auth/staff/login`, { data: { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' } });
+  expect(login.ok(), await login.text()).toBe(true);
+  const flags = (await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as { key: string; enabled: boolean }[];
+  signIn = flags.find((f) => f.key === 'sign_in_options')?.enabled;
+  if (!signIn) {
+    const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
+    await admin.put(`${API}/api/v1/admin/feature-flags/sign_in_options`, { headers: { 'x-csrf-token': token }, data: { enabled: true } });
+  }
   student = await examAspirantOnFreeDays('en');
 });
 test.afterAll(async () => {
+  if (signIn === false) {
+    const token = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
+    await admin.put(`${API}/api/v1/admin/feature-flags/sign_in_options`, { headers: { 'x-csrf-token': token }, data: { enabled: false } });
+  }
+  await admin?.dispose();
   await disposeSeededStudents(student);
 });
 

@@ -98,7 +98,10 @@ test('school: Nursery and Class 12 can be picked, and the class can be changed l
   await expect(page.getByText('Enter the correct date of birth.')).toBeVisible();
   await pick(page, 'Nursery');
   await expect(page.getByText('a parent sits with the child')).toBeVisible();
-  await page.getByLabel('Board').selectOption('ICSE');
+  // Scoped to #main-content: the shell's own header logo link now has an
+  // aria-label ("...go to dashboard") that contains "board" as a substring
+  // and would otherwise match getByLabel('Board') too (RV-??, clickable logo).
+  await page.locator('#main-content').getByLabel('Board').selectOption('ICSE');
   await dob(page, CHILD);
   await pick(page, 'Continue');
   await expect(page.getByText('Nursery · ICSE')).toBeVisible();
