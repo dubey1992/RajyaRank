@@ -98,7 +98,7 @@ class _LiveClassCard extends StatelessWidget {
                     if (item.isLiveNow)
                       Padding(
                         padding: EdgeInsets.only(right: 8),
-                        child: PillBadge(label: tr('LIVE'), tone: PillTone.orange),
+                        child: PillBadge(label: tr('LIVE'), tone: PillTone.warning),
                       ),
                     Expanded(
                       child: Text(

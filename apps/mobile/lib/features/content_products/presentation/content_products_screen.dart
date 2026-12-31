@@ -76,7 +76,7 @@ class _ContentProductCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PillBadge(label: tr(item.kind), tone: PillTone.navy),
+                PillBadge(label: tr(item.kind), tone: PillTone.info),
                 const SizedBox(height: 6),
                 Text(
                   item.title,

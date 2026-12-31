@@ -89,10 +89,7 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
                       ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      textStyle: AppText.tab.copyWith(fontSize: 12),
                     ),
                   ),
           ),

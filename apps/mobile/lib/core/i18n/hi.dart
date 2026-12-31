@@ -49,6 +49,7 @@ const hindi = <String, String>{
   'One lowercase letter': 'एक छोटा अंग्रेज़ी अक्षर (a-z)',
   'One number': 'एक अंक',
   'One special character': 'एक विशेष चिह्न (जैसे @ या #)',
+  'Open-source licences': 'ओपन-सोर्स लाइसेंस',
   'Sign out': 'साइन आउट',
   'Are you sure want to logout?': 'क्या आप वाकई साइन आउट करना चाहते हैं?',
   'Okay': 'ठीक है',

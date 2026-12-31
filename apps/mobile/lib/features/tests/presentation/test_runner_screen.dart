@@ -598,7 +598,7 @@ class _ResultSummaryScreen extends StatelessWidget {
                     if (result.passed != null)
                       PillBadge(
                         label: result.passed! ? tr('Passed') : tr('Not passed'),
-                        tone: result.passed! ? PillTone.teal : PillTone.orange,
+                        tone: result.passed! ? PillTone.done : PillTone.warning,
                       ),
                   ],
                 ),

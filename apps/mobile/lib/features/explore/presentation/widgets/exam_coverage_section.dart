@@ -76,8 +76,8 @@ class _ExamCardTile extends StatelessWidget {
                 PillBadge(
                   label: card.tag == ExamCardTag.popular ? tr('Popular') : tr('New'),
                   tone: card.tag == ExamCardTag.popular
-                      ? PillTone.orange
-                      : PillTone.teal,
+                      ? PillTone.warning
+                      : PillTone.done,
                 ),
               ],
             ),

@@ -324,7 +324,7 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                           if (_completed)
                             PillBadge(
                               label: tr('Completed'),
-                              tone: PillTone.teal,
+                              tone: PillTone.done,
                             ),
                         ],
                       ),
