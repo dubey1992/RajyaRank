@@ -22,6 +22,7 @@ export function MyPapersList({ initial, locale, aiReadOff }: { initial: StudentP
   const [questionCount, setQuestionCount] = useState('');
   const [answerKeyText, setAnswerKeyText] = useState('');
   const [questions, setQuestions] = useState<StudentPaperQuestion[] | null>(null);
+  const [droppedForPrivacy, setDroppedForPrivacy] = useState(0);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [askConsent, setAskConsent] = useState(false);
@@ -30,7 +31,7 @@ export function MyPapersList({ initial, locale, aiReadOff }: { initial: StudentP
   const fileRef = useRef<HTMLInputElement>(null);
 
   function resetForm() {
-    setAssetId(null); setTitle(''); setYear(''); setQuestionCount(''); setAnswerKeyText(''); setQuestions(null);
+    setAssetId(null); setTitle(''); setYear(''); setQuestionCount(''); setAnswerKeyText(''); setQuestions(null); setDroppedForPrivacy(0);
     if (fileRef.current) fileRef.current.value = '';
     setUploading(false);
   }
@@ -79,6 +80,7 @@ export function MyPapersList({ initial, locale, aiReadOff }: { initial: StudentP
       if (read.questionCount) setQuestionCount(String(read.questionCount));
       if (read.answerKeyText) setAnswerKeyText(read.answerKeyText);
       setQuestions(read.questions.length ? read.questions : null);
+      setDroppedForPrivacy(read.droppedForPrivacy);
     } catch (e) {
       if ((e as ApiError).code === 'PARENT_CONSENT_REQUIRED') setAskConsent(true);
       else setError(tutorErrorText(e, locale));
@@ -115,6 +117,25 @@ export function MyPapersList({ initial, locale, aiReadOff }: { initial: StudentP
     }
   }
 
+  function updateQuestion(index: number, patch: Partial<StudentPaperQuestion>) {
+    setQuestions((prev) => (prev ? prev.map((q, i) => (i === index ? { ...q, ...patch } : q)) : prev));
+  }
+
+  function removeQuestion(index: number) {
+    setQuestions((prev) => {
+      const next = prev ? prev.filter((_, i) => i !== index) : prev;
+      return next && next.length ? next : null;
+    });
+  }
+
+  function updateOption(qIndex: number, oIndex: number, patch: Partial<{ label: string; text: string }>) {
+    setQuestions((prev) =>
+      prev
+        ? prev.map((q, i) => (i === qIndex ? { ...q, options: (q.options ?? []).map((o, j) => (j === oIndex ? { ...o, ...patch } : o)) } : q))
+        : prev,
+    );
+  }
+
   async function removePaper(id: string) {
     if (!confirm(L('यह पेपर हटाएँ?', 'Remove this paper?'))) return;
     await apiFetch(`/student/my-papers/${id}`, { method: 'DELETE' }).catch((e) => alert((e as ApiError).message));
@@ -146,7 +167,65 @@ export function MyPapersList({ initial, locale, aiReadOff }: { initial: StudentP
                     {L(`${questions.length} सवाल पढ़े गए — कोई उत्तर कुंजी नहीं मिली, तो आपके जवाब RajyaRank AI ट्यूटर द्वारा जाँचे जाएँगे।`, `${questions.length} questions read — no answer key found, so your answers will be marked by RajyaRank AI Tutor.`)}
                   </p>
                 ) : null}
+                {droppedForPrivacy > 0 ? (
+                  <p className="mt-2 text-[10.5px] font-bold text-amber-600">
+                    {L(
+                      `${droppedForPrivacy} सवाल छोड़ दिए गए क्योंकि उनमें फ़ोन, रोल या आधार जैसा लंबा नंबर दिखा।`,
+                      `${droppedForPrivacy} question(s) were skipped because they looked like they had a phone, roll or Aadhaar-style number in them.`,
+                    )}
+                  </p>
+                ) : null}
                 {askConsent ? <div className="mt-2"><ParentConsentGate locale={locale} /></div> : null}
+              </div>
+            ) : null}
+            {assetId && questions?.length ? (
+              <div className="mb-3 rounded-md border border-line p-3">
+                <label className="mb-2 block text-xs font-extrabold text-ink">
+                  {L('पढ़े गए सवाल — जाँच लें और जरूरत हो तो ठीक करें', 'Questions read — review and correct if needed')}
+                </label>
+                <div className="grid gap-2">
+                  {questions.map((q, qi) => (
+                    <div key={qi} className="rounded border border-line p-2">
+                      <div className="flex items-start gap-2">
+                        <input
+                          className="w-16 shrink-0 rounded border border-line px-2 py-1 text-xs"
+                          aria-label={L('सवाल नंबर', 'Question number')}
+                          value={q.number}
+                          onChange={(e) => updateQuestion(qi, { number: e.target.value })}
+                        />
+                        <textarea
+                          className="h-12 flex-1 rounded border border-line px-2 py-1 text-xs"
+                          aria-label={L('सवाल', 'Question text')}
+                          value={q.text}
+                          onChange={(e) => updateQuestion(qi, { text: e.target.value })}
+                        />
+                        <button type="button" onClick={() => removeQuestion(qi)} className="shrink-0 text-[10px] font-bold text-danger">
+                          {L('हटाएँ', 'Remove')}
+                        </button>
+                      </div>
+                      {q.options?.length ? (
+                        <div className="mt-1 grid grid-cols-2 gap-1">
+                          {q.options.map((o, oi) => (
+                            <div key={oi} className="flex gap-1">
+                              <input
+                                className="w-10 rounded border border-line px-1 py-0.5 text-[11px]"
+                                aria-label={L('विकल्प लेबल', 'Option label')}
+                                value={o.label}
+                                onChange={(e) => updateOption(qi, oi, { label: e.target.value })}
+                              />
+                              <input
+                                className="flex-1 rounded border border-line px-1 py-0.5 text-[11px]"
+                                aria-label={L('विकल्प', 'Option text')}
+                                value={o.text}
+                                onChange={(e) => updateOption(qi, oi, { text: e.target.value })}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : null}
             {assetId ? (

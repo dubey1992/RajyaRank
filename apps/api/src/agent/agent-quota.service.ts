@@ -138,6 +138,27 @@ export class AgentQuotaService {
     await this.redis.giveBack(`agent:ai-test:${userId}:${dayOf(askedAt)}`);
   }
 
+  /** AU-05 fix — one paper marked without an answer key, against the
+   *  student's plan's own papersMarkedPerDay (a separate counter from the
+   *  tutor-chat quota above, same shape as takeAiTest/aiTestsPerDay). */
+  async takePaperMark(userId: string, limit: number | null): Promise<boolean> {
+    return this.take(`agent:paper-mark:${userId}:${today()}`, limit, DAY_SECONDS);
+  }
+
+  async giveBackPaperMark(userId: string, askedAt: Date): Promise<void> {
+    await this.redis.giveBack(`agent:paper-mark:${userId}:${dayOf(askedAt)}`);
+  }
+
+  /** AU-06 fix — one written answer marked, against the student's plan's own
+   *  writtenAnswersPerDay. */
+  async takeWrittenAnswer(userId: string, limit: number | null): Promise<boolean> {
+    return this.take(`agent:written-answer:${userId}:${today()}`, limit, DAY_SECONDS);
+  }
+
+  async giveBackWrittenAnswer(userId: string, askedAt: Date): Promise<void> {
+    await this.redis.giveBack(`agent:written-answer:${userId}:${dayOf(askedAt)}`);
+  }
+
   async aiTestsUsedToday(userId: string): Promise<number> {
     return this.redis.peek(`agent:ai-test:${userId}:${today()}`);
   }

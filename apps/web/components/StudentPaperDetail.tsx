@@ -1,7 +1,15 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rajyarank/ui';
-import type { PyqPaperDownload, StudentPaperAttemptResult, StudentPaperView, StudentWrittenAnswerView, UploadIntentResponse } from '@rajyarank/contracts';
+import type {
+  PyqPaperDownload,
+  StartStudentPaperAttempt,
+  StudentPaperAttemptResult,
+  StudentPaperQuestion,
+  StudentPaperView,
+  StudentWrittenAnswerView,
+  UploadIntentResponse,
+} from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { SeePlans } from './PlanPaused';
 
@@ -16,6 +24,7 @@ export function StudentPaperDetail({ initial, locale, aiReadOff, writingPractice
   const [downloading, setDownloading] = useState(false);
   const [mode, setMode] = useState<'view' | 'take' | 'result'>('view');
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<StudentPaperQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,8 +119,9 @@ export function StudentPaperDetail({ initial, locale, aiReadOff, writingPractice
     setError(null);
     setBusy(true);
     try {
-      const started = await apiFetch<{ attemptId: string; questionCount: number }>(`/student/my-papers/${initial.id}/attempts`, { method: 'POST' });
+      const started = await apiFetch<StartStudentPaperAttempt>(`/student/my-papers/${initial.id}/attempts`, { method: 'POST' });
       setAttemptId(started.attemptId);
+      setQuestions(started.questions);
       setAnswers({});
       setMode('take');
     } catch (e) {
@@ -153,16 +163,25 @@ export function StudentPaperDetail({ initial, locale, aiReadOff, writingPractice
             <div className="text-sm font-bold text-ink">{L('जमा हो गया — कोई उत्तर कुंजी नहीं थी, इसलिए इसे खुद जाँचें।', 'Submitted — no answer key was set, so review it yourself against the paper.')}</div>
           )}
         </div>
-        {result.aiMarked && result.markNotes?.length ? (
+        {result.markNotes?.length ? (
           <div className="rounded-[15px] border border-line bg-white p-4">
             <div className="mb-2 text-[10px] font-black uppercase text-muted">{L('सवाल-दर-सवाल', 'Question by question')}</div>
             <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
               {result.markNotes.map((n) => (
-                <div key={n.number} className={`rounded-md p-2 text-center text-[11px] font-black ${n.ok ? 'bg-teal-100 text-teal-700' : 'bg-rose-100 text-rose-700'}`}>
+                <div
+                  key={n.number}
+                  title={n.status === 'not_marked' ? L('जाँचा नहीं गया', 'Not marked') : undefined}
+                  className={`rounded-md p-2 text-center text-[11px] font-black ${
+                    n.status === 'correct' ? 'bg-teal-100 text-teal-700' : n.status === 'incorrect' ? 'bg-rose-100 text-rose-700' : 'bg-surface-soft text-muted'
+                  }`}
+                >
                   {n.number}
                 </div>
               ))}
             </div>
+            {result.markNotes.some((n) => n.status === 'not_marked') ? (
+              <p className="mt-2 text-[10.5px] text-muted">{L('धूसर बॉक्स वाले सवाल जाँचे नहीं जा सके।', 'Questions in grey could not be marked.')}</p>
+            ) : null}
           </div>
         ) : null}
         <Button type="button" onClick={() => setMode('view')}>{L('वापस जाएँ', 'Back')}</Button>
@@ -172,6 +191,8 @@ export function StudentPaperDetail({ initial, locale, aiReadOff, writingPractice
 
   if (mode === 'take') {
     const count = initial.questionCount ?? 0;
+    const numbers = questions?.length ? questions.map((q) => q.number) : Array.from({ length: count }, (_, i) => String(i + 1));
+    const optionsByNumber = new Map((questions ?? []).map((q) => [q.number, q.options ?? []]));
     return (
       <div className="grid gap-4">
         <p className="text-xs text-muted">{L('पेपर खोलें और हर सवाल का जवाब नीचे भरें।', 'Open the paper and fill your answer for each question below.')}</p>
@@ -179,18 +200,26 @@ export function StudentPaperDetail({ initial, locale, aiReadOff, writingPractice
           📄 {L('पेपर खोलें', 'Open paper')}
         </button>
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-          {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
-            <label key={n} className="rounded-md border border-line bg-white p-2 text-center">
-              <div className="text-[9px] font-black text-muted">{n}</div>
-              <input
-                className="mt-1 w-full rounded border border-line px-1 py-1 text-center text-xs"
-                maxLength={3}
-                aria-label={L(`सवाल ${n}`, `Question ${n}`)}
-                value={answers[n] ?? ''}
-                onChange={(e) => setAnswers((prev) => ({ ...prev, [n]: e.target.value.toUpperCase() }))}
-              />
-            </label>
-          ))}
+          {numbers.map((n) => {
+            const opts = optionsByNumber.get(n) ?? [];
+            return (
+              <label key={n} className="rounded-md border border-line bg-white p-2 text-center">
+                <div className="text-[9px] font-black text-muted">{n}</div>
+                {opts.length ? (
+                  <div className="mt-1 text-[8.5px] leading-tight text-muted">
+                    {opts.map((o) => `${o.label}. ${o.text}`).join(' · ')}
+                  </div>
+                ) : null}
+                <input
+                  className="mt-1 w-full rounded border border-line px-1 py-1 text-center text-xs"
+                  maxLength={5}
+                  aria-label={L(`सवाल ${n}`, `Question ${n}`)}
+                  value={answers[n] ?? ''}
+                  onChange={(e) => setAnswers((prev) => ({ ...prev, [n]: e.target.value.toUpperCase() }))}
+                />
+              </label>
+            );
+          })}
         </div>
         {error ? <p className="text-xs font-bold text-danger">{error}</p> : null}
         <div className="flex gap-2">

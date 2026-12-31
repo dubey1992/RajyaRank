@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AgentController } from './agent.controller';
 import { AgentService } from './agent.service';
-import { AgentQuotaService } from './agent-quota.service';
 import { AgentFeedbackController } from './agent-feedback.controller';
 import { AgentFeedbackAdminController } from './agent-feedback-admin.controller';
 import { AgentFeedbackService } from './agent-feedback.service';
@@ -56,6 +55,6 @@ import { BatchesModule } from '../batches/batches.module';
 @Module({
   imports: [StudentModule, AnalyticsModule, PaymentsModule, DoubtsModule, SupportModule, QuestionBankModule, StudentTestsModule, BillingModule, BatchesModule, TutorOpsModule],
   controllers: [AgentController, AgentFeedbackController, AgentFeedbackAdminController, TutorOpsController, OfficialSitesController, TutorAvailabilityController, SyllabusPhotoController, SyllabusDraftController, SyllabusLibraryController, TutorPhotosController, TopicSessionController, MyExamController, AskedExamsController, AiTestsController, SharedTopicContentController, PaperReaderController, WrittenAnswerMarkingController, RevisionSheetController, RevisionSheetListController],
-  providers: [AgentService, AgentQuotaService, AgentFeedbackService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AiTestsService, SharedTopicContentService, PaperReaderService, WrittenAnswerMarkingService, RevisionSheetService],
+  providers: [AgentService, AgentFeedbackService, OfficialSitesService, ToolRegistryService, SyllabusPhotoService, SyllabusDraftService, TutorPhotosService, TopicSessionService, MyExamService, AskedExamsService, AiTestsService, SharedTopicContentService, PaperReaderService, WrittenAnswerMarkingService, RevisionSheetService],
 })
 export class AgentModule {}
