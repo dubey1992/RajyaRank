@@ -53,6 +53,7 @@ export const FEATURE_KEYS = [
   'ai_current_affairs_drafts',
   'ai_exam_notices',
   'daily_coach',
+  'student_menu_groups',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -398,6 +399,14 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'रोज़ का कोच (AU-10)', nameEn: 'Daily coach (AU-10)',
     descHi: 'सुबह की योजना याद दिलाना, दोहराई जाँच से पहले अलर्ट और साप्ताहिक रिपोर्ट बंद हो जाएँगी। चालू होने पर, हर छात्र को सुबह आज की पढ़ाई की याद दिलाई जाती है, एक दिन पहले दोहराई जाँच का अलर्ट मिलता है, और हर रविवार साप्ताहिक रिपोर्ट मिलती है — नाबालिग़ छात्र की सहमति-प्राप्त अभिभावक को भी वही रिपोर्ट मिलती है (सेल्फ़-लर्निंग छात्रों के अभिभावक को यह पहले से मिल रहे साप्ताहिक सारांश के अलावा नहीं भेजी जाती)।',
     descEn: "The morning plan reminder, re-test heads-up and weekly report all stop. When on, every student gets a morning reminder of today's plan, a heads-up the day before a mistake re-test comes due, and a weekly report every Sunday — a minor student's consenting parent gets the same report too (not sent again to a self-learning student's parent, who already gets their own weekly summary).",
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // No institute or percent limit — the age-group grid is one Super-Admin
+  // setting for every student, not a staged rollout.
+  student_menu_groups: {
+    nameHi: 'उम्र-समूह मेनू (RV-09)', nameEn: 'Age-group menu (RV-09)',
+    descHi: 'हर छात्र को आज जैसा पूरा मेनू दिखता रहेगा। चालू होने पर, छात्र का मेनू उसके क्लास/परीक्षा से तय चार उम्र-समूहों में से एक के हिसाब से दिखेगा — सुपर एडमिन इसे "प्लेटफ़ॉर्म → छात्र मेनू" में बदल सकते हैं।',
+    descEn: "Every student keeps seeing today's full menu. When on, a student's menu follows one of four age groups decided by their class/exam — a Super Admin can change which items each group sees under Platform → Student menus.",
     defaultOn: false, orgs: false, percent: false,
   },
 };

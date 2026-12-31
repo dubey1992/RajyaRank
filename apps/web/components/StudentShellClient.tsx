@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { formatDate, LogoMark } from '@rajyarank/ui';
-import { studentNavGroups, studentFooterLinks, studentBottomTabs, type StudentIconName, type StudentMenu } from '@rajyarank/contracts';
+import { studentNavGroups, studentFooterLinks, studentBottomTabs, type StudentIconName, type StudentMenu, type StudentMenuItemKey } from '@rajyarank/contracts';
 import type { PlanAccessView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import { planDate } from '@/lib/plans';
@@ -48,6 +48,7 @@ export function StudentShellClient({
   activeEntitlementEndsAt,
   menu,
   paused,
+  visibleMenuKeys,
   planAccess,
   children,
 }: {
@@ -68,6 +69,10 @@ export function StudentShellClient({
   menu: StudentMenu;
   /** Features switched off for this student; their menu items are hidden. */
   paused: string[];
+  /** RV-09: this student's age-group grid result. Undefined shows every item,
+   *  same as before RV-09 (the switch is off, or this is server-rendered
+   *  without a signed-in student). */
+  visibleMenuKeys?: StudentMenuItemKey[];
   /** How the one student plan stands. Missing while its switch is off. */
   planAccess?: PlanAccessView | null;
   children: ReactNode;
@@ -90,8 +95,8 @@ export function StudentShellClient({
     return pathname === p(clean) || pathname.startsWith(p(clean) + '/');
   };
 
-  const groups = studentNavGroups(menu, paused);
-  const footerLinks = studentFooterLinks();
+  const groups = studentNavGroups(menu, paused, visibleMenuKeys);
+  const footerLinks = studentFooterLinks(visibleMenuKeys);
   const bottomTabs = studentBottomTabs();
 
   async function logout() {
