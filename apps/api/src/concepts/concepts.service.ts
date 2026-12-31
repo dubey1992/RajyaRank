@@ -10,6 +10,7 @@ import type {
   PublicCheckedSyllabus,
   PublicSyllabusNode,
   PublicSyllabusView,
+  SyllabusExamRow,
   SyllabusTopic,
   UpsertConcept,
 } from '@rajyarank/contracts';
@@ -33,6 +34,14 @@ function libraryKeyCandidates(exam: { code: string; nameHi: string; nameEn: stri
     keys.add(`${k}|en`);
   }
   return [...keys];
+}
+
+/** The kept draft shown for an exam: one in the reader's language if there is
+ *  one, else the English one, else any. Within a language, the exam's code
+ *  comes before its names, as in `keys`. */
+function pickDraft<T extends { key: string; locale: string }>(rows: T[], keys: string[], locale: 'hi' | 'en'): T | undefined {
+  const ordered = rows.filter((r) => keys.includes(r.key)).sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
+  return ordered.find((r) => r.locale === locale) ?? ordered.find((r) => r.locale === 'en') ?? ordered[0];
 }
 
 /** Exam-syllabus-scoped concept graph — cross-cutting per-exam tags, not a
@@ -310,35 +319,45 @@ export class ConceptsService {
    *  must only list /exams/:id/syllabus once there's real content there.
    *  `includeCheckedDrafts` additionally lists exams with no concepts of
    *  RajyaRank's own but a checked AI draft (OL-12 follow-up), gated by the
-   *  caller on the tutor_syllabus flag. */
-  async syllabusExams(includeCheckedDrafts = false): Promise<{ id: string; updatedAt: string | null }[]> {
-    const rows = await this.prisma.concept.groupBy({ by: ['examId'], where: { exam: NOT_SCHOOL_EXAM }, _max: { updatedAt: true } });
-    const byExam = new Map(rows.map((r) => [r.examId, r._max.updatedAt?.toISOString() ?? null]));
+   *  caller on the tutor_syllabus flag.
+   *  `topics` is how many the page shows in its own language: RajyaRank's own
+   *  concepts have both names, a draft has only the language it was written
+   *  in. The website keeps short syllabuses out of search (IX-03). */
+  async syllabusExams(includeCheckedDrafts = false): Promise<SyllabusExamRow[]> {
+    const rows = await this.prisma.concept.groupBy({ by: ['examId'], where: { exam: NOT_SCHOOL_EXAM }, _max: { updatedAt: true }, _count: { _all: true } });
+    const byExam = new Map(
+      rows.map((r) => [r.examId, { updatedAt: r._max.updatedAt?.toISOString() ?? null, topics: { hi: r._count._all, en: r._count._all } }]),
+    );
     if (includeCheckedDrafts) {
-      const checked = await this.prisma.syllabusLibrary.findMany({ where: { checkedAt: { not: null } }, select: { key: true, checkedAt: true } });
+      const checked = await this.prisma.syllabusLibrary.findMany({ where: { checkedAt: { not: null } }, select: { key: true, locale: true, topics: true, checkedAt: true } });
       if (checked.length > 0) {
-        const checkedAtByKey = new Map(checked.map((c) => [c.key, c.checkedAt!.toISOString()]));
         const exams = await this.prisma.exam.findMany({ where: { ...NOT_SCHOOL_EXAM, id: { notIn: [...byExam.keys()] } }, select: { id: true, code: true, nameHi: true, nameEn: true } });
         for (const e of exams) {
-          const hit = libraryKeyCandidates(e).map((k) => checkedAtByKey.get(k)).find((d): d is string => !!d);
-          if (hit) byExam.set(e.id, hit);
+          const keys = libraryKeyCandidates(e);
+          const drafts = { hi: pickDraft(checked, keys, 'hi'), en: pickDraft(checked, keys, 'en') };
+          if (!drafts.hi || !drafts.en) continue;
+          const count = (l: 'hi' | 'en') => (drafts[l]!.locale === l && Array.isArray(drafts[l]!.topics) ? (drafts[l]!.topics as unknown[]).length : 0);
+          const newest = Math.max(drafts.hi.checkedAt!.getTime(), drafts.en.checkedAt!.getTime());
+          byExam.set(e.id, { updatedAt: new Date(newest).toISOString(), topics: { hi: count('hi'), en: count('en') } });
         }
       }
     }
-    return [...byExam].map(([id, updatedAt]) => ({ id, updatedAt }));
+    return [...byExam].map(([id, row]) => ({ id, ...row }));
   }
 
   /** A checked AI-drafted syllabus for an exam RajyaRank has none of its
    *  own concepts for yet (OL-12 follow-up) — null when no draft was ever
-   *  kept for this exam, or none of its kept drafts are checked. */
-  async checkedAiDraftFor(examId: string): Promise<PublicCheckedSyllabus | null> {
+   *  kept for this exam, or none of its kept drafts are checked. The draft
+   *  in `locale` is preferred, so a Hindi page doesn't show English topics
+   *  when there is a Hindi draft. */
+  async checkedAiDraftFor(examId: string, locale: 'hi' | 'en' = 'en'): Promise<PublicCheckedSyllabus | null> {
     const exam = await this.prisma.exam.findUnique({ where: { id: examId }, select: { code: true, nameHi: true, nameEn: true } });
     if (!exam) return null;
     const candidates = libraryKeyCandidates(exam);
     if (candidates.length === 0) return null;
     const rows = await this.prisma.syllabusLibrary.findMany({ where: { key: { in: candidates }, checkedAt: { not: null } } });
-    if (rows.length === 0) return null;
-    const best = rows.find((r) => r.locale === 'en') ?? rows[0]!;
+    const best = pickDraft(rows, candidates, locale);
+    if (!best) return null;
     return {
       title: best.title,
       locale: best.locale === 'hi' ? 'hi' : 'en',

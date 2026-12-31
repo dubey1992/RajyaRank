@@ -9,6 +9,9 @@ import { PublicHeader } from '@/components/PublicHeader';
 import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
 import { KeepExploring, studyLinks } from '@/components/KeepExploring';
+import { examName, examPageHas, examTitle } from '@/lib/exam-name';
+import { affairsAreEmpty } from '@/lib/public-lists';
+import { SYLLABUS_ROWS, syllabusLanguages, type SyllabusRow } from '@/lib/public-syllabus';
 import type { BlogPostSummary } from '@rajyarank/contracts';
 import type { StateRef, ExamRef } from '@/components/ExamExplorer';
 
@@ -33,12 +36,20 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
   const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
-  const exams = await apiFetchServer<ExamRef[]>('/exams', '');
+  const [exams, states, courses, syllabusRows] = await Promise.all([
+    apiFetchServer<ExamRow[]>('/exams', ''),
+    apiFetchServer<StateRef[]>('/states', ''),
+    apiFetchServer<CourseRef[]>('/courses', ''),
+    apiFetchServer<(string | SyllabusRow)[]>(SYLLABUS_ROWS, ''),
+  ]);
   const exam = exams?.find((e) => e.id === params.examId);
-  const nm = exam ? (hi ? exam.nameHi : exam.nameEn) : hi ? 'परीक्षा' : 'Exam';
-  const description = hi ? `${nm} की तैयारी के लिए कोर्स और सिलेबस।` : `Courses and syllabus to prepare for ${nm}.`;
+  const name = exam ? examName(exam, states?.find((s) => s.id === exam.stateId), locale) : hi ? 'परीक्षा' : 'Exam';
+  const title = exam ? examTitle(name, locale) : name;
+  const has = examPageHas({ courses: !!courses?.some((c) => c.examId === params.examId), syllabus: !!syllabusRows && syllabusLanguages(syllabusRows, params.examId).includes(locale) }, locale);
+  const body = exam?.examBody;
+  const description = `${name}${hi ? '।' : '.'} ${body ? (hi ? `परीक्षा कराने वाली संस्था: ${body.nameHi}। ` : `Conducted by ${body.nameEn}. `) : ''}${has}`;
   return {
-    title: nm,
+    title,
     description,
     alternates: {
       canonical: `/${locale}/exams/${params.examId}`,
@@ -50,12 +61,12 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
     },
     openGraph: {
       type: 'website',
-      title: nm,
+      title,
       description,
       url: `${SITE}/${locale}/exams/${params.examId}`,
       images: [`${SITE}/opengraph-image`],
     },
-    twitter: { card: 'summary_large_image', title: nm, description },
+    twitter: { card: 'summary_large_image', title, description },
   };
 }
 
@@ -67,14 +78,15 @@ export default async function ExamDetailPage(props: { params: Promise<{ locale: 
   const nm = (o: { nameHi: string; nameEn: string }) => (hi ? o.nameHi : o.nameEn);
   const cookie = (await cookies()).toString();
 
-  const [me, exams, courses, states, bodies, syllabusIds, posts] = await Promise.all([
+  const [me, exams, courses, states, bodies, syllabusRows, posts, noAffairs] = await Promise.all([
     getMe(cookie),
     apiFetchServer<ExamRow[]>('/exams', ''),
     apiFetchServer<CourseRef[]>('/courses', ''),
     apiFetchServer<StateRef[]>('/states', ''),
     apiFetchServer<BodyRef[]>('/exam-bodies', ''),
-    apiFetchServer<string[]>('/syllabus-exam-ids', ''),
+    apiFetchServer<(string | SyllabusRow)[]>(SYLLABUS_ROWS, ''),
     apiFetchServer<BlogPostSummary[]>('/blog', ''),
+    affairsAreEmpty(),
   ]);
   const exam = exams?.find((e) => e.id === params.examId);
   if (!exam) notFound();
@@ -82,7 +94,9 @@ export default async function ExamDetailPage(props: { params: Promise<{ locale: 
   const state = states?.find((s) => s.id === exam.stateId);
   const isStudent = !!me && me.kind === 'STUDENT';
   const body = bodies?.find((b) => b.id === exam.examBodyId);
-  const hasSyllabus = !!syllabusIds?.includes(exam.id);
+  const name = examName(exam, state, locale);
+  const hasSyllabusPage = !!syllabusRows?.some((r) => (typeof r === 'string' ? r : r.id) === exam.id);
+  const hasSyllabus = hasSyllabusPage && syllabusLanguages(syllabusRows, exam.id).includes(locale);
   // Other exams by the same body, then in the same state.
   const others = (exams ?? []).filter((e) => e.id !== exam.id);
   const related = [...new Set([...others.filter((e) => e.examBodyId === exam.examBodyId), ...others.filter((e) => exam.stateId && e.stateId === exam.stateId)])].slice(0, 8);
@@ -92,7 +106,7 @@ export default async function ExamDetailPage(props: { params: Promise<{ locale: 
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: L('परीक्षाएँ', 'Exams'), item: `${SITE}/${locale}/exams` },
-      { '@type': 'ListItem', position: 2, name: nm(exam), item: `${SITE}/${locale}/exams/${exam.id}` },
+      { '@type': 'ListItem', position: 2, name, item: `${SITE}/${locale}/exams/${exam.id}` },
     ],
   };
 
@@ -100,14 +114,15 @@ export default async function ExamDetailPage(props: { params: Promise<{ locale: 
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
       <nav className="mb-4 text-sm text-muted">
-        <Link href={`/${locale}/exams`} className="hover:underline">{L('परीक्षाएँ', 'Exams')}</Link> / <span className="text-ink">{nm(exam)}</span>
+        <Link href={`/${locale}/exams`} className="hover:underline">{L('परीक्षाएँ', 'Exams')}</Link> / <span className="text-ink">{name}</span>
       </nav>
       <div className="mb-1 text-xs font-extrabold uppercase text-orange-600">{exam.code}</div>
-      <h1 className="text-3xl font-black text-navy-950">{nm(exam)}</h1>
+      <h1 className="text-3xl font-black text-navy-950">{name}</h1>
       {state ? <p className="mt-1 text-muted">{nm(state)}</p> : null}
       <p className="mt-3 max-w-2xl text-ink">
         {body ? L(`परीक्षा कराने वाली संस्था: ${nm(body)}। `, `Conducted by ${nm(body)}. `) : null}
-        {L('इस पेज पर इसके कोर्स, सिलेबस और तैयारी के साधन हैं।', 'This page brings together its courses, syllabus and ways to prepare.')}
+        {/* A student sees no guides here: those are in their own menu. */}
+        {!isStudent || examCourses.length || hasSyllabus ? examPageHas({ courses: examCourses.length > 0, syllabus: hasSyllabus }, locale) : null}
       </p>
 
       <h2 className="mb-4 mt-8 text-xl font-black text-navy-900">{L('कोर्स', 'Courses')}</h2>
@@ -142,8 +157,8 @@ export default async function ExamDetailPage(props: { params: Promise<{ locale: 
           <KeepExploring
             locale={locale}
             links={[
-              ...(hasSyllabus ? [{ href: `/${locale}/exams/${exam.id}/syllabus`, title: L(`${nm(exam)} सिलेबस`, `${nm(exam)} syllabus`), text: L('सभी टॉपिक एक जगह देखें।', 'See every topic in one place.') }] : []),
-              ...studyLinks(locale),
+              ...(hasSyllabusPage ? [{ href: `/${locale}/exams/${exam.id}/syllabus`, title: L(`${name} सिलेबस`, `${name} syllabus`), text: hasSyllabus ? L('सभी टॉपिक एक जगह देखें।', 'See every topic in one place.') : L('अब तक जोड़े गए टॉपिक देखें।', 'See the topics added so far.') }] : []),
+              ...studyLinks(locale, noAffairs),
             ]}
             posts={(posts ?? []).slice(0, 4)}
           />
@@ -153,7 +168,7 @@ export default async function ExamDetailPage(props: { params: Promise<{ locale: 
               <ul className="flex flex-wrap gap-2">
                 {related.map((e) => (
                   <li key={e.id}>
-                    <Link href={`/${locale}/exams/${e.id}`} prefetch={false} className="flex min-h-[44px] items-center rounded-full border border-line bg-white px-4 text-sm font-bold text-navy-900 hover:border-orange-500">{nm(e)}</Link>
+                    <Link href={`/${locale}/exams/${e.id}`} prefetch={false} className="flex min-h-[44px] items-center rounded-full border border-line bg-white px-4 text-sm font-bold text-navy-900 hover:border-orange-500">{examName(e, states?.find((s) => s.id === e.stateId), locale)}</Link>
                   </li>
                 ))}
               </ul>

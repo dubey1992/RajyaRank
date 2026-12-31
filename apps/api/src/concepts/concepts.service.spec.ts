@@ -82,11 +82,11 @@ describe('ConceptsService.checkedAiDraftFor (OL-12 follow-up)', () => {
     expect(await service.checkedAiDraftFor('exam-1')).toBeNull();
   });
 
-  it('matches a checked draft by the exam’s English name and prefers the English row', async () => {
+  it('matches a checked draft by the exam’s English name', async () => {
     const { service, prisma } = buildService();
     prisma.exam.findUnique.mockResolvedValue({ code: 'SBI_PO', nameHi: 'एसबीआई पीओ', nameEn: 'SBI PO' });
     const en = {
-      title: 'SBI PO', locale: 'en', source: 'OFFICIAL', sourceTitle: 'Official notice', sourceUrl: 'https://sbi.co.in/notice',
+      key: 'po sbi|en', title: 'SBI PO', locale: 'en', source: 'OFFICIAL', sourceTitle: 'Official notice', sourceUrl: 'https://sbi.co.in/notice',
       builtAt: new Date('2027-01-01T00:00:00.000Z'), checkedAt: new Date('2027-01-05T00:00:00.000Z'),
       topics: [{ subject: 'Reasoning', chapter: null, name: 'Puzzles', minutes: 60 }],
     };
@@ -100,11 +100,28 @@ describe('ConceptsService.checkedAiDraftFor (OL-12 follow-up)', () => {
     expect(prisma.syllabusLibrary.findMany.mock.calls[0]![0].where.key.in).toEqual(expect.arrayContaining(['po sbi|en', 'po sbi|hi']));
   });
 
+  it('prefers the draft in the page’s own language, then falls back to the other one', async () => {
+    const { service, prisma } = buildService();
+    prisma.exam.findUnique.mockResolvedValue({ code: 'SBI_PO', nameHi: 'एसबीआई पीओ', nameEn: 'SBI PO' });
+    const draft = (locale: string) => ({
+      key: `po sbi|${locale}`, title: locale, locale, source: 'OFFICIAL', sourceTitle: null, sourceUrl: null,
+      builtAt: new Date('2027-01-01T00:00:00.000Z'), checkedAt: new Date('2027-01-05T00:00:00.000Z'), topics: [],
+    });
+    prisma.syllabusLibrary.findMany.mockResolvedValue([draft('en'), draft('hi')]);
+    expect(await service.checkedAiDraftFor('exam-1', 'hi')).toMatchObject({ locale: 'hi' });
+    expect(await service.checkedAiDraftFor('exam-1', 'en')).toMatchObject({ locale: 'en' });
+    expect(await service.checkedAiDraftFor('exam-1')).toMatchObject({ locale: 'en' });
+    prisma.syllabusLibrary.findMany.mockResolvedValue([draft('en')]);
+    expect(await service.checkedAiDraftFor('exam-1', 'hi')).toMatchObject({ locale: 'en' });
+    prisma.syllabusLibrary.findMany.mockResolvedValue([draft('hi')]);
+    expect(await service.checkedAiDraftFor('exam-1', 'en')).toMatchObject({ locale: 'hi' });
+  });
+
   it('shows an AI-written row (shared_ai_syllabus) as source AI, with no page to cite', async () => {
     const { service, prisma } = buildService();
     prisma.exam.findUnique.mockResolvedValue({ code: 'NDA', nameHi: 'एनडीए', nameEn: 'NDA' });
     const ai = {
-      title: 'NDA', locale: 'en', source: 'AI', sourceTitle: null, sourceUrl: null,
+      key: 'nda|en', title: 'NDA', locale: 'en', source: 'AI', sourceTitle: null, sourceUrl: null,
       builtAt: new Date('2027-02-01T00:00:00.000Z'), checkedAt: new Date('2027-02-02T00:00:00.000Z'),
       topics: [{ subject: 'GK', chapter: null, name: 'Current affairs', minutes: 40 }],
     };
@@ -117,19 +134,31 @@ describe('ConceptsService.checkedAiDraftFor (OL-12 follow-up)', () => {
 describe('ConceptsService.syllabusExams (OL-12 follow-up)', () => {
   it('without includeCheckedDrafts, returns only exams with concepts of their own', async () => {
     const { service, prisma } = buildService();
-    prisma.concept.groupBy.mockResolvedValue([{ examId: 'e1', _max: { updatedAt: new Date('2027-01-01T00:00:00.000Z') } }]);
+    prisma.concept.groupBy.mockResolvedValue([{ examId: 'e1', _max: { updatedAt: new Date('2027-01-01T00:00:00.000Z') }, _count: { _all: 12 } }]);
     const result = await service.syllabusExams();
-    expect(result).toEqual([{ id: 'e1', updatedAt: '2027-01-01T00:00:00.000Z' }]);
+    expect(result).toEqual([{ id: 'e1', updatedAt: '2027-01-01T00:00:00.000Z', topics: { hi: 12, en: 12 } }]);
     expect(prisma.syllabusLibrary.findMany).not.toHaveBeenCalled();
   });
 
   it('with includeCheckedDrafts, also lists exams with no concepts but a checked draft', async () => {
     const { service, prisma } = buildService();
     prisma.concept.groupBy.mockResolvedValue([]);
-    prisma.syllabusLibrary.findMany.mockResolvedValue([{ key: 'po sbi|en', checkedAt: new Date('2027-02-02T00:00:00.000Z') }]);
+    prisma.syllabusLibrary.findMany.mockResolvedValue([{ key: 'po sbi|en', locale: 'en', topics: [{}, {}, {}], checkedAt: new Date('2027-02-02T00:00:00.000Z') }]);
     prisma.exam.findMany.mockResolvedValue([{ id: 'e2', code: 'SBI_PO', nameHi: 'एसबीआई पीओ', nameEn: 'SBI PO' }]);
     const result = await service.syllabusExams(true);
-    expect(result).toEqual([{ id: 'e2', updatedAt: '2027-02-02T00:00:00.000Z' }]);
+    // The Hindi page shows the English draft, so it has no topics in Hindi.
+    expect(result).toEqual([{ id: 'e2', updatedAt: '2027-02-02T00:00:00.000Z', topics: { hi: 0, en: 3 } }]);
+  });
+
+  it('counts each language from its own draft, and dates the exam by the newer one', async () => {
+    const { service, prisma } = buildService();
+    prisma.concept.groupBy.mockResolvedValue([]);
+    prisma.syllabusLibrary.findMany.mockResolvedValue([
+      { key: 'po sbi|en', locale: 'en', topics: [{}, {}, {}], checkedAt: new Date('2027-02-02T00:00:00.000Z') },
+      { key: 'po sbi|hi', locale: 'hi', topics: [{}, {}], checkedAt: new Date('2027-02-05T00:00:00.000Z') },
+    ]);
+    prisma.exam.findMany.mockResolvedValue([{ id: 'e2', code: 'SBI_PO', nameHi: 'एसबीआई पीओ', nameEn: 'SBI PO' }]);
+    expect(await service.syllabusExams(true)).toEqual([{ id: 'e2', updatedAt: '2027-02-05T00:00:00.000Z', topics: { hi: 2, en: 3 } }]);
   });
 
   it('with includeCheckedDrafts but nothing checked, skips the exam lookup entirely', async () => {

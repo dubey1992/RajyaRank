@@ -69,15 +69,17 @@ export class CatalogueController {
   @PublicPage()
   @Get('exams/:examId/syllabus')
   @RequireFeature('public_syllabus')
-  async syllabus(@Param('examId') examId: string) {
+  /** `?locale=hi` prefers a draft written in Hindi. */
+  async syllabus(@Param('examId') examId: string, @Query('locale') locale?: string) {
     const view = await this.concepts.publicSyllabus(examId);
     if (view.syllabusAvailable || !(await this.features.isOn('tutor_syllabus'))) return view;
-    return { ...view, checkedAiDraft: await this.concepts.checkedAiDraftFor(examId) };
+    return { ...view, checkedAiDraft: await this.concepts.checkedAiDraftFor(examId, locale === 'hi' ? 'hi' : 'en') };
   }
 
   /** Which exams have a syllabus to show at all — sitemap.ts only lists
    *  /exams/:id/syllabus once there's real content there. `?dates=1` adds the
-   *  day each syllabus last changed, for the sitemap. */
+   *  day each syllabus last changed and how many topics it has in each
+   *  language, for the sitemap. */
   @Public()
   @PublicPage()
   @Get('syllabus-exam-ids')

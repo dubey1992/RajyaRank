@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
+import { listPageMeta } from '@/lib/public-lists';
 import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
 import { SiteFooter } from '@/components/site/ui';
@@ -16,16 +17,9 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
   const hi = locale === 'hi';
   const title = hi ? 'परीक्षाएँ खोजें' : 'Explore exams';
   const description = hi
-    ? 'All Over India की सरकारी परीक्षाएँ और उनके कोर्स खोजें।'
-    : 'Explore government exams from All Over India and their preparation courses.';
-  return {
-    title,
-    description,
-    alternates: {
-      canonical: `/${locale}/exams`,
-      languages: { 'hi-IN': '/hi/exams', 'en-IN': '/en/exams', 'x-default': '/en/exams' },
-    },
-  };
+    ? 'पूरे भारत की सरकारी परीक्षाएँ खोजें: UPSC, SSC, रेलवे, बैंक, रक्षा और राज्य PCS। अपनी परीक्षा चुनें और तैयारी शुरू करें।'
+    : 'Explore government exams from all over India: UPSC, SSC, railway, bank, defence and state PCS. Choose your exam and start preparing.';
+  return listPageMeta({ locale, path: '/exams', title, description });
 }
 
 export default async function ExamsPage(props: { params: Promise<{ locale: string }> }) {

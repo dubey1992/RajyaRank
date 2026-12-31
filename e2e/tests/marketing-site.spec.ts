@@ -173,16 +173,24 @@ test('the numbers row is hidden with fewer than three numbers', async ({ page, r
   await expect(page.getByText('Languages, Hindi and English')).toHaveCount(shown >= 3 ? 1 : 0);
 });
 
-test('the header stays the same while the page scrolls, and Pricing, Blog and FAQ are in the footer', async ({ page }) => {
+test('the header stays the same while the page scrolls, and Pricing, Blog and FAQ are in the footer', async ({ page, request }) => {
+  test.setTimeout(120_000);
   // The inline nav (checked below) only shows at 1200px and up — below that
   // it's behind the hamburger menu instead (PublicHeaderMobileMenu's job,
   // covered by its own spec) — so pin a desktop width for these assertions
   // regardless of which project (phone or desktop default) runs this file.
   await page.setViewportSize(SIZES.desktop);
+  // Current affairs is in the menu only while there is some (IX-01). The
+  // website keeps the API's answer for a minute.
+  const { data: affairs } = await (await request.get(`${API}/api/v1/current-affairs`)).json();
+  await expect(async () => {
+    await page.goto('/en');
+    for (const part of ['header', 'footer']) await expect(page.locator(part).first().getByRole('link', { name: /^Current Affairs$/i })).toHaveCount(affairs.length ? 1 : 0, { timeout: 1000 });
+  }).toPass({ timeout: 75_000 });
   for (const path of ['', '/courses']) {
     await page.goto(`/en${path}`);
     const header = page.locator('header').first();
-    for (const name of ['RajyaRank AI Tutor', 'Courses', 'Exams', 'Current Affairs', 'Log in']) await expect(header.getByRole('link', { name, exact: true })).toBeVisible();
+    for (const name of ['RajyaRank AI Tutor', 'Courses', 'Exams', 'Log in']) await expect(header.getByRole('link', { name, exact: true })).toBeVisible();
     for (const name of ['Pricing', 'Blog', 'FAQ']) {
       await expect(header.getByRole('link', { name })).toHaveCount(0);
       await expect(page.locator('footer').getByRole('link', { name, exact: true })).toHaveCount(1);

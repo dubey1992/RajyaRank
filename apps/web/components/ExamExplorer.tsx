@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 export interface StateRef { id: string; code: string; nameEn: string; nameHi: string }
-export interface ExamRef { id: string; code: string; nameEn: string; nameHi: string; stateId: string | null }
+export interface ExamRef { id: string; code: string; nameEn: string; nameHi: string; stateId: string | null; examBody?: { code: string; nameEn: string; nameHi: string } | null }
 
 /** Interactive explore-exams grid with a state filter (matches the prototype's
  *  exam-selector panel). Data comes from the public catalogue API. */

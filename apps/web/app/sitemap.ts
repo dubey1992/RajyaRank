@@ -1,14 +1,20 @@
 import type { MetadataRoute } from 'next';
+import type { ProductView } from '@rajyarank/contracts';
 import { apiFetchServer } from '@/lib/api';
+import type { CourseListItem } from '@/lib/courses';
+import type { Locale } from '@/lib/i18n';
+import { isEmptyList, noCoursesListed } from '@/lib/public-lists';
+import { SYLLABUS_ROWS, syllabusLanguages, type SyllabusRow } from '@/lib/public-syllabus';
 
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
 /** The day the words on the fixed pages last changed. Update it with them:
  *  Google stops trusting dates that move when the page didn't. */
-const PAGES_CHANGED = '2026-12-28';
+const PAGES_CHANGED = '2026-12-31';
 
-/** Static, always-indexable routes. */
+/** Static routes. /courses and /current-affairs are left out below while they
+ *  have nothing to show, as the pages themselves are noindex then. */
 const STATIC_PATHS: { path: string; priority: number }[] = [
   { path: '', priority: 1 },
   { path: '/ai-tutor', priority: 0.9 },
@@ -41,34 +47,36 @@ const STATIC_PATHS: { path: string; priority: number }[] = [
 ];
 
 interface ExamRef { id: string; createdAt: string }
-interface CourseRef { id: string; examId: string; createdAt: string; updatedAt?: string }
+type CourseRef = CourseListItem & { updatedAt?: string }
 interface BlogRef { slug: string; updatedAt: string }
 interface CurrentAffairRef { id: string; publishedAt: string | null }
 
 const newest = (...dates: (string | null | undefined)[]) => new Date(Math.max(...dates.filter(Boolean).map((d) => Date.parse(d!))));
 
-/** One sitemap <url> entry per language, each carrying BOTH languages as
- *  reciprocal hreflang alternates (including itself, per Google's hreflang
+/** One sitemap <url> entry per language (both, unless told otherwise), each
+ *  carrying all of them as reciprocal hreflang alternates (including itself, per Google's hreflang
  *  sitemap guidance). The languages and x-default are the same as in the
  *  pages' own <link> tags: English is where middleware.ts sends a visitor
  *  whose language isn't known. */
-function entries(path: string, priority: number, lastModified: Date): MetadataRoute.Sitemap {
-  const [hi, en] = [`${SITE}/hi${path}`, `${SITE}/en${path}`];
-  return [en, hi].map((url) => ({
-    url,
+function entries(path: string, priority: number, lastModified: Date, languages: Locale[] = ['en', 'hi']): MetadataRoute.Sitemap {
+  const at = (l: Locale) => `${SITE}/${l}${path}`;
+  const alternates = { ...(languages.includes('hi') ? { 'hi-IN': at('hi') } : {}), ...(languages.includes('en') ? { 'en-IN': at('en') } : {}), 'x-default': at(languages.includes('en') ? 'en' : 'hi') };
+  return languages.map((l) => ({
+    url: at(l),
     lastModified,
     changeFrequency: 'weekly' as const,
     priority,
-    alternates: { languages: { 'hi-IN': hi, 'en-IN': en, 'x-default': en } },
+    alternates: { languages: alternates },
   }));
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Dynamic exam + course + blog post + current-affairs URLs (best-effort —
   // skipped if the API is unreachable at build).
-  const [exams, courses, posts, currentAffairs, syllabuses] = await Promise.all([
+  const [exams, courses, products, posts, currentAffairs, syllabuses] = await Promise.all([
     apiFetchServer<ExamRef[]>('/exams', ''),
     apiFetchServer<CourseRef[]>('/courses', ''),
+    apiFetchServer<ProductView[]>('/products', ''),
     apiFetchServer<BlogRef[]>('/blog', ''),
     // The feed endpoint (/current-affairs) caps at 40 most-recent items for
     // the live page; sitemap-ids is unbounded so older published items don't
@@ -76,10 +84,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     apiFetchServer<CurrentAffairRef[]>('/current-affairs/sitemap-ids', ''),
     // AT-01 — only exams with a real syllabus to show get a /syllabus page:
     // an authored concept tree, or (OL-12 follow-up) a checked AI draft when
-    // RajyaRank has none of its own. Listing one that 404s would be the same
-    // contradictory signal as /pyq above. An API from before `dates` answers
-    // with plain ids.
-    apiFetchServer<(string | { id: string; updatedAt: string | null })[]>('/syllabus-exam-ids?dates=1', ''),
+    // RajyaRank has none of its own, and enough topics in that language
+    // (IX-03). An API from before `dates` answers with plain ids.
+    apiFetchServer<(string | SyllabusRow)[]>(SYLLABUS_ROWS, ''),
   ]);
   const courseDate = (c: CourseRef) => c.updatedAt ?? c.createdAt;
   const postDates = (posts ?? []).map((p) => p.updatedAt);
@@ -92,7 +99,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/current-affairs': (currentAffairs ?? []).map((c) => c.publishedAt),
   };
 
-  const result: MetadataRoute.Sitemap = STATIC_PATHS.flatMap((p) => entries(p.path, p.priority, newest(PAGES_CHANGED, ...(lists[p.path] ?? []))));
+  const empty = new Set([...(noCoursesListed(courses, products) ? ['/courses'] : []), ...(isEmptyList(currentAffairs) ? ['/current-affairs'] : [])]);
+  const result: MetadataRoute.Sitemap = STATIC_PATHS.filter((p) => !empty.has(p.path)).flatMap((p) => entries(p.path, p.priority, newest(PAGES_CHANGED, ...(lists[p.path] ?? []))));
   for (const e of exams ?? []) {
     const own = (courses ?? []).filter((c) => c.examId === e.id).map(courseDate);
     result.push(...entries(`/exams/${e.id}`, 0.7, newest(PAGES_CHANGED, e.createdAt, ...own)));
@@ -102,7 +110,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const c of currentAffairs ?? []) result.push(...entries(`/current-affairs/${c.id}`, 0.6, newest(c.publishedAt ?? PAGES_CHANGED)));
   for (const s of syllabuses ?? []) {
     const { id, updatedAt } = typeof s === 'string' ? { id: s, updatedAt: null } : s;
-    result.push(...entries(`/exams/${id}/syllabus`, 0.7, newest(updatedAt ?? PAGES_CHANGED)));
+    result.push(...entries(`/exams/${id}/syllabus`, 0.7, newest(updatedAt ?? PAGES_CHANGED), syllabusLanguages(syllabuses, id)));
   }
 
   return result;

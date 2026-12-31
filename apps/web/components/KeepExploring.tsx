@@ -37,12 +37,13 @@ export function KeepExploring({ locale, links, posts = [] }: { locale: Locale; l
   );
 }
 
-/** The links that work for every exam and class. */
-export function studyLinks(locale: Locale): ExploreLink[] {
+/** The links that work for every exam and class. Pass `affairsAreEmpty()` from
+ *  lib/public-lists, so nobody is sent to an empty current affairs page. */
+export function studyLinks(locale: Locale, noAffairs: boolean): ExploreLink[] {
   const L = (h: string, e: string) => (locale === 'hi' ? h : e);
   return [
     { href: `/${locale}/ai-tutor`, title: L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor'), text: L('हिंदी या अंग्रेज़ी में पूछें और कदम-दर-कदम संकेत पाएँ।', 'Ask in Hindi or English and get step-by-step hints.') },
-    { href: `/${locale}/current-affairs`, title: L('करेंट अफेयर्स', 'Current affairs'), text: L('सरकारी परीक्षाओं के लिए चुनी हुई खबरें, मुफ़्त।', 'News picked for government exams, free to read.') },
+    ...(noAffairs ? [] : [{ href: `/${locale}/current-affairs`, title: L('करेंट अफेयर्स', 'Current affairs'), text: L('सरकारी परीक्षाओं के लिए चुनी हुई खबरें, मुफ़्त।', 'News picked for government exams, free to read.') }]),
     { href: `/${locale}#daily-quiz`, title: L('नमूना प्रश्न', 'Sample question'), text: L('बिना खाते के एक प्रश्न हल करके देखें।', 'Try one question without an account.') },
   ];
 }

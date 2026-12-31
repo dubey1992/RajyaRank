@@ -82,6 +82,21 @@ it('falls back to a checked AI draft, matched by the exam’s name, while tutor_
   await prisma.syllabusLibrary.delete({ where: { id: library.id } });
 });
 
+it('a Hindi page gets the Hindi draft, and each language counts its own topics', async () => {
+  const row = (locale: string, count: number) => ({ key: `${nameKey(examNameEn)}|${locale}`, title: `${tag} ${locale}`, locale, topics: Array(count).fill(topics[0]), checkedAt: new Date() });
+  await prisma.syllabusLibrary.create({ data: row('en', 11) });
+  const listed = async () => (await api('syllabus-exam-ids?dates=1').expect(200)).body.data.find((r: { id: string }) => r.id === examId);
+  const draft = async (query: string) => (await api(`exams/${examId}/syllabus${query}`).expect(200)).body.data.checkedAiDraft;
+  expect(await listed()).toMatchObject({ topics: { hi: 0, en: 11 } });
+  expect(await draft('?locale=hi')).toMatchObject({ locale: 'en' });
+
+  await prisma.syllabusLibrary.create({ data: row('hi', 10) });
+  expect(await listed()).toMatchObject({ topics: { hi: 10, en: 11 } });
+  expect(await draft('?locale=hi')).toMatchObject({ locale: 'hi' });
+  expect(await draft('')).toMatchObject({ locale: 'en' });
+  await prisma.syllabusLibrary.deleteMany({ where: { title: { startsWith: tag } } });
+});
+
 it('a checked AI-written row (shared_ai_syllabus, no official page) shows as source AI with no source link', async () => {
   const library = await prisma.syllabusLibrary.create({
     data: { key: `${nameKey(examNameEn)}|en`, title: `${tag} ai-draft`, locale: 'en', source: 'AI', topics, checkedAt: new Date() },
