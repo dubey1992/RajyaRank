@@ -40,7 +40,7 @@ export function parseAnswerKeyText(raw: string): Record<string, string> {
     // by a short key (a letter, digit, or Hindi option letter) at the very
     // end — so "Q.1" and "1(a)" stay whole even though they contain a "."
     // or ")" themselves.
-    const m = trimmed.match(/^(.+?)\s*[:.)\-]\s*([A-Za-z0-9\u0900-\u097F]{1,3})$/);
+    const m = trimmed.match(/^(.+?)\s*[:.)-]\s*([A-Za-z0-9\u0915-\u0939]{1,3})$/);
     if (m && m[1]!.trim()) out[m[1]!.trim()] = m[2]!.toUpperCase();
   }
   return out;
