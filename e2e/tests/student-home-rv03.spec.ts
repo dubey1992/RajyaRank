@@ -171,11 +171,14 @@ test('an institute student with a real test due sees "From <institute>" with its
   const student = await instituteStudent('en');
   let examId: string | undefined;
   let testId: string | undefined;
+  let courseId: string | undefined;
+  let questionId: string | undefined;
   try {
     const { orgId } = await prisma.user.findUniqueOrThrow({ where: { id: student.id }, select: { orgId: true } });
     const org = await prisma.organization.findUniqueOrThrow({ where: { id: orgId } });
     const createdBy = (await prisma.user.findFirstOrThrow({ where: { kind: 'STAFF' }, select: { id: true } })).id;
     const { id: examBodyId } = await prisma.examBody.findFirstOrThrow();
+    const { id: stateId } = await prisma.state.findFirstOrThrow();
     const tag = `rv03e2e-${Date.now()}`;
     const exam = await prisma.exam.create({ data: { code: tag, nameHi: tag, nameEn: tag, examBodyId } });
     examId = exam.id;
@@ -184,6 +187,17 @@ test('an institute student with a real test due sees "From <institute>" with its
     testId = t.id;
     const tv = await prisma.testVersion.create({ data: { testId: t.id, versionNumber: 1, status: 'PUBLISHED', durationMinutes: 30, createdBy, publishedAt: new Date(), availableTo: dueAt } });
     await prisma.test.update({ where: { id: t.id }, data: { currentVersionId: tv.id } });
+    // A published test with no questions is never offered to a student
+    // (student-tests.service.ts's own "no questions" filter) — give it one
+    // real question so it actually reaches the dashboard.
+    const course = await prisma.course.create({ data: { code: tag, stateId, examId: exam.id, titleHi: tag, titleEn: tag, status: 'ACTIVE' } });
+    courseId = course.id;
+    const subject = await prisma.subject.create({ data: { courseId: course.id, nameHi: tag, nameEn: tag } });
+    const question = await prisma.question.create({ data: { subjectId: subject.id, duplicateFingerprint: tag, createdBy } });
+    questionId = question.id;
+    const qv = await prisma.questionVersion.create({ data: { questionId: question.id, versionNumber: 1, status: 'PUBLISHED', type: 'SINGLE_CHOICE', textEn: tag, options: [], correctAnswer: {}, createdBy } });
+    const section = await prisma.testSection.create({ data: { testVersionId: tv.id, nameHi: tag, nameEn: tag } });
+    await prisma.testQuestion.create({ data: { testSectionId: section.id, questionVersionId: qv.id } });
 
     await page.context().addCookies(student.cookies);
     await page.goto('/en/dashboard');
@@ -196,6 +210,8 @@ test('an institute student with a real test due sees "From <institute>" with its
       await prisma.testVersion.deleteMany({ where: { testId } });
       await prisma.test.delete({ where: { id: testId } });
     }
+    if (questionId) await prisma.question.delete({ where: { id: questionId } });
+    if (courseId) await prisma.course.delete({ where: { id: courseId } });
     if (examId) await prisma.exam.delete({ where: { id: examId } });
     await disposeSeededStudents(student);
   }

@@ -114,7 +114,7 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
         {renderList(
           forClass,
           items.length > 0 && forClass.length === 0,
-          <Link href={`/${locale}/tutor`} className="text-sm font-extrabold text-site-sky-ink">{L('RajyaRank AI ट्यूटर से पूछें', 'Ask the RajyaRank AI Tutor')}</Link>,
+          <Link href={`/${locale}/tutor`} className="inline-flex min-h-[44px] items-center text-sm font-extrabold text-site-sky-ink">{L('RajyaRank AI ट्यूटर से पूछें', 'Ask the RajyaRank AI Tutor')}</Link>,
         )}
       </StudentShell>
     );
@@ -129,7 +129,7 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
           {title}
         </h1>
         <p className="mt-2 text-site-body">{intro}</p>
-        {renderList(items, false, <Link href={`/${locale}`} className="text-sm font-extrabold text-site-sky-ink">{L('होमपेज पर जाएँ', 'Go to the home page')}</Link>)}
+        {renderList(items, false, <Link href={`/${locale}`} className="inline-flex min-h-[44px] items-center text-sm font-extrabold text-site-sky-ink">{L('होमपेज पर जाएँ', 'Go to the home page')}</Link>)}
       </main>
       <SiteFooter locale={locale} />
     </>

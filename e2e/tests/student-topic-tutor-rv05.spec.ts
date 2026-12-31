@@ -244,7 +244,7 @@ test('quick replies: "Give me a hint" asks the tutor, and "Explain in Hindi" swi
   const me = await student('quick-reply');
   await page.context().addCookies(me.cookies);
   await page.goto('/en/tutor');
-  await page.getByRole('button', { name: 'Show me a quick way to solve percentage questions.' }).click();
+  await page.getByRole('button', { name: 'Show me an easy way to solve fraction problems.' }).click();
   await expect(page.getByText(CHAT)).toBeVisible();
 
   await page.getByRole('button', { name: 'Give me a hint' }).click();
@@ -266,7 +266,7 @@ test('Helpful and This looks wrong each submit their own rating, and re-rating t
   const me = await student('rate');
   await page.context().addCookies(me.cookies);
   await page.goto('/en/tutor');
-  await page.getByRole('button', { name: 'Show me a quick way to solve percentage questions.' }).click();
+  await page.getByRole('button', { name: 'Show me an easy way to solve fraction problems.' }).click();
   await expect(page.getByText(CHAT)).toBeVisible();
   const own = () => prisma.agentFeedback.findFirst({ where: { chat: { userId: me.id } } });
 
@@ -290,7 +290,7 @@ for (const [screen, size] of Object.entries(SCREENS)) {
     const me = await student(`chat-visual-${screen}`);
     await page.context().addCookies(me.cookies);
     await page.goto('/en/tutor');
-    await page.getByRole('button', { name: 'Show me a quick way to solve percentage questions.' }).click();
+    await page.getByRole('button', { name: 'Show me an easy way to solve fraction problems.' }).click();
     await expect(page.getByText(CHAT)).toBeVisible();
     await noSideScroll(page);
     await expectNoTinyTextInMain(page);
