@@ -1,4 +1,4 @@
-import { Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { PaperReaderService } from './paper-reader.service';
@@ -17,5 +17,18 @@ export class PaperReaderController {
   @HttpCode(200)
   read(@CurrentPrincipal() p: Principal, @Param('assetId') assetId: string) {
     return this.reader.read(p, assetId);
+  }
+
+  /** Starts a read and answers at once; the page then asks how it went. A long
+   *  paper takes longer than a connection may stay silent. */
+  @Post('assets/:assetId/reading')
+  @HttpCode(202)
+  start(@CurrentPrincipal() p: Principal, @Param('assetId') assetId: string) {
+    return this.reader.start(p, assetId);
+  }
+
+  @Get('assets/:assetId/reading')
+  status(@CurrentPrincipal() p: Principal, @Param('assetId') assetId: string) {
+    return this.reader.status(p, assetId);
   }
 }

@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@rajyarank/ui';
-import type { StudentPaperQuestion, StudentPaperReadResult, StudentPaperView, UploadIntentResponse } from '@rajyarank/contracts';
+import type { StudentPaperQuestion, StudentPaperReadResult, StudentPaperReadStatus, StudentPaperView, UploadIntentResponse } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { tutorErrorText } from '@/lib/tutor';
 import { ParentConsentGate } from './ParentConsentGate';
@@ -10,6 +10,25 @@ import { ParentConsentGate } from './ParentConsentGate';
 const inputCls = 'mb-3 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500';
 const MAX_BYTES = 100 * 1024 * 1024;
 const PAPER_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+
+const POLL_MS = 2000;
+const POLL_TRIES = 110;
+
+/** Starts the read, then asks until it is done. A dropped connection while
+ *  waiting is ignored: the read carries on without this page. */
+async function readPaper(assetId: string): Promise<StudentPaperReadResult> {
+  const path = `/student/my-papers/assets/${assetId}/reading`;
+  await apiFetch<StudentPaperReadStatus>(path, { method: 'POST' });
+  for (let i = 0; i < POLL_TRIES; i++) {
+    await new Promise((done) => setTimeout(done, i ? POLL_MS : 500));
+    const now = await apiFetch<StudentPaperReadStatus>(path).catch((e: unknown) => {
+      if (e instanceof TypeError) return null; // fetch itself failed
+      throw e;
+    });
+    if (now?.result) return now.result;
+  }
+  throw { code: 'TUTOR_BUSY', message: '' } satisfies ApiError;
+}
 
 export function MyPapersList({ initial, locale, aiReadOff }: { initial: StudentPaperView[]; locale: 'hi' | 'en'; aiReadOff: boolean }) {
   const hi = locale === 'hi';
@@ -74,7 +93,7 @@ export function MyPapersList({ initial, locale, aiReadOff }: { initial: StudentP
     if (!assetId) return;
     setError(null); setAskConsent(false); setReading(true);
     try {
-      const read = await apiFetch<StudentPaperReadResult>(`/student/my-papers/assets/${assetId}/read`, { method: 'POST' });
+      const read = await readPaper(assetId);
       if (read.title && !title.trim()) setTitle(read.title);
       if (read.year) setYear(String(read.year));
       if (read.questionCount) setQuestionCount(String(read.questionCount));
@@ -162,9 +181,14 @@ export function MyPapersList({ initial, locale, aiReadOff }: { initial: StudentP
                 <p className="mt-2 text-[10.5px] text-muted">
                   {L('यह पेपर में सवाल और, अगर छपी हो, उत्तर कुंजी पढ़कर नीचे भर देगा — आप इसे बदल सकते हैं।', 'This reads the questions and, if printed, the answer key, and fills them in below — you can still change anything.')}
                 </p>
+                {reading ? (
+                  <p role="status" className="mt-2 text-[10.5px] font-bold text-navy-900">
+                    {L('पेपर पढ़ा जा रहा है। लंबे पेपर में 2–3 मिनट लग सकते हैं, यह पेज खुला रखें।', 'Reading the paper. A long one can take 2–3 minutes, so keep this page open.')}
+                  </p>
+                ) : null}
                 {questions ? (
                   <p className="mt-2 text-[10.5px] font-bold text-teal-600">
-                    {L(`${questions.length} सवाल पढ़े गए — कोई उत्तर कुंजी नहीं मिली, तो आपके जवाब RajyaRank AI ट्यूटर द्वारा जाँचे जाएँगे।`, `${questions.length} questions read — no answer key found, so your answers will be marked by RajyaRank AI Tutor.`)}
+                    {answerKeyText.trim() ? L(`${questions.length} सवाल पढ़े गए। उत्तर कुंजी नीचे है, उसे जाँच लें।`, `${questions.length} questions read. The answer key is below, so check it.`) : L(`${questions.length} सवाल पढ़े गए — कोई उत्तर कुंजी नहीं मिली, तो आपके जवाब RajyaRank AI ट्यूटर द्वारा जाँचे जाएँगे।`, `${questions.length} questions read — no answer key found, so your answers will be marked by RajyaRank AI Tutor.`)}
                   </p>
                 ) : null}
                 {droppedForPrivacy > 0 ? (

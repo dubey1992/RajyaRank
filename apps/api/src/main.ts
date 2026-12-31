@@ -5,6 +5,7 @@ import { Logger } from 'nestjs-pino';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
+import { allowLongJson } from './common/json-limit';
 import { activeDevSettings, loadApiEnv } from '@rajyarank/config/env';
 
 // Given "https://rajyarank.com" (or "https://www.rajyarank.com"), returns
@@ -30,6 +31,7 @@ async function bootstrap() {
   // session records treat every visitor as the same one.
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.use(helmet());
+  allowLongJson(app);
   app.use(cookieParser());
   app.setGlobalPrefix('api/v1', { exclude: ['healthz', 'readyz'] });
   // CORS allow-list is driven entirely by per-environment public URLs.

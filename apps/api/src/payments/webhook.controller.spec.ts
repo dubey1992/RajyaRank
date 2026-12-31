@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { allowLongJson } from '../common/json-limit';
 import { PaymentsService } from './payments.service';
 import { WebhookController } from './webhook.controller';
 
@@ -12,6 +13,7 @@ async function server(rawBody: boolean) {
     providers: [{ provide: PaymentsService, useValue: { handleWebhook } }],
   }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody, logger: false });
+  allowLongJson(app);
   await app.init();
   return app;
 }
@@ -27,6 +29,14 @@ it('checks the exact bytes Razorpay sent', async () => {
   const app = await server(true);
   await post(app).set('x-razorpay-event-id', 'evt_1').expect(201);
   expect(handleWebhook).toHaveBeenCalledWith(sent, signature, 'evt_1');
+  await app.close();
+});
+
+it('takes a body over Express’s own 100 KB, still byte for byte', async () => {
+  const app = await server(true);
+  const long = JSON.stringify({ event: 'x', note: 'क'.repeat(100_000) });
+  await request(app.getHttpServer()).post('/webhooks/razorpay').set('content-type', 'application/json').set('x-razorpay-signature', 's').set('x-razorpay-event-id', 'evt_2').send(long).expect(201);
+  expect(handleWebhook).toHaveBeenCalledWith(long, 's', 'evt_2');
   await app.close();
 });
 
