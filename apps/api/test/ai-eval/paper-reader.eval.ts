@@ -76,7 +76,7 @@ function buildService(env: ReturnType<typeof loadApiEnv>, client: Anthropic, tot
   // AgentService's own concern, already covered by paper-reader.service.spec.ts
   // and student-papers.int-spec.ts, not what this eval is for.
   const agent = { runStudentTurn: async (_p: Principal, work: (c: Anthropic) => Promise<StudentPaperReadResult>) => work(client) };
-  return new PaperReaderService(env as never, prisma as never, features as never, s3 as never, agent as unknown as AgentService, ops as never);
+  return new PaperReaderService(env as never, prisma as never, features as never, s3 as never, agent as unknown as AgentService, ops as never, {} as never);
 }
 
 /** Loose: a real scan can lose or merge a question the prompt still mostly
