@@ -8,5 +8,6 @@ import { ParentPaymentsService } from './parent-payments.service';
   imports: [PaymentsModule, BillingModule],
   controllers: [StudentParentPaymentsController, ParentPaymentsController],
   providers: [ParentPaymentsService],
+  exports: [ParentPaymentsService],
 })
 export class ParentPaymentsModule {}

@@ -153,7 +153,7 @@ it('asks for one exam or one subject, and refuses what isn’t sold', async () =
   await buy(me, 'SUBJECT', 1, { examId: world.examA, subject: 'MATHS' }).expect(409);
   await buy(me, 'SUBJECT', 1, { examId: 'no-such-exam' }).expect(409);
   await buy(me, 'EARLY_YEARS', 12).expect(409); // has no 12-month price
-  await buy(me, 'FAMILY', 1).expect(404); // until parents can add children
+  await buy(me, 'FAMILY', 1).expect(404); // `family_plan` is off
   await buy(me, 'FREE', 1).expect(404);
   await buy(me, 'CLASS', 2).expect(422);
   on.one_student_plan = false;

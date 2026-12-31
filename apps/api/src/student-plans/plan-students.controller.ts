@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { Principal } from '@rajyarank/auth';
-import { addFreeDaysSchema, changeStudentPlanSchema, planStudentsQuerySchema, refundStudentPlanSchema, resendPlanReminderSchema, type AddFreeDays, type ChangeStudentPlan, type PlanStudentsQuery, type RefundStudentPlan, type ResendPlanReminder } from '@rajyarank/contracts';
+import { addFreeDaysSchema, changeStudentPlanSchema, planStudentsQuerySchema, refundStudentPlanSchema, removeFamilyChildSchema, resendPlanReminderSchema, type AddFreeDays, type ChangeStudentPlan, type PlanStudentsQuery, type RefundStudentPlan, type RemoveFamilyChild, type ResendPlanReminder } from '@rajyarank/contracts';
 import { RequirePermission } from '../authz/decorators';
 import { StudentPlanPurchasesService } from '../billing/student-plan-purchases.service';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
@@ -79,6 +79,13 @@ export class PlanStudentsController {
   @RequirePermission('payment.manage', TO_CHANGE)
   plan(@CurrentPrincipal() p: Principal, @Param('userId') userId: string, @Body(new ZodValidationPipe(changeStudentPlanSchema)) body: ChangeStudentPlan) {
     return this.actions.changePlan(p, userId, body);
+  }
+
+  @Post(':userId/family/remove')
+  @HttpCode(200)
+  @RequirePermission('payment.manage', TO_CHANGE)
+  removeChild(@CurrentPrincipal() p: Principal, @Param('userId') userId: string, @Body(new ZodValidationPipe(removeFamilyChildSchema)) body: RemoveFamilyChild) {
+    return this.actions.removeFamilyChild(p, userId, body);
   }
 
   @Post(':userId/reminder')

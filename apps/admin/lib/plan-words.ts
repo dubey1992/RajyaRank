@@ -49,6 +49,7 @@ export function eventFacts(e: PlanStudentEvent, planName: (code: string) => stri
     months ? L(`${months} महीने`, `${months} ${months === 1 ? 'month' : 'months'}`) : null,
     f.days ? L(`${f.days} दिन`, `${f.days} days`) : null,
     methodName(f.method, hi),
+    f.via === 'CODE' ? L('कोड से', 'With a code') : f.via === 'REQUEST' ? L('पूछने पर, अभिभावक की हाँ से', 'Asked, and the parent said yes') : null,
     f.waiting ? L('मौजूदा प्लान के बाद शुरू होगा', 'Starts after the current plan') : null,
     f.kind ? (REMINDER[String(f.kind)]?.[hi ? 'hi' : 'en'] ?? String(f.kind)) : null,
     e.action === 'student_plan.reminder_email' ? (e.ok ? L('पहुँचा', 'Delivered') : L('नहीं पहुँचा', 'Not delivered')) : null,

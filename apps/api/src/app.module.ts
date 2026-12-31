@@ -34,6 +34,7 @@ import { BatchesModule } from './batches/batches.module';
 import { ContentProductsModule } from './content-products/content-products.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ParentPaymentsModule } from './parent-payments/parent-payments.module';
+import { FamilyPlanModule } from './family-plan/family-plan.module';
 import { PaymentMethodsModule } from './payment-methods/payment-methods.module';
 import { BillingModule } from './billing/billing.module';
 import { OversightModule } from './oversight/oversight.module';
@@ -116,6 +117,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     ContentProductsModule,
     PaymentsModule,
     ParentPaymentsModule,
+    FamilyPlanModule,
     PaymentMethodsModule,
     BillingModule,
     StudentPlansModule,

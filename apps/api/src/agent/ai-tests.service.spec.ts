@@ -29,6 +29,7 @@ function buildService(overrides: { on?: Record<string, boolean>; topics?: { id: 
     customTopic: { findMany: jest.fn().mockResolvedValue((overrides.topics ?? [{ id: 't1', name: 'Fractions' }]).map((t, i) => ({ ...t, sequence: i }))) },
     studentProfile: { findUnique: jest.fn().mockResolvedValue(null) },
     studentSubscription: { findUnique: jest.fn().mockResolvedValue(null) },
+    studentFamilyMember: { findFirst: async () => null },
     studentSubscriptionPlan: { findUniqueOrThrow: jest.fn().mockResolvedValue(overrides.plan ?? FREE_PLAN) },
     personalQuiz: { create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: 'quiz-1', createdAt: new Date('2026-12-29'), ...data })) },
     personalQuizQuestion: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },

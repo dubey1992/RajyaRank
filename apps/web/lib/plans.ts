@@ -24,8 +24,19 @@ export function planExtras(p: PlanLimits, hi: boolean): string[] {
   ];
 }
 
+/** Every limit on a Family plan is for each child, never shared (SS-03). */
+export function familyQuestions(cap: number | null, children: number, hi: boolean): string {
+  const upTo = hi ? `${children} ${children === 1 ? 'बच्चे' : 'बच्चों'} तक` : `up to ${children} ${children === 1 ? 'child' : 'children'}`;
+  if (cap === null) return hi ? `हर बच्चे को जितने चाहें RajyaRank AI ट्यूटर सवाल, ${upTo}` : `Unlimited RajyaRank AI Tutor questions for each child, ${upTo}`;
+  return hi ? `हर बच्चे को रोज़ ${cap} RajyaRank AI ट्यूटर सवाल, ${upTo}` : `${cap} RajyaRank AI Tutor question${cap === 1 ? '' : 's'} a day for each child, ${upTo}`;
+}
+
+/** Set for this tab when a parent opens the payment page from "My family",
+ *  so it doesn't say a child asked them to pay. */
+export const RENEWING_KEY = 'rr_family_renewal';
+
 /** What a plan card lists. Exam courses are left out while there are none. */
-export function planIncludes(p: Pick<StudentSubscriptionPlanView, 'code' | 'priceMonthlyMinor' | 'examAccess' | 'dailyTutorQuestionCap'> & PlanLimits & { freeDays?: number | null }, hasExams: boolean, hi: boolean): string[] {
+export function planIncludes(p: Pick<StudentSubscriptionPlanView, 'code' | 'priceMonthlyMinor' | 'examAccess' | 'dailyTutorQuestionCap'> & PlanLimits & { freeDays?: number | null; maxChildren?: number | null }, hasExams: boolean, hi: boolean): string[] {
   const L = (h: string, e: string) => (hi ? h : e);
   const cap = p.dailyTutorQuestionCap;
   const subject = p.schoolLessons ? L('स्कूल का एक विषय, RajyaRank के पाठ और टेस्ट के साथ', 'One school subject, with RajyaRank’s lessons and tests') : L('स्कूल का एक विषय', 'One school subject');
@@ -34,7 +45,8 @@ export function planIncludes(p: Pick<StudentSubscriptionPlanView, 'code' | 'pric
     ...(p.code === 'EARLY_YEARS' ? [L('नर्सरी से UKG, अभिभावक के साथ', 'Nursery to UKG, with a parent')] : []),
     ...(p.examAccess === 'ONE_EXAM' ? [hasExams ? L(`${subject}, या एक परीक्षा के सभी RajyaRank कोर्स और मॉक टेस्ट`, `${subject}, or one exam’s RajyaRank courses and mock tests`) : subject] : []),
     ...(p.examAccess === 'ALL_EXAMS' ? [p.schoolLessons ? L('पूरी कक्षा, सभी विषय, RajyaRank के पाठ और टेस्ट के साथ', 'A whole class, every subject, with RajyaRank’s lessons and tests') : L('पूरी कक्षा, सभी विषय', 'A whole class, every subject'), ...(hasExams ? [L('सभी परीक्षाओं के RajyaRank कोर्स और मॉक टेस्ट', 'All exams’ RajyaRank courses and mock tests')] : [])] : []),
-    cap == null ? L('RajyaRank AI ट्यूटर से जितने चाहें सवाल', 'Unlimited RajyaRank AI Tutor questions') : L(`रोज़ ${cap} RajyaRank AI ट्यूटर सवाल`, `${cap} RajyaRank AI Tutor question${cap === 1 ? '' : 's'} a day`),
+    ...(p.maxChildren ? [L(`एक भुगतान, ${p.maxChildren} ${p.maxChildren === 1 ? 'बच्चे' : 'बच्चों'} तक, हर बच्चे का अपना खाता`, `One payment for up to ${p.maxChildren} ${p.maxChildren === 1 ? 'child' : 'children'}, each with their own account`)] : []),
+    p.maxChildren ? familyQuestions(cap ?? null, p.maxChildren, hi) : cap == null ? L('RajyaRank AI ट्यूटर से जितने चाहें सवाल', 'Unlimited RajyaRank AI Tutor questions') : L(`रोज़ ${cap} RajyaRank AI ट्यूटर सवाल`, `${cap} RajyaRank AI Tutor question${cap === 1 ? '' : 's'} a day`),
     ...planExtras(p, hi),
   ];
 }

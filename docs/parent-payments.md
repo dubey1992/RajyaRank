@@ -43,7 +43,7 @@ A link's order has the idempotency key `parent-link:<link id>`. A plan checkout 
 ## Limits
 
 - The receipt is in the child's account. The parent sees only what Razorpay sends them.
-- To cancel a plan, use the child's account or the Contact page. Parents have no account yet (SS-03).
+- To cancel a plan, use the child's account or the Contact page. Parents have no account. A Family plan has its own page, with no account needed: see [family-plan.md](family-plan.md).
 - The Android app only shows a message that sends the child to the website.
 - Email is weak proof. A child who controls the "parent" address could open the link.
 

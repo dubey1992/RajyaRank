@@ -313,9 +313,14 @@ export class EntitlementService {
     if (course && !course.orgId) {
       const plans = await this.prisma.studentSubscription.findMany({
         where: { ...openExamPlans(), OR: [{ examAccess: 'ALL_EXAMS' }, ...(examId ? [{ examId }] : [])] },
-        select: { userId: true },
+        select: { userId: true, plan: { select: { maxChildren: true } } },
       });
       for (const p of plans) userIds.add(p.userId);
+      // The other children on a Family plan. One with a plan of their own uses
+      // that first, so each is checked.
+      const holders = plans.filter((p) => p.plan.maxChildren).map((p) => p.userId);
+      const children = holders.length ? await this.prisma.studentFamilyMember.findMany({ where: { removedAt: null, family: { holderId: { in: holders } }, userId: { notIn: holders } }, select: { userId: true } }) : [];
+      for (const { userId } of children) if (!examId || opensExam(await this.planExams(userId), examId)) userIds.add(userId);
     }
     return [...userIds];
   }

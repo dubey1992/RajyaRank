@@ -58,6 +58,7 @@ function setup(opts: { on?: boolean; profile?: Row | null; consent?: Row; locale
     },
     studentSubscriptionPlan: { findUnique: async () => plan },
     studentSubscription: { findUnique: async () => sub && { ...sub, plan }, upsert: async ({ create }: Row) => (sub = { id: 's', ...create }) },
+    studentFamilyMember: { findFirst: async () => null },
     studentPlanCheckout: {
       findFirst: async ({ where }: Row) => checkouts.find((c) => (where.razorpaySubscriptionId ? c.razorpaySubscriptionId === where.razorpaySubscriptionId : !c.startedAt) && c.parentLinkId === where.parentLinkId) ?? null,
       findUnique: async ({ where }: Row) => checkouts.find((c) => c.razorpaySubscriptionId === where.razorpaySubscriptionId) ?? null,

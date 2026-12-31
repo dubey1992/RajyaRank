@@ -55,6 +55,7 @@ export const FEATURE_KEYS = [
   'daily_coach',
   'student_menu_groups',
   'super_admin_oversight',
+  'family_plan',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -415,6 +416,13 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'सभी छात्र और सभी टेस्ट', nameEn: 'All students and all tests',
     descHi: 'Super Admin के "सभी छात्र" और "सभी टेस्ट" पेज बंद हो जाएँगे। चालू होने पर, Super Admin हर संस्थान के छात्र और टेस्ट देख सकते हैं, पर कुछ बदल नहीं सकते। कौन सा छात्र या टेस्ट किसने खोला, यह हाल की गतिविधियों में दर्ज होता है।',
     descEn: 'The Super Admin’s “All Students” and “All Tests” pages close. When on, a Super Admin can see every institute’s students and tests, but change nothing. Who opened which student or test is recorded in Recent Activities.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // No limits: one parent's children can be anywhere, and all need it.
+  family_plan: {
+    nameHi: 'परिवार प्लान (SS-03)', nameEn: 'Family plan (SS-03)',
+    descHi: 'परिवार प्लान न दिखेगा, न बिकेगा। जिस परिवार ने भुगतान कर दिया है, उसका प्लान आखिरी दिन तक चलता रहेगा और उसका "मेरा परिवार" पेज खुला रहेगा। चालू होने पर, एक भुगतान से कई बच्चे पढ़ते हैं, और हर बच्चे का अपना खाता और अपनी सीमा होती है। "एक ही छात्र प्लान" चालू होना चाहिए।',
+    descEn: 'The Family plan isn’t shown or sold. A family that has already paid keeps its plan to the last day, and its “My family” page stays open. When on, one payment covers several children, each with their own account and limits. Needs “One student plan”.',
     defaultOn: false, orgs: false, percent: false,
   },
 };

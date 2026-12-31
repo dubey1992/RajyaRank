@@ -102,8 +102,8 @@ export default async function LocaleLayout(props: {
   const studentCookie = (await cookies()).get('rr_at');
   const me = studentCookie ? await getMe((await cookies()).toString()) : null;
   const isMinor = Boolean(me?.isMinor || me?.ageUnknown);
-  // The parent's pages (SS-02, OL-08) hold a secret link or are about a child.
-  const isParentPage = /^\/(hi|en)\/(pay|parent-consent|parent-progress)\/?$/.test((await headers()).get('x-pathname') ?? '');
+  // The parent's pages (SS-02, OL-08, SS-03) hold a secret link or are about a child.
+  const isParentPage = /^\/(hi|en)\/(pay|parent-consent|parent-progress|my-family)\/?$/.test((await headers()).get('x-pathname') ?? '');
   const noTracking = isMinor || isParentPage;
   // translate="no": the platform is genuinely bilingual, never machine-translated.
   return (

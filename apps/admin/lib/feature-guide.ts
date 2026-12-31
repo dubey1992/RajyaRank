@@ -556,8 +556,8 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     summary: { hi: 'बिना संस्थान वाले छात्रों के मुफ़्त दिन, प्लान, नवीनीकरण और भुगतान।', en: 'Free days, plans, renewals and payments of students without an institute.' },
     whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },
     whatYouCanDo: {
-      hi: ['देखें कि कौन मुफ़्त दिनों पर है, किसका प्लान चालू है और किसका भुगतान विफल हुआ।', 'किसी छात्र के प्लान के साथ अब तक क्या हुआ, यह देखें।', 'मुफ़्त दिन जोड़ें, प्लान बदलें, रिमाइंडर फिर भेजें या धनवापसी दर्ज करें।', 'सूची को CSV में डाउनलोड करें।'],
-      en: ['See who is on free days, who has a plan and whose payment failed.', 'See everything that happened to one student’s plan.', 'Add free days, change a plan, resend a reminder or record a refund.', 'Export the list as CSV.'],
+      hi: ['देखें कि कौन मुफ़्त दिनों पर है, किसका प्लान चालू है और किसका भुगतान विफल हुआ।', 'किसी छात्र के प्लान के साथ अब तक क्या हुआ, यह देखें।', 'मुफ़्त दिन जोड़ें, प्लान बदलें, रिमाइंडर फिर भेजें या धनवापसी दर्ज करें।', 'परिवार प्लान के बच्चे देखें और किसी बच्चे को कारण लिखकर हटाएँ।', 'सूची को CSV में डाउनलोड करें।'],
+      en: ['See who is on free days, who has a plan and whose payment failed.', 'See everything that happened to one student’s plan.', 'Add free days, change a plan, resend a reminder or record a refund.', 'See the children on a Family plan, and remove one with a reason.', 'Export the list as CSV.'],
     },
     firstSteps: { hi: ['ऊपर की चेतावनियाँ देखें।', 'छात्र को खोजें और "देखें" दबाएँ।'], en: ['Check the alerts at the top.', 'Search for a student and press View.'] },
     goodToKnow: { hi: 'धनवापसी यहाँ सिर्फ़ दर्ज होती है। पैसा Razorpay में खुद भेजें। ट्यूटर की चैट यहाँ कभी नहीं दिखती।', en: 'A refund is only recorded here. Send the money in Razorpay yourself. Tutor chats are never shown.' },
