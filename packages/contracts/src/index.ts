@@ -47,6 +47,7 @@ export * from './student-menu';
 export * from './my-subjects';
 export * from './tutor-plan';
 export * from './topic-session';
+export * from './revision-sheet';
 export * from './self-learning-plans';
 export * from './ai-credits';
 export * from './feature-flags';

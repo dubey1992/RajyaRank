@@ -64,7 +64,7 @@ export default async function SelfLearningSessionPage(props: { params: Promise<{
       {ended ? (
         <PlanPaused locale={locale} wasPaid={me.planAccess?.state === 'ENDED'} tutor />
       ) : topic && !waitsForParent && (off || !isPaused(me, 'student_tutor')) ? (
-        <TopicSession key={own ?? rrTopic} locale={locale} topic={topic} off={off ?? null} help={offHelp} readAloud={!isPaused(me, 'tutor_read_aloud')} />
+        <TopicSession key={own ?? rrTopic} locale={locale} topic={topic} off={off ?? null} help={offHelp} readAloud={!isPaused(me, 'tutor_read_aloud')} revisionOff={isPaused(me, 'ai_revision_notes')} />
       ) : off && help ? (
         <TutorOff locale={locale} reason={off} {...help} />
       ) : isPaused(me, 'self_learning') || isPaused(me, 'student_tutor') ? (

@@ -8,6 +8,7 @@ import { topicHref, type TopicRef } from '@/lib/topic-session';
 import { limitReached, tutorErrorText } from '@/lib/tutor';
 import { AskDoubtModal } from './AskDoubtModal';
 import { ReadAloud } from './ReadAloud';
+import { RevisionSheet } from './RevisionSheet';
 import { TutorLeft, TutorLimitCard } from './TutorLimits';
 import { TutorNextSteps, type TutorHelp } from './TutorOff';
 import { TutorReply } from './TutorReply';
@@ -22,7 +23,7 @@ const startAt = (s: TopicSessionView): Step => (s.retestDue ? 'check' : s.doneAt
 
 /** One topic, start to finish (OL-05, restyled to the Topic board in RV-05).
  *  Everything the tutor writes is kept, so leaving the page loses nothing. */
-export function TopicSession({ locale, topic, off, help, readAloud }: { locale: 'hi' | 'en'; topic: TopicRef; off: TutorOffReason | null; help: TutorHelp; readAloud: boolean }) {
+export function TopicSession({ locale, topic, off, help, readAloud, revisionOff }: { locale: 'hi' | 'en'; topic: TopicRef; off: TutorOffReason | null; help: TutorHelp; readAloud: boolean; revisionOff: boolean }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [session, setSession] = useState<TopicSessionView | null>(null);
@@ -277,6 +278,7 @@ export function TopicSession({ locale, topic, off, help, readAloud }: { locale: 
                 {check.passed !== null ? (
                   <Link href={next} className={`mt-3 flex min-h-[48px] items-center justify-center rounded-full px-4 font-extrabold ${check.passed ? 'bg-site-saffron text-site-ink hover:bg-site-saffron-soft' : 'border border-site-rule bg-white text-site-ink hover:bg-site-mist'}`}>{L('अगला टॉपिक', 'Next topic')}</Link>
                 ) : null}
+                {check.passed && !revisionOff ? <RevisionSheet sessionId={session.id} locale={locale} /> : null}
               </>
             )}
           </>

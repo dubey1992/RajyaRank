@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { MeResponse, WeakTopic } from '@rajyarank/contracts';
+import type { MeResponse, RevisionSheetSummary, WeakTopic } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
 import { isPaused } from '@/lib/student';
@@ -58,14 +58,16 @@ export default async function RevisionPage(props: { params: Promise<{ locale: st
   const me = await apiFetchServer<MeResponse>('/auth/me', cookie);
   if (!me) redirect(`/${locale}/login`);
 
-  const [weak, revision] = await Promise.all([
+  const [weak, revision, sheets] = await Promise.all([
     apiFetchServer<WeakTopic[]>('/student/weak-topics', cookie),
     apiFetchServer<RevisionResponse>('/student/revision', cookie),
+    apiFetchServer<RevisionSheetSummary[]>('/student/revision-sheets', cookie),
   ]);
   const weakTopics = weak ?? [];
   const bookmarked = revision?.bookmarked ?? [];
   const inProgress = revision?.inProgress ?? [];
   const dueRetests = revision?.dueRetests ?? [];
+  const revisionSheets = sheets ?? [];
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('रिवीज़न केंद्र', 'Revision centre')}>
@@ -140,6 +142,21 @@ export default async function RevisionPage(props: { params: Promise<{ locale: st
                   <span className="text-[11px] text-muted">{l.percentComplete}%</span>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-orange-500" style={{ width: `${l.percentComplete}%` }} /></div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Revision sheets (AU-07) — notes, flashcards and a one-page sheet made from a topic already learned */}
+      {revisionSheets.length ? (
+        <section className="mb-6">
+          <h2 className="mb-3 text-[19px] font-black tracking-tight text-navy-950">{L('आपकी रिवीज़न शीट', 'Your revision sheets')}</h2>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {revisionSheets.map((s) => (
+              <Link key={s.id} href={topicHref(locale, s.topic)} className="flex items-center gap-3 rounded-[15px] border border-line bg-white p-4 transition hover:-translate-y-0.5">
+                <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-orange-100 text-orange-600">📝</span>
+                <strong className="truncate text-[12.5px] text-navy-900">{s.title}</strong>
               </Link>
             ))}
           </div>
