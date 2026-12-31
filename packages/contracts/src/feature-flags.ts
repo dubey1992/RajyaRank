@@ -52,6 +52,7 @@ export const FEATURE_KEYS = [
   'ai_revision_notes',
   'ai_current_affairs_drafts',
   'ai_exam_notices',
+  'daily_coach',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -389,6 +390,14 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'परीक्षा सूचना वॉचर (AU-09)', nameEn: 'Exam notice watcher (AU-09)',
     descHi: 'आधिकारिक सूचना वाले एडमिन पेज पर "अपडेट जाँचें (AI)" बटन नहीं दिखेगा — हर सूचना पहले की तरह हाथ से दर्ज की जाएगी। चालू होने पर, एक स्टाफ़ सदस्य किसी चुनी हुई परीक्षा के लिए आधिकारिक साइटों पर नई सूचना जाँचकर एक मसौदा बनवा सकता है — यह भी बाकी सूचनाओं की तरह जाँच-कर्ता की मंज़ूरी और प्रकाशन से ही छात्रों तक पहुँचती है; पात्रता के मानदंड हमेशा स्टाफ़ खुद भरता है, AI कभी नहीं।',
     descEn: 'The "Check for an update (AI)" button disappears from the official-notices admin page — every notice is still entered by hand, as before. When on, a staff member can check the official sites for a chosen exam and have a draft notice made from what is found — it still only reaches students after the same reviewer approval and publish step as any other notice; eligibility criteria are always filled in by staff, never by the AI.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // No institute or percent limit, same reason as parent_summary: every
+  // student gets the same daily coaching, not a chosen few.
+  daily_coach: {
+    nameHi: 'रोज़ का कोच (AU-10)', nameEn: 'Daily coach (AU-10)',
+    descHi: 'सुबह की योजना याद दिलाना, दोहराई जाँच से पहले अलर्ट और साप्ताहिक रिपोर्ट बंद हो जाएँगी। चालू होने पर, हर छात्र को सुबह आज की पढ़ाई की याद दिलाई जाती है, एक दिन पहले दोहराई जाँच का अलर्ट मिलता है, और हर रविवार साप्ताहिक रिपोर्ट मिलती है — नाबालिग़ छात्र की सहमति-प्राप्त अभिभावक को भी वही रिपोर्ट मिलती है (सेल्फ़-लर्निंग छात्रों के अभिभावक को यह पहले से मिल रहे साप्ताहिक सारांश के अलावा नहीं भेजी जाती)।',
+    descEn: "The morning plan reminder, re-test heads-up and weekly report all stop. When on, every student gets a morning reminder of today's plan, a heads-up the day before a mistake re-test comes due, and a weekly report every Sunday — a minor student's consenting parent gets the same report too (not sent again to a self-learning student's parent, who already gets their own weekly summary).",
     defaultOn: false, orgs: false, percent: false,
   },
 };

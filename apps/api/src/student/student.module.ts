@@ -13,6 +13,7 @@ import { ParentLinksService } from './parent-links.service';
 import { ParentProgressService } from './parent-progress.service';
 import { MySubjectsService } from './my-subjects.service';
 import { MySubjectsController } from './my-subjects.controller';
+import { DailyCoachScheduler } from './daily-coach.scheduler';
 import { PaymentsModule } from '../payments/payments.module';
 import { AssetsModule } from '../assets/assets.module';
 import { AuthModule } from '../auth/auth.module';
@@ -22,7 +23,7 @@ import { TutorOpsModule } from '../agent/tutor-ops.module';
 @Module({
   imports: [PaymentsModule, AssetsModule, AuthModule, StudentTestsModule, TutorOpsModule], // PaymentsModule: EntitlementService; AssetsModule: reused upload-intent/complete flow; AuthModule: OtpService (ParentConsentService); StudentTestsModule: MistakeRetestService (AT-07's due-retests on the revision page); TutorOpsModule: AnswerCheckService (AU-05's own paper marking, student-papers.service.ts)
   controllers: [StudentController, ParentConsentController, ParentLinksStudentController, ParentLinksController, MySubjectsController],
-  providers: [StudentService, StudyPlanService, ReadinessService, MistakeDnaService, PersonalQuizzesService, StudentPapersService, ParentConsentService, ParentLinksService, ParentProgressService, MySubjectsService],
+  providers: [StudentService, StudyPlanService, ReadinessService, MistakeDnaService, PersonalQuizzesService, StudentPapersService, ParentConsentService, ParentLinksService, ParentProgressService, MySubjectsService, DailyCoachScheduler],
   // Reused as-is by the agent's get_readiness/get_study_plan/change_study_plan/
   // create_practice_quiz tools (apps/api/src/agent). StudentService itself is
   // reused by AT-05's get_exam_notices/check_eligibility/
