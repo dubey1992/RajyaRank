@@ -2473,6 +2473,11 @@ enum NotificationCategory {
   NEW_COURSE
   NEW_CONTENT
   AT_RISK_ALERT
+  // AU-10 "Daily coach" — the student's own weekly progress digest, sent
+  // every Sunday. Distinct from apps/worker's sweepParentWeeklySummary, a
+  // parent-only, self-learning-only digest with no in-app Notification row
+  // of its own (see DailyCoachScheduler's doc comment).
+  WEEKLY_REPORT
   // Phase 2: a staff member's free-text nudge to one flagged student (Intervention
   // Radar's "Message" action) — distinct from AT_RISK_ALERT above, which notifies
   // the org Head about a student, never the student themselves.
