@@ -36,7 +36,7 @@ class LiveClassBanner extends ConsumerWidget {
                       label: next.isLiveNow
                           ? tr('LIVE NOW')
                           : tr('UPCOMING LIVE CLASS'),
-                      tone: next.isLiveNow ? PillTone.orange : PillTone.navy,
+                      tone: next.isLiveNow ? PillTone.warning : PillTone.info,
                     ),
                     const SizedBox(height: 6),
                     Text(

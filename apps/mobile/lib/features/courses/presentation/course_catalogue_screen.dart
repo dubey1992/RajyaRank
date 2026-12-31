@@ -538,17 +538,17 @@ class _CourseCard extends ConsumerWidget {
                         runSpacing: 6,
                         children: [
                           if (examName != null)
-                            PillBadge(label: examName!, tone: PillTone.navy),
+                            PillBadge(label: examName!, tone: PillTone.info),
                           PillBadge(
                             label: course.isInstitute
                                 ? (course.orgName ?? tr('Institute'))
                                 : tr('Public'),
                             tone: course.isInstitute
-                                ? PillTone.orange
-                                : PillTone.teal,
+                                ? PillTone.warning
+                                : PillTone.done,
                           ),
                           if (course.isNew)
-                            PillBadge(label: tr('New'), tone: PillTone.navy),
+                            PillBadge(label: tr('New'), tone: PillTone.info),
                         ],
                       ),
                     ),
@@ -659,7 +659,7 @@ class _CourseCard extends ConsumerWidget {
                                       label: product.validityDays == null
                                           ? tr('Lifetime')
                                           : tr('{0} days validity', args: [product.validityDays]),
-                                      tone: PillTone.muted,
+                                      tone: PillTone.quiet,
                                     ),
                                     const Spacer(),
                                     Text(

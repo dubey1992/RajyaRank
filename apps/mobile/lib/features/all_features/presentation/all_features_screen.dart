@@ -104,7 +104,8 @@ class AllFeaturesScreen extends ConsumerWidget {
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
                 // Fixed height, not a ratio: a ratio cut the third line in half on narrow phones.
-                mainAxisExtent: 36 + MediaQuery.textScalerOf(context).scale(98),
+                // Room for a title of two lines and three lines of text.
+                mainAxisExtent: 36 + MediaQuery.textScalerOf(context).scale(130),
               ),
               children: [for (final f in features) _FeatureCard(feature: f)],
             ),

@@ -5,6 +5,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,9 +15,11 @@ import 'core/i18n/language_scope.dart';
 import 'core/notifications/fcm_service.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/font_licences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicences();
   // A local read with its own short timeout, so the first frame is already in
   // the right language.
   await loadLanguage();
@@ -30,9 +33,7 @@ Future<void> main() async {
   // underlying network condition wasn't transient. Push notifications and
   // crash reporting are best-effort features; the app starting is not.
   runApp(
-    LanguageScope(
-      builder: (_) => const ProviderScope(child: RajyaRankApp()),
-    ),
+    LanguageScope(builder: (_) => const ProviderScope(child: RajyaRankApp())),
   );
   unawaited(_initFirebase());
 }
@@ -82,6 +83,12 @@ class RajyaRankApp extends ConsumerWidget {
       locale: Locale(currentLanguage.name),
       supportedLocales: const [Locale('en'), Locale('hi')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // An app bar sets its own on top of this. Without it, a page with no app
+      // bar keeps the white icons of the page before it.
+      builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.lightPageStatusBar,
+        child: child!,
+      ),
     );
   }
 }
