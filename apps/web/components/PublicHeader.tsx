@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { LogoMark } from '@rajyarank/ui';
 import { LanguageSwitch } from './LanguageSwitch';
 import { PublicHeaderMobileMenu } from './PublicHeaderMobileMenu';
+import { affairsAreEmpty } from '@/lib/public-lists';
 import { initialsOf } from '@/lib/student';
 import { SITE_CLASS } from '@/lib/site-fonts';
 import type { Locale } from '@/lib/i18n';
@@ -14,10 +15,11 @@ import type { MeResponse } from '@rajyarank/contracts';
  *  the page content (`wrap` in site/ui). Pricing, Blog and FAQ are in the
  *  footer. Signed-out visitors get one Log in button (staff switch tabs on
  *  the login page). The hero, the demo section and the footer offer the demo.
+ *  Current affairs is left out while it has nothing to read (IX-01).
  *
  *  `me` is a prop, not fetched here: pass it wherever the page already has it.
  *  Without it the signed-out header is shown. */
-export function PublicHeader({ locale, me = null }: { locale: Locale; me?: MeResponse | null }) {
+export async function PublicHeader({ locale, me = null }: { locale: Locale; me?: MeResponse | null }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const isStudent = me?.kind === 'STUDENT';
@@ -26,7 +28,7 @@ export function PublicHeader({ locale, me = null }: { locale: Locale; me?: MeRes
     { href: `/${locale}/ai-tutor`, label: L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor') },
     { href: `/${locale}/courses`, label: L('कोर्स', 'Courses') },
     { href: `/${locale}/exams`, label: L('परीक्षाएँ', 'Exams') },
-    { href: `/${locale}/current-affairs`, label: L('करेंट अफेयर्स', 'Current Affairs') },
+    ...((await affairsAreEmpty()) ? [] : [{ href: `/${locale}/current-affairs`, label: L('करेंट अफेयर्स', 'Current Affairs') }]),
     { href: `/${locale}#students`, label: L('छात्रों के लिए', 'For students') },
     { href: `/${locale}#institutes`, label: L('संस्थानों के लिए', 'For institutes') },
   ];

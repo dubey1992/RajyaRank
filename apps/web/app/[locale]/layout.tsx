@@ -48,10 +48,11 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
   // Pan-India positioning, not Bihar/Jharkhand-only — this is the exact text
   // Google shows as the search-result snippet, so it must match the site's
   // actual positioning everywhere else (e.g. the homepage hero already says
-  // "All Over India" / "देश भर में" — this previously didn't match it).
+  // "All Over India" / "देश भर में" — this previously didn't match it). It
+  // names only what every visitor can use: no mock tests, no daily news.
   const description = hi
-    ? 'देश भर में सरकारी परीक्षा तैयारी — BPSC, SSC, रेलवे व पुलिस के लिए वीडियो क्लास, नोट्स, मॉक टेस्ट, दैनिक करेंट अफेयर्स और व्यक्तिगत अध्ययन योजना।'
-    : 'Government exam prep for students All Over India — BPSC, SSC, Railways & Police — video classes, notes, mock tests, daily current affairs and a personalised study plan.';
+    ? 'पूरे भारत में सरकारी परीक्षाओं की तैयारी: BPSC, SSC, रेलवे और पुलिस। RajyaRank AI ट्यूटर, तैयारी के गाइड और अपनी पढ़ाई की योजना, हिंदी और अंग्रेज़ी में।'
+    : 'Government exam preparation for students all over India: BPSC, SSC, Railways and Police. RajyaRank AI Tutor, preparation guides and your own study plan, in Hindi and English.';
   return {
     metadataBase: new URL(SITE),
     title: { default: 'RajyaRank', template: '%s · RajyaRank' },

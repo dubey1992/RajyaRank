@@ -1,6 +1,7 @@
 import { SITE_CLASS } from '@/lib/site-fonts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { affairsAreEmpty } from '@/lib/public-lists';
 import type { Locale } from '@/lib/i18n';
 import type { Faq } from '@/lib/marketing-faq';
 
@@ -105,7 +106,7 @@ export function ClosingCta({ title, locale }: { title: string; locale: Locale })
   );
 }
 
-export function SiteFooter({ locale }: { locale: Locale }) {
+export async function SiteFooter({ locale }: { locale: Locale }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const columns: [string, [string, string][]][] = [
@@ -117,7 +118,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
       ['/#daily-quiz', L('दैनिक क्विज़', 'Daily quiz')],
     ]],
     [L('संसाधन', 'Resources'), [
-      ['/current-affairs', L('करेंट अफेयर्स', 'Current affairs')],
+      ...((await affairsAreEmpty()) ? [] : [['/current-affairs', L('करेंट अफेयर्स', 'Current affairs')] as [string, string]]),
       ['/blog', L('ब्लॉग', 'Blog')],
       ['/pricing', L('मूल्य', 'Pricing')],
       ['/faq', L('सामान्य प्रश्न', 'FAQ')],

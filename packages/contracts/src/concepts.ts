@@ -118,6 +118,14 @@ export interface PublicSyllabusView {
   checkedAiDraft?: PublicCheckedSyllabus | null;
 }
 
+/** One exam in `GET /syllabus-exam-ids?dates=1`, for the sitemap: how many
+ *  topics its public syllabus page shows in each language. */
+export interface SyllabusExamRow {
+  id: string;
+  updatedAt: string | null;
+  topics: { hi: number; en: number };
+}
+
 /** Admin "syllabus coverage" view (AT-01 item 8) — per exam, how much of the
  *  concept graph still has no linked lesson, so Content Admin/Academic Head
  *  can see authoring gaps without opening every exam's Concept Graph by hand. */

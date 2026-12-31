@@ -9,7 +9,9 @@ import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
 import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
-import type { ExamRef } from '@/components/ExamExplorer';
+import type { ExamRef, StateRef } from '@/components/ExamExplorer';
+import { examName } from '@/lib/exam-name';
+import { MIN_SYLLABUS_TOPICS, SYLLABUS_ROWS, syllabusLanguages, type SyllabusRow } from '@/lib/public-syllabus';
 import FeaturePausedPage from '../../../feature-paused/page';
 
 export const dynamic = 'force-dynamic';
@@ -17,27 +19,42 @@ export const dynamic = 'force-dynamic';
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
+const topicCount = (s: PublicSyllabusView) => (s.syllabusAvailable ? s.totalConcepts : (s.checkedAiDraft?.topics.length ?? 0));
+
 export async function generateMetadata(props: { params: Promise<{ locale: string; examId: string }> }): Promise<Metadata> {
   const params = await props.params;
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
-  const exams = await apiFetchServer<ExamRef[]>('/exams', '');
+  const [exams, states, rows, syllabus] = await Promise.all([
+    apiFetchServer<ExamRef[]>('/exams', ''),
+    apiFetchServer<StateRef[]>('/states', ''),
+    apiFetchServer<(string | SyllabusRow)[]>(SYLLABUS_ROWS, ''),
+    apiFetchServer<PublicSyllabusView>(`/exams/${params.examId}/syllabus?locale=${locale}`, ''),
+  ]);
   const exam = exams?.find((e) => e.id === params.examId);
-  const nm = exam ? (hi ? exam.nameHi : exam.nameEn) : hi ? 'परीक्षा' : 'Exam';
-  const title = hi ? `${nm} सिलेबस` : `${nm} Syllabus`;
-  const description = hi
-    ? `${nm} का पूरा सिलेबस — टॉपिक, उप-टॉपिक और संबंधित पाठ, एक जगह पर।`
-    : `The complete ${nm} syllabus — topics, sub-topics, and the lessons behind each one, in one place.`;
+  const name = exam ? examName(exam, states?.find((s) => s.id === exam.stateId), locale) : hi ? 'परीक्षा' : 'Exam';
+  const title = hi ? `${name} सिलेबस` : `${name} Syllabus`;
+  const topics = syllabus ? topicCount(syllabus) : 0;
+  const description =
+    topics >= MIN_SYLLABUS_TOPICS
+      ? hi
+        ? `${name} का सिलेबस, टॉपिक के हिसाब से: ${topics} टॉपिक एक जगह पर।`
+        : `The ${name} syllabus, topic by topic: ${topics} topics in one place.`
+      : hi
+        ? `${name} के सिलेबस के वे टॉपिक, जो RajyaRank पर अब तक जोड़े गए हैं।`
+        : `The topics of the ${name} syllabus added on RajyaRank so far.`;
+  // Only the languages that search may show are named as each other's version.
+  const languages = syllabusLanguages(rows, params.examId);
+  const at = (l: string) => `/${l}/exams/${params.examId}/syllabus`;
   return {
     title,
     description,
+    ...(languages.includes(locale) ? {} : { robots: { index: false, follow: true } }),
     alternates: {
-      canonical: `/${locale}/exams/${params.examId}/syllabus`,
-      languages: {
-        'hi-IN': `/hi/exams/${params.examId}/syllabus`,
-        'en-IN': `/en/exams/${params.examId}/syllabus`,
-        'x-default': `/en/exams/${params.examId}/syllabus`,
-      },
+      canonical: at(locale),
+      languages: languages.includes(locale)
+        ? { ...(languages.includes('hi') ? { 'hi-IN': at('hi') } : {}), ...(languages.includes('en') ? { 'en-IN': at('en') } : {}), 'x-default': at(languages.includes('en') ? 'en' : 'hi') }
+        : undefined,
     },
     openGraph: { type: 'website', title, description, url: `${SITE}/${locale}/exams/${params.examId}/syllabus`, images: [`${SITE}/opengraph-image`] },
     twitter: { card: 'summary_large_image', title, description },
@@ -50,7 +67,6 @@ function ConceptNode({ node, locale, hi, depth }: { node: PublicSyllabusNode; lo
   return (
     <section className="mb-6">
       <Heading className={depth === 0 ? 'text-xl font-black text-navy-900' : 'mt-4 text-base font-extrabold text-navy-800'}>
-        <span className="mr-2 text-xs font-extrabold uppercase text-orange-600">{node.code}</span>
         {name}
       </Heading>
       {node.lessons.length > 0 ? (
@@ -74,6 +90,8 @@ function ConceptNode({ node, locale, hi, depth }: { node: PublicSyllabusNode; lo
     </section>
   );
 }
+
+const hasLessons = (nodes: PublicSyllabusNode[]): boolean => nodes.some((n) => n.lessons.length > 0 || hasLessons(n.children));
 
 function flattenForItemList(nodes: PublicSyllabusNode[], hi: boolean): { name: string }[] {
   const out: { name: string }[] = [];
@@ -138,19 +156,20 @@ export default async function ExamSyllabusPage(props: { params: Promise<{ locale
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const nm = (o: { nameHi: string; nameEn: string }) => (hi ? o.nameHi : o.nameEn);
   const cookie = (await cookies()).toString();
 
-  const [me, exams, syllabus] = await Promise.all([
+  const [me, exams, states, syllabus] = await Promise.all([
     getMe(cookie),
     apiFetchServer<ExamRef[]>('/exams', ''),
-    apiFetchServer<PublicSyllabusView>(`/exams/${params.examId}/syllabus`, ''),
+    apiFetchServer<StateRef[]>('/states', ''),
+    apiFetchServer<PublicSyllabusView>(`/exams/${params.examId}/syllabus?locale=${locale}`, ''),
   ]);
   const exam = exams?.find((e) => e.id === params.examId);
   if (!exam) notFound();
   // The API always answers for a real exam unless the pages are paused. The
   // middleware normally catches that first, with a 503.
   if (!syllabus) return <FeaturePausedPage params={props.params} />;
+  const name = examName(exam, states?.find((s) => s.id === exam.stateId), locale);
   const isStudent = !!me && me.kind === 'STUDENT';
 
   const breadcrumbJsonLd = {
@@ -158,7 +177,7 @@ export default async function ExamSyllabusPage(props: { params: Promise<{ locale
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: L('परीक्षाएँ', 'Exams'), item: `${SITE}/${locale}/exams` },
-      { '@type': 'ListItem', position: 2, name: nm(exam), item: `${SITE}/${locale}/exams/${exam.id}` },
+      { '@type': 'ListItem', position: 2, name, item: `${SITE}/${locale}/exams/${exam.id}` },
       { '@type': 'ListItem', position: 3, name: L('सिलेबस', 'Syllabus'), item: `${SITE}/${locale}/exams/${exam.id}/syllabus` },
     ],
   };
@@ -186,19 +205,26 @@ export default async function ExamSyllabusPage(props: { params: Promise<{ locale
       {itemListJsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }} /> : null}
       <nav className="mb-4 text-sm text-muted">
         <Link href={`/${locale}/exams`} className="hover:underline">{L('परीक्षाएँ', 'Exams')}</Link> /{' '}
-        <Link href={`/${locale}/exams/${exam.id}`} className="hover:underline">{nm(exam)}</Link> /{' '}
+        <Link href={`/${locale}/exams/${exam.id}`} className="hover:underline">{name}</Link> /{' '}
         <span className="text-ink">{L('सिलेबस', 'Syllabus')}</span>
       </nav>
       <div className="mb-1 text-xs font-extrabold uppercase text-orange-600">{exam.code}</div>
-      <h1 className="text-3xl font-black text-navy-950">{L(`${nm(exam)} सिलेबस`, `${nm(exam)} Syllabus`)}</h1>
+      <h1 className="text-3xl font-black text-navy-950">{L(`${name} सिलेबस`, `${name} Syllabus`)}</h1>
 
       {syllabus.syllabusAvailable ? (
         <>
           <p className="mt-3 max-w-2xl text-sm text-muted">
-            {L(
-              `${nm(exam)} के सिलेबस में ${syllabus.totalConcepts} टॉपिक शामिल हैं${syllabus.latestSyllabusVersion ? `, ${syllabus.latestSyllabusVersion} सिलेबस के अनुसार` : ''}${lastUpdated ? ` — आख़िरी बार ${lastUpdated} को अपडेट किया गया` : ''}। हर टॉपिक के साथ जुड़े पाठ नीचे दिए गए हैं।`,
-              `The ${nm(exam)} syllabus covers ${syllabus.totalConcepts} topics${syllabus.latestSyllabusVersion ? `, per the ${syllabus.latestSyllabusVersion} syllabus` : ''}${lastUpdated ? ` — last updated ${lastUpdated}` : ''}. Lessons for each topic are linked below.`,
-            )}
+            {syllabus.totalConcepts >= MIN_SYLLABUS_TOPICS
+              ? L(
+                  `${name} के सिलेबस में ${syllabus.totalConcepts} टॉपिक हैं${syllabus.latestSyllabusVersion ? `, ${syllabus.latestSyllabusVersion} सिलेबस के अनुसार` : ''}।`,
+                  `The ${name} syllabus covers ${syllabus.totalConcepts} topics${syllabus.latestSyllabusVersion ? `, per the ${syllabus.latestSyllabusVersion} syllabus` : ''}.`,
+                )
+              : L(
+                  `यह पूरा सिलेबस नहीं है। RajyaRank ने अब तक ${name} के ${syllabus.totalConcepts} टॉपिक जोड़े हैं।`,
+                  `This is not the full syllabus. RajyaRank has added ${syllabus.totalConcepts} ${syllabus.totalConcepts === 1 ? 'topic' : 'topics'} of the ${name} syllabus so far.`,
+                )}
+            {lastUpdated ? L(` आख़िरी बार ${lastUpdated} को अपडेट किया गया।`, ` Last updated ${lastUpdated}.`) : null}
+            {hasLessons(syllabus.concepts) ? L(' टॉपिक से जुड़े पाठ नीचे दिए गए हैं।', ' Lessons for the topics are linked below.') : null}
           </p>
           <div className="mt-6">
             {syllabus.concepts.map((node) => (
@@ -211,8 +237,8 @@ export default async function ExamSyllabusPage(props: { params: Promise<{ locale
       ) : (
         <div className="mt-6 rounded-lg border border-line bg-white p-6 text-sm text-muted">
           {L(
-            `RajyaRank ने अभी ${nm(exam)} का सिलेबस नहीं जोड़ा है। आधिकारिक सूचना देखें।`,
-            `RajyaRank hasn't added the ${nm(exam)} syllabus yet. Check the official notice instead.`,
+            `RajyaRank ने अभी ${name} का सिलेबस नहीं जोड़ा है। आधिकारिक सूचना देखें।`,
+            `RajyaRank hasn't added the ${name} syllabus yet. Check the official notice instead.`,
           )}
           {/* The notices page needs a login and is blocked for search engines. */}
           {isStudent ? (

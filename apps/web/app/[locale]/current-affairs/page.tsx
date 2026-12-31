@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
+import { affairsText, isEmptyList, listPageMeta } from '@/lib/public-lists';
 import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
 import { SiteFooter } from '@/components/site/ui';
@@ -28,19 +29,9 @@ interface CurrentAffair {
 export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const params = await props.params;
   const locale = resolveLocale(params.locale);
-  const hi = locale === 'hi';
-  const title = hi ? 'रोज़ाना करेंट अफेयर्स: BPSC, JPSC, SSC के लिए (फ्री)' : 'Daily Current Affairs for BPSC, JPSC & SSC (Free)';
-  const description = hi
-    ? 'सरकारी परीक्षाओं के लिए फ्री दैनिक करेंट अफेयर्स: राष्ट्रीय, बिहार और झारखंड की खबरें, BPSC, JPSC, SSC और बैंकिंग के लिए चुनी हुई। रोज़ अपडेट।'
-    : 'Free daily current affairs for government exams: national, Bihar and Jharkhand news picked for BPSC, JPSC, SSC and banking. Updated every day.';
-  return {
-    title,
-    description,
-    alternates: {
-      canonical: `/${locale}/current-affairs`,
-      languages: { 'hi-IN': '/hi/current-affairs', 'en-IN': '/en/current-affairs', 'x-default': '/en/current-affairs' },
-    },
-  };
+  const items = await apiFetchServer<CurrentAffair[]>('/current-affairs', '');
+  const { title, intro } = affairsText(items, locale);
+  return listPageMeta({ locale, path: '/current-affairs', title, description: intro, index: !isEmptyList(items) });
 }
 
 export default async function CurrentAffairsPage(props: { params: Promise<{ locale: string }> }) {
@@ -50,14 +41,20 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
   const L = (h: string, e: string) => (hi ? h : e);
   const cookie = (await cookies()).toString();
 
-  const [me, items] = await Promise.all([
+  const [me, answer] = await Promise.all([
     getMe(cookie),
-    apiFetchServer<CurrentAffair[]>('/current-affairs', '').then((r) => r ?? []),
+    apiFetchServer<CurrentAffair[]>('/current-affairs', ''),
   ]);
+  const items = answer ?? [];
+  const { title, intro } = affairsText(answer, locale);
 
   const list =
     items.length === 0 ? (
-      <p className="mt-8 text-sm text-site-body">{L('जल्द ही नए अपडेट आएँगे।', 'New updates coming soon.')}</p>
+      <p className="mt-8 text-sm text-site-body">
+        {isEmptyList(answer)
+          ? L('अभी यहाँ कोई करेंट अफेयर्स नहीं है। नई खबरें आते ही यहीं दिखेंगी।', 'No current affairs are listed yet. New ones will appear here.')
+          : L('करेंट अफेयर्स अभी लोड नहीं हुए। कुछ मिनट बाद फिर कोशिश करें।', 'Current affairs could not be loaded right now. Please try again in a few minutes.')}
+      </p>
     ) : (
       <ul className="mt-6 grid gap-4">
         {items.map((c) => (
@@ -92,14 +89,9 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
       <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('करंट अफेयर्स', 'Current Affairs')}>
         <div className="mb-2">
           <h1 className="font-display text-[26px] font-extrabold tracking-tight text-site-ink md:text-[32px]">
-            {L('रोज़ाना करेंट अफेयर्स: BPSC, JPSC, SSC के लिए (फ्री)', 'Daily Current Affairs for BPSC, JPSC & SSC (Free)')}
+            {title}
           </h1>
-          <p className="mt-1 text-sm text-site-body">
-            {L(
-              'सरकारी परीक्षाओं के लिए फ्री दैनिक करेंट अफेयर्स — राष्ट्रीय, बिहार और झारखंड की खबरें। BPSC, JPSC, SSC और बैंकिंग परीक्षाओं के लिए चुनी हुई, रोज़ अपडेट होने वाली।',
-              'Free daily current affairs for government exams — national, Bihar and Jharkhand news. Picked for BPSC, JPSC, SSC and banking exams, updated every day.',
-            )}
-          </p>
+          <p className="mt-1 text-sm text-site-body">{intro}</p>
         </div>
         {list}
       </StudentShell>
@@ -112,14 +104,9 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
       <PublicHeader locale={locale} me={me} />
       <main id="main" className="mx-auto max-w-3xl px-4 py-10">
         <h1 className="font-display text-3xl font-extrabold text-site-ink">
-          {L('रोज़ाना करेंट अफेयर्स: BPSC, JPSC, SSC के लिए (फ्री)', 'Daily Current Affairs for BPSC, JPSC & SSC (Free)')}
+          {title}
         </h1>
-        <p className="mt-2 text-site-body">
-          {L(
-            'सरकारी परीक्षाओं के लिए फ्री दैनिक करेंट अफेयर्स — राष्ट्रीय, बिहार और झारखंड की खबरें। BPSC, JPSC, SSC और बैंकिंग परीक्षाओं के लिए चुनी हुई, रोज़ अपडेट होने वाली।',
-            'Free daily current affairs for government exams — national, Bihar and Jharkhand news. Picked for BPSC, JPSC, SSC and banking exams, updated every day.',
-          )}
-        </p>
+        <p className="mt-2 text-site-body">{intro}</p>
         {list}
       </main>
       <SiteFooter locale={locale} />

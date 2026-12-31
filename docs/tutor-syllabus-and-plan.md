@@ -38,6 +38,8 @@ A Content Admin or Super Admin of RajyaRank sees kept drafts at Content → Syll
 
 When RajyaRank has no concepts of its own for an exam, `/exams/:examId/syllabus` (AT-01's public syllabus page) falls back to that exam's checked AI draft, if one was ever kept and marked "Checked by RajyaRank" — same "AI draft, checked by RajyaRank" label, source and date as the tutor card. A checked row with no official page to cite (an AI-written one, `shared_ai_syllabus`) shows the same way but with no source link. Matched by the exam's code or either name, in either locale (`concepts.service.ts#checkedAiDraftFor`); only while `tutor_syllabus` is on. The exam must already be in RajyaRank's catalogue for this page to exist at all — an exam the tutor knows but RajyaRank never catalogued has no `/exams/:examId` to hang a page off, and this doesn't add one. `syllabus-exam-ids` (drives the sitemap) lists it the same way.
 
+The page prefers a draft in its own language (`?locale=`), then the other one. Search engines see it only in a language with at least 10 topics (`apps/web/lib/public-syllabus.ts`, IX-03): below that, or with a draft in the other language only, the page still opens but is noindex and not in the sitemap.
+
 ## The plan
 
 Our own code lays out the plan, with no AI: the student's topics, RajyaRank lessons they can open, one test a week when there is one, and revision at half the time. It never goes over the chosen minutes, except for a single item that is longer by itself. If the topics don't fit, the card says how many are left out and how many minutes a day would fit them.
