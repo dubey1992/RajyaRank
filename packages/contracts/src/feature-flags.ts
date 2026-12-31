@@ -50,6 +50,7 @@ export const FEATURE_KEYS = [
   'ai_paper_reading',
   'written_answer_marking',
   'ai_revision_notes',
+  'ai_current_affairs_drafts',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -370,6 +371,15 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: 'टॉपिक सेशन में "रिवीज़न शीट बनाएँ" का विकल्प नहीं दिखेगा। चालू होने पर, एक टॉपिक सीख लेने के बाद छात्र उससे छोटे नोट्स, फ़्लैशकार्ड और एक-पेज की रिवीज़न शीट बनवा सकता है — सिर्फ़ जो पहले ही पढ़ाया गया है उस पर आधारित, रिवीज़न के लिए हमेशा सेव रहता है।',
     descEn: 'The option to make a revision sheet disappears from a topic session. When on, once a student has read a topic, they can turn it into short notes, flashcards and a one-page revision sheet — built only from what was already taught, kept for revision from then on.',
     defaultOn: false, orgs: true, percent: true,
+  },
+  // No institute/percent limit: this only changes what a RajyaRank staff
+  // member sees on the internal current-affairs admin page, never anything
+  // a student or an institute is split on.
+  ai_current_affairs_drafts: {
+    nameHi: 'करंट अफेयर्स का AI मसौदा (AU-08)', nameEn: 'AI current-affairs drafts (AU-08)',
+    descHi: 'करंट अफेयर्स एडमिन पेज पर "आज का मसौदा बनाएँ" बटन नहीं दिखेगा — हर आइटम पहले की तरह हाथ से लिखा जाएगा। चालू होने पर, एक स्टाफ़ सदस्य एक टैप से आधिकारिक साइटों से आज का करंट अफेयर्स मसौदा और 5 सवालों की क्विज़ बनवा सकता है — यह भी बाकी मसौदों की तरह प्रकाशित होने से पहले जाँच-कर्ता की मंज़ूरी से गुज़रता है।',
+    descEn: 'The "Generate today\'s draft" button disappears from the current-affairs admin page — every item is still written by hand, as before. When on, a staff member can have one tap draft today\'s current-affairs item and a 5-question quiz from the official-sites allowlist — it still goes through the same reviewer approval as any other item before students see it.',
+    defaultOn: false, orgs: false, percent: false,
   },
 };
 

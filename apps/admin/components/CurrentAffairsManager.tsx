@@ -30,11 +30,13 @@ export function CurrentAffairsManager({
   canMake,
   canCheck,
   locale,
+  draftOff = false,
 }: {
   initial: CurrentAffairView[];
   canMake: boolean;
   canCheck: boolean;
   locale: 'hi' | 'en';
+  draftOff?: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -43,6 +45,22 @@ export function CurrentAffairsManager({
   const [rowBusy, setRowBusy] = useState<string | null>(null);
   const [reasonPromptId, setReasonPromptId] = useState<{ id: string; kind: 'correction' | 'unpublish' } | null>(null);
   const [reasonInput, setReasonInput] = useState('');
+  const [drafting, setDrafting] = useState(false);
+  const [quizOpenId, setQuizOpenId] = useState<string | null>(null);
+
+  async function generateDraft() {
+    setDrafting(true);
+    try {
+      const created = await apiFetch<CurrentAffairView>('/admin/current-affairs/draft', { method: 'POST', body: JSON.stringify({}) });
+      setRows((r) => [created, ...r]);
+      setQuizOpenId(created.id);
+      setToast(L('मसौदा बना — प्रकाशित करने से पहले जाँच लें।', 'Draft made — review it before publishing.'));
+    } catch (e) {
+      setToast((e as ApiError).message);
+    } finally {
+      setDrafting(false);
+    }
+  }
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -156,9 +174,16 @@ export function CurrentAffairsManager({
   return (
     <div className="grid gap-6">
       <section className="rounded-lg border border-line bg-white p-5">
-        <h2 className="mb-3 text-lg font-extrabold text-navy-900">
-          {L('करेंट अफेयर्स', 'Current Affairs')} ({rows.length})
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold text-navy-900">
+            {L('करेंट अफेयर्स', 'Current Affairs')} ({rows.length})
+          </h2>
+          {canMake && !draftOff ? (
+            <Button type="button" loading={drafting} onClick={() => void generateDraft()}>
+              {L('आज का मसौदा बनाएँ (AI)', "Generate today's draft (AI)")}
+            </Button>
+          ) : null}
+        </div>
         {rows.length === 0 ? (
           <p className="mb-4 text-sm text-muted">{L('अभी कुछ नहीं है।', 'Nothing here yet.')}</p>
         ) : (
@@ -183,10 +208,36 @@ export function CurrentAffairsManager({
                       <td className="whitespace-nowrap px-3 py-2 text-muted">{formatDate(r.dateFor)}</td>
                       <td className="px-3 py-2 font-bold text-ink">
                         {hi ? r.titleHi : r.titleEn}
+                        {r.draftedByAi ? (
+                          <span className="ml-2 rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-orange-700">AI</span>
+                        ) : null}
                         {r.status === 'CORRECTION_REQUIRED' && r.correctionReason ? (
                           <p className="mt-1 max-w-xs text-xs font-normal text-danger">
                             {L('सुधार टिप्पणी', 'Correction note')}: {r.correctionReason}
                           </p>
+                        ) : null}
+                        {r.quiz ? (
+                          <button type="button" className="mt-1 block text-xs font-bold text-orange-700 hover:underline" onClick={() => setQuizOpenId((id) => (id === r.id ? null : r.id))}>
+                            {quizOpenId === r.id ? L('क्विज़ छुपाएँ', 'Hide quiz') : L(`क्विज़ देखें (${r.quiz.length})`, `Show quiz (${r.quiz.length})`)}
+                          </button>
+                        ) : null}
+                        {quizOpenId === r.id && r.quiz ? (
+                          <ol className="mt-2 max-w-md list-decimal space-y-2 pl-4 text-xs font-normal text-muted">
+                            {r.quiz.map((q, i) => (
+                              <li key={i}>
+                                <p className="font-bold text-ink">{hi ? q.questionHi : q.questionEn}</p>
+                                <ul className="mt-0.5 space-y-0.5">
+                                  {q.options.map((o, oi) => (
+                                    <li key={oi} className={oi === q.correctIndex ? 'font-bold text-success' : undefined}>
+                                      {String.fromCharCode(65 + oi)}. {hi ? o.hi : o.en}
+                                      {oi === q.correctIndex ? ` (${L('सही', 'correct')})` : ''}
+                                    </li>
+                                  ))}
+                                </ul>
+                                <p className="mt-0.5 italic">{hi ? q.explanationHi : q.explanationEn}</p>
+                              </li>
+                            ))}
+                          </ol>
                         ) : null}
                       </td>
                       <td className="px-3 py-2 text-muted">{r.category}</td>

@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { CurrentAffairsManager } from '@/components/CurrentAffairsManager';
@@ -32,7 +32,7 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
 
   return (
     <Shell me={me} locale={locale} title={title}>
-      <CurrentAffairsManager initial={items ?? []} canMake={canMake} canCheck={canCheck} locale={locale} />
+      <CurrentAffairsManager initial={items ?? []} canMake={canMake} canCheck={canCheck} locale={locale} draftOff={isPaused(me, 'ai_current_affairs_drafts')} />
     </Shell>
   );
 }

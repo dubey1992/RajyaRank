@@ -1022,6 +1022,16 @@ model CurrentAffair {
   status           ContentStatus      @default(DRAFT)
   publishedAt      DateTime?          @map("published_at")
   createdBy        String?            @map("created_by")
+  // AU-08: true when a staff member's "Generate today's draft" action wrote
+  // this row (title/body/quiz all AI-authored, from the official-sites
+  // allowlist) rather than a maker typing it by hand. Still goes through the
+  // same DRAFT -> SUBMITTED -> PUBLISHED review as any other row — this is
+  // only a provenance flag, not a different workflow.
+  draftedByAi      Boolean            @default(false) @map("drafted_by_ai")
+  // AU-08's 5-question quiz on just this item, in the shape of
+  // CurrentAffairQuizQuestion[] (packages/contracts/src/current-affairs.ts).
+  // Null for every pre-AU-08 and every hand-written row — no quiz shown.
+  quiz             Json?
   // Latest reviewer reason when sent back for correction — not a full
   // threaded history (that's what ReviewComment is for lessons); a single
   // field is proportionate for this flat, ephemeral, version-less content
