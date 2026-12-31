@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CLASS_LEVELS } from './student-start';
 
 export const currentAffairScopeSchema = z.enum(['NATIONAL', 'BIHAR', 'JHARKHAND']);
 export type CurrentAffairScope = z.infer<typeof currentAffairScopeSchema>;
@@ -42,18 +43,28 @@ export interface CurrentAffairView {
   /** AU-08's 5-question quiz on this item. Null for every row with no quiz
    *  (everything written before AU-08, and any hand-written item). */
   quiz: CurrentAffairQuizQuestion[] | null;
+  /** Null on both: suits every student, same as before this field existed. */
+  minClassLevel: string | null;
+  maxClassLevel: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export const upsertCurrentAffairSchema = z.object({
-  dateFor: z.string().min(1), // YYYY-MM-DD, parsed server-side
-  titleHi: z.string().min(1).max(200),
-  titleEn: z.string().min(1).max(200),
-  bodyHi: z.string().min(1),
-  bodyEn: z.string().min(1),
-  category: z.string().min(1).max(60),
-  scope: currentAffairScopeSchema.default('NATIONAL'),
-  source: z.string().max(300).optional(),
-});
+export const upsertCurrentAffairSchema = z
+  .object({
+    dateFor: z.string().min(1), // YYYY-MM-DD, parsed server-side
+    titleHi: z.string().min(1).max(200),
+    titleEn: z.string().min(1).max(200),
+    bodyHi: z.string().min(1),
+    bodyEn: z.string().min(1),
+    category: z.string().min(1).max(60),
+    scope: currentAffairScopeSchema.default('NATIONAL'),
+    source: z.string().max(300).optional(),
+    minClassLevel: z.enum(CLASS_LEVELS).nullable().optional(),
+    maxClassLevel: z.enum(CLASS_LEVELS).nullable().optional(),
+  })
+  .refine((d) => !d.minClassLevel || !d.maxClassLevel || CLASS_LEVELS.indexOf(d.minClassLevel) <= CLASS_LEVELS.indexOf(d.maxClassLevel), {
+    message: 'Minimum class must come before the maximum class.',
+    path: ['maxClassLevel'],
+  });
 export type UpsertCurrentAffair = z.infer<typeof upsertCurrentAffairSchema>;

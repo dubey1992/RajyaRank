@@ -42,6 +42,8 @@ export class CurrentAffairsService {
     createdBy: string | null;
     draftedByAi: boolean;
     quiz: unknown;
+    minClassLevel: string | null;
+    maxClassLevel: string | null;
     createdAt: Date;
     updatedAt: Date;
   }): CurrentAffairView {
@@ -67,6 +69,8 @@ export class CurrentAffairsService {
       // quiz for review before submitting/publishing it.
       draftedByAi: row.draftedByAi,
       quiz: (row.quiz as CurrentAffairView['quiz']) ?? null,
+      minClassLevel: row.minClassLevel,
+      maxClassLevel: row.maxClassLevel,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -99,6 +103,8 @@ export class CurrentAffairsService {
         category: dto.category,
         scope: dto.scope,
         source: dto.source ?? null,
+        minClassLevel: dto.minClassLevel ?? null,
+        maxClassLevel: dto.maxClassLevel ?? null,
         status: 'DRAFT',
         createdBy: principal.userId,
       },
@@ -124,6 +130,8 @@ export class CurrentAffairsService {
         ...(dto.category !== undefined ? { category: dto.category } : {}),
         ...(dto.scope !== undefined ? { scope: dto.scope } : {}),
         ...(dto.source !== undefined ? { source: dto.source } : {}),
+        ...(dto.minClassLevel !== undefined ? { minClassLevel: dto.minClassLevel } : {}),
+        ...(dto.maxClassLevel !== undefined ? { maxClassLevel: dto.maxClassLevel } : {}),
       },
     });
     await this.audit.record({ actorUserId: principal.userId, action: 'current_affair.updated', targetType: 'CurrentAffair', targetId: id, result: 'SUCCESS', after: dto });

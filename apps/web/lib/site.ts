@@ -32,6 +32,10 @@ export interface SiteFacts {
   /** Pro and Plus are inside the student plans, paid once (one student plan). */
   onePlanList: boolean;
   selfLearning: boolean;
+  /** RajyaRank itself publishes no mock tests — a student makes their own
+   *  from their syllabus with the AI test maker (AU-01). Only mention
+   *  AI-made tests while this is on. */
+  aiTestsLive: boolean;
   plans: StudentSubscriptionPlanView[];
   institute: InstitutePricingView | null;
 }
@@ -67,6 +71,7 @@ export async function getSiteFacts(): Promise<SiteFacts> {
     // An older API doesn't know the switch or what a plan includes.
     onePlanList: on('one_student_plan') && !!plans?.every((p) => p.examAccess),
     selfLearning: on('self_learning'),
+    aiTestsLive: on('ai_tests'),
     plans: (plans ?? []).filter((p) => p.active),
     institute,
   };

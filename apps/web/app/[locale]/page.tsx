@@ -81,8 +81,8 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
   const hi = locale === 'hi';
   const title = hi ? 'RajyaRank: सरकारी परीक्षा की तैयारी, हिंदी और अंग्रेज़ी में' : 'RajyaRank: Government exam prep in Hindi and English';
   const description = hi
-    ? 'पूरे भारत के छात्रों के लिए UPSC, SSC, रेलवे, बैंकिंग और पुलिस परीक्षा की तैयारी: वीडियो क्लास, नोट्स, मॉक टेस्ट, करेंट अफेयर्स और हर दिन का स्टडी प्लान।'
-    : 'Prepare for UPSC, SSC, Railways, Banking and Police exams from anywhere in India: video classes, notes, mock tests, current affairs and a daily study plan.';
+    ? 'पूरे भारत के छात्रों के लिए UPSC, SSC, रेलवे, बैंकिंग और पुलिस परीक्षा की तैयारी: वीडियो क्लास, नोट्स, अभ्यास और रिवीज़न, करेंट अफेयर्स और हर दिन का स्टडी प्लान।'
+    : 'Prepare for UPSC, SSC, Railways, Banking and Police exams from anywhere in India: video classes, notes, practice and revision, current affairs and a daily study plan.';
   return {
     title: { absolute: title },
     description,
@@ -152,7 +152,9 @@ export default async function LandingPage(props: { params: Promise<{ locale: str
     ['calendar', L('दैनिक स्टडी प्लान', 'Daily study plan'), L('हर दिन क्या पढ़ना है: पाठ, अभ्यास, करेंट अफेयर्स और रिवीज़न।', 'What to study each day: lessons, practice, current affairs and revision.')],
     ['play', L('छोटे कॉन्सेप्ट वीडियो', 'Short concept videos'), L('कम डेटा में चलने वाले चैप्टर-वाइज़ वीडियो, जहाँ छोड़ा वहीं से शुरू।', 'Chapter-wise videos that run on low data, with resume playback.')],
     ['file', L('सुरक्षित नोट्स', 'Protected notes'), L('कोर्स से जुड़े PDF, बुकमार्क और रिवीज़न के लिए छोटे नोट्स।', 'Course-linked PDFs, bookmarks and revision-friendly short notes.')],
-    ['chart', L('स्मार्ट मॉक टेस्ट', 'Smart mock tests'), L('सटीकता, समय, कमज़ोर टॉपिक, छूटे प्रश्न और विस्तृत समाधान।', 'Accuracy, time, weak topics, skipped questions and detailed solutions.')],
+    // RajyaRank publishes no mock tests — only claim AI-made tests (the
+    // student's own, from their syllabus) while that switch is on.
+    ...(facts.aiTestsLive ? [['chart', L('खुद के बनाए स्मार्ट टेस्ट', 'Smart tests you make yourself'), L('अपने सिलेबस से AI टेस्ट बनाएँ — सटीकता, समय, कमज़ोर टॉपिक और विस्तृत समाधान के साथ।', 'Make AI tests from your own syllabus — with accuracy, time, weak topics and detailed solutions.')] as [IconName, string, string]] : []),
     ['history', L('रिवीज़न सेंटर', 'Revision centre'), L('गलत प्रश्न, बुकमार्क और बाकी पाठ एक ही जगह।', 'Wrong questions, bookmarks and pending lessons in one place.')],
     ['star', L('कमज़ोर टॉपिक पर री-टेस्ट', 'Re-tests on weak topics'), L('जो टॉपिक गलत हुए, वे कुछ दिन बाद छोटे री-टेस्ट में लौटते हैं।', 'Topics you got wrong come back for a short re-test a few days later.')],
     ['bell', L('परीक्षा अलर्ट', 'Exam alerts'), L('आधिकारिक सूचना, एडमिट कार्ड, आंसर की और ज़रूरी तारीखों के रिमाइंडर।', 'Official notices, admit cards, answer keys and important-date reminders.')],
@@ -166,7 +168,8 @@ export default async function LandingPage(props: { params: Promise<{ locale: str
   ];
   const freeTools: [IconName, string, string][] = [
     ['calendar', L('अपना स्टडी प्लान बनाएँ', 'Build your own study plan'), L('कोई भी परीक्षा चुनें या उसका नाम लिखें, अपने विषय जोड़ें और रोज़ का प्लान पाएँ।', 'Pick any exam or type your own, add your topics and get a day-by-day plan.')],
-    ['pencil', L('खुद के प्रैक्टिस टेस्ट बनाएँ', 'Create your own practice tests'), L('अपने नोट्स से प्रश्न लिखें, पेस्ट करें या अपलोड करें और तुरंत स्कोर पाएँ।', 'Write, paste or upload questions from your notes and get scored instantly.')],
+    // RajyaRank-made tests only while the AI test maker switch is on.
+    ...(facts.aiTestsLive ? [['pencil', L('खुद के प्रैक्टिस टेस्ट बनाएँ', 'Create your own practice tests'), L('अपने नोट्स से प्रश्न लिखें, पेस्ट करें या अपलोड करें और तुरंत स्कोर पाएँ।', 'Write, paste or upload questions from your notes and get scored instantly.')] as [IconName, string, string]] : []),
     ['upload', L('अपने पेपर पर अभ्यास करें', 'Practise on your own papers'), L('पिछले वर्ष का PDF अपलोड करें और उत्तर कुंजी जोड़ने पर स्कोर पाएँ।', 'Upload a previous-year PDF and get scored when you add the answer key.')],
   ];
   const access: [string, string][] = [
@@ -287,7 +290,10 @@ export default async function LandingPage(props: { params: Promise<{ locale: str
                 )}
               </h1>
               <p className="max-w-[560px] text-[17px] leading-[1.55] text-site-soft md:text-[19px]">
-                {L('आसान भाषा में वीडियो क्लास, नोट्स, पिछले वर्षों के प्रश्न, मॉक टेस्ट और हर दिन का अपना स्टडी प्लान। हिंदी-प्रथम, पूरे भारत के छात्रों के लिए।', 'Video classes in simple language, notes, previous-year questions, mock tests and a personalised daily study plan. Hindi-first, for students all over India.')}
+                {L(
+                  `आसान भाषा में वीडियो क्लास, नोट्स, पिछले वर्षों के प्रश्न${facts.aiTestsLive ? ', खुद के बनाए AI अभ्यास टेस्ट' : ''} और हर दिन का अपना स्टडी प्लान। हिंदी-प्रथम, पूरे भारत के छात्रों के लिए।`,
+                  `Video classes in simple language, notes, previous-year questions${facts.aiTestsLive ? ', AI practice tests you make yourself' : ''} and a personalised daily study plan. Hindi-first, for students all over India.`,
+                )}
               </p>
               <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
                 <Link prefetch={false} href={`/${locale}/signup`} className={`${BTN_SAFFRON} sm:text-[17px]`}>{L('छात्र के रूप में मुफ़्त शुरू करें', 'Start free as a student')}</Link>
@@ -332,8 +338,14 @@ export default async function LandingPage(props: { params: Promise<{ locale: str
           <div className={`${WRAP} grid gap-6 pb-16 pt-2 md:pb-20 lg:grid-cols-2`}>
             <PathCard tone="cream" icon="cap" kicker={L('छात्रों के लिए', 'For students')} title={L('संस्थान की ज़रूरत नहीं। आज ही मुफ़्त शुरू करें।', 'No institute needed. Start today, free.')} href={`/${locale}/signup`} cta={L('मुफ़्त शुरू करें', 'Start free')}>
               {facts.schoolClasses
-                ? L('सरकारी नौकरी के अभ्यर्थी और नर्सरी से कक्षा 12 तक के छात्र दैनिक प्लान और मॉक टेस्ट से सीखते हैं।', 'Government job aspirants and school students from Nursery to Class 12 learn with the daily plan and mock tests.')
-                : L('सरकारी नौकरी के अभ्यर्थी दैनिक प्लान और मॉक टेस्ट से सीखते हैं। नर्सरी से कक्षा 12 तक की स्कूली पढ़ाई जल्द शुरू होगी।', 'Government job aspirants learn with the daily plan and mock tests. School classes from Nursery to Class 12 are starting soon.')}{' '}
+                ? L(
+                    `सरकारी नौकरी के अभ्यर्थी और नर्सरी से कक्षा 12 तक के छात्र दैनिक प्लान से सीखते हैं${facts.aiTestsLive ? ', और अपने सिलेबस से खुद के AI टेस्ट बनाकर अभ्यास करते हैं' : ''}।`,
+                    `Government job aspirants and school students from Nursery to Class 12 learn with the daily plan${facts.aiTestsLive ? ', and practise with AI tests they make themselves from their own syllabus' : ''}.`,
+                  )
+                : L(
+                    `सरकारी नौकरी के अभ्यर्थी दैनिक प्लान से सीखते हैं${facts.aiTestsLive ? ', और अपने सिलेबस से खुद के AI टेस्ट बनाकर अभ्यास करते हैं' : ''}। नर्सरी से कक्षा 12 तक की स्कूली पढ़ाई जल्द शुरू होगी।`,
+                    `Government job aspirants learn with the daily plan${facts.aiTestsLive ? ', and practise with AI tests they make themselves from their own syllabus' : ''}. School classes from Nursery to Class 12 are starting soon.`,
+                  )}{' '}
               {facts.tutorLive ? L('साथ में RajyaRank AI ट्यूटर भी है।', 'RajyaRank AI Tutor is there to help too.') : L('RajyaRank AI ट्यूटर भी आने वाला है।', 'RajyaRank AI Tutor is on its way too.')}{' '}
               {facts.parentConfirms && facts.parentPays ? L('18 से कम उम्र के बच्चों के लिए अभिभावक पुष्टि करते हैं और भुगतान भी वही करते हैं।', 'Parents confirm for children under 18, and pay for their plans.') : null}
             </PathCard>
@@ -447,7 +459,12 @@ export default async function LandingPage(props: { params: Promise<{ locale: str
               <SectionHead kicker={L('बिना लॉगिन, मुफ़्त अभ्यास', 'Free practice, no login')} kickerClass="text-site-mint-ink" title={L('अभी एक नमूना प्रश्न आज़माएँ', 'Try a sample question now')} text={L('दैनिक क्विज़ का यह डेमो बिना खाते के काम करता है। प्रगति सेव करने के लिए मुफ़्त साइन अप करें।', 'This daily-quiz demo works without an account. Sign up free to save your progress.')} />
               <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                 <Link prefetch={false} href={`/${locale}/signup`} className={BTN_INK}>{L('मुफ़्त शुरू करें', 'Start free')}</Link>
-                <Link prefetch={false} href={`/${locale}/tests`} className={BTN_OUTLINE}>{L('पूरी टेस्ट सीरीज़', 'Full test series')}</Link>
+                {/* RajyaRank publishes no tests itself — /tests is for an
+                 * institute's own students (CLAUDE.md). Only point to making
+                 * your own practice test, and only while that switch is on. */}
+                {facts.aiTestsLive ? (
+                  <Link prefetch={false} href={`/${locale}/my-quizzes`} className={BTN_OUTLINE}>{L('अपना प्रैक्टिस टेस्ट बनाएँ', 'Build your own practice test')}</Link>
+                ) : null}
               </div>
             </div>
             <DemoQuiz locale={locale} />

@@ -171,6 +171,8 @@ export class CurrentAffairsDraftService {
     createdBy: string | null;
     draftedByAi: boolean;
     quiz: unknown;
+    minClassLevel: string | null;
+    maxClassLevel: string | null;
     createdAt: Date;
     updatedAt: Date;
   }): CurrentAffairView {
@@ -191,6 +193,8 @@ export class CurrentAffairsDraftService {
       orgName: null,
       draftedByAi: row.draftedByAi,
       quiz: (row.quiz as CurrentAffairView['quiz']) ?? null,
+      minClassLevel: row.minClassLevel,
+      maxClassLevel: row.maxClassLevel,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

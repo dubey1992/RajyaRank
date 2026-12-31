@@ -3,7 +3,7 @@ import { redirect, notFound } from 'next/navigation';
 import type { LiveClassView } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { getMe } from '@/lib/student';
+import { getMe, initialsOf } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { LiveClassesList } from '@/components/LiveClassesList';
 
@@ -21,7 +21,7 @@ export default async function LiveClassesPage(props: { params: Promise<{ locale:
   if (classes === null) notFound();
 
   return (
-    <StudentShell locale={locale} name={me.displayName ?? ''} initials="S" target="">
+    <StudentShell locale={locale} name={me.displayName ?? ''} initials={initialsOf(me.displayName)} target="">
       <div className="mb-6">
         <h1 className="font-display text-[26px] font-extrabold tracking-tight text-site-ink md:text-[32px]">{hi ? 'लाइव क्लासेस' : 'Live Classes'}</h1>
         <p className="mt-1 text-sm text-site-body">

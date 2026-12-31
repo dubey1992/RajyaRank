@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ProductView } from '@rajyarank/contracts';
+import { classLevelIndex } from '@rajyarank/contracts';
 import { apiFetchServer } from '@/lib/api';
 import { toFilterableCourses, type CourseListItem } from '@/lib/courses';
 import type { Locale } from '@/lib/i18n';
@@ -22,6 +23,17 @@ export function noCoursesListed(courses: CourseListItem[] | null, products: Prod
  *  affairs while it has nothing to read. The page itself keeps working. */
 export async function affairsAreEmpty(): Promise<boolean> {
   return isEmptyList(await apiFetchServer<unknown[]>('/current-affairs/sitemap-ids', '').catch(() => null));
+}
+
+/** Suits a school student's own class — or isn't restricted at all, which
+ *  also covers a government-exam-path (no classLevel) or institute student,
+ *  same as every current-affairs item before this filter existed. */
+export function suitsClass(c: { minClassLevel: string | null; maxClassLevel: string | null }, classLevel: string | null): boolean {
+  if (!classLevel) return true;
+  const level = classLevelIndex(classLevel);
+  if (c.minClassLevel && level < classLevelIndex(c.minClassLevel)) return false;
+  if (c.maxClassLevel && level > classLevelIndex(c.maxClassLevel)) return false;
+  return true;
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;

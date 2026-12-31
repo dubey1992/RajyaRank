@@ -20,6 +20,7 @@ const BASE: SiteFacts = {
   parentLinkLive: false,
   onePlanList: false,
   selfLearning: false,
+  aiTestsLive: false,
   plans: [],
   institute: null,
 };

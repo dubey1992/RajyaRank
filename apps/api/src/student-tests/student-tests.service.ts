@@ -109,18 +109,22 @@ export class StudentTestsService {
       plusExamIds.has(test.examId) ||
       (test.orgId === null && opensExam(plan, test.examId));
 
-    return tests.map((tv) => ({
-      testVersionId: tv.id,
-      titleHi: tv.test.titleHi,
-      titleEn: tv.test.titleEn,
-      type: tv.test.type,
-      durationMinutes: tv.durationMinutes,
-      questionCount: tv.sections.reduce((n, s) => n + s._count.questions, 0),
-      completedAttemptId: completedByVersion.get(tv.id) ?? null,
-      accessible: inPlanSubject.has(tv.id) || isAccessible({ id: tv.testId, courseId: tv.test.courseId, examId: tv.test.examId, orgId: tv.test.orgId, freeDemo: tv.test.freeDemo }),
-      dueAt: tv.availableTo ? tv.availableTo.toISOString() : null,
-      fromInstitute: tv.test.orgId !== null,
-    }));
+    return tests
+      // A test with no questions can't actually be taken — never offer it
+      // to a student (the admin side still shows it, with why it's hidden).
+      .filter((tv) => tv.sections.reduce((n, s) => n + s._count.questions, 0) > 0)
+      .map((tv) => ({
+        testVersionId: tv.id,
+        titleHi: tv.test.titleHi,
+        titleEn: tv.test.titleEn,
+        type: tv.test.type,
+        durationMinutes: tv.durationMinutes,
+        questionCount: tv.sections.reduce((n, s) => n + s._count.questions, 0),
+        completedAttemptId: completedByVersion.get(tv.id) ?? null,
+        accessible: inPlanSubject.has(tv.id) || isAccessible({ id: tv.testId, courseId: tv.test.courseId, examId: tv.test.examId, orgId: tv.test.orgId, freeDemo: tv.test.freeDemo }),
+        dueAt: tv.availableTo ? tv.availableTo.toISOString() : null,
+        fromInstitute: tv.test.orgId !== null,
+      }));
   }
 
   async startAttempt(p: Principal, testVersionId: string): Promise<StartAttemptResponse> {
