@@ -32,6 +32,7 @@ type NoticeRow = {
   publishedAt: Date | null;
   correctionReason: string | null;
   createdBy: string | null;
+  draftedByAi: boolean;
   createdAt: Date;
   updatedAt: Date;
   exam: { nameHi: string; nameEn: string };
@@ -80,6 +81,7 @@ export class OfficialNoticesService {
       publishedAt: row.publishedAt?.toISOString() ?? null,
       correctionReason: row.correctionReason,
       createdBy: row.createdBy,
+      draftedByAi: row.draftedByAi,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

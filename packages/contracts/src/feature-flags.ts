@@ -51,6 +51,7 @@ export const FEATURE_KEYS = [
   'written_answer_marking',
   'ai_revision_notes',
   'ai_current_affairs_drafts',
+  'ai_exam_notices',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -379,6 +380,15 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'करंट अफेयर्स का AI मसौदा (AU-08)', nameEn: 'AI current-affairs drafts (AU-08)',
     descHi: 'करंट अफेयर्स एडमिन पेज पर "आज का मसौदा बनाएँ" बटन नहीं दिखेगा — हर आइटम पहले की तरह हाथ से लिखा जाएगा। चालू होने पर, एक स्टाफ़ सदस्य एक टैप से आधिकारिक साइटों से आज का करंट अफेयर्स मसौदा और 5 सवालों की क्विज़ बनवा सकता है — यह भी बाकी मसौदों की तरह प्रकाशित होने से पहले जाँच-कर्ता की मंज़ूरी से गुज़रता है।',
     descEn: 'The "Generate today\'s draft" button disappears from the current-affairs admin page — every item is still written by hand, as before. When on, a staff member can have one tap draft today\'s current-affairs item and a 5-question quiz from the official-sites allowlist — it still goes through the same reviewer approval as any other item before students see it.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // No institute/percent limit, same reason as ai_current_affairs_drafts:
+  // this only changes what a RajyaRank staff member sees on the internal
+  // official-notices admin page, never anything a student is split on.
+  ai_exam_notices: {
+    nameHi: 'परीक्षा सूचना वॉचर (AU-09)', nameEn: 'Exam notice watcher (AU-09)',
+    descHi: 'आधिकारिक सूचना वाले एडमिन पेज पर "अपडेट जाँचें (AI)" बटन नहीं दिखेगा — हर सूचना पहले की तरह हाथ से दर्ज की जाएगी। चालू होने पर, एक स्टाफ़ सदस्य किसी चुनी हुई परीक्षा के लिए आधिकारिक साइटों पर नई सूचना जाँचकर एक मसौदा बनवा सकता है — यह भी बाकी सूचनाओं की तरह जाँच-कर्ता की मंज़ूरी और प्रकाशन से ही छात्रों तक पहुँचती है; पात्रता के मानदंड हमेशा स्टाफ़ खुद भरता है, AI कभी नहीं।',
+    descEn: 'The "Check for an update (AI)" button disappears from the official-notices admin page — every notice is still entered by hand, as before. When on, a staff member can check the official sites for a chosen exam and have a draft notice made from what is found — it still only reaches students after the same reviewer approval and publish step as any other notice; eligibility criteria are always filled in by staff, never by the AI.',
     defaultOn: false, orgs: false, percent: false,
   },
 };
