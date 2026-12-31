@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { OfficialNoticesManager } from '@/components/OfficialNoticesManager';
@@ -42,7 +42,7 @@ export default async function OfficialNoticesPage(props: { params: Promise<{ loc
           ? 'एक आधिकारिक परीक्षा-निकाय सूचना दर्ज करें, प्रभावित कॉन्सेप्ट टैग करें, फिर समीक्षा व अनुमोदन के बाद यह परीक्षा कैलेंडर अपडेट करती है और लक्षित छात्रों को सूचित करती है।'
           : 'Enter an official exam-body notice, tag the concepts it affects, then after review and approval it updates the exam calendar and notifies targeted students.'}
       </p>
-      <OfficialNoticesManager initial={items ?? []} initialExams={exams ?? []} canMake={canMake} canCheck={canCheck} locale={locale} />
+      <OfficialNoticesManager initial={items ?? []} initialExams={exams ?? []} canMake={canMake} canCheck={canCheck} locale={locale} draftOff={isPaused(me, 'ai_exam_notices')} />
     </Shell>
   );
 }

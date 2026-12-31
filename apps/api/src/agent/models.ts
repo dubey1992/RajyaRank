@@ -33,6 +33,10 @@ const JOBS = {
   // student once published, same stronger tier as answer_check/
   // written_answer_marking.
   current_affairs_draft: 'strong',
+  // AU-09's exam-notice watcher — same reasoning as current_affairs_draft:
+  // a wrong exam date or deadline is far costlier than a wrong practice
+  // question, so it gets the stronger model too.
+  exam_notice_draft: 'strong',
 } as const;
 export type TutorJob = keyof typeof JOBS;
 

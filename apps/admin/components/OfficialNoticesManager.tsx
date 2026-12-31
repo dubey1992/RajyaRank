@@ -39,12 +39,14 @@ export function OfficialNoticesManager({
   canMake,
   canCheck,
   locale,
+  draftOff = false,
 }: {
   initial: OfficialNoticeView[];
   initialExams: ExamRef[];
   canMake: boolean;
   canCheck: boolean;
   locale: 'hi' | 'en';
+  draftOff?: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -54,6 +56,22 @@ export function OfficialNoticesManager({
   const [rowBusy, setRowBusy] = useState<string | null>(null);
   const [reasonPromptId, setReasonPromptId] = useState<{ id: string; kind: 'correction' | 'unpublish' } | null>(null);
   const [reasonInput, setReasonInput] = useState('');
+  const [draftExamId, setDraftExamId] = useState('');
+  const [drafting, setDrafting] = useState(false);
+
+  async function generateDraft() {
+    if (!draftExamId) return;
+    setDrafting(true);
+    try {
+      const created = await apiFetch<OfficialNoticeView>('/admin/official-notices/draft', { method: 'POST', body: JSON.stringify({ examId: draftExamId }) });
+      setRows((r) => [created, ...r]);
+      setToast(L('मसौदा बना — प्रकाशित करने से पहले जाँच लें।', 'Draft made — review it before publishing.'));
+    } catch (e) {
+      setToast((e as ApiError).message);
+    } finally {
+      setDrafting(false);
+    }
+  }
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -228,9 +246,22 @@ export function OfficialNoticesManager({
   return (
     <div className="grid gap-6">
       <section className="rounded-lg border border-line bg-white p-5">
-        <h2 className="mb-3 text-lg font-extrabold text-navy-900">
-          {L('आधिकारिक सूचनाएँ', 'Official Notices')} ({rows.length})
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold text-navy-900">
+            {L('आधिकारिक सूचनाएँ', 'Official Notices')} ({rows.length})
+          </h2>
+          {canMake && !draftOff ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label={L('AI जाँच के लिए परीक्षा', 'Exam for AI check')} value={draftExamId} onChange={(e) => setDraftExamId(e.target.value)} className="rounded-md border border-line px-2 py-2 text-xs">
+                <option value="">{L('परीक्षा चुनें…', 'Select exam…')}</option>
+                {exams.map((x) => <option key={x.id} value={x.id}>{hi ? x.nameHi : x.nameEn}</option>)}
+              </select>
+              <Button type="button" loading={drafting} disabled={!draftExamId} onClick={() => void generateDraft()}>
+                {L('अपडेट जाँचें (AI)', 'Check for an update (AI)')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
         {rows.length === 0 ? (
           <p className="mb-4 text-sm text-muted">{L('अभी कुछ नहीं है।', 'Nothing here yet.')}</p>
         ) : (
@@ -257,6 +288,9 @@ export function OfficialNoticesManager({
                       <td className="whitespace-nowrap px-3 py-2 text-muted">{formatDate(r.publishedDate)}</td>
                       <td className="px-3 py-2 font-bold text-ink">
                         {hi ? r.titleHi : r.titleEn}
+                        {r.draftedByAi ? (
+                          <span className="ml-2 rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-orange-700">AI</span>
+                        ) : null}
                         {r.status === 'CORRECTION_REQUIRED' && r.correctionReason ? (
                           <p className="mt-1 max-w-xs text-xs font-normal text-danger">
                             {L('सुधार टिप्पणी', 'Correction note')}: {r.correctionReason}

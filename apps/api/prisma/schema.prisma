@@ -3072,6 +3072,11 @@ model OfficialNotice {
   publishedAt                 DateTime?     @map("published_at")
   correctionReason            String?       @map("correction_reason")
   createdBy                   String?       @map("created_by")
+  // AU-09: true only for a notice the exam-notice watcher drafted from the
+  // official-sites allowlist — same meaning as CurrentAffair.draftedByAi.
+  // Still goes through the same maker/checker/publish gate as a hand-entered
+  // notice; never sets eligibility/concept fields (see the comments above).
+  draftedByAi                 Boolean       @default(false) @map("drafted_by_ai")
   createdAt                   DateTime      @default(now()) @map("created_at")
   updatedAt                   DateTime      @updatedAt @map("updated_at")
 

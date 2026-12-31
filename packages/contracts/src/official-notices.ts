@@ -56,6 +56,7 @@ export interface OfficialNoticeView {
   publishedAt: string | null;
   correctionReason: string | null;
   createdBy: string | null;
+  draftedByAi: boolean;
   createdAt: string;
   updatedAt: string;
 }
