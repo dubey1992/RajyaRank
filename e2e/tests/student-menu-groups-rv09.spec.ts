@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { expect, request, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expectNoAxeViolations } from '../support/axe';
 
 /** RV-09: the age-group menu grid. Four groups — Nursery-UKG, Classes 1-10,
  *  Classes 11-12, Graduates & government exams — decide which side-menu
@@ -13,29 +14,22 @@ import { expect, request, test, type APIRequestContext, type BrowserContext, typ
 const { PrismaClient } = require(path.resolve(__dirname, '../../apps/api/node_modules/@prisma/client'));
 const prisma = new (PrismaClient as new () => any)();
 const API = process.env.API_URL ?? 'http://localhost:4000';
-type Student = { id: string; ctx: APIRequestContext; cookies: Parameters<BrowserContext['addCookies']>[0] };
 
+const SWITCHES = ['student_menu_groups', 'student_tutor', 'my_subjects', 'sign_in_options'];
 let admin: APIRequestContext;
-let csrf: string;
-let savedGroupsFlag: boolean;
-let savedTutorFlag: boolean;
-let savedMySubjectsFlag: boolean;
+let student: { id: string; ctx: APIRequestContext; cookies: Parameters<BrowserContext['addCookies']>[0] };
+let before: { key: string; enabled: boolean }[] = [];
+let savedGrid: { grid: object } | null = null;
 
+const csrf = async () => ({ 'x-csrf-token': (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '' });
 async function setFlag(key: string, enabled: boolean) {
-  const res = await admin.put(`${API}/api/v1/admin/feature-flags/${key}`, { headers: { 'x-csrf-token': csrf }, data: { enabled, orgIds: [], percent: null } });
+  const res = await admin.put(`${API}/api/v1/admin/feature-flags/${key}`, { headers: await csrf(), data: { enabled } });
   expect(res.ok(), await res.text()).toBe(true);
 }
-
-async function student(tag: string, classLevel: string | null, orgId: string | null = null, targetExamId: string | null = null): Promise<Student> {
-  const email = `menu-grp-${tag}-${Date.now()}@example.com`;
-  await prisma.otpChallenge.create({ data: { channel: 'EMAIL', purpose: 'STUDENT_LOGIN', destination: email, codeHash: 'x', maxAttempts: 5, expiresAt: new Date(Date.now() + 600_000) } });
-  const ctx = await request.newContext();
-  const res = await ctx.post(`${API}/api/v1/auth/student/email-code/verify`, { data: { email, code: '555555', locale: 'en' } });
-  expect(res.ok(), await res.text()).toBe(true);
-  const { id } = await prisma.user.findFirstOrThrow({ where: { email } });
-  if (orgId) await prisma.user.update({ where: { id }, data: { orgId } });
-  await prisma.studentProfile.update({ where: { userId: id }, data: { onboardedAt: new Date(), dateOfBirth: new Date('1999-05-04'), classLevel, targetExamId } });
-  return { id, ctx, cookies: (await ctx.storageState()).cookies as Student['cookies'] };
+/** The same student each time: their group follows the profile. */
+async function become(profile: { classLevel?: string; targetExamId?: string }, orgId: string | null = null) {
+  await prisma.user.update({ where: { id: student.id }, data: { orgId } });
+  await prisma.studentProfile.update({ where: { userId: student.id }, data: { classLevel: null, targetExamId: null, customExamName: null, ...profile } });
 }
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) });
@@ -47,114 +41,162 @@ test.beforeAll(async () => {
   admin = await request.newContext();
   const login = await admin.post(`${API}/api/v1/auth/staff/login`, { data: { workEmail: 'super-admin@rajyarank.dev', password: process.env.E2E_STAFF_PASSWORD ?? 'RajyaRank@Dev1' } });
   expect(login.ok(), await login.text()).toBe(true);
-  csrf = (await admin.storageState()).cookies.find((c) => c.name === 'rr_csrf')?.value ?? '';
   const flags = (await (await admin.get(`${API}/api/v1/admin/feature-flags`)).json()).data as { key: string; enabled: boolean }[];
-  savedGroupsFlag = flags.find((f) => f.key === 'student_menu_groups')!.enabled;
-  savedTutorFlag = flags.find((f) => f.key === 'student_tutor')!.enabled;
-  savedMySubjectsFlag = flags.find((f) => f.key === 'my_subjects')!.enabled;
-  // My subjects is its own item behind its own switch (RV-01) — turn it on so
-  // these tests see the age-group grid's own effect, not that unrelated one.
-  await setFlag('my_subjects', true);
+  before = flags.filter((f) => SWITCHES.includes(f.key));
+  for (const key of SWITCHES) await setFlag(key, true);
+  // These tests are about the starting settings.
+  savedGrid = await prisma.studentMenuGrid.findFirst();
+  const reset = await admin.post(`${API}/api/v1/admin/student-menu-grid/reset`, { headers: await csrf() });
+  expect(reset.ok(), await reset.text()).toBe(true);
+
+  const email = `menu-groups-${Date.now()}@example.com`;
+  await prisma.otpChallenge.create({ data: { channel: 'EMAIL', purpose: 'STUDENT_LOGIN', destination: email, codeHash: 'x', maxAttempts: 5, expiresAt: new Date(Date.now() + 600_000) } });
+  const ctx = await request.newContext();
+  const res = await ctx.post(`${API}/api/v1/auth/student/email-code/verify`, { data: { email, code: '555555', locale: 'en' } });
+  expect(res.ok(), await res.text()).toBe(true);
+  const { id } = await prisma.user.findFirstOrThrow({ where: { email } });
+  await prisma.studentProfile.update({ where: { userId: id }, data: { onboardedAt: new Date(), dateOfBirth: new Date('1999-05-04') } });
+  student = { id, ctx, cookies: (await ctx.storageState()).cookies as typeof student.cookies };
+});
+test.beforeEach(async ({ context }) => {
+  await context.addCookies(student.cookies);
 });
 test.afterAll(async () => {
-  if (savedGroupsFlag !== undefined) await setFlag('student_menu_groups', savedGroupsFlag);
-  if (savedTutorFlag !== undefined) await setFlag('student_tutor', savedTutorFlag);
-  if (savedMySubjectsFlag !== undefined) await setFlag('my_subjects', savedMySubjectsFlag);
+  if (savedGrid) await admin.put(`${API}/api/v1/admin/student-menu-grid`, { headers: await csrf(), data: savedGrid.grid });
+  for (const f of before) await setFlag(f.key, f.enabled);
   await admin?.dispose();
+  await student?.ctx.dispose();
   await prisma.$disconnect();
 });
 
-const W = {
-  pyq: 'Previous year papers', currentAffairs: 'Current affairs', examNotices: 'Exam notices',
-  myQuizzes: 'My practice tests', tests: 'Tests', batch: 'My batch', tutor: 'RajyaRank AI Tutor',
-  studyPlan: 'Study plan', mySubjects: 'My subjects', myCourses: 'My courses', live: 'Live classes',
-  doubts: 'My doubts', revision: 'Revision',
-};
+const DESKTOP = { width: 1280, height: 1000 };
+const PHONE = { width: 390, height: 844 };
+const LEARN = ['/my-subjects', '/study-plan', '/my-courses', '/live-classes'];
+const PRACTICE = ['/my-quizzes', '/revision'];
+const GOVERNMENT = ['/pyq', '/current-affairs', '/exam-notices'];
+const TUTOR = '/tutor';
 
-async function menuOn(page: Page, cookies: Student['cookies']) {
-  // The project's default device (Pixel 5) is a phone, where the desktop
-  // side nav is hidden entirely — force a desktop viewport to reach it.
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.context().addCookies(cookies);
+const GROUPS = [
+  { name: 'nursery-ukg', profile: { classLevel: 'UKG' }, shown: [...LEARN, TUTOR], hidden: [...PRACTICE, ...GOVERNMENT, '/doubts', '/explore', '/tests', '/my-batch'], tabs: ['/dashboard', '/learn', '/tutor', '/account'] },
+  { name: 'class-1-10', profile: { classLevel: '8' }, shown: [...LEARN, ...PRACTICE, TUTOR, '/doubts', '/explore'], hidden: [...GOVERNMENT, '/tests', '/my-batch'], tabs: ['/dashboard', '/learn', '/tutor', '/practice', '/account'] },
+  { name: 'class-11-12', profile: { classLevel: '11' }, shown: [...LEARN, ...PRACTICE, TUTOR, '/doubts', '/explore'], hidden: [...GOVERNMENT, '/tests', '/my-batch'], tabs: ['/dashboard', '/learn', '/tutor', '/practice', '/account'] },
+  { name: 'graduate-exams', profile: {}, shown: [...LEARN, ...PRACTICE, ...GOVERNMENT, TUTOR, '/doubts', '/explore'], hidden: ['/tests', '/my-batch'], tabs: ['/dashboard', '/learn', '/tutor', '/practice', '/account'] },
+];
+
+async function expectMenu(menu: Locator, locale: string, shown: string[], hidden: string[]) {
+  const link = (href: string) => menu.locator(`a[href="/${locale}${href}"]`);
+  for (const href of [...shown, '/account', '/support']) await expect(link(href), href).toBeVisible();
+  for (const href of hidden) await expect(link(href), href).toHaveCount(0);
+}
+const sideMenu = (page: Page) => page.locator('aside[aria-label="Side menu"], aside[aria-label="साइड मेन्यू"]');
+
+for (const locale of ['en', 'hi']) {
+  for (const g of GROUPS) {
+    test(`${g.name}: the side menu, and the phone menu and tabs (${locale})`, async ({ page }) => {
+      await become(g.profile);
+      await page.setViewportSize(DESKTOP);
+      await page.goto(`/${locale}/dashboard`);
+      await expectMenu(sideMenu(page), locale, g.shown, g.hidden);
+      await shot(page, `${g.name}-desktop-${locale}`);
+
+      await page.setViewportSize(PHONE);
+      const bar = page.locator('nav.fixed');
+      await expect(bar.getByRole('link')).toHaveCount(g.tabs.length);
+      expect(await bar.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(g.tabs.map((t) => `/${locale}${t}`));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      await expectNoAxeViolations(page, ['nav.fixed']);
+      await shot(page, `${g.name}-phone-${locale}`);
+      await page.getByRole('button', { name: locale === 'hi' ? 'मेन्यू' : 'Open navigation', exact: true }).click();
+      await expectMenu(page.locator('aside[aria-label="Navigation menu"], aside[aria-label="मेन्यू"]'), locale, g.shown, g.hidden);
+      await shot(page, `${g.name}-phone-menu-${locale}`);
+    });
+  }
+}
+
+test('the dashboard, Learn, Practice and All features follow the menu', async ({ page }) => {
+  const main = page.locator('#main-content');
+  await become({ classLevel: 'UKG' });
   await page.goto('/en/dashboard');
-  return page.locator('aside[aria-label]');
-}
+  await expect(main.getByRole('heading', { name: "Today's plan" })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Topics to revise' })).toHaveCount(0);
 
-for (const [tag, classLevel, expectShown, expectHidden] of [
-  ['group1', 'UKG', [W.mySubjects, W.studyPlan, W.myCourses, W.live, W.tutor], [W.myQuizzes, W.revision, W.pyq, W.tests, W.doubts, W.currentAffairs, W.examNotices, W.batch]],
-  ['group2', '8', [W.mySubjects, W.myQuizzes, W.tutor, W.doubts], [W.pyq, W.currentAffairs, W.examNotices]],
-  ['group3', '11', [W.mySubjects, W.myQuizzes, W.tutor, W.doubts], [W.pyq, W.currentAffairs, W.examNotices]],
-  ['group4-no-class', null, [W.pyq, W.currentAffairs, W.examNotices, W.myQuizzes, W.tutor], []],
-] as const) {
-  test(`${tag}: an independent student with classLevel=${classLevel} sees the right items`, async ({ page }) => {
-    await setFlag('student_menu_groups', true);
-    const s = await student(tag, classLevel);
-    try {
-      const side = await menuOn(page, s.cookies);
-      for (const label of expectShown) await expect(side.getByRole('link', { name: label, exact: true })).toBeVisible();
-      for (const label of expectHidden) await expect(side.getByRole('link', { name: label, exact: true })).toHaveCount(0);
-      // Me and Help are footer links the grid can never hide (Home has no
-      // separate side-menu entry of its own — nothing to hide in the first
-      // place, since the logo always goes to the dashboard).
-      await expect(page.getByRole('link', { name: 'Profile and settings', exact: true })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Help', exact: true })).toBeVisible();
-      await shot(page, `menu-groups-${tag}`);
-    } finally {
-      await s.ctx.dispose();
-    }
-  });
-}
+  await become({ classLevel: '8' });
+  await page.goto('/en/dashboard');
+  await expect(main.getByRole('heading', { name: 'Topics to revise' })).toBeVisible();
+  await page.goto('/en/practice');
+  await expect(main.getByRole('tab')).toHaveText(['My tests', 'Revision']);
+  await page.goto('/en/learn');
+  await expect(main.getByRole('tab')).toHaveText(['My subjects', 'Study plan', 'Courses']);
+  for (const url of ['/en/explore', '/en/explore/all']) {
+    await page.goto(url);
+    await expect(main.getByText('My Practice Tests').first()).toBeVisible();
+    await expect(main.getByText('Previous Year Questions')).toHaveCount(0);
+    await expect(main.getByText('Current Affairs')).toHaveCount(0);
+  }
 
-test('a class 11/12 student with a target exam counts as group 4, not group 3', async ({ page }) => {
-  await setFlag('student_menu_groups', true);
-  const exam = await prisma.exam.findFirstOrThrow({ select: { id: true } });
-  const s = await student('g3-with-exam', '12', null, exam.id);
-  try {
-    const side = await menuOn(page, s.cookies);
-    await expect(side.getByRole('link', { name: W.pyq, exact: true })).toBeVisible();
-    await expect(side.getByRole('link', { name: W.currentAffairs, exact: true })).toBeVisible();
-  } finally {
-    await s.ctx.dispose();
+  await become({});
+  await page.goto('/en/practice');
+  await expect(main.getByRole('tab')).toHaveText(['My tests', 'Revision', 'Past papers']);
+});
+
+test('a saved link still opens a page the menu leaves out', async ({ page }) => {
+  await become({ classLevel: 'UKG' });
+  for (const href of ['/pyq', '/current-affairs', '/exam-notices', '/my-quizzes', '/revision', '/practice', '/explore']) {
+    const res = await page.goto(`/en${href}`);
+    expect(res?.status(), href).toBe(200);
+    expect(new URL(page.url()).pathname, href).toBe(`/en${href}`);
+    await expect(page.locator('#main-content')).toBeVisible();
   }
 });
 
-test('an institute student keeps Tests/My batch from the institute rule, on top of their group', async ({ page }) => {
-  await setFlag('student_menu_groups', true);
+test('moving up a class, or choosing a government exam, changes the menu on the next page', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await become({ classLevel: 'UKG' });
+  await page.goto('/en/dashboard');
+  await expectMenu(sideMenu(page), 'en', [TUTOR], PRACTICE);
+  await become({ classLevel: '1' });
+  await page.reload();
+  await expectMenu(sideMenu(page), 'en', PRACTICE, GOVERNMENT);
+  // An exam with no school course is a government exam.
+  const exam = await prisma.exam.findFirstOrThrow({ where: { courses: { none: { classLevel: { not: null } } } }, select: { id: true } });
+  await become({ classLevel: '12', targetExamId: exam.id });
+  await page.reload();
+  await expectMenu(sideMenu(page), 'en', GOVERNMENT, []);
+});
+
+test("an institute's student keeps Tests and My batch, on top of their group", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
   const org = await prisma.organization.findFirstOrThrow({ where: { status: 'ACTIVE' }, select: { id: true } });
-  const s = await student('institute', '10', org.id);
-  try {
-    const side = await menuOn(page, s.cookies);
-    await expect(side.getByRole('link', { name: W.tests, exact: true })).toBeVisible();
-    await expect(side.getByRole('link', { name: W.batch, exact: true })).toBeVisible();
-    // Group 2/3's own grid still hides the government-exam items.
-    await expect(side.getByRole('link', { name: W.pyq, exact: true })).toHaveCount(0);
-  } finally {
-    await s.ctx.dispose();
-  }
+  await become({ classLevel: '10' }, org.id);
+  await page.goto('/en/dashboard');
+  await expectMenu(sideMenu(page), 'en', ['/tests', '/my-batch', ...PRACTICE], GOVERNMENT);
+  await become({ classLevel: 'UKG' }, org.id);
+  await page.reload();
+  await expectMenu(sideMenu(page), 'en', LEARN, ['/tests', '/my-batch']);
 });
 
-test("an item's own feature switch still hides it even when the student's group would show it", async ({ page }) => {
-  await setFlag('student_menu_groups', true);
+test("an item's own switch still hides it when the group would show it", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await become({});
   await setFlag('student_tutor', false);
-  const s = await student('tutor-off', null); // group 4 — the grid shows the tutor
   try {
-    const side = await menuOn(page, s.cookies);
-    await expect(side.getByRole('link', { name: W.tutor, exact: true })).toHaveCount(0);
+    await page.goto('/en/dashboard');
+    await expectMenu(sideMenu(page), 'en', GOVERNMENT, [TUTOR]);
   } finally {
     await setFlag('student_tutor', true);
-    await s.ctx.dispose();
   }
 });
 
-test('the student_menu_groups switch off shows every student the full menu, regardless of class', async ({ page }) => {
+test('switched off, every student has the full menu', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await become({ classLevel: 'UKG' });
   await setFlag('student_menu_groups', false);
-  const s = await student('switch-off', 'UKG'); // would be group 1 if the switch were on
   try {
-    const side = await menuOn(page, s.cookies);
-    for (const label of [W.pyq, W.currentAffairs, W.examNotices, W.myQuizzes, W.revision, W.doubts]) {
-      await expect(side.getByRole('link', { name: label, exact: true })).toBeVisible();
-    }
+    await page.goto('/en/dashboard');
+    await expectMenu(sideMenu(page), 'en', [...LEARN, ...PRACTICE, ...GOVERNMENT, TUTOR, '/doubts', '/explore'], []);
+    await page.setViewportSize(PHONE);
+    await expect(page.locator('nav.fixed').getByRole('link')).toHaveCount(5);
   } finally {
-    await s.ctx.dispose();
+    await setFlag('student_menu_groups', true);
   }
 });

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { SegmentedTabs, SiteCard } from '@rajyarank/ui';
+import { studentMenuShows } from '@rajyarank/contracts';
 import type { CustomTopicView, PersonalQuizView, StudentPaperView, StudentPyqPaperListItem, StudentTestListItem } from '@rajyarank/contracts';
 import { topicHref } from '@/lib/topic-session';
 
@@ -32,6 +33,7 @@ export function PracticeTabs({
   pyqPapers,
   myPapers,
   showTests,
+  visibleKeys,
   tests,
   tutorPaused,
   aiTestsOn,
@@ -44,6 +46,8 @@ export function PracticeTabs({
   pyqPapers: StudentPyqPaperListItem[];
   myPapers: StudentPaperView[];
   showTests: boolean;
+  /** RV-09: this student's menu items; undefined shows every tab. */
+  visibleKeys?: readonly string[];
   tests: StudentTestListItem[];
   tutorPaused: boolean;
   /** AU-01 — shows the "Make a test" entry point when the switch is on. */
@@ -53,7 +57,16 @@ export function PracticeTabs({
   const L = (h: string, e: string) => (hi ? h : e);
   const fb = hi ? '' : 'font-body';
   const fd = hi ? '' : 'font-display';
-  const [tab, setTab] = useState<Tab>('mine');
+  const all: { value: Tab; label: string; shown: boolean }[] = [
+    { value: 'mine', label: L('मेरे टेस्ट', 'My tests'), shown: studentMenuShows(visibleKeys, 'my-quizzes') },
+    { value: 'revise', label: L('रिवीज़न', 'Revision'), shown: studentMenuShows(visibleKeys, 'revision') },
+    { value: 'papers', label: L('पुराने पेपर', 'Past papers'), shown: studentMenuShows(visibleKeys, 'pyq') },
+    { value: 'tests', label: L('टेस्ट', 'Tests'), shown: showTests },
+  ];
+  const inMenu = all.filter((t) => t.shown);
+  // With none in the menu, a saved link still has to open a page that works.
+  const tabs = inMenu.length ? inMenu : all.filter((t) => t.value !== 'tests');
+  const [tab, setTab] = useState<Tab>(tabs[0]!.value);
   const topicById = new Map(quizTopics.map((t) => [t.id, t]));
 
   return (
@@ -63,12 +76,7 @@ export function PracticeTabs({
         <SegmentedTabs<Tab>
           value={tab}
           onChange={setTab}
-          options={[
-            { value: 'mine', label: L('मेरे टेस्ट', 'My tests') },
-            { value: 'revise', label: L('रिवीज़न', 'Revision') },
-            { value: 'papers', label: L('पुराने पेपर', 'Past papers') },
-            ...(showTests ? [{ value: 'tests' as Tab, label: L('टेस्ट', 'Tests') }] : []),
-          ]}
+          options={tabs}
         />
       </div>
 

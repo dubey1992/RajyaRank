@@ -3,7 +3,7 @@ import type { Principal } from '@rajyarank/auth';
 import {
   STUDENT_MENU_ITEM_KEYS,
   STUDENT_MENU_STARTING_GRID,
-  studentMenuGridValid,
+  studentMenuGroupsWithoutLearning,
   studentMenuVisibleKeys,
   type StudentAgeGroup,
   type StudentMenuGridView,
@@ -48,7 +48,8 @@ export class StudentMenuGridService {
     try {
       const row = await this.prisma.studentMenuGrid.findUnique({ where: { id: ROW_ID } });
       if (row) {
-        this.grid = row.grid as unknown as StudentMenuGridShape;
+        // An item added to the menu after this grid was saved keeps its starting setting.
+        this.grid = { ...STUDENT_MENU_STARTING_GRID, ...(row.grid as unknown as StudentMenuGridShape) };
         this.updatedAt = row.updatedAt.toISOString();
         this.updatedByUserId = row.updatedByUserId;
       }
@@ -82,8 +83,8 @@ export class StudentMenuGridService {
         throw AppError.conflict('That grid is not shaped right. Reload and try again.');
       }
     }
-    if (!studentMenuGridValid(next)) {
-      throw AppError.conflict('Every group must keep at least one menu item.');
+    if (studentMenuGroupsWithoutLearning(next).length) {
+      throw AppError.conflict('Every group must keep at least one item to learn from: My subjects, Study plan, My courses or Live classes.');
     }
 
     const before = (await this.view()).grid;

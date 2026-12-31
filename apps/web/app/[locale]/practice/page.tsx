@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { studentMenu } from '@rajyarank/contracts';
+import { studentMenu, studentMenuShows } from '@rajyarank/contracts';
 import type { CustomTopicView, PersonalQuizView, StudentPaperView, StudentPyqPaperListItem, StudentTestListItem, WeakTopic } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
@@ -35,7 +35,7 @@ export default async function PracticePage(props: { params: Promise<{ locale: st
   const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/practice`)}`);
 
-  const showTests = studentMenu(me).tests;
+  const showTests = studentMenu(me).tests && studentMenuShows(me.studentMenuVisibleKeys, 'tests');
   const [quizzes, quizTopics, weak, revision, pyqPapers, myPapers, tests] = await Promise.all([
     apiFetchServer<PersonalQuizView[]>('/student/my-quizzes', cookie),
     apiFetchServer<CustomTopicView[]>('/student/study-plan/custom-topics', cookie),
@@ -57,6 +57,7 @@ export default async function PracticePage(props: { params: Promise<{ locale: st
         pyqPapers={pyqPapers ?? []}
         myPapers={myPapers ?? []}
         showTests={showTests}
+        visibleKeys={me.studentMenuVisibleKeys}
         tests={tests ?? []}
         tutorPaused={isPaused(me, 'student_tutor')}
         aiTestsOn={!isPaused(me, 'ai_tests')}

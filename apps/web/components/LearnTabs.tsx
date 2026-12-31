@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { SegmentedTabs } from '@rajyarank/ui';
+import { studentMenuShows } from '@rajyarank/contracts';
 import type { CustomTopicView, MyTopicView, StudentCourseSummary, StudyGoals, StudyPlanAccessStatus, StudyPlanDay } from '@rajyarank/contracts';
 import { LearnSubjectsTab } from './LearnSubjectsTab';
 import { StudyPlanWeekView } from './StudyPlanWeekView';
@@ -26,6 +27,7 @@ export function LearnTabs({
   courses,
   liveCount,
   savedCount,
+  visibleKeys,
 }: {
   locale: 'hi' | 'en';
   topics: MyTopicView[];
@@ -39,10 +41,21 @@ export function LearnTabs({
   courses: StudentCourseSummary[];
   liveCount: number;
   savedCount: number;
+  /** RV-09: this student's menu items; undefined shows every tab. */
+  visibleKeys?: readonly string[];
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const [tab, setTab] = useState<Tab>('subjects');
+  const shows = (key: Parameters<typeof studentMenuShows>[1]) => studentMenuShows(visibleKeys, key);
+  const all: { value: Tab; label: string; shown: boolean }[] = [
+    { value: 'subjects', label: L('मेरे विषय', 'My subjects'), shown: shows('my-subjects') },
+    { value: 'plan', label: L('स्टडी प्लान', 'Study plan'), shown: shows('study-plan') },
+    // Live classes are listed under Courses here, so either one keeps the tab.
+    { value: 'courses', label: L('कोर्स', 'Courses'), shown: shows('my-courses') || shows('live-classes') },
+  ];
+  const inMenu = all.filter((t) => t.shown);
+  const tabs = inMenu.length ? inMenu : all;
+  const [tab, setTab] = useState<Tab>(tabs[0]!.value);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -51,11 +64,7 @@ export function LearnTabs({
         <SegmentedTabs<Tab>
           value={tab}
           onChange={setTab}
-          options={[
-            { value: 'subjects', label: L('मेरे विषय', 'My subjects') },
-            { value: 'plan', label: L('स्टडी प्लान', 'Study plan') },
-            { value: 'courses', label: L('कोर्स', 'Courses') },
-          ]}
+          options={tabs}
         />
       </div>
       {tab === 'subjects' ? <LearnSubjectsTab locale={locale} topics={topics} updates={updates} /> : null}

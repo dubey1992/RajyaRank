@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import * as argon2 from 'argon2';
 import { Prisma, type User } from '@prisma/client';
 import { ROLE_HOME_ROUTE, type RoleKey } from '@rajyarank/auth';
-import { FEATURE_KEYS, isIndianPhone, studentAgeGroup, studentMenu, type MeResponse, type StaffLoginResult } from '@rajyarank/contracts';
+import { FEATURE_KEYS, isIndianPhone, studentMenu, type MeResponse, type StaffLoginResult } from '@rajyarank/contracts';
 import { ENV } from '../config/config.module';
 import type { ApiEnv } from '@rajyarank/config/env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -21,6 +21,7 @@ import { passwordChangedEmail } from '../notifications/email-templates/auth';
 import { studentPlanAccess } from '../billing/student-plan-access';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { StudentMenuGridService } from '../student-menu/student-menu.service';
+import { ageGroupOf } from '../student-menu/age-group';
 import { AppError } from '../common/errors/app-error';
 import { lacksParentConsent } from '../student/parent-consent.util';
 import { PROGRESS_SELECT, parentSees } from '../student/parent-progress.util';
@@ -678,7 +679,7 @@ export class AuthService {
       studentMenu: user.kind === 'STUDENT' ? studentMenu({ orgId: detached ? null : user.orgId }) : undefined,
       studentMenuVisibleKeys:
         student && !pausedFeatures.includes('student_menu_groups')
-          ? await this.studentMenuGrid.visibleKeysFor(studentAgeGroup(student))
+          ? await this.studentMenuGrid.visibleKeysFor(ageGroupOf(student))
           : undefined,
       parentSees: isMinor && parentCanLook && !pausedFeatures.includes('parent_link') ? parentSees(student!) : undefined,
       planAccess: await studentPlanAccess(this.prisma, this.features, user.id),

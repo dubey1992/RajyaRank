@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/i18n/language_switch.dart';
 import '../../../core/auth/auth_repository.dart';
+import '../../../core/navigation/student_menu.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_card.dart';
@@ -24,6 +25,7 @@ class AccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
+    final menu = ref.watch(studentMenuProvider).valueOrNull;
 
     return Scaffold(
       appBar: AppBar(title: Text(tr('Account'))),
@@ -172,6 +174,7 @@ class AccountScreen extends ConsumerWidget {
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
+                  if (menu.shows('pyq')) ...[
                   ListTile(
                     leading: const Icon(Icons.history_edu_outlined),
                     title: Text(tr('Previous Year Questions')),
@@ -179,6 +182,8 @@ class AccountScreen extends ConsumerWidget {
                     onTap: () => context.push('/pyq'),
                   ),
                   const Divider(height: 1),
+                  ],
+                  if (menu.shows('doubts')) ...[
                   ListTile(
                     leading: const Icon(Icons.help_outline),
                     title: Text(tr('Doubts')),
@@ -186,6 +191,8 @@ class AccountScreen extends ConsumerWidget {
                     onTap: () => context.push('/doubts'),
                   ),
                   const Divider(height: 1),
+                  ],
+                  if (menu.shows('current-affairs')) ...[
                   ListTile(
                     leading: const Icon(Icons.newspaper_outlined),
                     title: Text(tr('Current Affairs')),
@@ -193,6 +200,7 @@ class AccountScreen extends ConsumerWidget {
                     onTap: () => context.push('/current-affairs'),
                   ),
                   const Divider(height: 1),
+                  ],
                   ListTile(
                     leading: const Icon(Icons.favorite_border),
                     title: Text(tr('Wishlist')),

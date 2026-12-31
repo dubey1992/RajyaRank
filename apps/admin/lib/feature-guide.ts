@@ -427,8 +427,8 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     summary: { hi: 'तय करें कि हर उम्र-समूह के छात्र को साइड मेनू में कौन-से विकल्प दिखें।', en: 'Decide which side-menu items students in each age group see.' },
     whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },
     whatYouCanDo: {
-      hi: ['हर मेनू आइटम को चारों उम्र-समूहों में से किसी के लिए दिखाएँ या छिपाएँ।', 'हर समूह का नतीजा मेनू तुरंत देखें।', 'बदलाव सहेजने से पहले जाँचें कि हर समूह में कम से कम एक आइटम बचा है।', 'एक क्लिक से RajyaRank की सुझाई शुरुआती ग्रिड पर लौटें।'],
-      en: ['Show or hide each menu item for any of the four age groups.', "See each group's resulting menu right away.", 'A save is blocked if it would leave any group with no items.', "Restore RajyaRank's suggested starting grid in one click."],
+      hi: ['हर मेनू आइटम को चारों उम्र-समूहों में से किसी के लिए दिखाएँ या छिपाएँ।', 'हर समूह का नतीजा मेनू तुरंत देखें।', 'हर समूह के पास पढ़ने के लिए कम से कम एक आइटम रहना ज़रूरी है, नहीं तो बदलाव सहेजा नहीं जाता।', 'एक क्लिक से RajyaRank की सुझाई शुरुआती ग्रिड पर लौटें।'],
+      en: ['Show or hide each menu item for any of the four age groups.', "See each group's resulting menu right away.", 'A save is blocked if it would leave any group with nothing to learn from.', "Restore RajyaRank's suggested starting grid in one click."],
     },
     firstSteps: { hi: ['"उम्र-समूह मेनू" फ़ीचर स्विच चालू करें, फिर यहाँ ग्रिड बदलें।'], en: ['Turn on the "Age-group menu" feature switch, then change the grid here.'] },
     goodToKnow: { hi: 'होम, मैं और सहायता कभी नहीं छिपाए जा सकते। यह तय करता है कि क्या दिखे, कभी भी यह तय नहीं करता कि API क्या करने देती है — सहेजा गया लिंक अब भी खुलता है। हर बदलाव हाल की गतिविधियों में दर्ज होता है।', en: "Home, Me and Help can never be hidden. This decides what is shown, never what the API allows — a saved link still opens its page. Every change is recorded in Recent Activities." },

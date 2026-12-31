@@ -48,7 +48,7 @@ export default async function LearnPage(props: { params: Promise<{ locale: strin
         <LearnTabs
           locale={locale}
           topics={subjects?.topics ?? []}
-          updates={learnUpdatesOf(affairs ?? [], notices ?? [])}
+          updates={learnUpdatesOf(affairs ?? [], notices ?? [], me.studentMenuVisibleKeys)}
           planDays={planDays}
           planGoals={planGoals}
           planCustomTopics={planCustomTopics ?? []}
@@ -58,6 +58,7 @@ export default async function LearnPage(props: { params: Promise<{ locale: strin
           courses={courses ?? []}
           liveCount={liveClasses?.length ?? 0}
           savedCount={wishlist?.length ?? 0}
+          visibleKeys={me.studentMenuVisibleKeys}
         />
       ) : (
         <p className="text-sm text-site-body">{L('लोड नहीं हो सका। पेज फिर से खोलें।', 'Could not load. Reload the page.')}</p>

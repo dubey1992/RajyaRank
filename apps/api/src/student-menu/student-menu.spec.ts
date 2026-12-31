@@ -38,11 +38,17 @@ describe('StudentMenuGridService (RV-09)', () => {
     );
   });
 
-  it('refuses a grid that would leave a group with no items', async () => {
+  it('refuses a grid that would leave a group with nothing to learn from', async () => {
     const { service, prisma } = build();
     const emptyGroup1 = Object.fromEntries(STUDENT_MENU_ITEM_KEYS.map((k) => [k, STUDENT_MENU_STARTING_GRID[k].filter((g) => g !== 1)]));
     await expect(service.update(admin, emptyGroup1 as never)).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(prisma.studentMenuGrid.upsert).not.toHaveBeenCalled();
+  });
+
+  it('an item added after the grid was saved keeps its starting setting', async () => {
+    const { tutor: _tutor, ...older } = { ...STUDENT_MENU_STARTING_GRID, pyq: [1] };
+    const { service } = build({ grid: older, updatedByUserId: null, updatedAt: new Date() });
+    expect(await service.visibleKeysFor(1)).toEqual(expect.arrayContaining(['pyq', 'tutor']));
   });
 
   it('refuses a malformed grid missing a key', async () => {

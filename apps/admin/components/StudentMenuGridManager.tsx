@@ -6,6 +6,7 @@ import {
   STUDENT_AGE_GROUP_LABELS,
   STUDENT_MENU_ITEM_KEYS,
   STUDENT_MENU_ITEM_LABELS,
+  studentMenuGroupsWithoutLearning,
   type StudentAgeGroup,
   type StudentMenuGridView,
   type StudentMenuItemKey,
@@ -39,7 +40,7 @@ export function StudentMenuGridManager({ initial, locale }: { initial: StudentMe
   const [toast, setToast] = useState<string | null>(null);
 
   const dirty = JSON.stringify(grid) !== JSON.stringify(saved.grid);
-  const emptyGroups = GROUPS.filter((g) => !STUDENT_MENU_ITEM_KEYS.some((k) => sees(grid, k, g)));
+  const emptyGroups = studentMenuGroupsWithoutLearning(grid);
 
   async function save() {
     setBusy(true);
@@ -100,13 +101,16 @@ export function StudentMenuGridManager({ initial, locale }: { initial: StudentMe
               <tr key={key} className="border-b border-line last:border-0">
                 <td className="px-4 py-2.5 font-semibold text-navy-900">{hi ? STUDENT_MENU_ITEM_LABELS[key].hi : STUDENT_MENU_ITEM_LABELS[key].en}</td>
                 {GROUPS.map((g) => (
-                  <td key={g} className="px-4 py-2.5 text-center">
+                  <td key={g} className="px-4 py-0.5 text-center">
+                    <label className="inline-grid min-h-[44px] min-w-[44px] cursor-pointer place-items-center">
                     <input
                       type="checkbox"
+                      className="h-5 w-5"
                       aria-label={`${hi ? STUDENT_MENU_ITEM_LABELS[key].hi : STUDENT_MENU_ITEM_LABELS[key].en} — ${hi ? STUDENT_AGE_GROUP_LABELS[g].hi : STUDENT_AGE_GROUP_LABELS[g].en}`}
                       checked={sees(grid, key, g)}
                       onChange={() => setGrid((cur) => toggle(cur, key, g))}
                     />
+                    </label>
                   </td>
                 ))}
               </tr>
@@ -118,8 +122,8 @@ export function StudentMenuGridManager({ initial, locale }: { initial: StudentMe
       {emptyGroups.length > 0 ? (
         <Alert tone="error">
           {L(
-            `इन उम्र-समूहों में कोई आइटम नहीं बचा: ${emptyGroups.map((g) => STUDENT_AGE_GROUP_LABELS[g].hi).join(', ')}। हर समूह में कम से कम एक आइटम ज़रूरी है।`,
-            `These age groups have no item left: ${emptyGroups.map((g) => STUDENT_AGE_GROUP_LABELS[g].en).join(', ')}. Every group needs at least one.`,
+            `इन उम्र-समूहों के पास पढ़ने के लिए कुछ नहीं बचा: ${emptyGroups.map((g) => STUDENT_AGE_GROUP_LABELS[g].hi).join(', ')}। हर समूह में मेरे विषय, स्टडी प्लान, मेरे कोर्स या लाइव क्लासेस में से कम से कम एक रखें।`,
+            `These age groups have nothing left to learn from: ${emptyGroups.map((g) => STUDENT_AGE_GROUP_LABELS[g].en).join(', ')}. Keep at least one of My subjects, Study plan, My courses or Live classes for every group.`,
           )}
         </Alert>
       ) : null}

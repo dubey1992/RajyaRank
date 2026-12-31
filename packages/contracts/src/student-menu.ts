@@ -125,10 +125,19 @@ export const STUDENT_MENU_STARTING_GRID: Record<StudentMenuItemKey, readonly Stu
   explore: [2, 3, 4],
 };
 
-/** Every group must keep at least one item — the admin page must refuse to
- *  save a grid that leaves one of the four empty. */
-export function studentMenuGridValid(grid: Record<StudentMenuItemKey, readonly StudentAgeGroup[]>): boolean {
-  return ([1, 2, 3, 4] as const).every((g) => STUDENT_MENU_ITEM_KEYS.some((k) => grid[k].includes(g)));
+const LEARN_KEYS: readonly StudentMenuItemKey[] = ['my-subjects', 'study-plan', 'my-courses', 'live-classes'];
+const PRACTICE_KEYS: readonly StudentMenuItemKey[] = ['my-quizzes', 'revision', 'pyq'];
+
+/** The groups a grid leaves with nothing to learn from: no item of the Learn
+ *  section. "My plan" or the notices alone don't count. */
+export function studentMenuGroupsWithoutLearning(grid: Record<StudentMenuItemKey, readonly StudentAgeGroup[]>): StudentAgeGroup[] {
+  return ([1, 2, 3, 4] as const).filter((g) => !LEARN_KEYS.some((k) => grid[k].includes(g)));
+}
+
+/** Whether a student sees an item. No list means the grid is off, or the API
+ *  is older than it: everything shows. */
+export function studentMenuShows(visibleKeys: readonly string[] | null | undefined, key: StudentMenuItemKey): boolean {
+  return !visibleKeys || visibleKeys.includes(key);
 }
 
 /** The items a given age group sees under a grid — feeds the admin page's
@@ -186,10 +195,10 @@ export interface StudentBottomTab {
 export function studentNavGroups(
   menu: StudentMenu,
   paused: readonly string[],
-  visibleKeys?: readonly StudentMenuItemKey[] | null,
+  visibleKeys?: readonly string[] | null,
 ): StudentNavGroup[] {
   const on = (feature?: string) => !feature || !paused.includes(feature);
-  const shown = (key?: StudentMenuItemKey) => !visibleKeys || !key || visibleKeys.includes(key);
+  const shown = (key?: StudentMenuItemKey) => !key || studentMenuShows(visibleKeys, key);
   const keep = (it: StudentNavItem) => on(it.feature) && shown(it.key);
   const groups: StudentNavGroup[] = [
     {
@@ -241,8 +250,8 @@ export function studentNavGroups(
  *  the grouped sections — never institute-gated or feature-gated. "Profile
  *  and settings" (Me) and "Help" can never be hidden by RV-09's age-group
  *  grid; "My plan" and "All features" can. */
-export function studentFooterLinks(visibleKeys?: readonly StudentMenuItemKey[] | null): StudentNavItem[] {
-  const shown = (key: StudentMenuItemKey) => !visibleKeys || visibleKeys.includes(key);
+export function studentFooterLinks(visibleKeys?: readonly string[] | null): StudentNavItem[] {
+  const shown = (key: StudentMenuItemKey) => studentMenuShows(visibleKeys, key);
   return [
     ...(shown('my-plan') ? [{ href: '/account#my-plan', labelHi: 'मेरा प्लान', labelEn: 'My plan', icon: 'user' as const, key: 'my-plan' as const }] : []),
     { href: '/account', labelHi: 'प्रोफ़ाइल व सेटिंग्स', labelEn: 'Profile and settings', icon: 'user' },
@@ -251,16 +260,23 @@ export function studentFooterLinks(visibleKeys?: readonly StudentMenuItemKey[] |
   ];
 }
 
-/** RV-01: the phone bottom bar's five fixed tabs — Home, Learn, Tutor,
- *  Practice, Me. Always five: a page whose own feature is off (e.g. the
- *  tutor) shows its own "coming soon" state rather than the tab
- *  disappearing, so the bar's width never jumps between students. */
-export function studentBottomTabs(): StudentBottomTab[] {
-  return [
+/** RV-01: the phone bottom bar's tabs — Home, Learn, Tutor, Practice, Me. A
+ *  page whose own feature is off (e.g. the tutor) shows its own "coming soon"
+ *  state and keeps its tab. RV-09's age-group grid does remove a tab, when it
+ *  leaves nothing behind it for this student. */
+export function studentBottomTabs(menu: StudentMenu, visibleKeys?: readonly string[] | null): StudentBottomTab[] {
+  const shown = (key: StudentMenuItemKey) => studentMenuShows(visibleKeys, key);
+  const hidden: Partial<Record<StudentBottomTabKey, boolean>> = {
+    learn: !LEARN_KEYS.some(shown),
+    tutor: !shown('tutor'),
+    practice: !PRACTICE_KEYS.some(shown) && !(menu.tests && shown('tests')),
+  };
+  const tabs: StudentBottomTab[] = [
     { key: 'home', href: '/dashboard', labelHi: 'होम', labelEn: 'Home', icon: 'home' },
     { key: 'learn', href: '/learn', labelHi: 'पढ़ाई', labelEn: 'Learn', icon: 'book' },
     { key: 'tutor', href: '/tutor', labelHi: 'ट्यूटर', labelEn: 'Tutor', icon: 'chat' },
     { key: 'practice', href: '/practice', labelHi: 'अभ्यास', labelEn: 'Practice', icon: 'clipboard' },
     { key: 'me', href: '/account', labelHi: 'मैं', labelEn: 'Me', icon: 'user' },
   ];
+  return tabs.filter((t) => !hidden[t.key]);
 }

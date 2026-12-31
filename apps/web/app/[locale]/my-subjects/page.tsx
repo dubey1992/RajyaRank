@@ -39,7 +39,7 @@ export default async function MySubjectsPage(props: { params: Promise<{ locale: 
   // Only the photo uses the AI, so only the photo waits for any of these.
   const gate = photoGate(me, tutor);
   const add = searchParams.add === 'photo' || searchParams.add === 'type' ? searchParams.add : null;
-  const updates = learnUpdatesOf(affairs ?? [], notices ?? []);
+  const updates = learnUpdatesOf(affairs ?? [], notices ?? [], me.studentMenuVisibleKeys);
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('मेरे विषय', 'My subjects')}>

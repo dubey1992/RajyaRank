@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect, notFound } from 'next/navigation';
-import { studyLabel } from '@rajyarank/contracts';
+import { studentMenuShows, studyLabel, type StudentMenuItemKey } from '@rajyarank/contracts';
 import type { CustomTopicView, DashboardResponse, LiveClassView, PlanItemView, StudentTestListItem, StudyGoals, StudyPlanDay, WeakTopic } from '@rajyarank/contracts';
 import { SiteCard, EmptyState, ProgressBar } from '@rajyarank/ui';
 import { resolveLocale } from '@/lib/i18n';
@@ -95,6 +95,8 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
   if (!data.onboarded) redirect(`/${locale}${isPaused(me, 'self_learning') ? '/onboarding' : '/self-learning/start'}`);
 
   const isInstituteStudent = !!me.orgId;
+  // RV-09: a card or link shows only if its menu item does.
+  const shows = (key: StudentMenuItemKey) => studentMenuShows(me.studentMenuVisibleKeys, key);
 
   const [weakTopics, studyWeek, liveClasses, goals, customTopics, instituteTests] = await Promise.all([
     apiFetchServer<WeakTopic[]>('/student/weak-topics', cookie).then((r) => r ?? []),
@@ -111,7 +113,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
 
   const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   const todayEntry = studyWeek.find((d) => d.date === todayStr) ?? null;
-  const todayItems = todayEntry?.items ?? [];
+  const todayItems = shows('study-plan') ? (todayEntry?.items ?? []) : [];
   const doneToday = todayItems.filter((i) => i.status === 'DONE').length;
 
   function planItemHref(item: PlanItemView): string {
@@ -127,7 +129,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
   const resumeLesson = data.continueWatching[0] ?? null;
 
   // Next-step rule, first that applies (RV-03).
-  const liveClassSoon = isInstituteStudent && nextLiveClass && (nextLiveClass.phase === 'LIVE_NOW' || withinHours(nextLiveClass.startsAt, 2)) ? nextLiveClass : null;
+  const liveClassSoon = isInstituteStudent && shows('live-classes') && nextLiveClass && (nextLiveClass.phase === 'LIVE_NOW' || withinHours(nextLiveClass.startsAt, 2)) ? nextLiveClass : null;
   let nextStep: NextStepContent | null = null;
   if (liveClassSoon) {
     nextStep = {
@@ -157,7 +159,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
       cta: L('शुरू करें', 'Start'),
       href: planItemHref(nextPendingToday),
     };
-  } else if (!hasGoal) {
+  } else if (!hasGoal && shows('study-plan')) {
     nextStep = {
       icon: 'flag',
       kicker: L('शुरुआत करें', 'Getting started'),
@@ -166,7 +168,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
       cta: L('चुनें', 'Choose'),
       href: `/${locale}/study-plan`,
     };
-  } else if (!hasTopic) {
+  } else if (!hasTopic && shows('my-subjects')) {
     nextStep = {
       icon: 'flag',
       kicker: L('शुरुआत करें', 'Getting started'),
@@ -187,8 +189,8 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
   }
 
   // "From <institute>" block — only when there's something real to show.
-  const todayLiveClass = isInstituteStudent ? (liveClasses.find((c) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(c.startsAt)) === todayStr) ?? null) : null;
-  const instituteNextTest = isInstituteStudent
+  const todayLiveClass = isInstituteStudent && shows('live-classes') ? (liveClasses.find((c) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(c.startsAt)) === todayStr) ?? null) : null;
+  const instituteNextTest = isInstituteStudent && shows('tests')
     ? (instituteTests
         .filter((t) => t.fromInstitute && t.dueAt && t.accessible && !t.completedAttemptId && new Date(t.dueAt).getTime() > Date.now())
         .sort((a, b) => new Date(a.dueAt!).getTime() - new Date(b.dueAt!).getTime())[0] ?? null)
@@ -240,8 +242,8 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
             ) : (
               <div className="mt-3">
                 <EmptyState
-                  message={L('आज के लिए कोई सुझाव नहीं — अपनी स्टडी प्लान देखें।', 'Nothing suggested right now — check your study plan.')}
-                  action={<Link href={`/${locale}/study-plan`} className="text-sm font-extrabold text-site-sky-ink">{L('स्टडी प्लान देखें', 'View study plan')}</Link>}
+                  message={shows('study-plan') ? L('आज के लिए कोई सुझाव नहीं — अपनी स्टडी प्लान देखें।', 'Nothing suggested right now — check your study plan.') : L('आज के लिए कोई सुझाव नहीं।', 'Nothing suggested right now.')}
+                  action={shows('study-plan') ? <Link href={`/${locale}/study-plan`} className="text-sm font-extrabold text-site-sky-ink">{L('स्टडी प्लान देखें', 'View study plan')}</Link> : undefined}
                 />
               </div>
             )}
@@ -278,7 +280,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
           ) : null}
 
           {/* Today's plan */}
-          <SiteCard>
+          {shows('study-plan') ? <SiteCard>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-lg font-extrabold text-site-ink">{L('आज की योजना', "Today's plan")}</h2>
               {todayItems.length > 0 ? <span className="text-xs font-bold text-site-body">{doneToday}/{todayItems.length}</span> : null}
@@ -314,7 +316,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
                 })}
               </ul>
             )}
-          </SiteCard>
+          </SiteCard> : null}
         </div>
 
         {/* Side column — moves below the main column on phones (no lg: grid-cols yet). */}
@@ -340,12 +342,12 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
             ) : (
               <EmptyState
                 message={L('परीक्षा तिथि सेट नहीं है', 'No exam date set')}
-                action={<Link href={`/${locale}/study-plan`} className="text-xs font-extrabold text-site-sky-ink">{L('सेट करें', 'Set it')}</Link>}
+                action={shows('study-plan') ? <Link href={`/${locale}/study-plan`} className="text-xs font-extrabold text-site-sky-ink">{L('सेट करें', 'Set it')}</Link> : undefined}
               />
             )}
           </SiteCard>
 
-          <SiteCard>
+          {shows('revision') ? <SiteCard>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-site-ink">{L('रिवीज़न के लिए विषय', 'Topics to revise')}</h3>
               <Link href={`/${locale}/revision`} className="text-xs font-black text-site-sky-ink">{L('सभी देखें', 'View all')}</Link>
@@ -367,7 +369,7 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
                 ))}
               </div>
             )}
-          </SiteCard>
+          </SiteCard> : null}
         </aside>
       </div>
     </StudentShell>

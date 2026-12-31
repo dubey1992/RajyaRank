@@ -4,7 +4,7 @@ import {
   studentBottomTabs,
   studentFooterLinks,
   studentMenu,
-  studentMenuGridValid,
+  studentMenuGroupsWithoutLearning,
   studentMenuVisibleKeys,
   studentNavGroups,
 } from '@rajyarank/contracts';
@@ -60,12 +60,21 @@ it('always has exactly four footer links, none feature- or institute-gated (RV-0
   expect(studentFooterLinks().map((l) => l.href)).toEqual(['/account#my-plan', '/account', '/support', '/explore']);
 });
 
-it('always has exactly five bottom tabs, in a fixed order, regardless of switches (RV-01)', () => {
-  expect(studentBottomTabs().map((t) => t.key)).toEqual(['home', 'learn', 'tutor', 'practice', 'me']);
+it('has five bottom tabs, in a fixed order, while there is no age-group grid (RV-01)', () => {
+  expect(studentBottomTabs(studentMenu(null)).map((t) => t.key)).toEqual(['home', 'learn', 'tutor', 'practice', 'me']);
+});
+
+it('drops a bottom tab only when the grid leaves nothing behind it (RV-09)', () => {
+  const tabs = (group: 1 | 2 | 3 | 4) => studentBottomTabs(studentMenu(null), studentMenuVisibleKeys(STUDENT_MENU_STARTING_GRID, group)).map((t) => t.key);
+  expect(tabs(1)).toEqual(['home', 'learn', 'tutor', 'me']);
+  for (const group of [2, 3, 4] as const) expect(tabs(group)).toEqual(['home', 'learn', 'tutor', 'practice', 'me']);
+  // Tests alone fills Practice for an institute's student only.
+  expect(studentBottomTabs(studentMenu({ orgId: 'org-1' }), ['my-subjects', 'tests']).map((t) => t.key)).toEqual(['home', 'learn', 'practice', 'me']);
+  expect(studentBottomTabs(studentMenu(null), ['my-subjects', 'tests']).map((t) => t.key)).toEqual(['home', 'learn', 'me']);
 });
 
 it("the Learn tab opens the combined phone tabs page, not My subjects directly (RV-04)", () => {
-  expect(studentBottomTabs().find((t) => t.key === 'learn')?.href).toBe('/learn');
+  expect(studentBottomTabs(studentMenu(null)).find((t) => t.key === 'learn')?.href).toBe('/learn');
 });
 
 // RV-09: the age-group grid.
@@ -113,13 +122,12 @@ describe('studentMenuVisibleKeys and the starting grid (RV-09)', () => {
     }
   });
 
-  it('rejects a grid that would leave a group with no items', () => {
-    const empty = { ...STUDENT_MENU_STARTING_GRID, pyq: [] };
-    // Group 4 still has every other item, so this alone stays valid...
-    expect(studentMenuGridValid(empty)).toBe(true);
-    // ...but emptying every key for one group is rejected.
-    const noGroup1 = Object.fromEntries(Object.entries(STUDENT_MENU_STARTING_GRID).map(([k, groups]) => [k, groups.filter((g) => g !== 1)]));
-    expect(studentMenuGridValid(noGroup1 as typeof STUDENT_MENU_STARTING_GRID)).toBe(false);
+  it('names the groups a grid leaves with nothing to learn from', () => {
+    expect(studentMenuGroupsWithoutLearning(STUDENT_MENU_STARTING_GRID)).toEqual([]);
+    expect(studentMenuGroupsWithoutLearning({ ...STUDENT_MENU_STARTING_GRID, pyq: [] })).toEqual([]);
+    // Group 3 keeps the tutor, tests and My plan here, but nothing from Learn.
+    const learn = { 'my-subjects': [1, 2, 4], 'study-plan': [1, 2, 4], 'my-courses': [1, 2, 4], 'live-classes': [1, 2, 4] } as const;
+    expect(studentMenuGroupsWithoutLearning({ ...STUDENT_MENU_STARTING_GRID, ...learn })).toEqual([3]);
   });
 });
 
