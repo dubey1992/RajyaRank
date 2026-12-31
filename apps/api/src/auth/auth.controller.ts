@@ -24,12 +24,10 @@ import {
   studentSignupVerifySchema,
   updateLocaleSchema,
   updateProfileSchema,
-  requestPhoneChangeSchema,
-  confirmPhoneChangeSchema,
+  updatePhoneSchema,
   type ChangePassword,
   type UpdateProfile,
-  type RequestPhoneChange,
-  type ConfirmPhoneChange,
+  type UpdatePhone,
   type EmailCodeRequest,
   type EmailCodeVerify,
   type ChildSignUpRequest,
@@ -425,23 +423,13 @@ export class AuthController {
     return this.auth.updateProfile(principal.userId, body);
   }
 
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @Post('me/phone/request-otp')
-  requestPhoneChange(
-    @CurrentPrincipal() principal: Principal,
-    @Body(new ZodValidationPipe(requestPhoneChangeSchema)) body: RequestPhoneChange,
-    @Req() req: Request,
-  ) {
-    return this.auth.requestPhoneChange(principal.userId, body.phone, req.ip);
-  }
-
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @Post('me/phone/confirm')
-  confirmPhoneChange(
+  @Patch('me/phone')
+  updatePhone(
     @CurrentPrincipal() principal: Principal,
-    @Body(new ZodValidationPipe(confirmPhoneChangeSchema)) body: ConfirmPhoneChange,
+    @Body(new ZodValidationPipe(updatePhoneSchema)) body: UpdatePhone,
   ) {
-    return this.auth.confirmPhoneChange(principal.userId, body.phone, body.code);
+    return this.auth.updatePhone(principal.userId, body.phone);
   }
 
   @Patch('me/password')
