@@ -40,6 +40,8 @@ export class CurrentAffairsService {
     publishedAt: Date | null;
     correctionReason: string | null;
     createdBy: string | null;
+    draftedByAi: boolean;
+    quiz: unknown;
     createdAt: Date;
     updatedAt: Date;
   }): CurrentAffairView {
@@ -61,6 +63,10 @@ export class CurrentAffairsService {
       // read paths) — the maker/checker table doesn't need it, staff already
       // work within their own org's scope.
       orgName: null,
+      // AU-08: lets the admin table badge an AI-drafted row and show its
+      // quiz for review before submitting/publishing it.
+      draftedByAi: row.draftedByAi,
+      quiz: (row.quiz as CurrentAffairView['quiz']) ?? null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

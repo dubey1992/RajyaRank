@@ -14,6 +14,7 @@ import {
   type PartnerInstituteView,
   type PlatformStatsView,
   type CourseOutlineView,
+  type CurrentAffairQuizQuestion,
 } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
 import { PublicPage } from '../common/decorators/public-page.decorator';
@@ -139,18 +140,21 @@ export class CatalogueController {
       where: { id, status: 'PUBLISHED' },
       select: {
         id: true, dateFor: true, titleHi: true, titleEn: true, bodyHi: true, bodyEn: true, category: true, scope: true,
-        source: true, publishedAt: true, createdAt: true, updatedAt: true, createdBy: true,
+        source: true, publishedAt: true, createdAt: true, updatedAt: true, createdBy: true, quiz: true,
       },
     });
     if (!row) return null;
     const orgNameByCreator = await this.orgNamesByCreator([row.createdBy]);
-    const { publishedAt, createdAt, updatedAt, createdBy, ...c } = row;
+    const { publishedAt, createdAt, updatedAt, createdBy, quiz, ...c } = row;
     return {
       ...c,
       publishedAt: publishedAt?.toISOString() ?? null,
       createdAt: createdAt.toISOString(),
       updatedAt: updatedAt.toISOString(),
       orgName: (createdBy && orgNameByCreator.get(createdBy)) ?? null,
+      // AU-08: null for every item with no quiz (everything pre-AU-08, and
+      // any hand-written item) — the page simply doesn't show the section.
+      quiz: (quiz as CurrentAffairQuizQuestion[] | null) ?? null,
     };
   }
 

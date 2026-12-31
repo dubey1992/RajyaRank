@@ -8,7 +8,9 @@ import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
 import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
+import { CurrentAffairQuiz } from '@/components/CurrentAffairQuiz';
 import { formatDate } from '@rajyarank/ui';
+import type { CurrentAffairQuizQuestion } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +31,7 @@ interface CurrentAffairDetail {
   createdAt: string;
   updatedAt: string;
   orgName: string | null;
+  quiz: CurrentAffairQuizQuestion[] | null;
 }
 
 async function getItem(id: string) {
@@ -110,6 +113,8 @@ export default async function CurrentAffairDetailPage(props: { params: Promise<{
           {L('स्रोत:', 'Source:')} {item.source}
         </p>
       ) : null}
+
+      {item.quiz ? <CurrentAffairQuiz quiz={item.quiz} locale={locale} /> : null}
     </>
   );
 

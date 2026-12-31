@@ -29,6 +29,10 @@ const JOBS = {
   // AU-07's revision sheet — same everyday tier as a topic's own Learn
   // content: it only restates what was already taught, nothing to evaluate.
   revision_sheet: 'everyday',
+  // AU-08's current-affairs draft — real-world facts that go out to every
+  // student once published, same stronger tier as answer_check/
+  // written_answer_marking.
+  current_affairs_draft: 'strong',
 } as const;
 export type TutorJob = keyof typeof JOBS;
 
