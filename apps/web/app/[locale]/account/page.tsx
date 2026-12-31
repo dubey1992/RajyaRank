@@ -128,7 +128,7 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
           <SiteCard id="my-plan">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <h2 className="font-display text-base font-extrabold text-site-ink">{L('मेरा प्लान', 'My plan')}</h2>
-              <Link href={`/${locale}/${oneList ? 'self-learning/plans' : 'pricing'}`} className={`min-h-[44px] rounded-lg px-3 py-2 text-xs font-black ${plan || oldPlans.length ? 'border border-site-rule text-site-ink' : 'bg-site-saffron text-site-ink'}`}>{L('प्लान देखें', 'See plans')}</Link>
+              <Link href={`/${locale}/${oneList ? 'self-learning/plans' : 'pricing'}`} className={`inline-flex min-h-[44px] items-center justify-center rounded-lg px-3 py-2 text-center text-xs font-black ${plan || oldPlans.length ? 'border border-site-rule text-site-ink' : 'bg-site-saffron text-site-ink'}`}>{L('प्लान देखें', 'See plans')}</Link>
             </div>
             {/* "No plan yet" only when there really is none of any kind. */}
             {myPlan && (plan || !oldPlans.length) ? <MyPlan mine={myPlan} access={me.planAccess} locale={locale} /> : oldPlans.length ? null : <MyPlan mine={null} access={me.planAccess} locale={locale} />}
@@ -184,7 +184,7 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
                   <h3 className="mb-1 text-sm font-extrabold text-site-ink">{L('कक्षा और जन्मतिथि', 'Class and date of birth')}</h3>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm text-site-body">{studyLabel(goals, hi) ?? L('अभी कोई कक्षा नहीं चुनी।', 'No class chosen yet.')}</p>
-                    <Link href={`/${locale}/start?edit=school`} className="min-h-[44px] rounded-lg border border-site-rule px-3 py-2 text-xs font-black text-site-ink">{L('बदलें', 'Change')}</Link>
+                    <Link href={`/${locale}/start?edit=school`} className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-site-rule px-3 py-2 text-center text-xs font-black text-site-ink">{L('बदलें', 'Change')}</Link>
                   </div>
                 </section>
               )}
@@ -202,7 +202,7 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
               <ListRow as={Link} href={`/${locale}/notifications`} icon={<Icon name="bell" />} title={L('सूचनाएँ', 'Notifications')} className="px-4" />
               <div className="px-4 py-3">
                 <h3 className="mb-1 text-sm font-extrabold text-site-ink">{L('फ़ोन नंबर', 'Phone number')}</h3>
-                <p className="mb-3 text-xs text-site-body">{L('OTP के ज़रिए सत्यापित करके अपना फ़ोन नंबर बदलें।', 'Change your phone number, verified via OTP.')}</p>
+                <p className="mb-3 text-xs text-site-body">{L('अपना फ़ोन नंबर बदलें।', 'Change your phone number.')}</p>
                 <ChangePhoneForm currentPhone={profile?.phone ?? null} locale={locale} />
               </div>
               {profile?.hasPassword ? (
@@ -247,8 +247,8 @@ export default async function AccountPage(props: { params: Promise<{ locale: str
                     <TutorLeft locale={locale} status={tutorStatus} details />
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {tutorStatus.limits?.morePlans === false ? null : <Link href={`/${locale}/${oneList || tutorStatus.limits ? 'self-learning/plans' : 'pricing'}`} className="min-h-[44px] rounded-lg border border-site-rule px-3 py-2 text-xs font-black text-site-ink">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link>}
-                    <Link href={`/${locale}/tutor`} className="min-h-[44px] rounded-lg bg-site-saffron px-3 py-2 text-xs font-black text-site-ink">{L('ट्यूटर खोलें', 'Open tutor')}</Link>
+                    {tutorStatus.limits?.morePlans === false ? null : <Link href={`/${locale}/${oneList || tutorStatus.limits ? 'self-learning/plans' : 'pricing'}`} className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-site-rule px-3 py-2 text-center text-xs font-black text-site-ink">{L('अधिक सवाल पाएँ', 'Get more questions')}</Link>}
+                    <Link href={`/${locale}/tutor`} className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-site-saffron px-3 py-2 text-center text-xs font-black text-site-ink">{L('ट्यूटर खोलें', 'Open tutor')}</Link>
                   </div>
                 </div>
               ) : (
