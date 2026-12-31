@@ -212,7 +212,11 @@ export default async function DashboardPage(props: { params: Promise<{ locale: s
         <p className="mt-1 text-sm text-site-body">{subtitle}</p>
       </div>
 
-      <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.75fr)]">
+      {/* items-start: without it, grid's default stretch makes the shorter
+       *  column match the taller one's height, leaving dead whitespace below
+       *  the last card for a student with little to show yet (no institute,
+       *  no goal, no topics). */}
+      <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.75fr)]">
         {/* Main column */}
         <div className="grid gap-[18px]">
           {/* Your next step */}

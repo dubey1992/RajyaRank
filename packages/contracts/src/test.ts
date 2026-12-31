@@ -132,6 +132,9 @@ export interface TestListItem {
     headApprovedBy: string | null;
     reviewerApprovedBy: string | null;
     rejectionReason: string | null;
+    /** A PUBLISHED version with 0 never actually reaches a student's list
+     *  (see StudentTestsService.listTests) — admin shows why it's hidden. */
+    questionCount: number;
   } | null;
 }
 

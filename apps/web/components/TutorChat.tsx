@@ -31,7 +31,7 @@ interface ChatMessage { role: 'user' | 'assistant'; text: string; messageId?: st
  *  limit) would just fail again the moment the network comes back. */
 const isNetworkFailure = (e: unknown): boolean => !(e && typeof e === 'object' && 'code' in e);
 
-export function TutorChat({ locale, userId, initialStatus, initialDraft, help, steps, canCheck, canFlag, plans, unsaved, ways, draftRetry, backHref = null }: { locale: 'hi' | 'en'; /** The signed-in student, so a draft never follows the device to someone else's account (FX-02). */ userId: string; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** What to offer once today's questions are used, and whether an expert chip shows at all (RV-05). */ steps: TutorHelp; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether "This looks wrong"/"Helpful" is offered (OL-13 part 6, RV-05). */ canFlag: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays; /** Keep a failed question as a draft and resend it once back online (OL-10). */ draftRetry: boolean; /** Where "Back to the lesson" returns to, set only when opened from a topic session (RV-05). */ backHref?: string | null }) {
+export function TutorChat({ locale, userId, initialStatus, initialDraft, help, steps, canCheck, canFlag, plans, unsaved, ways, draftRetry, backHref = null, classLevel = null }: { locale: 'hi' | 'en'; /** The signed-in student, so a draft never follows the device to someone else's account (FX-02). */ userId: string; initialStatus: TutorStatusView | null; initialDraft: string; /** Null while the help switch is off. */ help: TutorHelp | null; /** What to offer once today's questions are used, and whether an expert chip shows at all (RV-05). */ steps: TutorHelp; /** Whether "Check this" is offered. */ canCheck: boolean; /** Whether "This looks wrong"/"Helpful" is offered (OL-13 part 6, RV-05). */ canFlag: boolean; /** Whether the tutor may show syllabuses and plans (OL-12). */ plans: boolean; /** A syllabus from an earlier visit, not saved yet. */ unsaved: SyllabusDraftView | null; ways: AskWays; /** Keep a failed question as a draft and resend it once back online (OL-10). */ draftRetry: boolean; /** Where "Back to the lesson" returns to, set only when opened from a topic session (RV-05). */ backHref?: string | null; /** The student's school class (StudyGoals.classLevel), so the starter questions suit a school student instead of always assuming a government-exam one. Null for an exam-path or no-goal student. */ classLevel?: string | null }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [chatId, setChatId] = useState<string | undefined>(undefined);
@@ -91,13 +91,27 @@ export function TutorChat({ locale, userId, initialStatus, initialDraft, help, s
     el.scrollTo({ top: last ? last.offsetTop - el.offsetTop - 8 : el.scrollHeight, behavior: 'smooth' });
   }, [messages, sending]);
 
-  const suggestions = [
-    L('मुझे सबसे पहले क्या दोहराना चाहिए?', 'What should I revise first?'),
-    L('मौलिक अधिकार आसान भाषा में समझाएँ।', 'Explain Fundamental Rights in simple words.'),
-    plans
-      ? L('मेरा पूरा सिलेबस दिखाएँ और स्टडी प्लान बनाएँ।', 'Show me my full syllabus and make a study plan.')
-      : L('प्रतिशत के सवाल जल्दी हल करने का तरीका बताएँ।', 'Show me a quick way to solve percentage questions.'),
-  ];
+  // A school-class student (classLevel set, and not a college/government-exam
+  // path) sees school-subject starter questions; everyone else sees the
+  // government-exam-oriented ones these always were. A class 6 CBSE student
+  // with no institute was seeing "Explain Fundamental Rights" — a prep-exam
+  // topic — before this split existed.
+  const isSchoolClass = classLevel != null && classLevel !== 'COLLEGE';
+  const suggestions = isSchoolClass
+    ? [
+        L('मुझे सबसे पहले क्या दोहराना चाहिए?', 'What should I revise first?'),
+        L('प्रकाश संश्लेषण आसान भाषा में समझाएँ।', 'Explain photosynthesis in simple words.'),
+        plans
+          ? L('मेरा पूरा सिलेबस दिखाएँ और स्टडी प्लान बनाएँ।', 'Show me my full syllabus and make a study plan.')
+          : L('भिन्न (fractions) के सवाल हल करने का आसान तरीका बताएँ।', 'Show me an easy way to solve fraction problems.'),
+      ]
+    : [
+        L('मुझे सबसे पहले क्या दोहराना चाहिए?', 'What should I revise first?'),
+        L('मौलिक अधिकार आसान भाषा में समझाएँ।', 'Explain Fundamental Rights in simple words.'),
+        plans
+          ? L('मेरा पूरा सिलेबस दिखाएँ और स्टडी प्लान बनाएँ।', 'Show me my full syllabus and make a study plan.')
+          : L('प्रतिशत के सवाल जल्दी हल करने का तरीका बताएँ।', 'Show me a quick way to solve percentage questions.'),
+      ];
 
   /** `langOverride` also switches the conversation's language going forward
    *  (RV-05's "Explain in Hindi"/"Explain in English" quick reply) — read

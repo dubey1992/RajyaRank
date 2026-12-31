@@ -141,7 +141,16 @@ export function CoursesFilterGrid({
       </div>
 
       {filtered.length === 0 ? (
-        <p className="text-center text-sm text-muted">{hi ? 'कोई कोर्स नहीं मिला। फ़िल्टर बदलें।' : 'No courses match these filters.'}</p>
+        courses.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-[20px] border border-dashed border-line px-6 py-10 text-center">
+            <p className="text-sm text-muted">{hi ? 'अभी यहाँ कोई कोर्स नहीं है। नए कोर्स आते ही यहीं दिखेंगे।' : 'No courses are listed yet. New ones will appear here.'}</p>
+            <Link href={`/${locale}${isStudent ? '/dashboard' : ''}`} className="text-sm font-extrabold text-orange-600">
+              {isStudent ? (hi ? 'डैशबोर्ड पर जाएँ' : 'Go to dashboard') : (hi ? 'होमपेज पर जाएँ' : 'Go to the home page')}
+            </Link>
+          </div>
+        ) : (
+          <p className="text-center text-sm text-muted">{hi ? 'कोई कोर्स नहीं मिला। फ़िल्टर बदलें।' : 'No courses match these filters.'}</p>
+        )
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((c) => {

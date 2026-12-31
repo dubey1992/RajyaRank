@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
+import type { StudyGoals } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
-import { affairsText, isEmptyList, listPageMeta } from '@/lib/public-lists';
+import { affairsText, isEmptyList, listPageMeta, suitsClass } from '@/lib/public-lists';
 import { getMe, initialsOf } from '@/lib/student';
 import { PublicHeader } from '@/components/PublicHeader';
 import { SiteFooter } from '@/components/site/ui';
 import { StudentShell } from '@/components/StudentShell';
 import { formatDate } from '@rajyarank/ui';
-import { SiteCard } from '@rajyarank/ui';
+import { EmptyState, SiteCard } from '@rajyarank/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,8 @@ interface CurrentAffair {
   scope: string;
   publishedAt: string | null;
   orgName: string | null;
+  minClassLevel: string | null;
+  maxClassLevel: string | null;
 }
 
 export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -48,16 +51,25 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
   const items = answer ?? [];
   const { title, intro } = affairsText(answer, locale);
 
-  const list =
-    items.length === 0 ? (
-      <p className="mt-8 text-sm text-site-body">
-        {isEmptyList(answer)
-          ? L('अभी यहाँ कोई करेंट अफेयर्स नहीं है। नई खबरें आते ही यहीं दिखेंगी।', 'No current affairs are listed yet. New ones will appear here.')
-          : L('करेंट अफेयर्स अभी लोड नहीं हुए। कुछ मिनट बाद फिर कोशिश करें।', 'Current affairs could not be loaded right now. Please try again in a few minutes.')}
-      </p>
-    ) : (
+  function renderList(forItems: CurrentAffair[], emptyAfterFilter: boolean, usefulLink: React.ReactNode) {
+    if (forItems.length === 0) {
+      if (!isEmptyList(answer)) {
+        return <p className="mt-8 text-sm text-site-body">{L('करेंट अफेयर्स अभी लोड नहीं हुए। कुछ मिनट बाद फिर कोशिश करें।', 'Current affairs could not be loaded right now. Please try again in a few minutes.')}</p>;
+      }
+      return (
+        <div className="mt-8">
+          <EmptyState
+            message={emptyAfterFilter
+              ? L('आपकी कक्षा के लिए अभी कोई करेंट अफेयर्स नहीं है।', 'No current affairs for your class right now.')
+              : L('अभी यहाँ कोई करेंट अफेयर्स नहीं है। नई खबरें आते ही यहीं दिखेंगी।', 'No current affairs are listed yet. New ones will appear here.')}
+            action={usefulLink}
+          />
+        </div>
+      );
+    }
+    return (
       <ul className="mt-6 grid gap-4">
-        {items.map((c) => (
+        {forItems.map((c) => (
           <li key={c.id}>
             <SiteCard>
               <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
@@ -82,9 +94,15 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
         ))}
       </ul>
     );
+  }
 
-  // Logged-in student → render inside the portal shell.
+  // Logged-in student → render inside the portal shell, and for a school
+  // student (StudyGoals.classLevel set) only items that suit their class —
+  // an exam-prep or institute student with no classLevel still sees
+  // everything, same as the public page.
   if (me && me.kind === 'STUDENT') {
+    const goals = await apiFetchServer<StudyGoals>('/student/profile/goals', cookie);
+    const forClass = items.filter((c) => suitsClass(c, goals?.classLevel ?? null));
     return (
       <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('करंट अफेयर्स', 'Current Affairs')}>
         <div className="mb-2">
@@ -93,7 +111,11 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
           </h1>
           <p className="mt-1 text-sm text-site-body">{intro}</p>
         </div>
-        {list}
+        {renderList(
+          forClass,
+          items.length > 0 && forClass.length === 0,
+          <Link href={`/${locale}/tutor`} className="text-sm font-extrabold text-site-sky-ink">{L('RajyaRank AI ट्यूटर से पूछें', 'Ask the RajyaRank AI Tutor')}</Link>,
+        )}
       </StudentShell>
     );
   }
@@ -107,7 +129,7 @@ export default async function CurrentAffairsPage(props: { params: Promise<{ loca
           {title}
         </h1>
         <p className="mt-2 text-site-body">{intro}</p>
-        {list}
+        {renderList(items, false, <Link href={`/${locale}`} className="text-sm font-extrabold text-site-sky-ink">{L('होमपेज पर जाएँ', 'Go to the home page')}</Link>)}
       </main>
       <SiteFooter locale={locale} />
     </>

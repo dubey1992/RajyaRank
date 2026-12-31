@@ -18,6 +18,15 @@ const STATUS_TONE: Record<string, string> = {
   REOPENED: 'bg-site-cream text-site-error',
   CLOSED: 'bg-site-rule text-site-body',
 };
+
+const STATUS_LABEL: Record<string, { hi: string; en: string }> = {
+  OPEN: { hi: 'खुला', en: 'Open' },
+  ASSIGNED: { hi: 'सौंपा गया', en: 'Assigned' },
+  ANSWERED: { hi: 'जवाब मिला', en: 'Answered' },
+  RESOLVED: { hi: 'हल हो गया', en: 'Resolved' },
+  REOPENED: { hi: 'फिर से खोला गया', en: 'Reopened' },
+  CLOSED: { hi: 'बंद', en: 'Closed' },
+};
 const HELP_ICON = <><circle cx="12" cy="12" r="9" /><path d="M9.8 9a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.2.9-1.2 1.8M12 17h.01" /></>;
 function Icon({ path, className }: { path: React.ReactNode; className?: string }) {
   return (
@@ -73,7 +82,7 @@ export default async function DoubtsPage(props: { params: Promise<{ locale: stri
                       {d.replies.length ? <><span>•</span><span>{d.replies.length} {L('उत्तर', 'replies')}</span></> : null}
                     </div>
                   </div>
-                  <span className={`whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-black ${STATUS_TONE[d.status] ?? 'bg-site-rule'}`}>{d.status}</span>
+                  <span className={`whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-black ${STATUS_TONE[d.status] ?? 'bg-site-rule'}`}>{hi ? STATUS_LABEL[d.status]?.hi ?? d.status : STATUS_LABEL[d.status]?.en ?? d.status}</span>
                 </article>
               ))}
             </div>

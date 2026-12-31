@@ -40,7 +40,10 @@ export default async function PyqPage(props: { params: Promise<{ locale: string 
       </div>
 
       {papers.length === 0 ? (
-        <EmptyState message={L('जैसे ही नए पिछले वर्ष के पेपर प्रकाशित होंगे, वे यहाँ दिखेंगे।', 'New previous-year papers will appear here once published.')} />
+        <EmptyState
+          message={L('जैसे ही नए पिछले वर्ष के पेपर प्रकाशित होंगे, वे यहाँ दिखेंगे।', 'New previous-year papers will appear here once published.')}
+          action={<Link href={`/${locale}/my-papers`} className="text-sm font-extrabold text-site-sky-ink">{L('अपना पेपर अपलोड करें', 'Upload your own paper')}</Link>}
+        />
       ) : (
         <div className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
           {papers.map((p) => (

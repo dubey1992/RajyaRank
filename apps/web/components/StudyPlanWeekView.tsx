@@ -17,6 +17,14 @@ const STATUS_TONE: Record<string, string> = {
   PENDING: 'bg-site-cream text-site-saffron-deep',
 };
 
+const STATUS_LABEL: Record<string, { hi: string; en: string }> = {
+  DONE: { hi: 'पूरा हुआ', en: 'Done' },
+  SKIPPED: { hi: 'छोड़ा गया', en: 'Skipped' },
+  MISSED: { hi: 'छूट गया', en: 'Missed' },
+  RESCHEDULED: { hi: 'टाला गया', en: 'Rescheduled' },
+  PENDING: { hi: 'बाकी', en: 'Pending' },
+};
+
 const MISTAKE_TONE: Record<string, { hi: string; en: string; tone: string }> = {
   CONCEPT_GAP: { hi: 'कॉन्सेप्ट गैप ठीक करें', en: 'Concept-gap fix', tone: 'bg-[#FBE7E2] text-site-error' },
   SLOW_CALCULATION: { hi: 'धीमी गणना ड्रिल', en: 'Slow-calc drill', tone: 'bg-site-cream text-site-saffron-deep' },
@@ -185,7 +193,7 @@ export function StudyPlanWeekView({
                   ) : null}
                   {item.revision ? <span className="rounded-full bg-site-sky px-2 py-0.5 text-[12px] font-bold text-site-sky-ink">{L('दोहराएँ', 'Revise')}</span> : null}
                   {item.testVersionId ? <span className="rounded-full bg-site-sky px-2 py-0.5 text-[12px] font-bold text-site-sky-ink">{L('टेस्ट', 'Test')}</span> : null}
-                  <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${STATUS_TONE[item.status] ?? STATUS_TONE.PENDING}`}>{item.status}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${STATUS_TONE[item.status] ?? STATUS_TONE.PENDING}`}>{hi ? STATUS_LABEL[item.status]?.hi ?? item.status : STATUS_LABEL[item.status]?.en ?? item.status}</span>
                 </div>
                 <div className="mt-1 truncate text-[15px] font-semibold text-site-ink">{hi ? item.titleHi : item.titleEn}</div>
                 {item.noteText ? <div className="mt-0.5 truncate text-[13px] text-site-body" title={item.noteText}>{item.noteText}</div> : null}
