@@ -196,7 +196,11 @@ export default function LoginClient({ methods, freeDays, initialScreen = 'sign-i
   return (
     <div className="flex min-h-screen flex-col bg-site-mist">
       <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-site-rule bg-white/95 px-5 backdrop-blur-xl sm:px-7">
-        <Link href={`/${locale}`} aria-label="RajyaRank" className="inline-flex min-h-[44px] items-center rounded-lg">
+        <Link
+          href={`/${locale}`}
+          aria-label={L('RajyaRank, होमपेज पर जाएँ', 'RajyaRank, go to homepage')}
+          className="inline-flex min-h-[44px] items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
           <Logo size={40} />
         </Link>
         <LanguageSwitch locale={locale} />
@@ -228,7 +232,11 @@ export default function LoginClient({ methods, freeDays, initialScreen = 'sign-i
         {/* Auth card */}
         <section className="rounded-panel border border-site-rule bg-white p-6 shadow-card sm:p-7">
           <div className="mb-1 md:hidden">
-            <Link href={`/${locale}`} aria-label="RajyaRank" className="inline-flex min-h-[44px] items-center rounded-lg">
+            <Link
+              href={`/${locale}`}
+              aria-label={L('RajyaRank, होमपेज पर जाएँ', 'RajyaRank, go to homepage')}
+              className="inline-flex min-h-[44px] items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
               <Logo size={34} />
             </Link>
           </div>

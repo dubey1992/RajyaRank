@@ -145,7 +145,13 @@ export default function StaffLoginPage() {
     >
       {/* Topbar */}
       <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-line bg-white/95 px-5 backdrop-blur-xl sm:px-7">
-        <Logo size={40} />
+        <Link
+          href={`/${locale}/admin/login`}
+          aria-label={L('RajyaRank, स्टाफ़ लॉगिन पेज पर जाएँ', 'RajyaRank, go to staff login page')}
+          className="inline-flex min-h-[44px] items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <Logo size={40} />
+        </Link>
         <AdminLangSwitch locale={locale} />
       </header>
 
@@ -181,7 +187,13 @@ export default function StaffLoginPage() {
         {/* Auth card */}
         <section className="rounded-[28px] border border-line bg-white p-6 shadow-[0_16px_42px_rgba(20,36,58,0.1)] sm:p-7">
           <div className="mb-1 md:hidden">
-            <Logo size={34} />
+            <Link
+              href={`/${locale}/admin/login`}
+              aria-label={L('RajyaRank, स्टाफ़ लॉगिन पेज पर जाएँ', 'RajyaRank, go to staff login page')}
+              className="inline-flex min-h-[44px] items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <Logo size={34} />
+            </Link>
           </div>
           <h3 className="mt-2 text-2xl font-black text-navy-950 md:mt-0">{t('auth.staffLogin')}</h3>
           <p className="mb-6 mt-1 text-sm text-muted">{t('auth.staffNotice')}</p>

@@ -210,7 +210,8 @@ test('the header stays the same while the page scrolls, and Pricing, Blog and FA
       await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
       expect((await header.boundingBox())!.height).toBeLessThan(120);
       const login = header.getByRole('link', { name: locale === 'hi' ? 'लॉगिन' : 'Log in', exact: true });
-      const row = await Promise.all([header.getByRole('link', { name: 'RajyaRank', exact: true }), header.getByRole('group', { name: 'Language' }), login].map(async (x) => (await x.boundingBox())!));
+      const logo = header.getByRole('link', { name: locale === 'hi' ? 'RajyaRank, होमपेज पर जाएँ' : 'RajyaRank, go to homepage', exact: true });
+      const row = await Promise.all([logo, header.getByRole('group', { name: 'Language' }), login].map(async (x) => (await x.boundingBox())!));
       expect(row[0]!.x + row[0]!.width).toBeLessThanOrEqual(row[1]!.x);
       expect(row[1]!.x + row[1]!.width).toBeLessThanOrEqual(row[2]!.x);
       expect(row[2]!.x + row[2]!.width).toBeLessThanOrEqual(width);
@@ -230,7 +231,7 @@ test('on a wide screen the header lines up with the page and its links are evenl
     await page.goto(`/${locale}`);
     await page.evaluate(() => document.fonts.ready);
     const header = page.locator('header').first();
-    const logo = header.getByRole('link', { name: 'RajyaRank', exact: true });
+    const logo = header.getByRole('link', { name: locale === 'hi' ? 'RajyaRank, होमपेज पर जाएँ' : 'RajyaRank, go to homepage', exact: true });
     const parts = [logo, ...(await header.getByRole('navigation').getByRole('link').all()), header.getByRole('group', { name: 'Language' })];
     const boxes = await Promise.all(parts.map(async (x) => (await x.boundingBox())!));
     const gaps = boxes.slice(1).map((b, i) => b.x - (boxes[i]!.x + boxes[i]!.width));

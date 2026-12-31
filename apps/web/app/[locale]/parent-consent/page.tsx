@@ -13,5 +13,6 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
 /** Where a parent lands from the link their child shared or we emailed (OL-08). */
 export default async function ParentConsentPage(props: { params: Promise<{ locale: string }> }) {
   const { locale } = await props.params;
-  return <ParentPage><ConsentClient locale={resolveLocale(locale)} /></ParentPage>;
+  const resolved = resolveLocale(locale);
+  return <ParentPage locale={resolved}><ConsentClient locale={resolved} /></ParentPage>;
 }

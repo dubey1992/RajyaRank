@@ -23,7 +23,13 @@ export default async function NotFound() {
       }}
     >
       <header className="sticky top-0 z-20 flex h-[72px] items-center border-b border-line bg-white/95 px-5 backdrop-blur-xl sm:px-7">
-        <Logo size={40} />
+        <Link
+          href={`/${locale}/admin/dashboard`}
+          aria-label={L('RajyaRank, डैशबोर्ड पर जाएँ', 'RajyaRank, go to dashboard')}
+          className="inline-flex min-h-[44px] items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <Logo size={40} />
+        </Link>
       </header>
       <main id="main" className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-4 py-16 text-center">
         <span className="text-5xl font-black tracking-tight text-navy-100 md:text-7xl" aria-hidden>

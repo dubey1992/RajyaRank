@@ -37,7 +37,11 @@ export async function PublicHeader({ locale, me = null }: { locale: Locale; me?:
   return (
     <header className={`${SITE_CLASS} sticky top-0 z-50 border-b border-site-line bg-site-ink text-white`}>
       <div className="rr-on-ink mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-2 px-5 sm:gap-x-3 md:px-6 min-[1200px]:flex-nowrap min-[1200px]:gap-x-0">
-        <Link href={`/${locale}`} aria-label="RajyaRank" className="my-3 flex min-h-[44px] flex-none items-center gap-2.5 rounded-lg">
+        <Link
+          href={isStudent ? `/${locale}${me.homeRoute}` : `/${locale}`}
+          aria-label={isStudent ? L('RajyaRank, डैशबोर्ड पर जाएँ', 'RajyaRank, go to dashboard') : L('RajyaRank, होमपेज पर जाएँ', 'RajyaRank, go to homepage')}
+          className="my-3 flex min-h-[44px] flex-none items-center gap-2.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
           <span className="flex rounded-[11px] ring-1 ring-white/25" aria-hidden="true"><LogoMark size={36} /></span>
           <span className="hidden font-display text-[21px] font-extrabold min-[480px]:inline">RajyaRank</span>
         </Link>
