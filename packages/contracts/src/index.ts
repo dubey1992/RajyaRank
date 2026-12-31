@@ -53,3 +53,4 @@ export * from './ai-credits';
 export * from './feature-flags';
 export * from './parent-payments';
 export * from './student-plan-admin';
+export * from './oversight';

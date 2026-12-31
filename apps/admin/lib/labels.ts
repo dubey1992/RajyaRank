@@ -1,3 +1,4 @@
+import type { TestTypeValue } from '@rajyarank/contracts';
 import type { Locale } from './i18n';
 
 type Bi = { hi: string; en: string };
@@ -57,6 +58,7 @@ const PERMISSION_LABELS: Record<string, { label: Bi; desc: Bi }> = {
   'batch.manage': { label: { hi: 'बैच प्रबंधन', en: 'Manage batches' }, desc: { hi: 'बैच, टाइमटेबल व छात्र जोड़ना', en: 'Batches, timetables & adding students' } },
   'attendance.mark': { label: { hi: 'उपस्थिति दर्ज करें', en: 'Mark attendance' }, desc: { hi: 'कक्षा की उपस्थिति दर्ज करना', en: "Take a class's roll call" } },
   'attendance.view': { label: { hi: 'उपस्थिति देखें', en: 'View attendance' }, desc: { hi: 'उपस्थिति रिकॉर्ड व रिपोर्ट देखना', en: 'View attendance records & reports' } },
+  'oversight.view': { label: { hi: 'सभी संस्थानों के छात्र व टेस्ट देखना', en: 'View every institute’s students & tests' }, desc: { hi: 'सिर्फ़ Super Admin के लिए काम करता है; कुछ बदल नहीं सकते', en: 'Works for Super Admin only; nothing can be changed' } },
   'attendance.override': { label: { hi: 'लॉक्ड उपस्थिति बदलें', en: 'Override locked attendance' }, desc: { hi: 'लॉक होने के बाद भी, कारण सहित, उपस्थिति बदलना', en: 'Change a locked attendance mark, with a reason' } },
 };
 export function permissionLabel(code: string, locale: Locale): string {
@@ -136,6 +138,10 @@ const AUDIT_LABELS: Record<string, Bi> = {
   'parent_payment.link_sent': { hi: 'अभिभावक को भुगतान लिंक भेजा', en: 'Payment link sent to a parent' },
   'parent_payment.paid': { hi: 'अभिभावक ने भुगतान किया', en: 'Parent paid' },
   'parent_payment.declined': { hi: 'अभिभावक ने "अभी नहीं" चुना', en: 'Parent chose “Not now”' },
+  'oversight.student_opened': { hi: 'छात्र का पेज खोला', en: 'Opened a student' },
+  'oversight.test_opened': { hi: 'टेस्ट का पेज खोला', en: 'Opened a test' },
+  'oversight.students_exported': { hi: 'सभी छात्र CSV डाउनलोड', en: 'All students exported' },
+  'oversight.tests_exported': { hi: 'सभी टेस्ट CSV डाउनलोड', en: 'All tests exported' },
   'entitlement.revoked': { hi: 'एक्सेस हटाया', en: 'Access revoked' },
 };
 export function auditLabel(action: string, locale: Locale): string {
@@ -152,3 +158,15 @@ export function resultLabel(result: string, locale: Locale): string {
   const b = RESULT_LABELS[result];
   return b ? pick(b, locale) : result;
 }
+
+// ── Tests ─────────────────────────────────────────────────────────────────────
+export const TEST_TYPE_LABEL: Record<TestTypeValue, Bi> = {
+  DAILY_QUIZ: { hi: 'दैनिक क्विज़', en: 'Daily Quiz' },
+  CHAPTER: { hi: 'अध्याय टेस्ट', en: 'Chapter Test' },
+  TOPIC: { hi: 'टॉपिक टेस्ट', en: 'Topic Test' },
+  SUBJECT: { hi: 'विषय टेस्ट', en: 'Subject Test' },
+  SECTIONAL: { hi: 'सेक्शनल टेस्ट', en: 'Sectional Test' },
+  PREVIOUS_YEAR: { hi: 'पिछले वर्ष का पेपर', en: 'Previous Year Paper' },
+  FULL_MOCK: { hi: 'मॉक टेस्ट', en: 'Mock Test' },
+  CUSTOM: { hi: 'कस्टम टेस्ट', en: 'Custom Test' },
+};

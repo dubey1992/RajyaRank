@@ -558,6 +558,28 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     whatYouCanDo: { hi: ['बिना संस्थान वाले छात्रों की सूची देखें।'], en: ['Browse the list of students with no institute affiliation.'] },
     firstSteps: { hi: ['सूची स्क्रॉल करें या खोजें।'], en: ['Scroll or search the list.'] },
   },
+  '/admin/all-students': {
+    summary: { hi: 'हर संस्थान के सभी छात्र एक सूची में, सिर्फ़ देखने के लिए।', en: 'Every institute’s students in one list, view only.' },
+    whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },
+    whatYouCanDo: {
+      hi: ['नाम, ईमेल या मोबाइल से छात्र खोजें।', 'संस्थान, स्थिति, कक्षा या परीक्षा और प्लान से सूची छाँटें।', 'किसी छात्र की प्रोफ़ाइल, कोर्स, बैच, उपस्थिति, टेस्ट परिणाम और प्लान देखें।', 'सूची को CSV में डाउनलोड करें।'],
+      en: ['Search for a student by name, email or mobile number.', 'Filter by institute, status, class or exam, and plan.', 'See a student’s profile, courses, batches, attendance, test results and plan.', 'Export the list as CSV.'],
+    },
+    firstSteps: { hi: ['ऊपर संस्थान चुनें।', 'छात्र के नाम पर क्लिक करें।'], en: ['Choose an institute at the top.', 'Click a student’s name.'] },
+    goodToKnow: { hi: 'सूची में मोबाइल नंबर और ईमेल का कुछ हिस्सा छिपा रहता है। हर बार छात्र को खोलना और हर डाउनलोड हाल की गतिविधियों में दर्ज होता है। ट्यूटर की चैट और फ़ोटो यहाँ कभी नहीं दिखते। डेमो संस्थान कुल गिनती में नहीं जुड़ते।', en: 'Mobile numbers and emails are partly hidden in the list. Each time you open a student or download the list, it is recorded in Recent Activities. Tutor chats and photos are never shown. Demo institutes are left out of the totals.' },
+    related: ['/admin/all-tests', '/admin/independent-students', '/admin/activities'],
+  },
+  '/admin/all-tests': {
+    summary: { hi: 'हर संस्थान के सभी टेस्ट, सिर्फ़ देखने के लिए।', en: 'Every institute’s tests, view only.' },
+    whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },
+    whatYouCanDo: {
+      hi: ['संस्थान, स्थिति और प्रकार से टेस्ट छाँटें।', 'हर टेस्ट के प्रश्नों की संख्या, प्रयास और औसत स्कोर देखें।', 'टेस्ट खोलकर उसके प्रश्न, उत्तर और परिणाम देखें।', 'सूची को CSV में डाउनलोड करें।'],
+      en: ['Filter tests by institute, status and type.', 'See each test’s number of questions, attempts and average score.', 'Open a test to see its questions, answers and results.', 'Export the list as CSV.'],
+    },
+    firstSteps: { hi: ['ऊपर संस्थान चुनें।', 'टेस्ट के नाम पर क्लिक करें।'], en: ['Choose an institute at the top.', 'Click a test’s name.'] },
+    goodToKnow: { hi: 'टेस्ट बदलना और प्रकाशित करना संस्थान के हाथ में ही रहता है। छात्रों के खुद बनाए टेस्ट यहाँ नहीं दिखते। हर बार टेस्ट को खोलना हाल की गतिविधियों में दर्ज होता है।', en: 'Editing and publishing stay with the institute. Tests that students made for themselves are not shown. Each time you open a test, it is recorded in Recent Activities.' },
+    related: ['/admin/all-students', '/admin/reports/test-records', '/admin/activities'],
+  },
   '/admin/asked-exams': {
     summary: { hi: 'वे परीक्षाएँ जिनकी तैयारी छात्र कर रहे हैं, पर RajyaRank पर उनका सिलेबस नहीं है।', en: 'Exams students are studying for that have no RajyaRank syllabus.' },
     whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },

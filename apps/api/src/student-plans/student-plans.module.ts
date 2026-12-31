@@ -11,5 +11,6 @@ import { PlanStudentsService } from './plan-students.service';
   imports: [BillingModule, PaymentsModule],
   controllers: [StudentPlansController, PlanStudentsController],
   providers: [StudentPlansService, PlanStudentsService, PlanStudentActionsService],
+  exports: [PlanStudentsService],
 })
 export class StudentPlansModule {}

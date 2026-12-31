@@ -53,6 +53,7 @@ export const FEATURE_KEYS = [
   'ai_current_affairs_drafts',
   'ai_exam_notices',
   'daily_coach',
+  'super_admin_oversight',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -398,6 +399,13 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'रोज़ का कोच (AU-10)', nameEn: 'Daily coach (AU-10)',
     descHi: 'सुबह की योजना याद दिलाना, दोहराई जाँच से पहले अलर्ट और साप्ताहिक रिपोर्ट बंद हो जाएँगी। चालू होने पर, हर छात्र को सुबह आज की पढ़ाई की याद दिलाई जाती है, एक दिन पहले दोहराई जाँच का अलर्ट मिलता है, और हर रविवार साप्ताहिक रिपोर्ट मिलती है — नाबालिग़ छात्र की सहमति-प्राप्त अभिभावक को भी वही रिपोर्ट मिलती है (सेल्फ़-लर्निंग छात्रों के अभिभावक को यह पहले से मिल रहे साप्ताहिक सारांश के अलावा नहीं भेजी जाती)।',
     descEn: "The morning plan reminder, re-test heads-up and weekly report all stop. When on, every student gets a morning reminder of today's plan, a heads-up the day before a mistake re-test comes due, and a weekly report every Sunday — a minor student's consenting parent gets the same report too (not sent again to a self-learning student's parent, who already gets their own weekly summary).",
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // Super Admins only, so there is nothing to limit by institute or percent.
+  super_admin_oversight: {
+    nameHi: 'सभी छात्र और सभी टेस्ट', nameEn: 'All students and all tests',
+    descHi: 'Super Admin के "सभी छात्र" और "सभी टेस्ट" पेज बंद हो जाएँगे। चालू होने पर, Super Admin हर संस्थान के छात्र और टेस्ट देख सकते हैं, पर कुछ बदल नहीं सकते। कौन सा छात्र या टेस्ट किसने खोला, यह हाल की गतिविधियों में दर्ज होता है।',
+    descEn: 'The Super Admin’s “All Students” and “All Tests” pages close. When on, a Super Admin can see every institute’s students and tests, but change nothing. Who opened which student or test is recorded in Recent Activities.',
     defaultOn: false, orgs: false, percent: false,
   },
 };

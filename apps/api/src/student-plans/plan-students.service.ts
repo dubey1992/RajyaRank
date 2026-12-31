@@ -40,7 +40,7 @@ interface Row {
 /** Every student without an institute, with the same state that
  *  studentPlanAccess gives one student. Change both together: an integration
  *  test compares them. */
-function students(): Prisma.Sql {
+export function planStudentsSql(): Prisma.Sql {
   const now = Prisma.sql`(NOW() AT TIME ZONE 'UTC')`;
   return Prisma.sql`
   WITH base AS (
@@ -144,7 +144,7 @@ export class PlanStudentsService {
     const ofPlans = { order: { product: { kind: { in: [...PLAN_PRODUCTS] } } } };
     const [switchedOn, [n], bought, charged, refunded, failedToday, refundsWaiting] = await Promise.all([
       this.features.isOn('one_student_plan'),
-      this.prisma.$queryRaw<Record<'free' | 'active' | 'paid' | 'tried' | 'due' | 'due_autopay' | 'grace' | 'cost', number>[]>`${students()}
+      this.prisma.$queryRaw<Record<'free' | 'active' | 'paid' | 'tried' | 'due' | 'due_autopay' | 'grace' | 'cost', number>[]>`${planStudentsSql()}
         SELECT COUNT(*) FILTER (WHERE status = 'FREE')::int AS free,
           COUNT(*) FILTER (WHERE status IN ('ACTIVE', 'ENDING') OR (status = 'PAYMENT_FAILED' AND live))::int AS active,
           COUNT(*) FILTER (WHERE bought)::int AS paid,
@@ -177,8 +177,8 @@ export class PlanStudentsService {
   async list(query: PlanStudentsQuery): Promise<PlanStudentsPage> {
     const where = matching(query);
     const [rows, [count]] = await Promise.all([
-      this.prisma.$queryRaw<Row[]>`${students()} SELECT ${COLUMNS} FROM s WHERE ${where} ORDER BY created_at DESC, id LIMIT ${PLAN_STUDENTS_PAGE} OFFSET ${query.skip}`,
-      this.prisma.$queryRaw<{ total: number }[]>`${students()} SELECT COUNT(*)::int AS total FROM s WHERE ${where}`,
+      this.prisma.$queryRaw<Row[]>`${planStudentsSql()} SELECT ${COLUMNS} FROM s WHERE ${where} ORDER BY created_at DESC, id LIMIT ${PLAN_STUDENTS_PAGE} OFFSET ${query.skip}`,
+      this.prisma.$queryRaw<{ total: number }[]>`${planStudentsSql()} SELECT COUNT(*)::int AS total FROM s WHERE ${where}`,
     ]);
     return { rows: rows.map(view), total: count!.total };
   }
@@ -192,7 +192,7 @@ export class PlanStudentsService {
     return (async function* () {
       yield `\uFEFF${line(['Name', 'Email', 'Mobile', 'Plan', 'Status', 'Ends', 'Autopay', 'Paid by', 'Method', 'Tutor questions, 7 days', 'Tutor cost, 7 days (INR)'])}`;
       for (let after = ''; ; ) {
-        const rows = await prisma.$queryRaw<Row[]>`${students()} SELECT ${COLUMNS} FROM s WHERE ${where} AND id > ${after} ORDER BY id LIMIT ${EXPORT_BATCH}`;
+        const rows = await prisma.$queryRaw<Row[]>`${planStudentsSql()} SELECT ${COLUMNS} FROM s WHERE ${where} AND id > ${after} ORDER BY id LIMIT ${EXPORT_BATCH}`;
         yield rows.map(view).map((r) => line([r.name ?? '', r.email ?? '', r.phone ?? '', r.plan?.nameEn ?? '', r.status, r.endsAt ? new Date(Date.parse(r.endsAt) + IST_MS).toISOString().slice(0, 10) : '', r.autopay ? 'Yes' : 'No', r.paidBy?.who ?? '', r.paidBy?.method ?? '', r.tutor.questions, r.tutor.costMinor / 100])).join('');
         if (rows.length < EXPORT_BATCH) return;
         after = rows.at(-1)!.id;
@@ -200,9 +200,15 @@ export class PlanStudentsService {
     })();
   }
 
+  /** One student's row, or null for a student with an institute. */
+  async row(userId: string): Promise<PlanStudentRow | null> {
+    const [row] = await this.prisma.$queryRaw<Row[]>`${planStudentsSql()} SELECT ${COLUMNS} FROM s WHERE id = ${userId}`;
+    return row ? view(row) : null;
+  }
+
   async detail(userId: string): Promise<PlanStudentDetail> {
     const [[row], user] = await Promise.all([
-      this.prisma.$queryRaw<Row[]>`${students()} SELECT ${COLUMNS} FROM s WHERE id = ${userId}`,
+      this.prisma.$queryRaw<Row[]>`${planStudentsSql()} SELECT ${COLUMNS} FROM s WHERE id = ${userId}`,
       this.prisma.user.findUnique({
         where: { id: userId },
         select: {

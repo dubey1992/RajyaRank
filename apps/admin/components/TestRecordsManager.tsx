@@ -3,20 +3,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert } from '@rajyarank/ui';
 import { apiFetch, apiDownload, type ApiError } from '@/lib/api';
+import { TEST_TYPE_LABEL as TYPE_LABEL } from '@/lib/labels';
 import { SearchInput } from './SearchInput';
 import type { AttemptRecordsPage, TestTypeValue } from '@rajyarank/contracts';
 import { TEST_TYPES } from '@rajyarank/contracts';
-
-const TYPE_LABEL: Record<TestTypeValue, { hi: string; en: string }> = {
-  DAILY_QUIZ: { hi: 'दैनिक क्विज़', en: 'Daily Quiz' },
-  CHAPTER: { hi: 'अध्याय टेस्ट', en: 'Chapter Test' },
-  TOPIC: { hi: 'टॉपिक टेस्ट', en: 'Topic Test' },
-  SUBJECT: { hi: 'विषय टेस्ट', en: 'Subject Test' },
-  SECTIONAL: { hi: 'सेक्शनल टेस्ट', en: 'Sectional Test' },
-  PREVIOUS_YEAR: { hi: 'पिछले वर्ष का पेपर', en: 'Previous Year Paper' },
-  FULL_MOCK: { hi: 'मॉक टेस्ट', en: 'Mock Test' },
-  CUSTOM: { hi: 'कस्टम टेस्ट', en: 'Custom Test' },
-};
 
 const PAGE_SIZE = 25;
 

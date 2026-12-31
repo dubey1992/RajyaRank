@@ -35,6 +35,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { ParentPaymentsModule } from './parent-payments/parent-payments.module';
 import { PaymentMethodsModule } from './payment-methods/payment-methods.module';
 import { BillingModule } from './billing/billing.module';
+import { OversightModule } from './oversight/oversight.module';
 import { StudentPlansModule } from './student-plans/student-plans.module';
 import { CurrentAffairsModule } from './current-affairs/current-affairs.module';
 import { ContactModule } from './contact/contact.module';
@@ -116,6 +117,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     PaymentMethodsModule,
     BillingModule,
     StudentPlansModule,
+    OversightModule,
     CurrentAffairsModule,
     ContactModule,
     ClientMetricsModule,
