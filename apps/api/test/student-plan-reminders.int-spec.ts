@@ -124,6 +124,12 @@ beforeAll(async () => {
   };
   const made = await prisma.test.create({ data: { examId: exam.id, type: 'TOPIC', titleHi: tag, titleEn: tag, freeDemo: true, createdBy: 'test' } });
   const demo = await prisma.testVersion.create({ data: { testId: made.id, versionNumber: 1, status: 'PUBLISHED', durationMinutes: 30, createdBy: 'test', publishedAt: new Date() } });
+  // A test with no questions is never shown to students.
+  const { subjectId } = await prisma.chapter.findUniqueOrThrow({ where: { id: topic.chapterId } });
+  const question = await prisma.question.create({ data: { subjectId, duplicateFingerprint: tag, createdBy: 'test' } });
+  const asked = await prisma.questionVersion.create({ data: { questionId: question.id, versionNumber: 1, status: 'PUBLISHED', type: 'SINGLE_CHOICE', textEn: tag, options: [], correctAnswer: {}, createdBy: 'test' } });
+  const section = await prisma.testSection.create({ data: { testVersionId: demo.id, ...names } });
+  await prisma.testQuestion.create({ data: { testSectionId: section.id, questionVersionId: asked.id } });
   world = { org: org.id, course: course.id, preview: await lesson(true), paidLesson: await lesson(false), demo: demo.id };
 }, 60_000);
 beforeEach(() => {

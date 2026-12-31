@@ -131,6 +131,12 @@ jobs:
           pnpm exec prisma db execute --file prisma/constraints.sql --schema prisma/schema.prisma
           pnpm exec prisma db seed
 
+      - name: Plan reminder and past paper tests
+        working-directory: apps/api
+        run: |
+          set -a; . ../../.env.example; set +a
+          pnpm test:integration student-plan-reminders student-papers
+
       - name: Security tests
         working-directory: apps/api
         run: |
