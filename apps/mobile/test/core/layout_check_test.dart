@@ -19,6 +19,20 @@ void main() {
     expect(await problems(tester, const Text('Good')), '');
   });
 
+  testWidgets('short words in readable colours pass', (tester) async {
+    final found = await problems(
+      tester,
+      Column(
+        children: [
+          for (final color in [AppColors.ink, AppColors.body, AppColors.link])
+            for (final word in ['I', 'Me', 'Go', 'हाँ'])
+              Text(word, style: AppText.second.copyWith(color: color)),
+        ],
+      ),
+    );
+    expect(found, '');
+  });
+
   testWidgets('overflow fails', (tester) async {
     final found = await problems(
       tester,

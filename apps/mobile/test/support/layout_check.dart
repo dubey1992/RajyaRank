@@ -9,6 +9,13 @@ import 'package:rajyarank_student/core/theme/app_theme.dart';
 const _sizes = [Size(360, 740), Size(390, 844)];
 const _textScales = [1.0, 1.3];
 
+/// Flutter's contrast check compares the two colours it finds most often in the
+/// picture of a text. At the real size a short word in thin letters can be all
+/// soft edge, a paler shade on some computers than on others, so ink on white
+/// failed on CI and passed on Windows. Drawn this much larger, a letter has a
+/// middle in its own colour.
+const _contrastZoom = 3.0;
+
 /// [screen] as the app shows it, in the language of [currentLanguage].
 Widget appFrame(
   Widget screen, {
@@ -32,6 +39,41 @@ Widget appFrame(
   ),
 );
 
+/// Draws [child] larger without laying it out again: it still sees a phone of
+/// [size].
+class _Enlarged extends StatelessWidget {
+  const _Enlarged({
+    required this.zoom,
+    required this.size,
+    required this.child,
+  });
+
+  final ValueNotifier<double> zoom;
+  final Size size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(size: size),
+    child: ValueListenableBuilder<double>(
+      valueListenable: zoom,
+      builder: (_, zoom, child) => Transform.scale(
+        scale: zoom,
+        alignment: Alignment.topLeft,
+        child: child,
+      ),
+      child: OverflowBox(
+        alignment: Alignment.topLeft,
+        minWidth: size.width,
+        maxWidth: size.width,
+        minHeight: size.height,
+        maxHeight: size.height,
+        child: child,
+      ),
+    ),
+  );
+}
+
 /// Opens [screen] on two phone sizes, in Hindi and English, with normal and
 /// large text, and scrolls it to the end. Fails with every problem found:
 /// overflow, cut-off text, text under 12, a control under 44 by 44, a button with no label,
@@ -46,6 +88,7 @@ Future<void> expectGoodLayout(
   final before = currentLanguage;
   final semantics = tester.ensureSemantics();
   final problems = <String>{};
+  final zoom = ValueNotifier(1.0);
   try {
     for (final language in AppLanguage.values) {
       for (final size in _sizes) {
@@ -56,14 +99,18 @@ Future<void> expectGoodLayout(
           // A new screen each time, never the last one with its old state.
           await tester.pumpWidget(const SizedBox());
           await tester.pumpWidget(
-            appFrame(screen(), overrides: overrides, textScale: scale),
+            _Enlarged(
+              zoom: zoom,
+              size: size,
+              child: appFrame(screen(), overrides: overrides, textScale: scale),
+            ),
           );
           await _settle(tester);
           await open?.call(tester);
           await _settle(tester);
           final where =
               '${language.name}, ${size.width.toInt()} wide, text x$scale';
-          for (final problem in await _problems(tester)) {
+          for (final problem in await _problems(tester, zoom)) {
             problems.add('$where: $problem');
           }
         }
@@ -84,8 +131,18 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<Set<String>> _problems(WidgetTester tester) async {
+Future<Set<String>> _problems(
+  WidgetTester tester,
+  ValueNotifier<double> zoom,
+) async {
   final found = <String>{};
+  final phone = tester.view.physicalSize;
+  Future<void> draw(double scale) async {
+    zoom.value = scale;
+    tester.view.physicalSize = phone * scale;
+    await tester.pump();
+  }
+
   final page = _mainScroll(tester);
   while (true) {
     for (
@@ -97,14 +154,16 @@ Future<Set<String>> _problems(WidgetTester tester) async {
     }
     found.addAll(_smallText(tester));
     found.addAll(cutOffText(tester));
-    for (final guideline in [
-      iOSTapTargetGuideline,
-      labeledTapTargetGuideline,
-      textContrastGuideline,
-    ]) {
+    Future<void> check(AccessibilityGuideline guideline) async {
       final result = await guideline.evaluate(tester);
       if (!result.passed) found.add('${result.reason}'.trim());
     }
+
+    await check(iOSTapTargetGuideline);
+    await check(labeledTapTargetGuideline);
+    await draw(_contrastZoom);
+    await check(textContrastGuideline);
+    await draw(1);
     if (page == null || page.pixels >= page.maxScrollExtent) return found;
     page.jumpTo(
       (page.pixels + page.viewportDimension * 0.8).clamp(
