@@ -13,8 +13,11 @@ import { VisitorThrottlerGuard } from '../src/common/guards/visitor-throttler.gu
 const PASSWORD = 'RajyaRank@Dev1';
 export type Call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, body?: object) => request.Test;
 
+/** The real API without its requests-per-minute limit. overrideGuard can't
+ *  reach a guard registered with APP_GUARD, so it is turned off on the class. */
 export async function startApi(): Promise<INestApplication> {
-  const mod = await Test.createTestingModule({ imports: [AppModule] }).overrideGuard(VisitorThrottlerGuard).useValue({ canActivate: () => true }).compile();
+  VisitorThrottlerGuard.prototype.canActivate = async () => true;
+  const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = mod.createNestApplication();
   app.use(cookieParser());
   app.setGlobalPrefix('api/v1', { exclude: ['healthz', 'readyz'] });

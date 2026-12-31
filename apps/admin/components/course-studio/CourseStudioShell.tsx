@@ -8,6 +8,7 @@ import { CurriculumBuilder, type CurriculumSubject } from './CurriculumBuilder';
 import { LiveClassesTab } from './LiveClassesTab';
 import { CoursePricingPanel } from '../CoursePricingPanel';
 import { CourseHowItWorksButton } from '../CourseHowItWorksButton';
+import { SuggestCourseChange } from './SuggestCourseChange';
 
 interface Ref { id: string; code: string; nameHi: string; nameEn: string }
 
@@ -63,6 +64,7 @@ export function CourseStudioShell({
   states = [],
   exams = [],
   webPublicUrl,
+  canSuggest = false,
 }: {
   mode: 'create' | 'edit';
   locale: 'hi' | 'en';
@@ -71,6 +73,8 @@ export function CourseStudioShell({
   states?: Ref[];
   exams?: Ref[];
   webPublicUrl: string;
+  /** The switch for suggesting changes to a shared course is on. */
+  canSuggest?: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -111,7 +115,11 @@ export function CourseStudioShell({
   const [readiness, setReadiness] = useState<CourseReadinessView | null>(null);
   const [publishing, setPublishing] = useState(false);
 
+  // RajyaRank's own course, opened by institute staff. They read it, run live
+  // classes on it and send lessons for review; the API refuses anything else.
+  const shared = isInstitute && !!course && !course.orgId;
   const steps: Step[] = ALL_STEPS.filter((s) => {
+    if (shared && (s === 'audience' || s === 'pricing')) return false;
     if (s === 'template') return mode === 'create';
     if (s === 'audience') return isInstitute;
     return true;
@@ -171,6 +179,7 @@ export function CourseStudioShell({
   }
 
   async function goNext() {
+    if (shared) return setStepIndex((i) => Math.min(i + 1, steps.length - 1));
     if (!canAdvance()) return;
     setError(null);
 
@@ -308,16 +317,18 @@ export function CourseStudioShell({
         <ol className="flex flex-wrap gap-2 text-xs font-bold">
           {steps.map((s, i) => (
             <li key={s} className={`rounded-full px-2.5 py-1.5 ${i === stepIndex ? 'bg-navy-950 text-white' : i < stepIndex ? 'bg-teal-100 text-success' : 'bg-line text-muted'}`}>
-              {STEP_LABELS[s]}
+              {/* Some steps are left out here, so their fixed numbers would skip. */}
+              {shared ? STEP_LABELS[s].replace(/^\d+/, String(i + 1)) : STEP_LABELS[s]}
             </li>
           ))}
         </ol>
         <button type="button" onClick={saveAndExit} className="text-xs font-bold text-navy-900 hover:underline">
-          {L('सहेजें और बाहर निकलें', 'Save & Exit')}
+          {shared ? L('कोर्स सूची पर जाएँ', 'Back to courses') : L('सहेजें और बाहर निकलें', 'Save & Exit')}
         </button>
       </div>
 
       {error ? <Alert tone="error">{error}</Alert> : null}
+      {shared ? <SuggestCourseChange course={course} canSuggest={canSuggest} locale={locale} /> : null}
 
       <div className="rounded-lg border border-line bg-white p-5">
         {step === 'template' ? (
@@ -343,7 +354,7 @@ export function CourseStudioShell({
         ) : null}
 
         {step === 'basics' ? (
-          <div className="grid gap-3">
+          <fieldset disabled={shared} className="grid min-w-0 gap-3">
             <Field label={L('कोड', 'Code')} name="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} disabled={!!courseId} />
             {!courseId ? (
               <>
@@ -389,7 +400,7 @@ export function CourseStudioShell({
             <textarea id="descHi" value={descHi} onChange={(e) => setDescHi(e.target.value)} className="mb-2 min-h-[70px] w-full rounded-md border border-line px-3 py-2 text-sm" />
             <label className="mb-1 block text-sm font-extrabold text-ink" htmlFor="descEn">{L('विवरण (English, वैकल्पिक)', 'Description (English, optional)')}</label>
             <textarea id="descEn" value={descEn} onChange={(e) => setDescEn(e.target.value)} className="min-h-[70px] w-full rounded-md border border-line px-3 py-2 text-sm" />
-          </div>
+          </fieldset>
         ) : null}
 
         {step === 'audience' ? (
@@ -408,7 +419,7 @@ export function CourseStudioShell({
         ) : null}
 
         {step === 'learningDesign' ? (
-          <div className="grid gap-3">
+          <fieldset disabled={shared} className="grid min-w-0 gap-3">
             <label className="mb-1 block text-sm font-extrabold text-ink" htmlFor="promiseHi">{L('कोर्स वादा (हिन्दी)', 'Course promise (Hindi)')}</label>
             <textarea id="promiseHi" value={coursePromiseHi} onChange={(e) => setCoursePromiseHi(e.target.value)} className="mb-2 min-h-[60px] w-full rounded-md border border-line px-3 py-2 text-sm" />
             <label className="mb-1 block text-sm font-extrabold text-ink" htmlFor="promiseEn">{L('कोर्स वादा (English)', 'Course promise (English)')}</label>
@@ -425,7 +436,7 @@ export function CourseStudioShell({
 
             <div className="mt-1 flex items-center justify-between">
               <span className="text-sm font-extrabold text-ink">{L('सीखने के परिणाम', 'Learning outcomes')}</span>
-              <button type="button" onClick={() => setOutcomes([...outcomes, ''])} className="text-xs font-bold text-navy-900">{L('+ परिणाम जोड़ें', '+ Add outcome')}</button>
+              {shared ? null : <button type="button" onClick={() => setOutcomes([...outcomes, ''])} className="text-xs font-bold text-navy-900">{L('+ परिणाम जोड़ें', '+ Add outcome')}</button>}
             </div>
             <div className="grid gap-2">
               {outcomes.map((o, i) => (
@@ -436,11 +447,11 @@ export function CourseStudioShell({
                     placeholder={L('एक मापने योग्य परिणाम बताएँ', 'Describe a measurable course outcome')}
                     className="w-full rounded-md border border-line px-3 py-2 text-sm"
                   />
-                  <button type="button" onClick={() => setOutcomes(outcomes.filter((_, j) => j !== i))} className="rounded-md border border-line px-2 py-2 text-xs font-bold text-danger">{L('हटाएँ', 'Remove')}</button>
+                  {shared ? null : <button type="button" onClick={() => setOutcomes(outcomes.filter((_, j) => j !== i))} className="rounded-md border border-line px-2 py-2 text-xs font-bold text-danger">{L('हटाएँ', 'Remove')}</button>}
                 </div>
               ))}
             </div>
-          </div>
+          </fieldset>
         ) : null}
 
         {step === 'curriculum' ? (
@@ -452,6 +463,7 @@ export function CourseStudioShell({
               subjects={course?.subjects ?? []}
               locale={locale}
               onChanged={() => void loadCourse(courseId)}
+              shared={shared}
             />
           ) : null
         ) : null}
@@ -486,7 +498,7 @@ export function CourseStudioShell({
 
         {step === 'liveClasses' ? (
           courseId ? (
-            <LiveClassesTab courseId={courseId} subjects={course?.subjects ?? []} batches={course?.batches ?? []} locale={locale} />
+            <LiveClassesTab courseId={courseId} subjects={course?.subjects ?? []} batches={course?.batches ?? []} locale={locale} shared={shared} />
           ) : null
         ) : null}
 
@@ -499,13 +511,13 @@ export function CourseStudioShell({
             <dl className="grid gap-1 rounded-md border border-line bg-surface-soft p-3 text-sm">
               <div className="flex justify-between"><dt className="text-muted">{L('कोड', 'Code')}</dt><dd className="font-bold text-ink">{course?.code ?? code}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">{L('शीर्षक', 'Title')}</dt><dd className="font-bold text-ink">{hi ? course?.titleHi ?? titleHi : course?.titleEn ?? titleEn}</dd></div>
-              {isInstitute ? <div className="flex justify-between"><dt className="text-muted">{L('दर्शक', 'Audience')}</dt><dd className="font-bold text-ink">{audience === 'INSTITUTE_ONLY' ? L('केवल संस्थान', 'Institute only') : L('सार्वजनिक + संस्थान', 'Public + Institute')}</dd></div> : null}
+              {isInstitute && !shared ? <div className="flex justify-between"><dt className="text-muted">{L('दर्शक', 'Audience')}</dt><dd className="font-bold text-ink">{audience === 'INSTITUTE_ONLY' ? L('केवल संस्थान', 'Institute only') : L('सार्वजनिक + संस्थान', 'Public + Institute')}</dd></div> : null}
               <div className="flex justify-between"><dt className="text-muted">{L('विषय', 'Subjects')}</dt><dd className="font-bold text-ink">{course?.subjects.length ?? 0}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">{L('पाठ (प्रकाशित)', 'Lessons (published)')}</dt><dd className="font-bold text-ink">{lessons.length} ({publishedLessons.length})</dd></div>
               <div className="flex justify-between"><dt className="text-muted">{L('स्थिति', 'Status')}</dt><dd className="font-bold text-ink">{course?.status} · {course?.visibility}</dd></div>
             </dl>
 
-            {readiness ? (
+            {readiness && !shared ? (
               <div>
                 <p className="mb-2 text-sm font-extrabold text-ink">{L('प्रकाशन तैयारी', 'Publish readiness')} — {readiness.percent}%</p>
                 <ul className="grid gap-1.5 sm:grid-cols-2">
@@ -526,9 +538,9 @@ export function CourseStudioShell({
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => void publish()} loading={publishing} disabled={!readiness?.hardGatesPassed || course?.status === 'ACTIVE'} className="text-sm">
+              {shared ? null : <Button onClick={() => void publish()} loading={publishing} disabled={!readiness?.hardGatesPassed || course?.status === 'ACTIVE'} className="text-sm">
                 {course?.status === 'ACTIVE' && course?.visibility === 'PUBLIC' ? L('प्रकाशित ✓', 'Published ✓') : L('प्रकाशित करें (ACTIVE + PUBLIC)', 'Publish (set ACTIVE + PUBLIC)')}
-              </Button>
+              </Button>}
               <Button variant="outline" onClick={() => void openStudentPreview()} loading={previewBusy} className="text-sm">
                 {L('छात्र पूर्वावलोकन खोलें', 'Open student preview')}
               </Button>
@@ -545,7 +557,7 @@ export function CourseStudioShell({
           {stepIndex === 0 ? L('रद्द करें', 'Cancel') : L('पीछे', 'Back')}
         </Button>
         {step !== 'review' ? (
-          <Button onClick={() => void goNext()} loading={basicsBusy || audienceBusy || designBusy} disabled={!canAdvance()} className="text-sm">
+          <Button onClick={() => void goNext()} loading={basicsBusy || audienceBusy || designBusy} disabled={!shared && !canAdvance()} className="text-sm">
             {L('आगे', 'Next')}
           </Button>
         ) : null}

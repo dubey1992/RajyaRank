@@ -141,7 +141,7 @@ jobs:
         working-directory: apps/api
         run: |
           set -a; . ../../.env.example; set +a
-          pnpm test:integration super-admin-oversight other-institutes leads-own-staff refunds payments-race payout-once rate-limits sms-limits shared-topic-content tutor-syllabus student-menu-grid family-plan
+          pnpm test:integration super-admin-oversight shared-courses other-institutes leads-own-staff refunds payments-race payout-once rate-limits sms-limits shared-topic-content tutor-syllabus student-menu-grid family-plan
 
   # Every real page, end to end, in a real browser: the API, the student site
   # and the staff admin, all built from this PR's own code, against a real

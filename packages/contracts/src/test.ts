@@ -125,6 +125,8 @@ export interface TestListItem {
   titleHi: string;
   titleEn: string;
   type: string;
+  /** Null for RajyaRank's own test, shared with every institute. */
+  orgId?: string | null;
   currentVersion: {
     id: string;
     status: string;

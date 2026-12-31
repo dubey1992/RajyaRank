@@ -17,7 +17,7 @@ import { EntitlementService } from '../payments/entitlement.service';
 import { NotificationService } from '../notifications/notification.service';
 import { toEmbeddableUrl } from '../assets/assets.service';
 import { AppError } from '../common/errors/app-error';
-import { checkStaff, ownOrShared } from '../common/org-scope';
+import { checkStaff, ownOrShared, sharedAndLocked } from '../common/org-scope';
 import { BatchesService } from '../batches/batches.service';
 
 /** Formats a date for the reschedule notification body — short, locale-aware,
@@ -396,7 +396,11 @@ export class LiveClassesService {
    *  recorded-lesson YouTube embeds. No new video pipeline. */
   async publishAsLesson(principal: Principal, id: string, dto: PublishLiveClassAsLessonInput): Promise<{ lessonId: string }> {
     const lc = await this.loadForStaff(id);
-    this.assertScope(principal, await this.courseScope(lc.courseId));
+    const course = await this.courseScope(lc.courseId);
+    this.assertScope(principal, course);
+    // A shared course's students are everyone's, so RajyaRank reviews it first.
+    const needsReview = sharedAndLocked(principal, course.orgId);
+    const now = new Date();
     if (lc.publishedLessonId) throw AppError.conflict('Already published as a lesson.');
     const endsAt = new Date(lc.startsAt.getTime() + lc.durationMinutes * 60_000);
     if (endsAt.getTime() > Date.now()) throw AppError.conflict('Cannot publish before the class has ended.');
@@ -427,15 +431,14 @@ export class LiveClassesService {
       data: {
         lessonId: lesson.id,
         versionNumber: 1,
-        status: 'PUBLISHED',
+        ...(needsReview
+          ? { status: 'SUBMITTED' as const, submittedAt: now }
+          : { status: 'PUBLISHED' as const, approvedBy: principal.userId, approvedAt: now, publishedAt: now }),
         titleHi: lc.titleHi,
         titleEn: lc.titleEn,
         summaryHi: lc.descriptionHi,
         summaryEn: lc.descriptionEn,
         createdBy: principal.userId,
-        approvedBy: principal.userId,
-        approvedAt: new Date(),
-        publishedAt: new Date(),
         assets: { create: { assetId: asset.id, role: 'PRIMARY_VIDEO' } },
       },
     });
@@ -448,7 +451,7 @@ export class LiveClassesService {
       targetType: 'LiveClass',
       targetId: id,
       result: 'SUCCESS',
-      after: { lessonId: lesson.id },
+      after: { lessonId: lesson.id, needsReview },
     });
     return { lessonId: lesson.id };
   }

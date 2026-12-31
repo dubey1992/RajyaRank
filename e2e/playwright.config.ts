@@ -10,7 +10,7 @@ const ADMIN = process.env.ADMIN_URL ?? 'http://localhost:3001';
 // two workers touching the same rows concurrently caused real timeouts, not
 // just slow runs.
 const WEB_SPECS = /(student-login|student-sign-in|student-start|my-subjects|feature-switches|marketing-site|sitemap|tutor-accuracy|tutor-syllabus|tutor-photos-voice|tutor-draft-retry|tutor-answer-check-label|topic-session|student-menu|student-menu-groups-rv09|student-shell-rv01|student-home-rv03|student-learn-rv04|student-topic-tutor-rv05|student-practice-rv06|student-ai-tests-au01|student-ai-tests-au02|student-plans|family-plan|student-free-days|fair-limits|parent-link|any-exam|offline-indicator|student-papers-au05|student-account-rv07|student-remaining-pages-rv08|student-written-answers-au06|clickable-logo)\.spec\.ts$/;
-const ADMIN_SPECS = /(staff-login|bulk-mock-test|support-tickets|student-plans-admin|family-plan-admin|performance-metrics|admin-nav-and-topic-names|current-affairs-au08|exam-notices-au09|clickable-logo-admin|student-menus-admin-rv09|super-admin-oversight)\.spec\.ts$/;
+const ADMIN_SPECS = /(staff-login|bulk-mock-test|support-tickets|student-plans-admin|family-plan-admin|performance-metrics|admin-nav-and-topic-names|current-affairs-au08|exam-notices-au09|clickable-logo-admin|student-menus-admin-rv09|super-admin-oversight|shared-courses)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './tests',

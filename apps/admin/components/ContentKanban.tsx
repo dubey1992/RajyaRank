@@ -14,6 +14,9 @@ export interface KanbanItem {
   titleEn: string;
   status: string;
   updatedAt?: string;
+  /** In a RajyaRank course, seen by institute staff: they can submit their own
+   *  draft, and RajyaRank reviews and publishes it. */
+  shared?: boolean;
 }
 
 export interface KanbanCaps {
@@ -52,10 +55,11 @@ function transitionFor(status: string, targetCol: string, caps: KanbanCaps): Mov
   return null;
 }
 
-export function ContentKanban({ items, locale, caps }: { items: KanbanItem[]; locale: 'hi' | 'en'; caps: KanbanCaps }) {
+export function ContentKanban({ items, locale, caps: allCaps }: { items: KanbanItem[]; locale: 'hi' | 'en'; caps: KanbanCaps }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const router = useRouter();
+  const capsFor = (it?: KanbanItem): KanbanCaps => (it?.shared ? { submit: allCaps.submit } : allCaps);
   const title = (it: KanbanItem) => (hi ? it.titleHi : it.titleEn) || it.titleEn || it.titleHi || '—';
 
   const [review, setReview] = useState<KanbanItem | null>(null);
@@ -105,7 +109,7 @@ export function ContentKanban({ items, locale, caps }: { items: KanbanItem[]; lo
     const versionId = e.dataTransfer.getData('versionId');
     const status = e.dataTransfer.getData('status');
     if (!versionId) return;
-    const move = transitionFor(status, targetCol, caps);
+    const move = transitionFor(status, targetCol, capsFor(items.find((i) => i.versionId === versionId)));
     if (!move) {
       setToast({ text: L('यह कदम यहाँ मान्य/अनुमत नहीं है।', 'That move isn’t allowed here.'), tone: 'error' });
       return;
@@ -121,6 +125,7 @@ export function ContentKanban({ items, locale, caps }: { items: KanbanItem[]; lo
       { label: L('देखें', 'View'), neutral: true, onClick: () => setPreview(it) },
     ];
     const s = it.status;
+    const caps = capsFor(it);
     if ((s === 'DRAFT' || s === 'CORRECTION_REQUIRED') && caps.submit)
       btns.push({ label: L('समीक्षा हेतु भेजें', 'Submit'), onClick: () => ask(L('समीक्षा हेतु भेजें?', 'Submit for review?'), title(it), false, () => post(it.versionId, 'submit')) });
     if (s === 'SUBMITTED' && caps.review)
@@ -172,6 +177,7 @@ export function ContentKanban({ items, locale, caps }: { items: KanbanItem[]; lo
                         <span className="text-sm font-bold text-ink">{title(it)}</span>
                         <StatusBadge status={it.status} />
                       </div>
+                      {it.shared ? <p className="mb-2 text-xs text-muted">{L('RajyaRank का कोर्स · समीक्षा और प्रकाशन RajyaRank टीम करती है', 'RajyaRank course · the RajyaRank team reviews and publishes')}</p> : null}
                       <div className="flex flex-wrap gap-1">
                         {cardActions(it).map((b) => (
                           <button

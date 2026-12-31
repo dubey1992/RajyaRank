@@ -67,3 +67,25 @@ existing check changed, so an Academic Head or teacher still sees only their own
 student or a test, and downloading either list, writes `oversight.student_opened`,
 `oversight.test_opened`, `oversight.students_exported` or `oversight.tests_exported` to the audit log.
 Migration `20270118090000_oversight_view_permission` gives the code to existing databases.
+
+**RajyaRank's shared courses** (`Course.orgId` is null, so every institute can use them). These are
+rules, with no switch. Holding `course.manage`, a `content.*` or a pricing permission is not enough for
+staff who belong to an institute:
+
+| On a shared course | Institute staff | RajyaRank staff (no institute) |
+|---|---|---|
+| Open, preview, run batches and live classes | ✓ | ✓ |
+| Add a lesson, submit it, start a new version | ✓, for review | ✓ |
+| Review, approve, publish, schedule, unpublish or archive a lesson | — | ✓ (by role) |
+| Edit or delete the course, its subjects, chapters, topics or lessons | — | ✓ |
+| Set a price, coupon or pack | — | ✓ |
+
+So RajyaRank needs an Academic Reviewer of its own (one with no institute) to publish lessons there. A
+course that students have bought can't be deleted by anyone (HTTP 409): a paid or part-refunded order
+for the course, one of its lessons, or a pack containing one. A fully refunded or free order doesn't count.
+
+With the `shared_course_changes` switch on (off by default), institute staff who hold `course.manage`
+can suggest new text or send a message from Course Studio. RajyaRank's own staff who hold
+`course.manage` for that course answer at Content → Course Suggestions. Only approving changes the
+course. Both sides are told, and each step is in the audit log (`course.change_suggested`,
+`course.change_approved`, `course.change_declined`).

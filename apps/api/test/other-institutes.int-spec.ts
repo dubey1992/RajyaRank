@@ -81,13 +81,14 @@ async function world(status: ContentStatus, head = b) {
   const invitation = await prisma.staffInvitation.create({ data: { email: `${code}-i@example.com`, fullName: code, orgId, roleKeys: ['TEACHER'], assignments: [], tokenHash: code, expiresAt: soon(24), invitedBy: createdBy } });
   const pack = await prisma.product.create({ data: { kind: 'AI_CREDIT_PACK', ...titles, priceMinor: 100 } });
   const packOrder = await prisma.order.create({ data: { userId: head.userId, productId: pack.id, amountMinor: 100, status: 'PAID' } });
+  const suggestion = await prisma.courseChangeRequest.create({ data: { courseId: course.id, orgId, requestedBy: createdBy, changes: {}, note: code } });
   const template = await prisma.batchMatchRuleTemplate.create({ data: { orgId, ...names, conditions: [] } });
   await prisma.studentRiskSignal.create({ data: { studentId: student.id, orgId, riskLevel: 'HIGH', inactiveDays: 9 } });
   // What a pack made in the admin portal looks like: no institute on it, only on its items.
   const item = await prisma.product.create({ data: { kind: 'LESSON', lessonId: lesson.id, orgId, ...titles, priceMinor: 0, active: false } });
   const plainPack = await prisma.product.create({ data: { kind: 'BUNDLE', ...titles, priceMinor: 100, bundleItems: { create: { itemProductId: item.id } } } });
   await prisma.coupon.create({ data: { code, type: 'PERCENT', value: 5, courseId: course.id } });
-  return { id, code, plainPack, exam, course, course2, subject, chapter, topic, lesson, version, asset, question, questionVersion, approved, test, testVersion, section, paper, concept, student, teacher, batch, batch2, schedule, session, membership, leave, live, doubt, ticket, rating, product, order, packOrder, template, invitation };
+  return { id, code, plainPack, exam, course, course2, subject, chapter, topic, lesson, version, asset, question, questionVersion, approved, test, testVersion, section, paper, concept, student, teacher, batch, batch2, schedule, session, membership, leave, live, doubt, ticket, rating, product, order, packOrder, template, invitation, suggestion };
 }
 type World = Awaited<ReturnType<typeof world>>;
 type Row = { id: string };
@@ -139,7 +140,7 @@ const ROUTES: Record<string, Ask> = {
   'DELETE admin/batch-match-templates/:id': [(w) => [w.template]],
   ...all('admin/leave-requests/:id', (w) => [w.leave], { 'POST /approve': () => ({}), 'POST /reject': () => ({}) }),
   // Courses
-  ...all('admin/courses/:id', (w) => [w.course], { 'GET ': true, 'GET /readiness': true, 'POST /preview-token': true, 'PATCH ': () => ({ titleEn: 'New' }), 'DELETE ': true, 'POST /batches': (w) => ({ ...named(), code: `${w.code}-n` }), 'POST /subjects': named }),
+  ...all('admin/courses/:id', (w) => [w.course], { 'GET ': true, 'GET /readiness': true, 'POST /preview-token': true, 'POST /suggestions': () => ({ note: 'Add a chapter' }), 'PATCH ': () => ({ titleEn: 'New' }), 'DELETE ': true, 'POST /batches': (w) => ({ ...named(), code: `${w.code}-n` }), 'POST /subjects': named }),
   ...all('admin/courses/subjects/:id', (w) => [w.subject], { 'PATCH ': seq, 'DELETE ': true }),
   ...all('admin/courses/chapters/:id', (w) => [w.chapter], { 'PATCH ': seq, 'DELETE ': true }),
   ...all('admin/courses/topics/:id', (w) => [w.topic], { 'PATCH ': seq, 'DELETE ': true }),
@@ -178,6 +179,7 @@ const ROUTES: Record<string, Ask> = {
 
 /** Routes no Academic Head may use for a student or ticket, not even their own. */
 const NO_HEADS: Record<string, Ask> = {
+  ...all('admin/course-suggestions/:id', (w) => [w.suggestion], { 'POST /approve': () => ({}), 'POST /decline': () => ({ reply: 'No' }) }),
   'POST admin/students/:id/link-institute': [(w) => [w.student], () => ({ accessCode: 'ABC' })],
   ...all('staff/support-tickets/:id', (w) => [w.ticket], { 'POST /replies': () => text, 'PATCH /status': () => ({ status: 'CLOSED' }) }),
 };

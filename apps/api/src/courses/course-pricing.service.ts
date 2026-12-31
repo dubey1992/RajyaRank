@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { notSharedCourse } from '../common/org-scope';
 
 interface Scope {
   orgId?: string;
@@ -59,6 +60,7 @@ export class CoursePricingService {
   async upsert(principal: Principal, courseId: string, dto: UpsertCoursePricing): Promise<CoursePricingView> {
     const { course, scope } = await this.courseScope(courseId);
     this.assertScope(principal, scope);
+    notSharedCourse(principal, course.orgId);
     if (dto.audience === 'INSTITUTE' && !course.orgId) {
       throw AppError.conflict('Set the course to an institute first — an institute price only applies to an institute-owned course.');
     }
@@ -112,8 +114,9 @@ export class CoursePricingService {
 
   async listCoupons(principal: Principal, courseId?: string): Promise<CouponView[]> {
     if (courseId) {
-      const { scope } = await this.courseScope(courseId);
+      const { course, scope } = await this.courseScope(courseId);
       this.assertScope(principal, scope);
+      notSharedCourse(principal, course.orgId);
     } else {
       // Platform-wide coupon list: capability-only, no resource scope (matches
       // policy.engine.ts's handling of scope-less checks for global reads).
@@ -142,8 +145,9 @@ export class CoursePricingService {
 
   async createCoupon(principal: Principal, dto: CreateCoupon): Promise<CouponView> {
     if (dto.courseId) {
-      const { scope } = await this.courseScope(dto.courseId);
+      const { course, scope } = await this.courseScope(dto.courseId);
       this.assertScope(principal, scope);
+      notSharedCourse(principal, course.orgId);
     } else if (principal.orgId && !principal.isSuperAdmin) {
       // A coupon with no course works on every institute's courses.
       throw AppError.permissionDenied('Choose the course this coupon is for.');

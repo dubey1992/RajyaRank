@@ -46,6 +46,14 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+// Sign-ins are limited to ten a minute per address, counted in Redis across
+// every test file in CI, so without this one file's sign-ins fail the next.
+test('the test helper turns the sign-in limit off', async () => {
+  const codes: number[] = [];
+  for (let i = 0; i < 12; i++) codes.push((await request(app.getHttpServer()).post('/api/v1/auth/staff/login').send({ workEmail: `${tag}-nobody${i}@example.com`, password: 'wrong' })).status);
+  expect(codes).not.toContain(429);
+});
+
 test('only a Super Admin can read, save or reset the grid', async () => {
   const org = await institute(prisma, `${tag}-org`);
   const others: [RoleKey, string | null][] = [['ACADEMIC_HEAD', org.id], ['TEACHER', org.id], ['CONTENT_ADMIN', null]];

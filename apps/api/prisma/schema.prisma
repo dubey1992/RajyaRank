@@ -302,10 +302,41 @@ model Course {
   // Fix-note item 9 — batches that additionally cover this course (beyond
   // whichever batches have it as their primary Batch.courseId).
   batchCourses BatchCourse[]
+  changeRequests CourseChangeRequest[]
 
   @@index([stateId, examId, status])
   @@index([orgId])
   @@map("courses")
+}
+
+enum CourseChangeStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+/// An institute's suggested change to one of RajyaRank's own courses. Nothing
+/// on the course changes until RajyaRank staff approve it.
+model CourseChangeRequest {
+  id          String             @id @default(uuid())
+  courseId    String             @map("course_id")
+  orgId       String             @map("org_id")
+  requestedBy String             @map("requested_by")
+  /// New text by field name (see COURSE_CHANGE_FIELDS in contracts).
+  changes     Json
+  note        String             @default("")
+  status      CourseChangeStatus @default(PENDING)
+  reviewedBy  String?            @map("reviewed_by")
+  reviewedAt  DateTime?          @map("reviewed_at")
+  reply       String?
+  createdAt   DateTime           @default(now()) @map("created_at")
+
+  course       Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([courseId, orgId, status])
+  @@map("course_change_requests")
 }
 
 model Batch {
@@ -3247,6 +3278,7 @@ model Organization {
   performanceSnapshots StudentPerformanceSnapshot[]
   subjectPerformance   StudentSubjectPerformance[]
   aiCreditLedger       OrgAiCreditLedger?
+  courseChangeRequests CourseChangeRequest[]
 
   @@map("organizations")
 }
