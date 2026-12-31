@@ -54,6 +54,7 @@ export const FEATURE_KEYS = [
   'ai_exam_notices',
   'daily_coach',
   'student_menu_groups',
+  'super_admin_oversight',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -407,6 +408,13 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'उम्र-समूह मेनू (RV-09)', nameEn: 'Age-group menu (RV-09)',
     descHi: 'हर छात्र को आज जैसा पूरा मेनू दिखता रहेगा। चालू होने पर, छात्र का मेनू उसके क्लास/परीक्षा से तय चार उम्र-समूहों में से एक के हिसाब से दिखेगा — सुपर एडमिन इसे "प्लेटफ़ॉर्म → छात्र मेनू" में बदल सकते हैं।',
     descEn: "Every student keeps seeing today's full menu. When on, a student's menu follows one of four age groups decided by their class/exam — a Super Admin can change which items each group sees under Platform → Student menus.",
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // Super Admins only, so there is nothing to limit by institute or percent.
+  super_admin_oversight: {
+    nameHi: 'सभी छात्र और सभी टेस्ट', nameEn: 'All students and all tests',
+    descHi: 'Super Admin के "सभी छात्र" और "सभी टेस्ट" पेज बंद हो जाएँगे। चालू होने पर, Super Admin हर संस्थान के छात्र और टेस्ट देख सकते हैं, पर कुछ बदल नहीं सकते। कौन सा छात्र या टेस्ट किसने खोला, यह हाल की गतिविधियों में दर्ज होता है।',
+    descEn: 'The Super Admin’s “All Students” and “All Tests” pages close. When on, a Super Admin can see every institute’s students and tests, but change nothing. Who opened which student or test is recorded in Recent Activities.',
     defaultOn: false, orgs: false, percent: false,
   },
 };

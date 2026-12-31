@@ -16,6 +16,7 @@ const ACTION_CATEGORIES: { value: string; hi: string; en: string }[] = [
   { value: 'student.', hi: 'छात्र', en: 'Students' },
   { value: 'self_learning.,student_plan.,parent_payment.', hi: 'छात्र प्लान', en: 'Student plans' },
   { value: 'student_plan.reminder,student_plan.admin_reminder', hi: 'रिमाइंडर', en: 'Reminders' },
+  { value: 'oversight.', hi: 'सभी छात्र व टेस्ट देखे', en: 'All students & tests viewed' },
   { value: 'support.', hi: 'सहायता', en: 'Support' },
 ];
 

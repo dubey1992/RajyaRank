@@ -40,6 +40,7 @@ export const PERMISSION_CODES = [
   'attendance.override',
   'syllabus.moderate',
   'shared_content.moderate',
+  'oversight.view',
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
@@ -78,6 +79,7 @@ export const PERMISSION_CATEGORY: Record<PermissionCode, string> = {
   'attendance.override': 'attendance',
   'syllabus.moderate': 'syllabus',
   'shared_content.moderate': 'shared_content',
+  'oversight.view': 'oversight',
 };
 
 /**
@@ -191,7 +193,10 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionCode[]> = {
   // an official topic, never institute-scoped either) are the exceptions
   // kept with Super Admin rather than Content Admin/Academic Head: all four
   // are platform-wide, not scoped to any institution.
-  SUPER_ADMIN: ['org.manage', 'role.manage', 'payment.manage', 'support.manage', 'audit.view', 'marketing.manage', 'app.manage', 'reports.view', 'syllabus.moderate', 'shared_content.moderate'],
+  // oversight.view: read every institute's students and tests, change nothing.
+  // Its routes also require the SUPER_ADMIN role itself, so granting the code
+  // to another role on Roles & Permissions opens nothing.
+  SUPER_ADMIN: ['org.manage', 'role.manage', 'payment.manage', 'support.manage', 'audit.view', 'marketing.manage', 'app.manage', 'reports.view', 'syllabus.moderate', 'shared_content.moderate', 'oversight.view'],
 };
 
 export function isHighRisk(code: string): boolean {

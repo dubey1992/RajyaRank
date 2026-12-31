@@ -29,6 +29,7 @@ name alone never grants access. `✓ = granted`, `own = only owned + editable st
 | support.manage | — | — | — | — | ✓ | ✓ |
 | audit.view | — | — | — | — | — | ✓ |
 | reports.view | — | — | — | — | — | ✓ |
+| oversight.view | — | — | — | — | — | ✓ (role checked too) |
 
 **Scope rule (broader covers narrower):** a `STATE` assignment covers any resource in that state; a
 `SUBJECT` assignment must match state+exam+course+subject. Global endpoints (e.g. `user.invite`) have
@@ -57,3 +58,12 @@ permission set otherwise excludes all course/content management on purpose (see 
 comment in `permissions.ts`). An environment whose `SUPER_ADMIN` role already has `RolePermission` rows
 (any already-deployed staging/production) won't pick this up from a re-seed — `role.manage` lets a
 Super Admin grant it to their own role from Roles & Permissions.
+
+`oversight.view` (the All Students and All Tests pages, every institute, view only) is held by
+`SUPER_ADMIN` alone. Its routes (`/admin/oversight/*`) also check the role itself, so a role given the
+code on Roles & Permissions still gets HTTP 403. They answer only while the `super_admin_oversight`
+switch is on, and there are only `GET` routes: editing and publishing stay with the institute. No
+existing check changed, so an Academic Head or teacher still sees only their own institute. Opening a
+student or a test, and downloading either list, writes `oversight.student_opened`,
+`oversight.test_opened`, `oversight.students_exported` or `oversight.tests_exported` to the audit log.
+Migration `20270118090000_oversight_view_permission` gives the code to existing databases.

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import type { MeResponse } from '@rajyarank/contracts';
+import type { FeatureKey, MeResponse } from '@rajyarank/contracts';
 import type { Locale } from '@/lib/i18n';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import type { NavLink, NavSection } from '@/components/SideNav';
 
 /** Deliberately NOT 'use client' — this module is imported both by the
@@ -19,6 +19,8 @@ export interface NavItem {
   description: { hi: string; en: string };
   category: 'core' | 'students' | 'content' | 'tests' | 'finance' | 'marketing' | 'support' | 'platform';
   show: (me: MeResponse) => boolean;
+  /** Hidden from everyone while this switch is off. */
+  feature?: FeatureKey;
 }
 
 // Merged nav entries are permission-driven, not role-driven — ANY role that
@@ -121,6 +123,9 @@ const NAV = [
   { href: '/admin/student-plans', label: { hi: 'छात्र प्लान', en: 'Student Plans' }, category: 'platform', description: { hi: 'बिना संस्थान वाले छात्रों के मुफ़्त दिन, प्लान और भुगतान देखें।', en: 'See the free days, plans and payments of students without an institute.' }, show: (me) => me.roleKeys.includes('SUPER_ADMIN') },
   { href: '/admin/independent-students', label: { hi: 'स्वतंत्र छात्र', en: 'Independent Students' }, category: 'platform', description: { hi: 'किसी संस्थान से न जुड़े छात्रों की निगरानी करें।', en: 'Oversee students who are not affiliated with any institution.' }, show: (me) => me.roleKeys.includes('SUPER_ADMIN') },
   { href: '/admin/asked-exams', label: { hi: 'सबसे ज़्यादा माँगी गई परीक्षाएँ', en: 'Most-asked Exams' }, category: 'platform', description: { hi: 'देखें कि छात्र किन परीक्षाओं की तैयारी कर रहे हैं जिनका सिलेबस RajyaRank पर नहीं है।', en: 'See which exams students are studying for that have no RajyaRank syllabus.' }, show: (me) => me.roleKeys.includes('SUPER_ADMIN') },
+  // Every institute, view only. The API checks the role and the switch too.
+  { href: '/admin/all-students', label: { hi: 'सभी छात्र', en: 'All Students' }, category: 'students', feature: 'super_admin_oversight', description: { hi: 'हर संस्थान के छात्र एक सूची में देखें। यहाँ कुछ बदला नहीं जा सकता।', en: 'See every institute’s students in one list. View only.' }, show: (me) => me.roleKeys.includes('SUPER_ADMIN') },
+  { href: '/admin/all-tests', label: { hi: 'सभी टेस्ट', en: 'All Tests' }, category: 'tests', feature: 'super_admin_oversight', description: { hi: 'हर संस्थान के टेस्ट, उनके प्रश्न और परिणाम देखें। यहाँ कुछ बदला नहीं जा सकता।', en: 'See every institute’s tests, their questions and results. View only.' }, show: (me) => me.roleKeys.includes('SUPER_ADMIN') },
   { href: '/admin/ratings', label: { hi: 'रेटिंग मॉडरेशन', en: 'Ratings Moderation' }, category: 'support', description: { hi: 'कोर्स रेटिंग और रिव्यू को मॉडरेट करें।', en: 'Moderate course ratings and reviews.' }, show: (me) => can(me, 'support.manage') },
   { href: '/admin/refunds', label: { hi: 'धनवापसी प्रबंधन', en: 'Refund Management' }, category: 'finance', description: { hi: 'धनवापसी के अनुरोध स्वीकृत करें और भेजे गए पैसे दर्ज करें।', en: 'Approve refund requests and record the money sent.' }, show: (me) => can(me, 'payment.manage') },
   { href: '/admin/activities', label: { hi: 'हाल की गतिविधियाँ', en: 'Recent Activities' }, category: 'platform', description: { hi: 'मंच पर हाल की स्टाफ़ कार्रवाइयों का ऑडिट लॉग।', en: 'An audit log of recent staff actions across the platform.' }, show: (me) => can(me, 'audit.view') },
@@ -153,6 +158,8 @@ const SUPER_ADMIN_NAV = new Set([
   '/admin/customer-lookup',
   '/admin/student-plans',
   '/admin/independent-students',
+  '/admin/all-students',
+  '/admin/all-tests',
   '/admin/asked-exams',
   '/admin/ratings',
   '/admin/refunds',
@@ -190,7 +197,7 @@ const MERGE_GROUPS: { standaloneHrefs: string[]; applies: (me: MeResponse) => bo
  *  Explore features page so the two can never drift apart. */
 export function visibleNavItems(me: MeResponse) {
   const isSuper = me.roleKeys.includes('SUPER_ADMIN');
-  return NAV.filter((n) => (isSuper ? SUPER_ADMIN_NAV.has(n.href) : n.show(me)))
+  return NAV.filter((n) => (isSuper ? SUPER_ADMIN_NAV.has(n.href) : n.show(me)) && !('feature' in n && isPaused(me, n.feature)))
     .filter((n) => !MERGE_GROUPS.some((g) => g.applies(me) && g.standaloneHrefs.includes(n.href)));
 }
 
