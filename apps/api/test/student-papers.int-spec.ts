@@ -34,11 +34,14 @@ const readerClaude = jest.fn();
 const checkerClaude = jest.fn();
 let app: INestApplication;
 
-const paperReply = (questions: { number: string; text: string; options?: string[] }[], answerKey: { number: string; key: string }[] = []) => ({
+type Option = { label: string; text: string };
+const paperReply = (questions: { number: string; text: string; options?: Option[] }[], answerKey: { number: string; key: string }[] = []) => ({
   stop_reason: 'end_turn',
   usage: { input_tokens: 10, output_tokens: 10 },
   content: [{ type: 'text', text: JSON.stringify({ title: null, year: null, questions: questions.map((q) => ({ options: [], ...q })), answerKey }) }],
 });
+/** Options keep the label printed on the paper. */
+const SUM: Option[] = [{ label: 'A', text: '3' }, { label: 'B', text: '4' }];
 const checkReply = (oks: boolean[]) => ({
   stop_reason: 'end_turn',
   usage: { input_tokens: 5, output_tokens: 5 },
@@ -101,15 +104,16 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-it('reads a printed answer key and keeps no questions; reads questions when there is none', async () => {
+it('keeps every question next to a printed key that covers only some; reads them when there is no key', async () => {
   const me = await student('read');
-  readerClaude.mockResolvedValueOnce(paperReply([{ number: '1', text: 'What is 2+2?' }], [{ number: '1', key: 'B' }]));
+  readerClaude.mockResolvedValueOnce(paperReply([{ number: '1', text: 'What is 2+2?' }, { number: '2', text: 'What is 3+3?' }], [{ number: '1', key: 'B' }]));
   const withKey = (await api('post', `student/my-papers/assets/${await readyAsset(me.userId)}/read`, me.cookie).expect(200)).body.data as StudentPaperReadResult;
-  expect(withKey).toMatchObject({ answerKeyText: '1:B', questions: [] });
+  // The tutor still has to mark question 2, which the key leaves out.
+  expect(withKey).toMatchObject({ answerKeyText: '1:B', questionCount: 2, questions: [{ number: '1', text: 'What is 2+2?' }, { number: '2', text: 'What is 3+3?' }] });
 
-  readerClaude.mockResolvedValueOnce(paperReply([{ number: '1', text: 'What is 2+2?', options: ['3', '4'] }]));
+  readerClaude.mockResolvedValueOnce(paperReply([{ number: '1', text: 'What is 2+2?', options: SUM }]));
   const withoutKey = (await api('post', `student/my-papers/assets/${await readyAsset(me.userId)}/read`, me.cookie).expect(200)).body.data as StudentPaperReadResult;
-  expect(withoutKey).toMatchObject({ answerKeyText: '', questionCount: 1, questions: [{ number: '1', text: 'What is 2+2?', options: ['3', '4'] }] });
+  expect(withoutKey).toMatchObject({ answerKeyText: '', questionCount: 1, questions: [{ number: '1', text: 'What is 2+2?', options: SUM }] });
 });
 
 it('creates a paper with the questions read() found, and the tutor marks a submitted attempt itself', async () => {
@@ -117,8 +121,8 @@ it('creates a paper with the questions read() found, and the tutor marks a submi
   const assetId = await readyAsset(me.userId);
   readerClaude.mockResolvedValueOnce(
     paperReply([
-      { number: '1', text: 'What is 2+2?', options: ['3', '4'] },
-      { number: '2', text: 'Capital of France?', options: ['Paris', 'Rome'] },
+      { number: '1', text: 'What is 2+2?', options: SUM },
+      { number: '2', text: 'Capital of France?', options: [{ label: 'A', text: 'Paris' }, { label: 'B', text: 'Rome' }] },
     ]),
   );
   const read = (await api('post', `student/my-papers/assets/${assetId}/read`, me.cookie).expect(200)).body.data as StudentPaperReadResult;
@@ -134,9 +138,9 @@ it('creates a paper with the questions read() found, and the tutor marks a submi
   const { attemptId } = (await api('post', `student/my-papers/${paper.id}/attempts`, me.cookie).expect(201)).body.data;
   checkerClaude.mockResolvedValueOnce(checkReply([true, false]));
   const result = (
-    await api('post', `student/my-papers/attempts/${attemptId}/submit`, me.cookie).send({ answers: { '1': '4', '2': 'Rome' } }).expect(201)
+    await api('post', `student/my-papers/attempts/${attemptId}/submit`, me.cookie).send({ answers: { '1': 'B', '2': 'B' } }).expect(201)
   ).body.data as StudentPaperAttemptResult;
-  expect(result).toMatchObject({ score: 1, maxScore: 2, aiMarked: true, markNotes: [{ number: '1', ok: true }, { number: '2', ok: false }] });
+  expect(result).toMatchObject({ score: 1, maxScore: 2, aiMarked: true, markNotes: [{ number: '1', status: 'correct' }, { number: '2', status: 'incorrect' }] });
   expect(checkerClaude).toHaveBeenCalledTimes(1);
 });
 
