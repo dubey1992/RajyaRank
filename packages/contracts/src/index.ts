@@ -6,6 +6,7 @@ export * from './staff';
 export * from './customer-lookup';
 export * from './catalogue';
 export * from './course';
+export * from './course-changes';
 export * from './asset';
 export * from './content';
 export * from './student';

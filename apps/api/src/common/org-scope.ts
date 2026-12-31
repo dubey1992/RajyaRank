@@ -20,6 +20,21 @@ export function notOtherInstitutes(actor: Principal, orgId: string | null | unde
   if (ofOtherInstitute(actor, orgId)) throw AppError.notFound(`${what} not found.`);
 }
 
+export const SHARED_COURSE_LOCKED = 'This course belongs to RajyaRank and is shared with every institute. Only the RajyaRank team can change it.';
+
+/** RajyaRank's own rows (no institute on them) are shared: other institutes'
+ *  students and buyers rely on them. Institute staff, Heads included, can see
+ *  and use them but not change, delete, price or publish them. The policy
+ *  engine lets an institute's assignment cover shared rows, so every change
+ *  must ask this too. */
+export function sharedAndLocked(actor: Principal, orgId: string | null | undefined): boolean {
+  return !actor.isSuperAdmin && !!actor.orgId && !orgId;
+}
+
+export function notSharedCourse(actor: Principal, orgId: string | null | undefined, message = SHARED_COURSE_LOCKED): void {
+  if (sharedAndLocked(actor, orgId)) throw AppError.permissionDenied(message);
+}
+
 /** The same rule as a database filter, for a table with an `orgId` column. */
 export function ownOrShared(actor: Principal): { OR?: ({ orgId: string } | { orgId: null })[] } {
   return !actor.isSuperAdmin && actor.orgId ? { OR: [{ orgId: actor.orgId }, { orgId: null }] } : {};

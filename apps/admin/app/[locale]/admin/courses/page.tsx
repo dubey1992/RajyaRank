@@ -29,7 +29,7 @@ export default async function CoursesPage(props: { params: Promise<{ locale: str
 
   return (
     <Shell me={me} locale={locale} title={title}>
-      <CoursesManager initial={courses ?? []} locale={locale} />
+      <CoursesManager initial={courses ?? []} locale={locale} isInstitute={!!me.orgId} />
     </Shell>
   );
 }

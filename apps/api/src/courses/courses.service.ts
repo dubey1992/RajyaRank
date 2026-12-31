@@ -18,6 +18,7 @@ import { TokenService } from '../auth/token.service';
 import { NotificationService } from '../notifications/notification.service';
 import { S3Service } from '../s3/s3.service';
 import { AppError } from '../common/errors/app-error';
+import { notSharedCourse, ownOrShared } from '../common/org-scope';
 
 // Static, admin-authored onboarding video (not user-uploaded content) —
 // uploaded once directly to the private bucket under this fixed key. Served
@@ -57,6 +58,12 @@ export class CoursesService {
   private assertScope(principal: Principal, scope: Scope) {
     const decision = this.authz.check(principal, 'course.manage', { type: 'course', scope });
     if (!decision.allow) throw AppError.permissionDenied('Resource is outside your assigned scope.');
+  }
+
+  /** For anything that changes the course itself. */
+  private assertCanChange(principal: Principal, scope: Scope) {
+    this.assertScope(principal, scope);
+    notSharedCourse(principal, scope.orgId);
   }
 
   /** list()/courseDetail() are read-only course pickers reused by every staff
@@ -101,7 +108,7 @@ export class CoursesService {
 
   async updateCourse(principal: Principal, id: string, dto: UpdateCourse) {
     const scope = await this.courseScope(id);
-    this.assertScope(principal, scope);
+    this.assertCanChange(principal, scope);
 
     // Only re-check readiness on the ACTIVATING edge — i.e. this call actually
     // touches status/visibility AND the course wasn't already live — so
@@ -197,14 +204,14 @@ export class CoursesService {
   }
 
   async addSubject(principal: Principal, courseId: string, dto: { nameHi: string; nameEn: string; sequence: number }) {
-    this.assertScope(principal, await this.courseScope(courseId));
+    this.assertCanChange(principal, await this.courseScope(courseId));
     return this.prisma.subject.create({ data: { courseId, ...dto } });
   }
 
   async addChapter(principal: Principal, subjectId: string, dto: { nameHi: string; nameEn: string; sequence: number }) {
     const subject = await this.prisma.subject.findFirst({ where: { id: subjectId, deletedAt: null } });
     if (!subject) throw AppError.notFound('Subject not found.');
-    this.assertScope(principal, await this.courseScope(subject.courseId));
+    this.assertCanChange(principal, await this.courseScope(subject.courseId));
     return this.prisma.chapter.create({ data: { subjectId, ...dto } });
   }
 
@@ -214,7 +221,7 @@ export class CoursesService {
       include: { subject: true },
     });
     if (!chapter) throw AppError.notFound('Chapter not found.');
-    this.assertScope(principal, await this.courseScope(chapter.subject.courseId));
+    this.assertCanChange(principal, await this.courseScope(chapter.subject.courseId));
     return this.prisma.topic.create({ data: { chapterId, ...dto } });
   }
 
@@ -225,14 +232,14 @@ export class CoursesService {
   async updateSubject(principal: Principal, id: string, dto: { sequence: number }) {
     const subject = await this.prisma.subject.findFirst({ where: { id, deletedAt: null } });
     if (!subject) throw AppError.notFound('Subject not found.');
-    this.assertScope(principal, await this.courseScope(subject.courseId));
+    this.assertCanChange(principal, await this.courseScope(subject.courseId));
     return this.prisma.subject.update({ where: { id }, data: { sequence: dto.sequence } });
   }
 
   async updateChapter(principal: Principal, id: string, dto: { sequence: number }) {
     const chapter = await this.prisma.chapter.findFirst({ where: { id, deletedAt: null }, include: { subject: true } });
     if (!chapter) throw AppError.notFound('Chapter not found.');
-    this.assertScope(principal, await this.courseScope(chapter.subject.courseId));
+    this.assertCanChange(principal, await this.courseScope(chapter.subject.courseId));
     return this.prisma.chapter.update({ where: { id }, data: { sequence: dto.sequence } });
   }
 
@@ -242,11 +249,13 @@ export class CoursesService {
       include: { chapter: { include: { subject: true } } },
     });
     if (!topic) throw AppError.notFound('Topic not found.');
-    this.assertScope(principal, await this.courseScope(topic.chapter.subject.courseId));
+    this.assertCanChange(principal, await this.courseScope(topic.chapter.subject.courseId));
     return this.prisma.topic.update({ where: { id }, data: { sequence: dto.sequence } });
   }
 
-  /** Create a lesson + its first DRAFT LessonVersion (workflow transitions land in Phase 3). */
+  /** Create a lesson + its first DRAFT LessonVersion (workflow transitions land in Phase 3).
+   *  Institute staff may add one to a shared course: students see nothing until
+   *  RajyaRank's own reviewers publish it (ContentWorkflowService.authorize). */
   async addLesson(principal: Principal, topicId: string, dto: CreateLesson) {
     const topic = await this.prisma.topic.findFirst({
       where: { id: topicId, deletedAt: null },
@@ -297,12 +306,16 @@ export class CoursesService {
   /** Full hierarchy for the admin course editor (any status, unlike the public outline). */
   async courseDetail(actor: Principal, id: string) {
     this.authorizeAny(actor, ['course.manage', 'question.create', 'test.create', 'content.create']);
+    // On a shared course an institute sees what is published and what its own
+    // staff made, never another institute's batches or unfinished lessons.
+    const ours = this.orgScoped(actor) ? (await this.prisma.user.findMany({ where: { orgId: actor.orgId!, kind: 'STAFF' }, select: { id: true } })).map((u) => u.id) : null;
+    const lessonsShown = ours ? { OR: [{ currentVersion: { status: 'PUBLISHED' as const } }, { createdBy: { in: ours } }, { topic: { chapter: { subject: { course: { orgId: actor.orgId! } } } } }] } : {};
     const course = await this.prisma.course.findFirst({
       where: { id, deletedAt: null, ...this.orgVisibility(actor) },
       include: {
         // For LiveClassesTab's batch display-tag picker (Phase 5) — cosmetic
         // only, never used for access control.
-        batches: { where: { deletedAt: null }, orderBy: { code: 'asc' }, select: { id: true, code: true, nameHi: true, nameEn: true } },
+        batches: { where: { deletedAt: null, ...ownOrShared(actor) }, orderBy: { code: 'asc' }, select: { id: true, code: true, nameHi: true, nameEn: true } },
         subjects: {
           where: { deletedAt: null },
           orderBy: { sequence: 'asc' },
@@ -316,7 +329,7 @@ export class CoursesService {
                   orderBy: { sequence: 'asc' },
                   include: {
                     lessons: {
-                      where: { deletedAt: null },
+                      where: { deletedAt: null, ...lessonsShown },
                       orderBy: { sequence: 'asc' },
                       select: {
                         id: true,
@@ -569,6 +582,21 @@ export class CoursesService {
     };
   }
 
+  /** Counts the course itself, and any of its lessons sold alone or in a pack.
+   *  A fully refunded order no longer counts. */
+  private async assertNotBought(courseId: string) {
+    const ofCourse = { OR: [{ courseId }, { lesson: { topic: { chapter: { subject: { courseId } } } } }] };
+    const bought = await this.prisma.order.findFirst({
+      where: {
+        status: { in: ['PAID', 'REFUNDED_PARTIAL'] },
+        amountMinor: { gt: 0 },
+        product: { OR: [...ofCourse.OR, { bundleItems: { some: { itemProduct: ofCourse } } }] },
+      },
+      select: { id: true },
+    });
+    if (bought) throw AppError.conflict('Students have bought this course, so it can’t be deleted. You can deactivate it instead.');
+  }
+
   private async softDelete(principal: Principal, model: 'course' | 'subject' | 'chapter' | 'topic' | 'lesson', id: string) {
     // Same rule as editing: the permission alone doesn't say whose course it is.
     const courseId =
@@ -578,7 +606,8 @@ export class CoursesService {
       : model === 'topic' ? (await this.prisma.topic.findFirst({ where: { id, deletedAt: null }, include: { chapter: { include: { subject: true } } } }))?.chapter.subject.courseId
       : (await this.prisma.lesson.findFirst({ where: { id, deletedAt: null }, include: { topic: { include: { chapter: { include: { subject: true } } } } } }))?.topic.chapter.subject.courseId;
     if (!courseId) throw AppError.notFound('Not found.');
-    this.assertScope(principal, await this.courseScope(courseId));
+    this.assertCanChange(principal, await this.courseScope(courseId));
+    if (model === 'course') await this.assertNotBought(id);
     // Soft-delete keeps history + is reversible.
     const table = this.prisma[model] as { update: (a: unknown) => Promise<{ id: string }> };
     await table.update({ where: { id }, data: { deletedAt: new Date() } } as never);

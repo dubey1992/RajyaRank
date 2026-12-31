@@ -51,7 +51,7 @@ const EMPTY_FORM: FormState = {
  *  course, and view per-class attendance. Self-contained like
  *  CoursePricingPanel/CurriculumBuilder: fetches its own data, mounted only
  *  once a courseId exists. */
-export function LiveClassesTab({ courseId, subjects, batches, locale }: { courseId: string; subjects: CurriculumSubject[]; batches: BatchRef[]; locale: 'hi' | 'en' }) {
+export function LiveClassesTab({ courseId, subjects, batches, locale, shared = false }: { courseId: string; subjects: CurriculumSubject[]; batches: BatchRef[]; locale: 'hi' | 'en'; shared?: boolean }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const topics = subjects.flatMap((s) => s.chapters.flatMap((c) => c.topics.map((t) => ({ id: t.id, nameHi: `${s.nameHi} / ${c.nameHi} / ${t.nameHi}`, nameEn: `${s.nameEn} / ${c.nameEn} / ${t.nameEn}` }))));
@@ -150,7 +150,7 @@ export function LiveClassesTab({ courseId, subjects, batches, locale }: { course
     try {
       await apiFetch(`/admin/live-classes/${publishFor}/publish-as-lesson`, { method: 'POST', body: JSON.stringify({ topicId: publishTopicId }) });
       setPublishFor(null);
-      setToast(L('पाठ के रूप में प्रकाशित किया गया', 'Published as lesson'));
+      setToast(shared ? L('समीक्षा के लिए RajyaRank टीम को भेजा गया', 'Sent to the RajyaRank team for review') : L('पाठ के रूप में प्रकाशित किया गया', 'Published as lesson'));
       load();
     } catch (e) {
       setError((e as ApiError).message);
@@ -213,10 +213,10 @@ export function LiveClassesTab({ courseId, subjects, batches, locale }: { course
                       <>
                         <button onClick={() => openEdit(c)} className="rounded-md border border-line px-2.5 py-1 text-xs font-bold text-navy-900 hover:bg-surface-soft">{L('संपादित करें', 'Edit')}</button>
                         {ended && !c.publishedLessonId ? (
-                          <button onClick={() => { setPublishFor(c.id); setPublishTopicId(''); }} className="rounded-md border border-teal-500/40 bg-teal-100 px-2.5 py-1 text-xs font-bold text-teal-600 hover:bg-teal-100/70">{L('पाठ के रूप में प्रकाशित करें', 'Publish as lesson')}</button>
+                          <button onClick={() => { setPublishFor(c.id); setPublishTopicId(''); }} className="rounded-md border border-teal-500/40 bg-teal-100 px-2.5 py-1 text-xs font-bold text-teal-600 hover:bg-teal-100/70">{shared ? L('पाठ के रूप में भेजें', 'Send as a lesson') : L('पाठ के रूप में प्रकाशित करें', 'Publish as lesson')}</button>
                         ) : null}
                         {c.publishedLessonId ? (
-                          <span className="rounded-md bg-teal-100 px-2.5 py-1 text-xs font-bold text-teal-600">{L('पाठ के रूप में प्रकाशित', 'Published as lesson')}</span>
+                          <span className="rounded-md bg-teal-100 px-2.5 py-1 text-xs font-bold text-teal-600">{shared ? L('पाठ के रूप में भेजा गया', 'Sent as a lesson') : L('पाठ के रूप में प्रकाशित', 'Published as lesson')}</span>
                         ) : null}
                         {!ended ? (
                           <button onClick={() => void cancelClass(c.id)} className="rounded-md border border-danger/30 px-2.5 py-1 text-xs font-bold text-danger hover:bg-orange-100/30">{L('रद्द करें', 'Cancel')}</button>

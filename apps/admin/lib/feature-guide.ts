@@ -354,7 +354,19 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
       hi: ['"नया कोर्स" पर क्लिक करें।', 'कोर्स के अंदर पाठ और टेस्ट जोड़ना शुरू करें।'],
       en: ['Click "New course".', 'Start adding lessons and tests inside the course.'],
     },
+    goodToKnow: { hi: 'RajyaRank के अपने कोर्स सभी संस्थानों के साथ साझा हैं। संस्थान उन्हें देख सकते हैं, उन पर बैच और लाइव क्लास चला सकते हैं और समीक्षा के लिए पाठ भेज सकते हैं, पर उन्हें बदल, हटा या उनका मूल्य तय नहीं कर सकते। जो कोर्स छात्रों ने खरीदा है, उसे कोई नहीं हटा सकता।', en: 'RajyaRank’s own courses are shared with every institute. An institute can view them, run batches and live classes on them and send lessons for review, but can’t change, delete or price them. Nobody can delete a course that students have bought.' },
     related: ['/admin/manage-content', '/admin/batches'],
+  },
+  '/admin/course-suggestions': {
+    summary: { hi: 'RajyaRank के कोर्स में बदलाव के लिए संस्थानों के सुझाव।', en: 'Institutes’ suggestions for changing RajyaRank’s own courses.' },
+    whoUses: { hi: 'RajyaRank का अपना स्टाफ़, जिसके पास course.manage है।', en: 'RajyaRank’s own staff holding course.manage.' },
+    whatYouCanDo: {
+      hi: ['मौजूदा और सुझाया गया टेक्स्ट साथ-साथ देखें।', 'सुझाव मंज़ूर करें, या कारण लिखकर अस्वीकार करें।'],
+      en: ['Compare the text now with the suggested text.', 'Approve a suggestion, or decline it with a reason.'],
+    },
+    firstSteps: { hi: ['सबसे ऊपर वाला सुझाव पढ़ें।', 'मंज़ूर या अस्वीकार करें।'], en: ['Read the suggestion at the top.', 'Approve or decline it.'] },
+    goodToKnow: { hi: 'मंज़ूर करते ही सुझाया गया टेक्स्ट कोर्स में लग जाता है। संदेश में माँगे गए बाकी बदलाव, जैसे नया अध्याय, आपको कोर्स में खुद करने होंगे।', en: 'Approving puts the suggested text on the course straight away. Anything else asked for in the message, such as a new chapter, you make yourself in the course.' },
+    related: ['/admin/courses'],
   },
   '/admin/manage-content': {
     summary: { hi: 'पाठ, दस्तावेज़ और प्रकाशन पाइपलाइन एक ही जगह प्रबंधित करें।', en: 'Manage lessons, documents, and the content publishing pipeline together.' },

@@ -55,6 +55,7 @@ export const FEATURE_KEYS = [
   'daily_coach',
   'student_menu_groups',
   'super_admin_oversight',
+  'shared_course_changes',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -415,6 +416,16 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'सभी छात्र और सभी टेस्ट', nameEn: 'All students and all tests',
     descHi: 'Super Admin के "सभी छात्र" और "सभी टेस्ट" पेज बंद हो जाएँगे। चालू होने पर, Super Admin हर संस्थान के छात्र और टेस्ट देख सकते हैं, पर कुछ बदल नहीं सकते। कौन सा छात्र या टेस्ट किसने खोला, यह हाल की गतिविधियों में दर्ज होता है।',
     descEn: 'The Super Admin’s “All Students” and “All Tests” pages close. When on, a Super Admin can see every institute’s students and tests, but change nothing. Who opened which student or test is recorded in Recent Activities.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // No institute limit: RajyaRank's own staff belong to no institute, so a
+  // limit would close the page where they answer.
+  // Only the suggesting. That institutes can't change a shared course directly
+  // is a rule, not a feature, and has no switch.
+  shared_course_changes: {
+    nameHi: 'साझा कोर्स में बदलाव के सुझाव', nameEn: 'Suggest changes to shared courses',
+    descHi: 'संस्थान RajyaRank के साझा कोर्स में बदलाव का सुझाव नहीं भेज सकेंगे, और "कोर्स के सुझाव" पेज बंद हो जाएगा। चालू होने पर, संस्थान सुझाव भेज सकते हैं और RajyaRank टीम उसे मंज़ूर या अस्वीकार करती है। चालू हो या बंद, संस्थान साझा कोर्स को सीधे नहीं बदल सकते।',
+    descEn: 'Institutes can’t suggest changes to RajyaRank’s shared courses, and the “Course Suggestions” page closes. When on, institutes can send a suggestion and the RajyaRank team approves or declines it. On or off, institutes can’t change a shared course directly.',
     defaultOn: false, orgs: false, percent: false,
   },
 };

@@ -99,6 +99,7 @@ export function CurriculumBuilder({
   subjects,
   locale,
   onChanged,
+  shared = false,
 }: {
   courseId: string;
   courseTitleHi: string;
@@ -109,6 +110,9 @@ export function CurriculumBuilder({
    *  purely client-state host (the Course Studio) re-sync without relying on
    *  a server-component parent page re-fetching props. */
   onChanged?: () => void;
+  /** A RajyaRank course seen by institute staff: they can read it and add a
+   *  lesson for RajyaRank to review, and nothing else. */
+  shared?: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -190,12 +194,13 @@ export function CurriculumBuilder({
     return L(`इससे यह भी हट जाएगा: ${parts.join(', ')}।`, `This also removes: ${parts.join(', ')}.`);
   }
 
-  const delBtn = (title: string, message: string | undefined, path: string) => (
+  const delBtn = (title: string, message: string | undefined, path: string) => shared ? null : (
     <button type="button" onClick={() => setDel({ title, message, path })} className="grid h-6 w-6 flex-none place-items-center rounded text-muted hover:bg-orange-100/50 hover:text-danger">
       {CROSS}
     </button>
   );
 
+  if (subjects.length === 0 && shared) return <p className="text-sm text-muted">{L('इस कोर्स में अभी कोई विषय नहीं है।', 'This course has no subjects yet.')}</p>;
   if (subjects.length === 0) {
     return (
       <div className="grid justify-items-center gap-3 rounded-lg border border-dashed border-line bg-surface-soft px-4 py-10 text-center">
@@ -213,7 +218,10 @@ export function CurriculumBuilder({
   return (
     <div>
       <p className="mb-4 rounded-md border border-dashed border-line bg-surface-soft px-3 py-2 text-xs text-muted">
-        {L(
+        {shared ? L(
+          'पाठ्यक्रम देखने के लिए विषय और अध्याय खोलें। "पाठ जोड़ें" से भेजा गया पाठ छात्रों को तभी दिखेगा, जब RajyaRank टीम उसे जाँचकर प्रकाशित करेगी।',
+          'Open a subject and chapter to see the curriculum. A lesson you send with “Add lesson” reaches students only after the RajyaRank team has checked and published it.',
+        ) : L(
           'अपना सिलेबस यहाँ बनाएँ: पहले विषय जोड़ें, फिर उसके भीतर अध्याय, फिर हर अध्याय में टॉपिक। टॉपिक बनने के बाद, उसके नीचे "पाठ जोड़ें" से सीधे वीडियो, पीडीएफ़ या मॉक टेस्ट पाठ बनाएँ।',
           'Build your syllabus here: add a Subject, then Chapters within it, then Topics within each chapter. Once a topic exists, use "Add lesson" below it to create a video, PDF, or mock test lesson directly there.',
         )}
@@ -227,13 +235,13 @@ export function CurriculumBuilder({
           return (
             <div key={s.id} className="rounded-lg border border-line border-l-[3px] border-l-navy-900 bg-white">
               <div className="flex items-center gap-2 p-3">
-                <ReorderButtons
+                {shared ? null : <ReorderButtons
                   disabled={{ up: si === 0, down: si === subjects.length - 1 }}
                   onUp={() => void reorder(subjects, s.id, 'up', 'subjects')}
                   onDown={() => void reorder(subjects, s.id, 'down', 'subjects')}
                   upLabel={L('ऊपर ले जाएँ', 'Move up')}
                   downLabel={L('नीचे ले जाएँ', 'Move down')}
-                />
+                />}
                 <button type="button" onClick={() => toggle(openSubjects, setOpenSubjects, s.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                   <span className={sOpen ? 'rotate-90 text-muted' : 'text-muted'}>{CHEVRON}</span>
                   <span className="truncate font-black text-navy-900">{nm(s)}</span>
@@ -256,13 +264,13 @@ export function CurriculumBuilder({
                     return (
                       <div key={c.id} className="rounded-md border border-line border-l-[3px] border-l-orange-500 bg-surface-soft">
                         <div className="flex items-center gap-2 p-2.5">
-                          <ReorderButtons
+                          {shared ? null : <ReorderButtons
                             disabled={{ up: ci === 0, down: ci === s.chapters.length - 1 }}
                             onUp={() => void reorder(s.chapters, c.id, 'up', 'chapters')}
                             onDown={() => void reorder(s.chapters, c.id, 'down', 'chapters')}
                             upLabel={L('ऊपर ले जाएँ', 'Move up')}
                             downLabel={L('नीचे ले जाएँ', 'Move down')}
-                          />
+                          />}
                           <button type="button" onClick={() => toggle(openChapters, setOpenChapters, c.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                             <span className={cOpen ? 'rotate-90 text-muted' : 'text-muted'}>{CHEVRON}</span>
                             <span className="truncate text-sm font-extrabold text-ink">{nm(c)}</span>
@@ -280,13 +288,13 @@ export function CurriculumBuilder({
                             {c.topics.map((t, ti) => (
                               <div key={t.id} className="rounded border border-line border-l-[3px] border-l-teal-600 p-2.5">
                                 <div className="flex items-center gap-2">
-                                  <ReorderButtons
+                                  {shared ? null : <ReorderButtons
                                     disabled={{ up: ti === 0, down: ti === c.topics.length - 1 }}
                                     onUp={() => void reorder(c.topics, t.id, 'up', 'topics')}
                                     onDown={() => void reorder(c.topics, t.id, 'down', 'topics')}
                                     upLabel={L('ऊपर ले जाएँ', 'Move up')}
                                     downLabel={L('नीचे ले जाएँ', 'Move down')}
-                                  />
+                                  />}
                                   <span className="min-w-0 flex-1 truncate text-sm font-bold text-ink">{nm(t)}</span>
                                   <span className="flex-none text-xs text-muted">{L(`${t.lessons.length} पाठ`, `${t.lessons.length} lesson(s)`)}</span>
                                   {delBtn(L('टॉपिक हटाएँ?', 'Delete topic?'), `${nm(t)}${impact({ lessons: t.lessons.length }) ? ' — ' + impact({ lessons: t.lessons.length }) : ''}`, `topics/${t.id}`)}
@@ -298,7 +306,7 @@ export function CurriculumBuilder({
                                       <li key={l.id} className="flex items-center gap-2 rounded bg-surface-soft px-2 py-1.5 text-xs">
                                         <span className="truncate font-bold text-ink">{(hi ? l.currentVersion?.titleHi : l.currentVersion?.titleEn) ?? l.lessonType}</span>
                                         <span className="flex-none"><StatusBadge status={l.currentVersion?.status ?? '—'} /></span>
-                                        {l.currentVersion?.status === 'PUBLISHED' ? (
+                                        {!shared && l.currentVersion?.status === 'PUBLISHED' ? (
                                           <IndividualPricingControl kind="lessons" id={l.id} locale={locale} />
                                         ) : null}
                                         {delBtn(L('पाठ हटाएँ?', 'Delete lesson?'), (hi ? l.currentVersion?.titleHi : l.currentVersion?.titleEn) ?? l.lessonType, `lessons/${l.id}`)}
@@ -329,14 +337,14 @@ export function CurriculumBuilder({
                               </div>
                             ))}
                             {c.topics.length === 0 ? <p className="text-xs text-muted">{L('कोई टॉपिक नहीं', 'No topics yet')}</p> : null}
-                            <AddForm label={L('अंग्रेज़ी नाम', 'English name')} placeholder={L('नया टॉपिक', 'New topic name')} onAdd={(h, e) => add(`chapters/${c.id}/topics`, h, e)} />
+                            {shared ? null : <AddForm label={L('अंग्रेज़ी नाम', 'English name')} placeholder={L('नया टॉपिक', 'New topic name')} onAdd={(h, e) => add(`chapters/${c.id}/topics`, h, e)} />}
                           </div>
                         ) : null}
                       </div>
                     );
                   })}
                   {s.chapters.length === 0 ? <p className="text-xs text-muted">{L('कोई अध्याय नहीं', 'No chapters yet')}</p> : null}
-                  <AddForm label={L('अंग्रेज़ी नाम', 'English name')} placeholder={L('नया अध्याय', 'New chapter name')} onAdd={(h, e) => add(`subjects/${s.id}/chapters`, h, e, (id) => setOpenChapters((prev) => new Set(prev).add(id)))} />
+                  {shared ? null : <AddForm label={L('अंग्रेज़ी नाम', 'English name')} placeholder={L('नया अध्याय', 'New chapter name')} onAdd={(h, e) => add(`subjects/${s.id}/chapters`, h, e, (id) => setOpenChapters((prev) => new Set(prev).add(id)))} />}
                 </div>
               ) : null}
             </div>
@@ -344,10 +352,10 @@ export function CurriculumBuilder({
         })}
       </div>
 
-      <div className="mt-4 rounded-lg border border-dashed border-line p-3">
+      {shared ? null : <div className="mt-4 rounded-lg border border-dashed border-line p-3">
         <span className="mr-2 text-sm font-extrabold text-navy-900">{L('विषय जोड़ें', 'Add subject')}:</span>
         <span className="inline-block"><AddForm label={L('अंग्रेज़ी नाम', 'English name')} placeholder={L('विषय का नाम', 'Subject name')} onAdd={(h, e) => add(`${courseId}/subjects`, h, e, (id) => setOpenSubjects((prev) => new Set(prev).add(id)))} /></span>
-      </div>
+      </div>}
 
       <ConfirmDialog
         open={!!del}

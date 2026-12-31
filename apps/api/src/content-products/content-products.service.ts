@@ -12,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
-import { ownOrShared } from '../common/org-scope';
+import { notSharedCourse, ownOrShared } from '../common/org-scope';
 
 /**
  * Individual Content Purchase — admin authoring (per-lesson/per-test
@@ -49,6 +49,16 @@ export class ContentProductsService {
     if (!decision.allow) throw AppError.permissionDenied('Resource is outside your assigned scope.');
   }
 
+  /** RajyaRank sets the price of its own lessons and tests. */
+  private assertOursToSell(principal: Principal, orgId: string | null) {
+    notSharedCourse(principal, orgId, 'This belongs to RajyaRank, so only the RajyaRank team can sell it or set its price.');
+  }
+
+  /** What this person may sell: an institute only its own. */
+  private sellable(principal: Principal): { orgId?: string } {
+    return !principal.isSuperAdmin && principal.orgId ? { orgId: principal.orgId } : {};
+  }
+
   /** A lesson's owning course scope, walked the same way
    *  student.service.ts#courseIdForLesson does, plus the course's own
    *  org/state/exam for the permission check. */
@@ -79,6 +89,7 @@ export class ContentProductsService {
   async upsertLessonPricing(principal: Principal, lessonId: string, dto: UpsertIndividualPricingInput): Promise<IndividualPricingView> {
     const { lesson, course, scope } = await this.lessonScope(lessonId);
     this.assertCourseManage(principal, scope);
+    this.assertOursToSell(principal, course.orgId);
     if (dto.enabled && lesson.currentVersion?.status !== 'PUBLISHED') {
       throw AppError.conflict('Only a published lesson can be sold individually.');
     }
@@ -132,6 +143,7 @@ export class ContentProductsService {
   async upsertTestPricing(principal: Principal, testId: string, dto: UpsertIndividualPricingInput): Promise<IndividualPricingView> {
     const { test, scope } = await this.testScope(testId);
     this.assertTestManage(principal, scope);
+    this.assertOursToSell(principal, test.orgId);
     if (dto.enabled && test.currentVersion?.status !== 'PUBLISHED') {
       throw AppError.conflict('Only a published test can be sold individually.');
     }
@@ -186,7 +198,7 @@ export class ContentProductsService {
     const rows = await this.prisma.lesson.findMany({
       where: {
         deletedAt: null,
-        topic: { chapter: { subject: { course: ownOrShared(principal) } } },
+        topic: { chapter: { subject: { course: this.sellable(principal) } } },
         currentVersion: {
           status: 'PUBLISHED',
           OR: [{ titleHi: { contains: query, mode: 'insensitive' } }, { titleEn: { contains: query, mode: 'insensitive' } }],
@@ -214,7 +226,7 @@ export class ContentProductsService {
       where: {
         deletedAt: null,
         currentVersion: { status: 'PUBLISHED' },
-        AND: [ownOrShared(principal)],
+        ...this.sellable(principal),
         OR: [{ titleHi: { contains: query, mode: 'insensitive' } }, { titleEn: { contains: query, mode: 'insensitive' } }],
       },
       take: 20,
@@ -230,6 +242,7 @@ export class ContentProductsService {
     if (item.kind === 'LESSON') {
       const { lesson, course, scope } = await this.lessonScope(item.id);
       this.assertCourseManage(principal, scope);
+      this.assertOursToSell(principal, course.orgId);
       const existing = await this.prisma.product.findFirst({ where: { lessonId: item.id, kind: 'LESSON', audience: 'PUBLIC' } });
       if (existing) return { productId: existing.id, titleHi: existing.titleHi, titleEn: existing.titleEn };
       const version = lesson.currentVersionId ? await this.prisma.lessonVersion.findUnique({ where: { id: lesson.currentVersionId } }) : null;
@@ -249,6 +262,7 @@ export class ContentProductsService {
     }
     const { test, scope } = await this.testScope(item.id);
     this.assertTestManage(principal, scope);
+    this.assertOursToSell(principal, test.orgId);
     const existing = await this.prisma.product.findFirst({ where: { testId: item.id, kind: 'TEST', audience: 'PUBLIC' } });
     if (existing) return { productId: existing.id, titleHi: existing.titleHi, titleEn: existing.titleEn };
     const created = await this.prisma.product.create({

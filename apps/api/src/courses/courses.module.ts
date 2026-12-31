@@ -5,11 +5,13 @@ import { CoursesService } from './courses.service';
 import { CoursePricingController } from './course-pricing.controller';
 import { CouponsController } from './coupons.controller';
 import { CoursePricingService } from './course-pricing.service';
+import { CourseChangesController } from './course-changes.controller';
+import { CourseChangesService } from './course-changes.service';
 
 @Module({
   imports: [AuthModule], // for TokenService (course-preview tokens)
-  controllers: [CoursesController, CoursePricingController, CouponsController],
-  providers: [CoursesService, CoursePricingService],
+  controllers: [CoursesController, CoursePricingController, CouponsController, CourseChangesController],
+  providers: [CoursesService, CoursePricingService, CourseChangesService],
   exports: [CoursesService],
 })
 export class CoursesModule {}

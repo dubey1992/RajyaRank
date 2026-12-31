@@ -10,7 +10,7 @@ import { S3Service } from '../s3/s3.service';
 import { contentSubmittedEmail, correctionRequestedEmail, contentApprovedEmail, contentRejectedEmail, contentPublishedEmail } from '../notifications/email-templates/content';
 import { newLessonEmail } from '../notifications/email-templates/engagement';
 import { AppError } from '../common/errors/app-error';
-import { notOtherInstitutes } from '../common/org-scope';
+import { notOtherInstitutes, notSharedCourse, sharedAndLocked } from '../common/org-scope';
 
 type ReviewAction = Prisma.ReviewCommentCreateManyInput['action'];
 
@@ -25,6 +25,10 @@ const ROLE_ASSET_TYPE_COMPAT: Record<LessonAssetRole, AssetType[]> = {
   THUMBNAIL: ['IMAGE'],
 };
 
+/** Deciding what students see. In a shared course only RajyaRank's own
+ *  reviewers do this; institute staff can still draft and submit. */
+const DECIDES = new Set(['content.review', 'content.approve', 'content.publish', 'content.unpublish', 'content.archive']);
+
 interface VersionScope {
   /** The institute whose course this is; null for RajyaRank's own. */
   orgId: string | null;
@@ -33,6 +37,8 @@ interface VersionScope {
   courseId: string;
   subjectId: string;
   ownerUserId: string;
+  /** The author's institute; null for RajyaRank's own staff. */
+  ownerOrgId: string | null;
   lastEditedBy: string | null;
   status: ContentStatus;
   freePreview: boolean;
@@ -100,7 +106,7 @@ export class ContentWorkflowService {
     const matched: string[] = [];
     for (const c of candidates) {
       const principal = await this.authz.resolvePrincipal(c.id, 'AAL1');
-      if (!principal) continue;
+      if (!principal || sharedAndLocked(principal, scope.orgId)) continue;
       const decision = this.authz.check(principal, 'content.review', {
         type: 'content',
         status: 'SUBMITTED',
@@ -128,7 +134,7 @@ export class ContentWorkflowService {
     const matched: string[] = [];
     for (const c of candidates) {
       const principal = await this.authz.resolvePrincipal(c.id, 'AAL1');
-      if (!principal) continue;
+      if (!principal || sharedAndLocked(principal, scope.orgId)) continue;
       const decision = this.authz.check(principal, 'content.approve', {
         type: 'content',
         status: 'UNDER_REVIEW',
@@ -149,8 +155,10 @@ export class ContentWorkflowService {
     if (!v) throw AppError.notFound('Content version not found.');
     const subject = v.lesson.topic.chapter.subject;
     const course = await this.prisma.course.findUniqueOrThrow({ where: { id: subject.courseId } });
+    const owner = await this.prisma.user.findUnique({ where: { id: v.createdBy }, select: { orgId: true } });
     return {
       orgId: course.orgId,
+      ownerOrgId: owner?.orgId ?? null,
       stateId: course.stateId,
       examId: course.examId,
       courseId: course.id,
@@ -213,6 +221,18 @@ export class ContentWorkflowService {
       if (decision.code === 'STATUS_FORBIDDEN') throw AppError.contentStateInvalid();
       throw AppError.permissionDenied(decision.reason);
     }
+    if (DECIDES.has(permission)) {
+      notSharedCourse(principal, scope.orgId, 'This lesson is in a RajyaRank course, so the RajyaRank team reviews and publishes it.');
+    } else if (scope.ownerOrgId !== principal.orgId) {
+      notSharedCourse(principal, scope.orgId, 'This lesson is in a RajyaRank course and was not written by your institute. Start a new version to suggest a change.');
+    }
+  }
+
+  /** In a shared course, institute staff see what students see plus their own
+   *  institute's drafts, not another institute's unpublished work. */
+  private notOthersDraft(principal: Principal, scope: VersionScope) {
+    notOtherInstitutes(principal, scope.orgId, 'Content version');
+    if (!scope.orgId && scope.status !== 'PUBLISHED') notOtherInstitutes(principal, scope.ownerOrgId, 'Content version');
   }
 
   /**
@@ -604,8 +624,9 @@ export class ContentWorkflowService {
     const scope = await this.loadScope(latest.id);
     const perm = this.editPermission(principal, scope);
     // edit permission is status-gated; a new version is always allowed for owners/admins,
-    // so authorize on capability+scope using a synthetic DRAFT status.
-    this.authorize(principal, perm, { ...scope, status: 'DRAFT' });
+    // so authorize on capability+scope using a synthetic DRAFT status. The new
+    // version is the caller's own, whoever wrote the last one.
+    this.authorize(principal, perm, { ...scope, status: 'DRAFT', ownerOrgId: principal.orgId ?? null });
     return this.prisma.lessonVersion.create({
       data: {
         lessonId,
@@ -644,6 +665,7 @@ export class ContentWorkflowService {
     // fine once they somehow had the versionId in hand.
     const inScope = versions.filter((v) => {
       const subject = v.lesson.topic.chapter.subject;
+      if (sharedAndLocked(principal, subject.course?.orgId)) return false;
       return this.authz.check(principal, 'content.review', {
         type: 'content',
         status: v.status,
@@ -711,15 +733,15 @@ export class ContentWorkflowService {
             courseId: subject.courseId,
           });
         });
-    // Tenant isolation: an institution-scoped actor sees their own org's content
-    // PLUS platform-wide content (course orgId null, e.g. Content Admin's) — an
-    // exact orgId match alone hid every platform item from an Academic Head.
+    // Tenant isolation: an institution-scoped actor sees their own org's content,
+    // plus, in shared courses, what is published and what their own institute
+    // wrote. `shared` tells the board they can't decide on those.
     // Platform actors (Super Admin / Content Admin, no orgId) see all.
+    const isShared = (v: (typeof versions)[number]) => sharedAndLocked(principal, v.lesson.topic.chapter.subject.course?.orgId);
     if (!principal.isSuperAdmin && principal.orgId) {
-      inScope = inScope.filter((v) => {
-        const courseOrgId = v.lesson.topic.chapter.subject.course?.orgId;
-        return courseOrgId == null || courseOrgId === principal.orgId;
-      });
+      const authors = await this.prisma.user.findMany({ where: { id: { in: inScope.filter(isShared).map((v) => v.createdBy) }, orgId: principal.orgId }, select: { id: true } });
+      const ours = new Set(authors.map((u) => u.id));
+      inScope = inScope.filter((v) => (isShared(v) ? v.status === 'PUBLISHED' || ours.has(v.createdBy) : v.lesson.topic.chapter.subject.course?.orgId === principal.orgId));
     }
     return inScope.map((v) => ({
       versionId: v.id,
@@ -731,6 +753,7 @@ export class ContentWorkflowService {
       subjectId: v.lesson.topic.chapter.subject.id,
       updatedAt: v.updatedAt.toISOString(),
       createdBy: v.createdBy,
+      shared: isShared(v),
     }));
   }
 
@@ -752,7 +775,7 @@ export class ContentWorkflowService {
   }
 
   async timeline(principal: Principal, versionId: string) {
-    notOtherInstitutes(principal, (await this.loadScope(versionId)).orgId, 'Content version');
+    this.notOthersDraft(principal, await this.loadScope(versionId));
     return this.prisma.reviewComment.findMany({
       where: { lessonVersionId: versionId },
       orderBy: { createdAt: 'asc' },
@@ -767,7 +790,7 @@ export class ContentWorkflowService {
   async preview(principal: Principal, versionId: string) {
     this.authorizeAnyPreview(principal);
     const scope = await this.loadScope(versionId);
-    notOtherInstitutes(principal, scope.orgId, 'Content version');
+    this.notOthersDraft(principal, scope);
     const v = await this.prisma.lessonVersion.findUnique({
       where: { id: versionId },
       include: {

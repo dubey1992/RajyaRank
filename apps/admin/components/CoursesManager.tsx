@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, ConfirmDialog, Toast } from '@rajyarank/ui';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, type ApiError } from '@/lib/api';
 import { CourseHowItWorksButton } from './CourseHowItWorksButton';
 
 export interface CourseRow {
@@ -13,14 +13,18 @@ export interface CourseRow {
   titleEn: string;
   status: string;
   visibility: string;
+  /** Null for RajyaRank's own course, shared with every institute. */
+  orgId: string | null;
 }
 
 export function CoursesManager({
   initial,
   locale,
+  isInstitute,
 }: {
   initial: CourseRow[];
   locale: 'hi' | 'en';
+  isInstitute: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -29,7 +33,7 @@ export function CoursesManager({
   const [rows, setRows] = useState<CourseRow[]>(initial);
   const [busy, setBusy] = useState(false);
   const [toggleBusyId, setToggleBusyId] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const [del, setDel] = useState<CourseRow | null>(null);
 
   /** Only ACTIVE/INACTIVE are toggled here — DRAFT (never published) and
@@ -45,9 +49,9 @@ export function CoursesManager({
     try {
       await apiFetch(`/admin/courses/${row.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) });
       setRows((r) => r.map((c) => (c.id === row.id ? { ...c, status: nextStatus } : c)));
-      setToast(nextStatus === 'ACTIVE' ? L('कोर्स सक्रिय किया गया।', 'Course activated.') : L('कोर्स निष्क्रिय किया गया।', 'Course deactivated.'));
+      setToast({ text: nextStatus === 'ACTIVE' ? L('कोर्स सक्रिय किया गया।', 'Course activated.') : L('कोर्स निष्क्रिय किया गया।', 'Course deactivated.'), tone: 'success' });
     } catch {
-      setToast(L('स्थिति बदलना विफल रहा।', 'Could not change status.'));
+      setToast({ text: L('स्थिति बदलना विफल रहा।', 'Could not change status.'), tone: 'error' });
     } finally {
       setToggleBusyId(null);
       router.refresh();
@@ -60,9 +64,14 @@ export function CoursesManager({
     try {
       await apiFetch(`/admin/courses/${del.id}`, { method: 'DELETE' });
       setRows((r) => r.filter((c) => c.id !== del.id));
-      setToast(L('कोर्स हटाया गया।', 'Course deleted.'));
-    } catch {
-      setToast(L('हटाना विफल रहा।', 'Delete failed.'));
+      setToast({ text: L('कोर्स हटाया गया।', 'Course deleted.'), tone: 'success' });
+    } catch (e) {
+      setToast({
+        text: (e as ApiError)?.code === 'CONFLICT'
+          ? L('छात्रों ने यह कोर्स खरीदा है, इसलिए इसे हटाया नहीं जा सकता। आप इसे निष्क्रिय कर सकते हैं।', 'Students have bought this course, so it can’t be deleted. You can deactivate it instead.')
+          : L('हटाना विफल रहा।', 'Delete failed.'),
+        tone: 'error',
+      });
     } finally {
       setBusy(false);
       setDel(null);
@@ -78,19 +87,22 @@ export function CoursesManager({
           <p className="text-sm text-muted">{L('अभी कोई कोर्स नहीं। दाईं ओर से बनाएँ।', 'No courses yet. Create one on the right.')}</p>
         ) : (
           <ul className="grid gap-2">
-            {rows.map((c) => (
-              <li key={c.id} className="flex items-center justify-between rounded-md border border-line bg-white p-3">
+            {rows.map((c) => {
+              const locked = isInstitute && !c.orgId;
+              return (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-white p-3">
                 <div className="min-w-0">
                   <Link href={`/${locale}/admin/courses/studio/${c.id}`} className="font-bold text-navy-900 hover:underline">
                     {hi ? c.titleHi : c.titleEn}
                   </Link>
                   <div className="text-xs text-muted">{c.code} · {c.status} · {c.visibility}</div>
+                  {locked ? <div className="mt-1 inline-block rounded-full bg-navy-100 px-2 py-0.5 text-xs font-extrabold text-navy-900">{L('RajyaRank का कोर्स · सिर्फ़ देखें', 'RajyaRank course · view only')}</div> : null}
                 </div>
                 <div className="flex items-center gap-2">
                   <Link href={`/${locale}/admin/courses/studio/${c.id}`} className="rounded-md border border-line px-2 py-1 text-xs font-bold text-navy-900 hover:bg-surface-soft">
-                    {L('प्रबंधन', 'Manage')}
+                    {locked ? L('देखें', 'View') : L('प्रबंधन', 'Manage')}
                   </Link>
-                  {c.status === 'ACTIVE' || c.status === 'INACTIVE' ? (
+                  {!locked && (c.status === 'ACTIVE' || c.status === 'INACTIVE') ? (
                     <button
                       type="button"
                       disabled={toggleBusyId === c.id}
@@ -100,12 +112,15 @@ export function CoursesManager({
                       {c.status === 'ACTIVE' ? L('निष्क्रिय करें', 'Deactivate') : L('सक्रिय करें', 'Activate')}
                     </button>
                   ) : null}
-                  <button type="button" onClick={() => setDel(c)} className="rounded-md border border-line px-2 py-1 text-xs font-bold text-danger hover:bg-orange-100/50">
-                    {L('हटाएँ', 'Delete')}
-                  </button>
+                  {locked ? null : (
+                    <button type="button" onClick={() => setDel(c)} className="rounded-md border border-line px-2 py-1 text-xs font-bold text-danger hover:bg-orange-100/50">
+                      {L('हटाएँ', 'Delete')}
+                    </button>
+                  )}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </section>
@@ -134,7 +149,7 @@ export function CoursesManager({
         onConfirm={() => void removeCourse()}
         onCancel={() => setDel(null)}
       />
-      <Toast message={toast} tone="success" onDismiss={() => setToast(null)} />
+      <Toast message={toast?.text ?? null} tone={toast?.tone ?? 'success'} onDismiss={() => setToast(null)} />
     </div>
   );
 }
