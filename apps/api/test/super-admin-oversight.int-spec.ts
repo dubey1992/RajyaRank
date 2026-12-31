@@ -6,6 +6,8 @@
  * Leaves its own rows behind, so use a disposable database.
  * Requires Postgres + a seeded DB. Run: pnpm test:integration super-admin-oversight.
  */
+// Ten sign-ins a minute per address is the real limit; this file and the one before it can pass that together.
+process.env.AUTH_DEV_SKIP_RATE_LIMIT = 'true';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
