@@ -21,7 +21,9 @@ const { PrismaClient } = require(path.resolve(__dirname, '../../apps/api/node_mo
 const prisma = new (PrismaClient as new () => any)();
 const API = process.env.API_URL ?? 'http://localhost:4000';
 const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
-const KEY = ['ai_exam_notices'];
+// sign_in_options is needed too: examAspirantOnFreeDays() signs a student
+// in with an email code, which that switch gates.
+const KEY = ['ai_exam_notices', 'sign_in_options'];
 let admin: APIRequestContext;
 let reviewer: APIRequestContext;
 let superAdmin: APIRequestContext;
