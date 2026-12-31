@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, formatDate, formatDateTime } from '@rajyarank/ui';
-import { PLAN_SUBJECTS, type PlanExamChoice, type PlanStudentDetail, type PlanStudentRow, type PlanSubject, type ResendPlanReminderResult, type StudentSubscriptionPlanView } from '@rajyarank/contracts';
+import { FAMILY_PLACE_DAYS, PLAN_SUBJECTS, type PlanExamChoice, type PlanStudentDetail, type PlanStudentFamily, type PlanStudentRow, type PlanSubject, type ResendPlanReminderResult, type StudentSubscriptionPlanView } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { auditLabel } from '@/lib/labels';
 import { PLAN_STATUS, eventFacts, inr, whoText } from '@/lib/plan-words';
@@ -10,10 +10,10 @@ type Action = 'free-days' | 'plan' | 'reminder' | 'refund';
 const SHOWN = 12;
 const input = 'mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm font-normal text-ink outline-none focus:border-orange-500';
 
-interface Props { userId: string; plans: StudentSubscriptionPlanView[]; exams: PlanExamChoice[]; locale: 'hi' | 'en'; switchedOn: boolean; onChanged: (row: PlanStudentRow) => void; onClose: () => void }
+interface Props { userId: string; plans: StudentSubscriptionPlanView[]; exams: PlanExamChoice[]; locale: 'hi' | 'en'; switchedOn: boolean; familyOn: boolean; /** Shows another child of the same family. */ onOpen: (userId: string) => void; onChanged: (row: PlanStudentRow) => void; onClose: () => void }
 
 /** One student: the four actions and everything that happened to their plan. */
-export function StudentPlanPanel({ userId, plans, exams, locale, switchedOn, onChanged, onClose }: Props) {
+export function StudentPlanPanel({ userId, plans, exams, locale, switchedOn, familyOn, onOpen, onChanged, onClose }: Props) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [data, setData] = useState<PlanStudentDetail | null>(null);
@@ -52,7 +52,9 @@ export function StudentPlanPanel({ userId, plans, exams, locale, switchedOn, onC
     { key: 'refund', label: L('धनवापसी', 'Refund'), off: data.refundable.length ? null : L('वापस करने के लिए कोई भुगतान नहीं है।', 'There is no payment to refund.') },
   ];
   const events = all ? data.events : data.events.slice(0, SHOWN);
-  const week = s.tutor;
+  const family = data.family;
+  // The holder's row counts the whole family; this part is about one child.
+  const week = family?.children.find((c) => c.userId === s.userId)?.tutor ?? s.tutor;
   const month = data.usage.reduce((sum, d) => ({ questions: sum.questions + d.questions, costMinor: sum.costMinor + d.costMinor }), { questions: 0, costMinor: 0 });
 
   return (
@@ -72,14 +74,16 @@ export function StudentPlanPanel({ userId, plans, exams, locale, switchedOn, onC
         ))}
       </div>
       {action ? (
-        <ActionForm key={action} action={action} data={data} plans={plans} exams={exams} locale={locale} onCancel={() => setAction(null)}
+        <ActionForm key={action} action={action} data={data} familyOn={familyOn} plans={plans} exams={exams} locale={locale} onCancel={() => setAction(null)}
           onDone={async (text) => { setAction(null); setDone(text); const got = await load(); if (got) onChanged(got.student); }} />
       ) : <p className="text-xs text-muted">{L('हर कार्रवाई का कारण पूछा जाता है और वह "हाल की गतिविधियाँ" में दर्ज होती है।', 'Each action asks for a reason and is saved in Recent Activities.')}</p>}
       {done ? <Alert tone="success">{done}</Alert> : null}
       {failed ? <Alert tone="error">{failed}</Alert> : null}
 
+      {family ? <FamilyBlock key={family.children.length} family={family} userId={s.userId} locale={locale} onOpen={onOpen} onDone={async (text) => { setDone(text); const got = await load(); if (got) onChanged(got.student); }} /> : null}
+
       <section>
-        <h3 className="text-sm font-extrabold text-navy-950">RajyaRank AI Tutor</h3>
+        <h3 className="text-sm font-extrabold text-navy-950">RajyaRank AI Tutor{family ? L(': सिर्फ़ यह बच्चा', ': this child only') : ''}</h3>
         <p className="mt-1 text-sm text-ink">{L(`7 दिन: ${week.questions} सवाल, ${inr(week.costMinor)}`, `7 days: ${week.questions} questions, ${inr(week.costMinor)}`)}<br />{L(`30 दिन: ${month.questions} सवाल, ${inr(month.costMinor)}`, `30 days: ${month.questions} questions, ${inr(month.costMinor)}`)}</p>
         {data.usage.length ? (
           <details className="mt-1 text-xs">
@@ -106,11 +110,70 @@ export function StudentPlanPanel({ userId, plans, exams, locale, switchedOn, onC
   );
 }
 
-function ActionForm({ action, data, plans, exams, locale, onCancel, onDone }: { action: Action; data: PlanStudentDetail; plans: StudentSubscriptionPlanView[]; exams: PlanExamChoice[]; locale: 'hi' | 'en'; onCancel: () => void; onDone: (text: string) => Promise<void> }) {
+/** One plan, its children, and what they use together (SS-03). */
+function FamilyBlock({ family, userId, locale, onOpen, onDone }: { family: PlanStudentFamily; userId: string; locale: 'hi' | 'en'; onOpen: (userId: string) => void; onDone: (text: string) => Promise<void> }) {
+  const L = (h: string, e: string) => (locale === 'hi' ? h : e);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const total = family.children.reduce((sum, c) => ({ questions: sum.questions + c.tutor.questions, costMinor: sum.costMinor + c.tutor.costMinor }), { questions: 0, costMinor: 0 });
+
+  async function remove(memberId: string) {
+    if (reason.trim().length < 5) return setError(L('कारण लिखें (कम से कम 5 अक्षर)।', 'Write a reason of at least 5 characters.'));
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/admin/plan-students/${userId}/family/remove`, { method: 'POST', body: JSON.stringify({ memberId, reason: reason.trim() }) });
+      await onDone(L('बच्चा प्लान से हटा दिया गया। उन्हें बता दिया गया है।', 'The child was removed from the plan. They have been told.'));
+    } catch (e) {
+      setError(actionError(e as ApiError, L));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-label={L('परिवार', 'Family')} className="rounded-lg border border-line p-3">
+      <h3 className="text-sm font-extrabold text-navy-950">{L(`परिवार: ${family.max} में से ${family.children.length} बच्चे`, `Family: ${family.children.length} of ${family.max} children`)}</h3>
+      <p className="mt-1 text-sm text-ink">
+        {L(`कुल, 7 दिन: ${total.questions} सवाल, ${inr(total.costMinor)}`, `Total, 7 days: ${total.questions} questions, ${inr(total.costMinor)}`)}<br />
+        {family.questionsADay === null ? L('सवालों की कोई सीमा नहीं', 'No limit on questions') : L(`अभी के बच्चे एक दिन में ज़्यादा से ज़्यादा ${family.questionsADay} सवाल पूछ सकते हैं`, `The children on it now could ask up to ${family.questionsADay} questions a day`)}
+      </p>
+      <ul className="mt-2 divide-y divide-line">
+        {family.children.map((c) => (
+          <li key={c.memberId} className="py-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                {c.userId === userId ? <p className="break-words text-sm font-bold text-ink">{c.name || L('नाम नहीं दिया', 'No name yet')}</p>
+                  : <button type="button" onClick={() => onOpen(c.userId)} className="break-words text-left text-sm font-bold text-teal-600 underline">{c.name || L('नाम नहीं दिया', 'No name yet')}</button>}
+                <p className="text-xs text-muted">{c.holder ? L('प्लान इनके खाते पर है', 'The plan is on this account') : L(`${formatDate(c.joinedAt)} से`, `Since ${formatDate(c.joinedAt)}`)} · {L(`7 दिन: ${c.tutor.questions}, ${inr(c.tutor.costMinor)}`, `7 days: ${c.tutor.questions}, ${inr(c.tutor.costMinor)}`)}</p>
+              </div>
+              {c.holder ? null : <button type="button" aria-expanded={removing === c.memberId} onClick={() => { setRemoving(removing === c.memberId ? null : c.memberId); setError(null); }} className="min-h-[36px] shrink-0 rounded-md border border-line bg-white px-3 text-xs font-bold text-danger hover:bg-surface-soft">{L('हटाएँ', 'Remove')}</button>}
+            </div>
+            {removing === c.memberId ? (
+              <form noValidate onSubmit={(e) => { e.preventDefault(); void remove(c.memberId); }} className="mt-2 grid gap-2 rounded-lg bg-surface-soft p-3">
+                <p className="text-xs text-ink">{L(`प्लान इनके लिए आज ही बंद हो जाएगा। इनकी जगह ${FAMILY_PLACE_DAYS} दिन तक किसी और को नहीं मिलेगी।`, `The plan stops for them today. Nobody can take their place for ${FAMILY_PLACE_DAYS} days.`)}</p>
+                <label className="block text-xs font-bold text-muted">{L('कारण', 'Reason')}<textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className={input} /></label>
+                {error ? <Alert tone="error">{error}</Alert> : null}
+                <Button type="submit" loading={busy} className="text-sm">{L('प्लान से हटाएँ', 'Remove from the plan')}</Button>
+              </form>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const actionError = (err: ApiError, L: (h: string, e: string) => string) => (err.code === 'MFA_REQUIRED' || err.code === 'AUTH_MFA_REQUIRED' ? L('इसके लिए ऑथेंटिकेटर कोड से साइन इन करना ज़रूरी है। साइन आउट करके फिर साइन इन करें।', 'This needs a sign-in with your authenticator code. Sign out and sign in again.') : (err.message ?? L('नहीं हो सका। फिर कोशिश करें।', 'That didn’t work. Try again.')));
+
+function ActionForm({ action, data, familyOn, plans, exams, locale, onCancel, onDone }: { action: Action; data: PlanStudentDetail; familyOn: boolean; plans: StudentSubscriptionPlanView[]; exams: PlanExamChoice[]; locale: 'hi' | 'en'; onCancel: () => void; onDone: (text: string) => Promise<void> }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const onSale = plans.filter((p) => p.active && p.priceMonthlyMinor > 0 && !p.maxChildren);
   const now = data.subscription;
+  // A student already on Family can still have its end date changed.
+  const onSale = plans.filter((p) => p.active && p.priceMonthlyMinor > 0 && (!p.maxChildren || familyOn || p.id === now?.planId));
   const [reason, setReason] = useState('');
   const [days, setDays] = useState('7');
   const [planId, setPlanId] = useState(onSale.find((p) => p.id === now?.planId)?.id ?? onSale[0]?.id ?? '');
@@ -158,8 +221,7 @@ function ActionForm({ action, data, plans, exams, locale, onCancel, onDone }: { 
                   : L('रिमाइंडर नहीं पहुँचा: छात्र ने ये सूचनाएँ बंद की हैं।', 'Nothing was sent: the student has turned these messages off.'),
       );
     } catch (e) {
-      const err = e as ApiError;
-      setError(err.code === 'MFA_REQUIRED' || err.code === 'AUTH_MFA_REQUIRED' ? L('इसके लिए ऑथेंटिकेटर कोड से साइन इन करना ज़रूरी है। साइन आउट करके फिर साइन इन करें।', 'This needs a sign-in with your authenticator code. Sign out and sign in again.') : (err.message ?? L('नहीं हो सका। फिर कोशिश करें।', 'That didn’t work. Try again.')));
+      setError(actionError(e as ApiError, L));
     } finally {
       setBusy(false);
     }
@@ -188,6 +250,7 @@ function ActionForm({ action, data, plans, exams, locale, onCancel, onDone }: { 
               </select>
             </label>
           ) : null}
+          {data.family?.holderId === data.student.userId && data.family.children.length > 1 && planId !== now?.planId ? <Alert tone="warning">{L('परिवार के दूसरे बच्चों का प्लान भी बंद हो जाएगा।', 'The other children in the family lose their plan too.')}</Alert> : null}
           <label className={label}>{L('आखिरी दिन', 'Last day')}<input type="date" value={endsOn} min={indiaDay(new Date(Date.now() + 86_400_000))} onChange={(e) => setEndsOn(e.target.value)} className={input} /></label>
         </>
       ) : null}

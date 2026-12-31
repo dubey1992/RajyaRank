@@ -27,3 +27,12 @@ test('Hindi counted lines stay the same regardless of count (no singular/plural 
   assert.ok(one.some((x) => x === 'रोज़ 1 बार आधिकारिक साइटों पर खोज'), one.join(' | '));
   assert.ok(one.some((x) => x === 'रोज़ 1 RajyaRank AI ट्यूटर सवाल'), one.join(' | '));
 });
+
+test('a Family plan says the questions are for each child, from its own settings', () => {
+  const lines = (cap: number | null, maxChildren: number, hi: boolean) => planIncludes({ ...base, dailyTutorQuestionCap: cap, maxChildren }, false, hi);
+  assert.ok(lines(12, 2, false).includes('12 RajyaRank AI Tutor questions a day for each child, up to 2 children'));
+  assert.ok(lines(12, 2, true).includes('हर बच्चे को रोज़ 12 RajyaRank AI ट्यूटर सवाल, 2 बच्चों तक'));
+  assert.ok(lines(1, 3, false).includes('1 RajyaRank AI Tutor question a day for each child, up to 3 children'));
+  assert.ok(lines(null, 2, false).includes('Unlimited RajyaRank AI Tutor questions for each child, up to 2 children'));
+  assert.ok(planIncludes(base, false, false).every((x) => !x.includes('child')));
+});

@@ -41,6 +41,9 @@ export function PlanShop({ plans, exams, mine, access, locale, loggedIn, isMinor
   const current = mine && planIsOpen(mine) && plans.find((p) => p.id === mine.planId)?.priceMonthlyMinor !== 0 ? mine : null;
   const timeLeft = current?.currentPeriodEnd && !current.graceEndsAt ? current.currentPeriodEnd : null;
 
+  // Someone else pays for their plan, so there is nothing for them to buy.
+  const onFamily = Boolean(timeLeft && current?.family && !current.family.holder && !current.family.afterOwn);
+
   const freeUntil = !timeLeft && access?.freeUntil ? planDate(access.freeUntil, hi) : null;
 
   function pick(plan: StudentSubscriptionPlanView | null, length = months) {
@@ -110,7 +113,7 @@ export function PlanShop({ plans, exams, mine, access, locale, loggedIn, isMinor
     </fieldset>
   );
 
-  if (chosen && loggedIn) {
+  if (chosen && loggedIn && !onFamily) {
     const price = planPriceMinor(chosen, months)!;
     const same = current?.months && current.planId === chosen.id;
     return (
@@ -120,6 +123,13 @@ export function PlanShop({ plans, exams, mine, access, locale, loggedIn, isMinor
           <h2 id="plan-checkout" className="text-xl font-black text-navy-950">{hi ? chosen.nameHi : chosen.nameEn}</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">{planIncludes(chosen, exams.length > 0, hi).map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
+        {chosen.maxChildren ? (
+          <ul className="list-disc space-y-1 rounded-lg bg-surface-soft py-3 pl-8 pr-3 text-sm text-ink">
+            <li>{isMinor ? L('भुगतान के बाद हम आपके अभिभावक को ईमेल पर एक लिंक भेजेंगे। दूसरे बच्चे को वही जोड़ेंगे।', 'After payment, we email your parent a link. They add the other children.') : L('भुगतान के बाद हम आपको ईमेल पर एक लिंक भेजेंगे। दूसरे बच्चे को आप वहीं से जोड़ेंगे।', 'After you pay, we email you a link. You add the other children there.')}</li>
+            <li>{L('अगर किसी बच्चे के पास पहले से प्लान है, तो यह प्लान उनके लिए उसके खत्म होने पर शुरू होगा।', 'If a child already has a paid plan, this one starts for them when that ends.')}</li>
+            <li>{L('यह सभी बच्चों के लिए एक ही दिन खत्म होगा।', 'It ends for every child on the same day.')}</li>
+          </ul>
+        ) : null}
         {chosen.examAccess === 'ONE_EXAM' ? (
           <label className="grid gap-1.5 text-sm font-extrabold text-navy-950">
             {exams.length ? L('कौन सी परीक्षा या विषय', 'Which exam or subject') : L('कौन सा विषय', 'Which subject')}
@@ -154,6 +164,7 @@ export function PlanShop({ plans, exams, mine, access, locale, loggedIn, isMinor
 
   return (
     <div className="grid gap-5">
+      {onFamily ? <Alert tone="info">{L('आप परिवार प्लान पर हैं, इसलिए आपको अलग से कुछ लेने की ज़रूरत नहीं है। इसे वही बढ़ा सकते हैं जिन्होंने इसका भुगतान किया है।', 'You’re on a Family plan, so you don’t need to buy one. The person who pays for it can renew it.')}</Alert> : null}
       {lengths()}
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))]">
         {plans.map((p) => {
@@ -172,7 +183,7 @@ export function PlanShop({ plans, exams, mine, access, locale, loggedIn, isMinor
               <ul className="my-4 list-disc space-y-1.5 pl-5 text-sm text-ink">{planIncludes(p, exams.length > 0, hi).map((x) => <li key={x}>{x}</li>)}</ul>
               <div className="mt-auto">
                 {free ? (loggedIn ? null : <Link href={`/${locale}/signup`} className="flex min-h-[44px] items-center justify-center rounded-lg border border-line text-sm font-extrabold text-navy-900">{L('मुफ़्त शुरू करें', 'Start free')}</Link>)
-                  : !price ? null
+                  : !price || onFamily ? null
                   : loggedIn ? <Button type="button" onClick={() => pick(p)} className="w-full">{isMine && mine?.months ? L('और समय जोड़ें', 'Add more time') : L('यह प्लान लें', 'Choose this plan')}</Button>
                   : <Link href={`/${locale}/login?next=${encodeURIComponent(buyHref)}`} className="flex min-h-[44px] items-center justify-center rounded-lg bg-orange-500 text-sm font-extrabold text-white">{L('यह प्लान लें', 'Choose this plan')}</Link>}
               </div>

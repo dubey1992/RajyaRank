@@ -132,7 +132,7 @@ export function StudentPlansBoard({ overview, initial, plans, exams, locale }: {
                   {page.rows.map((r) => (
                     <tr key={r.userId} className={selected === r.userId ? 'bg-surface-soft' : 'bg-white'}>
                       <td className="max-w-[220px] px-2 py-2.5"><div className="truncate font-bold text-ink">{r.name || L('नाम नहीं दिया', 'No name yet')}</div><div className="truncate text-xs text-muted">{r.phone ?? r.email ?? '—'}</div></td>
-                      <td className="px-2 py-2.5">{r.plan ? (hi ? r.plan.nameHi : r.plan.nameEn) : L('मुफ़्त', 'Free')}</td>
+                      <td className="px-2 py-2.5">{r.plan ? (hi ? r.plan.nameHi : r.plan.nameEn) : L('मुफ़्त', 'Free')}{r.family ? <span className="block max-w-[180px] truncate text-xs text-muted" title={r.family.names.join(', ')}>{L(`${r.family.children} ${r.family.children === 1 ? 'बच्चा' : 'बच्चे'}`, `${r.family.children} ${r.family.children === 1 ? 'child' : 'children'}`)}{r.family.names.length ? L(`, साथ में ${r.family.names.join(', ')}`, `, with ${r.family.names.join(', ')}`) : ''}</span> : null}</td>
                       <td className="px-2 py-2.5"><span className={`whitespace-nowrap rounded-full px-2 py-1 text-xs font-extrabold ${PLAN_STATUS[r.status].tone}`}>{PLAN_STATUS[r.status][locale]}</span></td>
                       <td className="whitespace-nowrap px-2 py-2.5">{r.endsAt ? formatDate(r.endsAt) : '—'}</td>
                       <td className="px-2 py-2.5">{paidByText(r, hi)}{r.autopay ? <span className="block text-xs text-muted">{L('ऑटोपे चालू', 'Autopay on')}</span> : null}</td>
@@ -147,9 +147,9 @@ export function StudentPlansBoard({ overview, initial, plans, exams, locale }: {
             <p className="py-6 text-sm text-muted">{L('इस फ़िल्टर में कोई छात्र नहीं है।', 'No students match this filter.')}</p>
           )}
           {page.rows.length < page.total ? <div className="mt-3 text-center"><button type="button" disabled={busy} onClick={() => void load(filter, page.rows.length)} className="min-h-[36px] rounded-md border border-line px-4 text-xs font-bold text-navy-900 hover:bg-surface-soft disabled:opacity-50">{L('और छात्र दिखाएँ', 'Show more students')}</button></div> : null}
-          <p className="mt-3 text-xs text-muted">{L(`चैट निजी रहती है: यहाँ सिर्फ़ सवालों की गिनती और खर्च दिखता है। खर्च $1 = ₹${TUTOR_INR_PER_USD} मानकर दिखाया गया है।`, `Chats stay private: only the number of questions and their cost is shown. Cost is shown at $1 = ₹${TUTOR_INR_PER_USD}.`)}</p>
+          <p className="mt-3 text-xs text-muted">{L(`चैट निजी रहती है: यहाँ सिर्फ़ सवालों की गिनती और खर्च दिखता है। खर्च $1 = ₹${TUTOR_INR_PER_USD} मानकर दिखाया गया है।`, `Chats stay private: only the number of questions and their cost is shown. Cost is shown at $1 = ₹${TUTOR_INR_PER_USD}.`)} {L('परिवार प्लान एक ही पंक्ति में दिखता है, सभी बच्चों के सवाल और खर्च जोड़कर।', 'A Family plan is one row, with all its children’s questions and cost added up.')}</p>
         </section>
-        {selected ? <div ref={panel} className="min-w-0 scroll-mt-24"><StudentPlanPanel key={selected} userId={selected} plans={plans} exams={exams} locale={locale} switchedOn={n.switchedOn} onChanged={changed} onClose={() => setSelected(null)} /></div> : null}
+        {selected ? <div ref={panel} className="min-w-0 scroll-mt-24"><StudentPlanPanel key={selected} userId={selected} plans={plans} exams={exams} locale={locale} switchedOn={n.switchedOn} familyOn={n.familyOn} onOpen={setSelected} onChanged={changed} onClose={() => setSelected(null)} /></div> : null}
       </div>
     </div>
   );
