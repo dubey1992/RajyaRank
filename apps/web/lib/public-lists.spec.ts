@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import sitemap from '../app/sitemap';
-import { affairsAreEmpty, affairsText, listPageMeta } from './public-lists';
+import { affairsAreEmpty, affairsText, listPageMeta, suitsClass } from './public-lists';
 import { syllabusLanguages } from './public-syllabus';
 
 /** A stand-in for the API. A path with no answer behaves as the test says:
@@ -73,6 +73,26 @@ test('the current affairs page says "daily" only in a week with something new', 
   const all = (items: { publishedAt: string | null }[] | null) => (['hi', 'en'] as const).map((l) => Object.values(affairsText(items, l, now)).join(' '));
   for (const items of [null, [], at(8), [{ publishedAt: null }]]) for (const text of all(items)) assert.doesNotMatch(text, /daily|every day|रोज़|दैनिक/i);
   for (const text of all(at(6))) assert.match(text, /daily|रोज़ाना/i);
+});
+
+test('current affairs with a class range suit only a school student in it, and nobody else', () => {
+  const noRange = { minClassLevel: null, maxClassLevel: null };
+  const for10to12 = { minClassLevel: '10', maxClassLevel: '12' };
+  const upToClass8 = { minClassLevel: null, maxClassLevel: '8' };
+  // No classLevel at all (exam-prep path, or institute student) — everything suits, same as today.
+  for (const item of [noRange, for10to12, upToClass8]) assert.equal(suitsClass(item, null), true);
+  // A range-free item suits every school class too.
+  for (const level of ['NURSERY', '6', '12', 'COLLEGE']) assert.equal(suitsClass(noRange, level), true);
+  // A class 6 student is outside [10, 12] but inside [..., 8].
+  assert.equal(suitsClass(for10to12, '6'), false);
+  assert.equal(suitsClass(upToClass8, '6'), true);
+  // A class 11 student is inside [10, 12] but outside [..., 8].
+  assert.equal(suitsClass(for10to12, '11'), true);
+  assert.equal(suitsClass(upToClass8, '11'), false);
+  // The boundary classes themselves are included.
+  assert.equal(suitsClass(for10to12, '10'), true);
+  assert.equal(suitsClass(for10to12, '12'), true);
+  assert.equal(suitsClass(upToClass8, '8'), true);
 });
 
 test('a list page names its own address when shared, and an empty one asks to be left out of search', () => {

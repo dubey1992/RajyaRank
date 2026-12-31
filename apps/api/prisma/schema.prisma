@@ -1037,6 +1037,13 @@ model CurrentAffair {
   // field is proportionate for this flat, ephemeral, version-less content
   // type. Cleared on resubmit.
   correctionReason String?            @map("correction_reason")
+  // Null on both: suits everyone, same as every row before this existed. Set
+  // on either: a school student (StudyGoals.classLevel) outside [min, max]
+  // never sees it in the public feed — a government-exam-path student (no
+  // classLevel) still sees everything, same as today. Values are ClassLevel
+  // codes (packages/contracts/src/student-start.ts), compared by index.
+  minClassLevel    String?            @map("min_class_level")
+  maxClassLevel    String?            @map("max_class_level")
   createdAt        DateTime           @default(now()) @map("created_at")
   updatedAt        DateTime           @updatedAt @map("updated_at")
 

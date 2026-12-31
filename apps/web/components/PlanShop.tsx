@@ -25,7 +25,11 @@ export function PlanShop({ plans, exams, mine, access, locale, loggedIn, isMinor
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const [months, setMonths] = useState<PlanMonths>(PLAN_MONTHS.find((m) => String(m) === start?.months) ?? 1);
+  // Only a length some paid plan actually has a price for today — never a
+  // hardcoded list. An admin adding a 12-month price back brings its button
+  // back by itself, next time this runs with the fresh plans the API sends.
+  const soldMonths = PLAN_MONTHS.filter((m) => plans.some((p) => planPriceMinor(p, m)));
+  const [months, setMonths] = useState<PlanMonths>(PLAN_MONTHS.find((m) => String(m) === start?.months && soldMonths.includes(m)) ?? 1);
   const [chosen, setChosen] = useState(plans.find((p) => p.code === start?.plan && planPriceMinor(p, months)) ?? null);
   const [choice, setChoice] = useState(''); // "exam:<id>" or "subject:<KEY>"
   const [autopay, setAutopay] = useState(false);
@@ -97,7 +101,7 @@ export function PlanShop({ plans, exams, mine, access, locale, loggedIn, isMinor
   const lengths = (p?: StudentSubscriptionPlanView) => (
     <fieldset className="flex flex-wrap gap-2">
       <legend className="mb-2 text-sm font-extrabold text-navy-950">{L('कितने समय के लिए', 'For how long')}</legend>
-      {PLAN_MONTHS.filter((m) => !p || planPriceMinor(p, m)).map((m) => (
+      {PLAN_MONTHS.filter((m) => (p ? planPriceMinor(p, m) : soldMonths.includes(m))).map((m) => (
         <label key={m} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-4 text-sm font-bold ${months === m ? 'border-teal-600 bg-teal-100 text-navy-950' : 'border-line bg-white text-ink'}`}>
           <input type="radio" name="plan-months" checked={months === m} onChange={() => pick(chosen, m)} className="accent-teal-600" />
           {monthsLabel(m, hi)}{p ? `: ${rupees(planPriceMinor(p, m)!)}` : ''}

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { SyllabusDraftView, TutorStatusView } from '@rajyarank/contracts';
+import type { StudyGoals, SyllabusDraftView, TutorStatusView } from '@rajyarank/contracts';
 import { apiFetchServer } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
 import { getMe, initialsOf, isPaused } from '@/lib/student';
@@ -43,6 +43,9 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
 
   const plans = !isPaused(me, 'tutor_syllabus') && !isPaused(me, 'my_subjects');
   const unsaved = plans && !off ? await apiFetchServer<SyllabusDraftView>('/student/syllabus-drafts/latest', cookie) : null;
+  // So the tutor's starter questions suit a school student instead of
+  // always assuming a government-exam one (RV-03 part 6).
+  const goals = !off ? await apiFetchServer<StudyGoals>('/student/profile/goals', cookie) : null;
 
   return (
     <StudentShell locale={locale} name={me.displayName ?? L('विद्यार्थी', 'Student')} initials={initialsOf(me.displayName)} target={L('RajyaRank AI ट्यूटर', 'RajyaRank AI Tutor')} planNotice={!me.planAccess?.paused}>
@@ -64,6 +67,7 @@ export default async function TutorPage(props: { params: Promise<{ locale: strin
           initialStatus={status}
           initialDraft={searchParams.ask === 'retest' ? L('मेरा बाकी पुनः-परीक्षण शुरू करें।', 'Start the re-test I have due.') : ''}
           draftRetry={!isPaused(me, 'tutor_draft_retry')}
+          classLevel={goals?.classLevel ?? null}
         />
         {me.parentSees && !isPaused(me, 'parent_link') ? (
           <p className="mt-3 text-xs text-muted">

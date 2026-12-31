@@ -28,7 +28,7 @@ const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001';
  *  than this page — the only way in is then email + password, both tabs.
  *  `freeDays` comes from the FREE plan's admin-configured setting, never a
  *  typed-in number; it's left out of the hero copy entirely when unknown. */
-export default function LoginClient({ methods, freeDays, initialScreen = 'sign-in' }: { methods: SignInMethods | null; freeDays: number | null; initialScreen?: Screen }) {
+export default function LoginClient({ methods, freeDays, askByPhoto, askByVoice, initialScreen = 'sign-in' }: { methods: SignInMethods | null; freeDays: number | null; askByPhoto: boolean; askByVoice: boolean; initialScreen?: Screen }) {
   const params = useParams<{ locale: string }>();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
@@ -187,16 +187,26 @@ export default function LoginClient({ methods, freeDays, initialScreen = 'sign-i
   );
 
   const waysInStart: WayIn = wayParam ?? 'email';
+  // Only promise a way of asking the tutor while its own switch is on —
+  // never "speaking" or "a photo" when tutor_voice/tutor_photos are off.
+  const askWaysHi = ['टाइप करके', ...(askByVoice ? ['बोलकर'] : []), ...(askByPhoto ? ['फ़ोटो खींचकर'] : [])];
+  const askWaysEn = ['typing', ...(askByVoice ? ['speaking'] : []), ...(askByPhoto ? ['a photo'] : [])];
+  const joinWithOr = (parts: string[], hiText: boolean) =>
+    parts.length < 2 ? parts[0] : `${parts.slice(0, -1).join(', ')} ${hiText ? 'या' : 'or'} ${parts[parts.length - 1]}`;
   const bulletPoints = [
     ...(freeDays ? [L(`${freeDays} दिन मुफ़्त, बिना कार्ड के`, `${freeDays} free days, no card needed`)] : []),
     L('हिंदी या अंग्रेज़ी में रोज़ का पढ़ाई प्लान', 'A daily plan, in Hindi or English'),
-    L('RajyaRank AI ट्यूटर से टाइप करके, बोलकर या फ़ोटो खींचकर पूछें', 'Ask RajyaRank AI Tutor by typing, speaking or a photo'),
+    L(`RajyaRank AI ट्यूटर से ${joinWithOr(askWaysHi, true)} पूछें`, `Ask RajyaRank AI Tutor by ${joinWithOr(askWaysEn, false)}`),
   ];
 
   return (
     <div className="flex min-h-screen flex-col bg-site-mist">
       <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-site-rule bg-white/95 px-5 backdrop-blur-xl sm:px-7">
-        <Link href={`/${locale}`} aria-label="RajyaRank" className="inline-flex min-h-[44px] items-center rounded-lg">
+        <Link
+          href={`/${locale}`}
+          aria-label={L('RajyaRank, होमपेज पर जाएँ', 'RajyaRank, go to homepage')}
+          className="inline-flex min-h-[44px] items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
           <Logo size={40} />
         </Link>
         <LanguageSwitch locale={locale} />
@@ -228,7 +238,11 @@ export default function LoginClient({ methods, freeDays, initialScreen = 'sign-i
         {/* Auth card */}
         <section className="rounded-panel border border-site-rule bg-white p-6 shadow-card sm:p-7">
           <div className="mb-1 md:hidden">
-            <Link href={`/${locale}`} aria-label="RajyaRank" className="inline-flex min-h-[44px] items-center rounded-lg">
+            <Link
+              href={`/${locale}`}
+              aria-label={L('RajyaRank, होमपेज पर जाएँ', 'RajyaRank, go to homepage')}
+              className="inline-flex min-h-[44px] items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
               <Logo size={34} />
             </Link>
           </div>

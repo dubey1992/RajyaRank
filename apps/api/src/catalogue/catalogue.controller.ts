@@ -101,7 +101,7 @@ export class CatalogueController {
       take: 40,
       select: {
         id: true, dateFor: true, titleHi: true, titleEn: true, bodyHi: true, bodyEn: true, category: true, scope: true,
-        publishedAt: true, createdBy: true,
+        publishedAt: true, createdBy: true, minClassLevel: true, maxClassLevel: true,
       },
     });
     const orgNameByCreator = await this.orgNamesByCreator(rows.map((r) => r.createdBy));

@@ -39,11 +39,15 @@ const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visibl
 export function SideNav({
   sections,
   locale,
+  homeHref,
   footerItem,
   collapsed,
 }: {
   sections: NavSection[];
   locale: string;
+  /** Where the logo should take this signed-in staff member — their own
+   *  role's dashboard (me.homeRoute), already locale-prefixed by the caller. */
+  homeHref: string;
   footerItem?: NavLink;
   collapsed: boolean;
 }) {
@@ -92,7 +96,13 @@ export function SideNav({
         aria-label={locale === 'hi' ? 'मुख्य नेविगेशन' : 'Primary navigation'}
         className="flex w-[72px] flex-none flex-col items-center gap-1 bg-navy-950 pb-3 pt-4"
       >
-        <LogoMark size={28} />
+        <Link
+          href={homeHref}
+          aria-label={locale === 'hi' ? 'RajyaRank, डैशबोर्ड पर जाएँ' : 'RajyaRank, go to dashboard'}
+          className="grid h-11 w-11 flex-none place-items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <LogoMark size={28} />
+        </Link>
         {/* No overflow-y here on purpose: per the CSS spec, pairing
          *  overflow-y:auto with overflow-x:visible silently forces the x
          *  axis to 'auto' too (clipping), which would trap the collapsed-

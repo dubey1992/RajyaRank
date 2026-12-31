@@ -13,5 +13,6 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
 /** A parent sees how their child is doing, with a code and no account (OL-08). */
 export default async function ParentProgressPage(props: { params: Promise<{ locale: string }> }) {
   const { locale } = await props.params;
-  return <ParentPage wide><ProgressClient locale={resolveLocale(locale)} /></ParentPage>;
+  const resolved = resolveLocale(locale);
+  return <ParentPage wide locale={resolved}><ProgressClient locale={resolved} /></ParentPage>;
 }

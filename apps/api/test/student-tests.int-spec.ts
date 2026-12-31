@@ -35,6 +35,19 @@ async function student(name: string, orgId?: string) {
   return { userId, cookie };
 }
 
+/** Gives a test version one real question, so it's actually takeable — a
+ *  published test with none must never reach a student's list (see the
+ *  "no questions" test below). */
+async function addOneQuestion(examId: string, testVersionId: string, code: string, createdBy: string) {
+  const { id: stateId } = await prisma.state.findFirstOrThrow();
+  const course = await prisma.course.create({ data: { code, stateId, examId, titleHi: code, titleEn: code, status: 'ACTIVE' } });
+  const subject = await prisma.subject.create({ data: { courseId: course.id, nameHi: code, nameEn: code } });
+  const question = await prisma.question.create({ data: { subjectId: subject.id, duplicateFingerprint: code, createdBy } });
+  const qv = await prisma.questionVersion.create({ data: { questionId: question.id, versionNumber: 1, status: 'PUBLISHED', type: 'SINGLE_CHOICE', textEn: code, options: [], correctAnswer: {}, createdBy } });
+  const section = await prisma.testSection.create({ data: { testVersionId, nameHi: code, nameEn: code } });
+  await prisma.testQuestion.create({ data: { testSectionId: section.id, questionVersionId: qv.id } });
+}
+
 beforeAll(async () => {
   app = await startApi();
 });
@@ -57,12 +70,35 @@ test('fromInstitute and dueAt tell an institute test\'s real deadline apart from
   const platformTest = await prisma.test.create({ data: { examId: exam.id, type: 'FULL_MOCK', titleHi: `${tag}-p`, titleEn: `${tag}-p`, freeDemo: true, createdBy } });
   const platformVersion = await prisma.testVersion.create({ data: { testId: platformTest.id, versionNumber: 1, status: 'PUBLISHED', durationMinutes: 30, createdBy, publishedAt: new Date() } });
   await prisma.test.update({ where: { id: platformTest.id }, data: { currentVersionId: platformVersion.id } });
+  await addOneQuestion(exam.id, instituteVersion.id, `${tag}-i`, createdBy);
+  await addOneQuestion(exam.id, platformVersion.id, `${tag}-p`, createdBy);
 
   const me = await student('listtests', org.id);
   const list = (await api('get', 'student/tests', me.cookie).expect(200)).body.data as StudentTestListItem[];
 
   expect(list.find((t) => t.testVersionId === instituteVersion.id)).toMatchObject({ fromInstitute: true, dueAt: dueAt.toISOString() });
   expect(list.find((t) => t.testVersionId === platformVersion.id)).toMatchObject({ fromInstitute: false, dueAt: null });
+});
+
+test('a published test with no questions yet is never offered to a student', async () => {
+  const createdBy = randomUUID();
+  const { id: examBodyId } = await prisma.examBody.findFirstOrThrow();
+  const exam = await prisma.exam.create({ data: { code: `${tag}-empty`, nameHi: `${tag}-empty`, nameEn: `${tag}-empty`, examBodyId } });
+
+  const emptyTest = await prisma.test.create({ data: { examId: exam.id, type: 'FULL_MOCK', titleHi: `${tag}-e`, titleEn: `${tag}-e`, freeDemo: true, createdBy } });
+  const emptyVersion = await prisma.testVersion.create({ data: { testId: emptyTest.id, versionNumber: 1, status: 'PUBLISHED', durationMinutes: 30, createdBy, publishedAt: new Date() } });
+  await prisma.test.update({ where: { id: emptyTest.id }, data: { currentVersionId: emptyVersion.id } });
+
+  const realTest = await prisma.test.create({ data: { examId: exam.id, type: 'FULL_MOCK', titleHi: `${tag}-r`, titleEn: `${tag}-r`, freeDemo: true, createdBy } });
+  const realVersion = await prisma.testVersion.create({ data: { testId: realTest.id, versionNumber: 1, status: 'PUBLISHED', durationMinutes: 30, createdBy, publishedAt: new Date() } });
+  await prisma.test.update({ where: { id: realTest.id }, data: { currentVersionId: realVersion.id } });
+  await addOneQuestion(exam.id, realVersion.id, `${tag}-r`, createdBy);
+
+  const me = await student('noquestions');
+  const list = (await api('get', 'student/tests', me.cookie).expect(200)).body.data as StudentTestListItem[];
+
+  expect(list.find((t) => t.testVersionId === emptyVersion.id)).toBeUndefined();
+  expect(list.find((t) => t.testVersionId === realVersion.id)).toMatchObject({ questionCount: 1 });
 });
 
 test('/auth/me carries the institute\'s name for its students, and null for a student with none', async () => {

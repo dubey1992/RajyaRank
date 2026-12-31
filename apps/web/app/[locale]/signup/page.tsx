@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { SignInMethods, StudentSubscriptionPlanView } from '@rajyarank/contracts';
 import { apiFetchServer } from '@/lib/api';
 import { resolveLocale } from '@/lib/i18n';
+import { getSiteFacts } from '@/lib/site';
 import LoginClient from '../login/LoginClient';
 
 // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in robots.ts.
@@ -34,10 +35,11 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
 // /signup is the same one screen as /login, just opened on its Create
 // account tab — RV-02. The route itself must keep working, so it stays.
 export default async function SignupPage() {
-  const [methods, plans] = await Promise.all([
+  const [methods, plans, facts] = await Promise.all([
     apiFetchServer<SignInMethods>('/auth/student/methods', '').catch(() => null),
     apiFetchServer<StudentSubscriptionPlanView[]>('/self-learning/plans', '').catch(() => null),
+    getSiteFacts(),
   ]);
   const freeDays = plans?.find((p) => p.code === 'FREE')?.freeDays ?? null;
-  return <LoginClient methods={methods} freeDays={freeDays} initialScreen="create-account" />;
+  return <LoginClient methods={methods} freeDays={freeDays} askByPhoto={facts.askByPhoto} askByVoice={facts.askByVoice} initialScreen="create-account" />;
 }

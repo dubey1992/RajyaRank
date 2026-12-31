@@ -4,7 +4,7 @@ import { Alert, Button, Field, Toast, formatDate } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { serverFieldErrors } from '@/lib/form';
 import { StatusBadge } from '@/components/WorkflowActions';
-import type { CurrentAffairScope, CurrentAffairView } from '@rajyarank/contracts';
+import { CLASS_LEVELS, classLabel, type CurrentAffairScope, type CurrentAffairView } from '@rajyarank/contracts';
 
 const SCOPES: { value: CurrentAffairScope; hi: string; en: string }[] = [
   { value: 'NATIONAL', hi: 'राष्ट्रीय', en: 'National' },
@@ -23,6 +23,8 @@ const emptyForm = {
   category: '',
   scope: 'NATIONAL' as CurrentAffairScope,
   source: '',
+  minClassLevel: '' as string,
+  maxClassLevel: '' as string,
 };
 
 export function CurrentAffairsManager({
@@ -82,6 +84,8 @@ export function CurrentAffairsManager({
       category: row.category,
       scope: row.scope,
       source: row.source ?? '',
+      minClassLevel: row.minClassLevel ?? '',
+      maxClassLevel: row.maxClassLevel ?? '',
     });
     setErrors({});
   }
@@ -100,6 +104,9 @@ export function CurrentAffairsManager({
     if (!form.bodyEn.trim()) errs.bodyEn = L('English विवरण दर्ज करें।', 'Enter the English body.');
     if (!form.category.trim()) errs.category = L('श्रेणी दर्ज करें।', 'Enter a category.');
     if (!form.dateFor) errs.dateFor = L('दिनांक दर्ज करें।', 'Enter a date.');
+    if (form.minClassLevel && form.maxClassLevel && CLASS_LEVELS.indexOf(form.minClassLevel as (typeof CLASS_LEVELS)[number]) > CLASS_LEVELS.indexOf(form.maxClassLevel as (typeof CLASS_LEVELS)[number])) {
+      errs.maxClassLevel = L('अधिकतम कक्षा, न्यूनतम कक्षा के बाद होनी चाहिए।', 'Maximum class must come after the minimum class.');
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }
@@ -117,6 +124,8 @@ export function CurrentAffairsManager({
         category: form.category.trim(),
         scope: form.scope,
         source: form.source.trim() || undefined,
+        minClassLevel: (form.minClassLevel || null) as (typeof CLASS_LEVELS)[number] | null,
+        maxClassLevel: (form.maxClassLevel || null) as (typeof CLASS_LEVELS)[number] | null,
       };
       if (editingId) {
         const updated = await apiFetch<CurrentAffairView>(`/admin/current-affairs/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
@@ -241,7 +250,14 @@ export function CurrentAffairsManager({
                         ) : null}
                       </td>
                       <td className="px-3 py-2 text-muted">{r.category}</td>
-                      <td className="px-3 py-2 text-muted">{scopeLabel(r.scope)}</td>
+                      <td className="px-3 py-2 text-muted">
+                        {scopeLabel(r.scope)}
+                        {r.minClassLevel || r.maxClassLevel ? (
+                          <span className="ml-1.5 whitespace-nowrap rounded-full bg-surface-soft px-1.5 py-0.5 text-[10px] font-extrabold text-ink">
+                            {classLabel(r.minClassLevel ?? 'NURSERY', hi)}–{classLabel(r.maxClassLevel ?? 'COLLEGE', hi)}
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
                       <td className="px-3 py-2">
                         <div className="flex flex-wrap justify-end gap-1.5">
@@ -332,6 +348,22 @@ export function CurrentAffairsManager({
             </div>
             <Field label={L('श्रेणी', 'Category')} name="category" value={form.category} error={errors.category} onChange={(e) => set('category', e.target.value)} placeholder={L('जैसे: राष्ट्रीय, अर्थव्यवस्था', 'e.g. National, Economy')} />
             <Field label={L('स्रोत (वैकल्पिक)', 'Source (optional)')} name="source" value={form.source} onChange={(e) => set('source', e.target.value)} />
+            <div>
+              <label className="mb-1 block text-xs font-bold text-muted">{L('न्यूनतम कक्षा (वैकल्पिक)', 'Minimum class (optional)')}</label>
+              <select value={form.minClassLevel} onChange={(e) => set('minClassLevel', e.target.value)} className="w-full rounded-md border border-line px-3 py-3 text-sm">
+                <option value="">{L('सभी के लिए उपयुक्त', 'Suits everyone')}</option>
+                {CLASS_LEVELS.map((c) => <option key={c} value={c}>{classLabel(c, hi)}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-muted">{L('अधिकतम कक्षा (वैकल्पिक)', 'Maximum class (optional)')}</label>
+              <select value={form.maxClassLevel} onChange={(e) => set('maxClassLevel', e.target.value)} className="w-full rounded-md border border-line px-3 py-3 text-sm">
+                <option value="">{L('सभी के लिए उपयुक्त', 'Suits everyone')}</option>
+                {CLASS_LEVELS.map((c) => <option key={c} value={c}>{classLabel(c, hi)}</option>)}
+              </select>
+              {errors.maxClassLevel ? <p className="mt-1 text-sm text-danger">{errors.maxClassLevel}</p> : null}
+              <p className="mt-1 text-xs text-muted">{L('खाली छोड़ने पर यह सभी स्कूली व प्रतियोगी-परीक्षा छात्रों को दिखेगा, जैसा आज होता है।', 'Leave both blank to show this to every school and exam-prep student, same as today.')}</p>
+            </div>
             <div className="flex gap-2 sm:col-span-2">
               <Button type="submit" loading={busy} className="flex-1">
                 {editingId ? L('सहेजें', 'Save') : L('ड्राफ्ट बनाएँ', 'Create draft')}

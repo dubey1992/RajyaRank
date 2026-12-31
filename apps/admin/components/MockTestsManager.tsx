@@ -170,6 +170,12 @@ export function MockTestsManager({ initialTests, me, locale }: { initialTests: T
                   <div className="mt-2"><Alert tone="error">{L('अस्वीकृति का कारण: ', 'Rejection reason: ')}{cv.rejectionReason}</Alert></div>
                 ) : null}
 
+                {status === 'PUBLISHED' && cv?.questionCount === 0 ? (
+                  <div className="mt-2">
+                    <Alert tone="error">{L('छात्रों से छिपा है — इसमें अभी कोई प्रश्न नहीं है। प्रश्न जोड़ें ताकि यह दिखे।', 'Hidden from students — it has no questions yet. Add questions so it shows up.')}</Alert>
+                  </div>
+                ) : null}
+
                 {rejectingId === cv?.id ? (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <textarea

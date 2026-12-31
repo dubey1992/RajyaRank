@@ -318,19 +318,33 @@ export class TestBuilderService {
   async list(principal: Principal) {
     this.authorizeAny(principal, ['test.create', 'content.approve']);
     const orgScoped = !principal.isSuperAdmin && !!principal.orgId;
-    return this.prisma.test.findMany({
+    const tests = await this.prisma.test.findMany({
       // Institution-scoped actors see their own org's tests PLUS platform-wide
       // ones (orgId null, e.g. Content Admin's) — an exact orgId match alone
       // hid every platform test from an Academic Head.
       where: { deletedAt: null, ...(orgScoped ? { OR: [{ orgId: principal.orgId }, { orgId: null }] } : {}) },
       include: {
         currentVersion: {
-          select: { id: true, status: true, durationMinutes: true, headApprovedBy: true, reviewerApprovedBy: true, rejectionReason: true },
+          select: {
+            id: true,
+            status: true,
+            durationMinutes: true,
+            headApprovedBy: true,
+            reviewerApprovedBy: true,
+            rejectionReason: true,
+            sections: { select: { _count: { select: { questions: true } } } },
+          },
         },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
+    return tests.map((t) => ({
+      ...t,
+      currentVersion: t.currentVersion
+        ? { ...t.currentVersion, questionCount: t.currentVersion.sections.reduce((n, s) => n + s._count.questions, 0), sections: undefined }
+        : null,
+    }));
   }
 
   /** Read-only: full question list (text/options/correct answer/marks) for a

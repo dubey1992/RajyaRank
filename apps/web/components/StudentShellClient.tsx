@@ -124,7 +124,15 @@ export function StudentShellClient({
   // bottom tabs) — one React element reused in two places in the tree.
   const navContent = (
     <>
-      <Link href={p('/dashboard')} className="flex items-center gap-3 border-b border-white/10 px-2.5 pb-5">
+      {/* No aria-label here: the link's own visible text ("RajyaRank" +
+       *  the tagline) already gives it a correct accessible name — adding
+       *  one that doesn't repeat the tagline would trip axe-core's
+       *  label-content-name-mismatch rule (see the RV-01 account-menu
+       *  gotcha in the AU/RV memory for why that check is strict here). */}
+      <Link
+        href={p('/dashboard')}
+        className="flex items-center gap-3 border-b border-white/10 px-2.5 pb-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
         <span className="flex flex-none rounded-2xl ring-1 ring-white/20" aria-hidden="true"><LogoMark size={44} /></span>
         <div>
           <div className="text-xl font-black tracking-tight font-display">Rajya<span className="text-site-saffron">Rank</span></div>
@@ -295,7 +303,11 @@ export function StudentShellClient({
               >
                 <Icon name="menu" />
               </button>
-              <Link href={p('/dashboard')} className="flex min-w-0 items-center gap-2">
+              <Link
+                href={p('/dashboard')}
+                aria-label={L('RajyaRank, डैशबोर्ड पर जाएँ', 'RajyaRank, go to dashboard')}
+                className="flex min-h-[44px] min-w-0 items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
                 <span className="flex flex-none rounded-xl" aria-hidden="true"><LogoMark size={36} /></span>
                 <span className="truncate text-base font-black tracking-tight font-display">Rajya<span className="text-site-saffron-deep">Rank</span></span>
               </Link>

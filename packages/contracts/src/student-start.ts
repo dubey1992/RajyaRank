@@ -4,6 +4,11 @@ import { localeSchema } from './common';
 /** Every class is open, whether or not RajyaRank has content for it (OL-02). */
 export const CLASS_LEVELS = ['NURSERY', 'LKG', 'UKG', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'COLLEGE'] as const;
 export type ClassLevel = (typeof CLASS_LEVELS)[number];
+/** Youngest-to-oldest position, for range checks (e.g. current affairs'
+ *  minClassLevel/maxClassLevel). -1 for anything not a real class level. */
+export function classLevelIndex(level: string): number {
+  return (CLASS_LEVELS as readonly string[]).indexOf(level);
+}
 /** Null in the database means the student didn't say; treat it as CBSE. */
 export const BOARDS = ['CBSE', 'ICSE', 'STATE', 'OTHER'] as const;
 export type Board = (typeof BOARDS)[number];
