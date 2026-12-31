@@ -69,6 +69,8 @@ enum OtpPurpose {
   PARENT_CONSENT
   /// Opens the parent's view of progress (OL-08).
   PARENT_PROGRESS
+  /// Opens the "My family" page (SS-03).
+  FAMILY_PLAN
 }
 
 enum MfaType {
@@ -850,6 +852,9 @@ model User {
   studentSubscription     StudentSubscription?
   studentPlanCheckouts    StudentPlanCheckout[]
   studentFreeDays         StudentFreeDays?
+  studentFamily           StudentFamily?
+  familyMemberships       StudentFamilyMember[]
+  familyRequests          StudentFamilyRequest[]
   planReminders           StudentPlanReminder[]
   tutorUsageDays          TutorUsageDay[]
   parentPaymentLinks      ParentPaymentLink[]
@@ -3517,6 +3522,82 @@ model StudentSubscription {
 
   @@index([currentPeriodEnd])
   @@map("student_subscriptions")
+}
+
+/// The children on one Family plan (SS-03). The plan itself, its end date and
+/// its payments are the holder's: the child it was bought for.
+model StudentFamily {
+  id           String   @id @default(uuid())
+  holderId     String   @unique @map("holder_id")
+  /// Who runs it on the "My family" page: the parent who paid, or the student
+  /// who bought it for themselves.
+  managerEmail String?  @map("manager_email")
+  /// The limit when it was last paid for. A lower setting later takes no place
+  /// away from a family that has already paid.
+  maxChildren  Int      @map("max_children")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  holder  User                  @relation(fields: [holderId], references: [id], onDelete: Cascade)
+  members StudentFamilyMember[]
+  invites StudentFamilyInvite[]
+
+  @@index([managerEmail])
+  @@map("student_families")
+}
+
+/// One child's place. A partial unique index in the migration allows only one
+/// row per student with no removed_at. A place stays taken for 30 days after
+/// removed_at, so a plan can't be passed around.
+model StudentFamilyMember {
+  id        String    @id @default(uuid())
+  familyId  String    @map("family_id")
+  userId    String    @map("user_id")
+  joinedAt  DateTime  @default(now()) @map("joined_at")
+  removedAt DateTime? @map("removed_at")
+  removedBy String?   @map("removed_by") // PARENT | STAFF | MOVED | ACCOUNT_DELETED
+
+  family StudentFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@map("student_family_members")
+}
+
+/// A code the parent gives a child. Works once, for 7 days.
+model StudentFamilyInvite {
+  id          String    @id @default(uuid())
+  familyId    String    @map("family_id")
+  /// SHA-256 of the code.
+  codeHash    String    @unique @map("code_hash")
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  /// The parent made a newer one.
+  cancelledAt DateTime? @map("cancelled_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  family StudentFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("student_family_invites")
+}
+
+/// A child asked to join. Kept by the email they typed, so the child never
+/// learns whether that person has a Family plan.
+model StudentFamilyRequest {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  parentEmail String    @map("parent_email")
+  expiresAt   DateTime  @map("expires_at")
+  answeredAt  DateTime? @map("answered_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([parentEmail])
+  @@index([userId])
+  @@map("student_family_requests")
 }
 
 /// A student's free days ("one student plan"). Made at sign-up, or when the

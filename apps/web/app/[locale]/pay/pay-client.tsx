@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, formatDate } from '@rajyarank/ui';
 import type { ParentPaymentCheckout, ParentPaymentView, PlanMonths } from '@rajyarank/contracts';
-import { monthsLabel, planIncludes, rupees } from '@/lib/plans';
+import { RENEWING_KEY, monthsLabel, planDate, planIncludes, rupees } from '@/lib/plans';
 import { apiFetch, type ApiError } from '@/lib/api';
 import { loadRazorpay, type RazorpayResult } from '@/lib/razorpay';
 
@@ -30,6 +30,7 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
   const [token, setToken] = useState('');
   const [view, setView] = useState<OpenView | null>(null);
   const [months, setMonths] = useState<PlanMonths | null>(null);
+  const [renewing, setRenewing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +53,7 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
     const open = () => {
       const t = takeToken();
       setToken(t ?? '');
+      setRenewing(Boolean(t) && sessionStorage.getItem(RENEWING_KEY) === t);
       if (t) void load(t);
       else setScreen('expired');
     };
@@ -142,11 +144,19 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
   const child = view.childFirstName ?? L('आपका बच्चा', 'Your child');
   // A plan's title from the server names the length the child asked for.
   const title = view.plan ? (hi ? view.titleHi : view.titleEn).replace(/, \d+ \S+$/, '') : hi ? view.titleHi : view.titleEn;
+  const startsAt = view.plan?.startsAt ? planDate(view.plan.startsAt, hi) : null;
+  const family = Boolean(view.plan?.maxChildren);
   if (screen === 'paid') {
     return (
       <div className={`${card} text-center`}>
         <h1 className="text-xl font-black text-navy-950">{L('धन्यवाद, भुगतान हो गया', 'Thank you, payment received')}</h1>
-        {error ? <div className="mt-3 text-left"><Alert tone="info">{error}</Alert></div> : <p className="mt-2 text-sm text-ink">{L(`${title} अब ${view.childFirstName ? `${view.childFirstName} के` : 'आपके बच्चे के'} खाते में चालू है।`, `${title} is now active on ${view.childFirstName ? `${view.childFirstName}’s` : 'your child’s'} account.`)}</p>}
+        {error ? <div className="mt-3 text-left"><Alert tone="info">{error}</Alert></div> : startsAt ? <p className="mt-2 text-sm text-ink">{view.plan?.addsTime ? L(`${title} का नया समय ${startsAt} के बाद जुड़ गया है।`, `The new time is added to the ${title} after ${startsAt}.`) : L(`${title} ${startsAt} को शुरू होगा, जब मौजूदा प्लान खत्म होगा।`, `${title} starts on ${startsAt}, when the current plan ends.`)}</p> : <p className="mt-2 text-sm text-ink">{L(`${title} अब ${view.childFirstName ? `${view.childFirstName} के` : 'आपके बच्चे के'} खाते में चालू है।`, `${title} is now active on ${view.childFirstName ? `${view.childFirstName}’s` : 'your child’s'} account.`)}</p>}
+        {family ? (
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="text-sm text-ink">{L('दूसरे बच्चे को "मेरा परिवार" पेज पर जोड़ें। हमने यह लिंक आपको ईमेल पर भी भेजा है।', 'Add another child on the “My family” page. We’ve emailed you the link too.')}</p>
+            <a href={`/${locale}/my-family`} className="mt-3 flex min-h-[48px] items-center justify-center rounded-md bg-orange-500 px-4 font-extrabold text-white">{L('मेरा परिवार खोलें', 'Open My family')}</a>
+          </div>
+        ) : null}
         <p className="mt-3 text-xs text-muted">{L('रसीद बच्चे के खाते में है।', 'The receipt is in your child’s account.')}</p>
       </div>
     );
@@ -166,8 +176,8 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
   const every = view.billingCycle === 'ANNUAL' ? L('हर साल', 'every year') : L('हर महीने', 'every month');
   return (
     <div className={card}>
-      <h1 className="text-xl font-black text-navy-950">{L(`${child} ने आपसे भुगतान करने को कहा है`, `${child} asked you to pay`)}</h1>
-      <p className="mt-2 text-sm text-muted">{L('18 साल से कम उम्र के छात्र RajyaRank पर खुद भुगतान नहीं कर सकते।', 'Students under 18 can’t pay by themselves on RajyaRank.')}</p>
+      <h1 className="text-xl font-black text-navy-950">{renewing ? L('परिवार प्लान में समय जोड़ें', 'Add time to your Family plan') : L(`${child} ने आपसे भुगतान करने को कहा है`, `${child} asked you to pay`)}</h1>
+      <p className="mt-2 text-sm text-muted">{renewing ? L('नया समय सभी बच्चों को मिलेगा।', 'Every child on the plan gets the new time.') : L('18 साल से कम उम्र के छात्र RajyaRank पर खुद भुगतान नहीं कर सकते।', 'Students under 18 can’t pay by themselves on RajyaRank.')}</p>
       <div className="my-5 flex items-end justify-between gap-4 border-y border-line py-4">
         <p className="min-w-0 break-words text-base font-extrabold text-navy-950">{title}</p>
         <p className="shrink-0 text-right">{view.plan ? null : <span className="text-2xl font-black text-navy-950">{price}</span>}{view.billingCycle ? <span className="block text-xs text-muted">{every}</span> : null}</p>
@@ -197,6 +207,8 @@ export default function PayClient({ locale }: { locale: 'hi' | 'en' }) {
         ) : (
           <>
             <li>{L('यह एक बार का भुगतान है। यह अपने आप दोबारा नहीं कटेगा।', 'This is a one-time payment. It won’t renew by itself.')}</li>
+            {startsAt ? <li>{view.plan?.addsTime ? L(`नया समय ${startsAt} के बाद जुड़ेगा।`, `The new time is added after ${startsAt}.`) : L(`${child} के पास ${startsAt} तक एक प्लान है। यह प्लान उसके बाद शुरू होगा।`, `${child} has a plan until ${startsAt}. This one starts after it.`)}</li> : null}
+            {family ? <li>{L('भुगतान के बाद आप दूसरे बच्चे को जोड़ सकते हैं। अगर उनके पास पहले से प्लान है, तो यह उनके लिए उसके खत्म होने पर शुरू होगा।', 'After you pay, you can add another child. If they already have a paid plan, this one starts for them when that ends.')}</li> : null}
             {view.plan ? planIncludes(view.plan, view.plan.hasExams, hi).map((x) => <li key={x}>{x}</li>) : null}
             {view.validityDays ? <li>{L(`यह ${view.validityDays} दिन चलेगा।`, `It lasts for ${view.validityDays} days.`)}</li> : null}
             <li>{L('कोई सवाल हो तो हमें लिखें: ', 'Questions? Write to us from the ')}{contact}{L('।', '.')}</li>

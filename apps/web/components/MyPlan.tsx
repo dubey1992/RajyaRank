@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Alert, ConfirmDialog } from '@rajyarank/ui';
 import type { AutopayCheckout, MyStudentSubscriptionView, PlanAccessView } from '@rajyarank/contracts';
@@ -87,6 +88,9 @@ export function MyPlan({ mine, access, locale }: { mine: MyStudentSubscriptionVi
 
   if (!mine) return <p className="text-sm text-muted">{L('अभी कोई प्लान नहीं।', 'No plan yet.')}</p>;
   const name = myPlanName(mine, hi);
+  // Another child's Family plan: someone else pays for it.
+  const member = Boolean(mine.family && !mine.family.holder && !mine.family.afterOwn);
+  const theyRenew = L('इसे वही बढ़ा सकते हैं जिन्होंने इसका भुगतान किया है।', 'The person who pays for it can renew it.');
   const until = mine.currentPeriodEnd ? planDate(mine.currentPeriodEnd, hi) : null;
   if (!planIsOpen(mine)) {
     return <p className="text-sm text-muted">{until && mine.status !== 'CANCELED' ? L(`आपका ${name} प्लान ${until} को खत्म हो गया।`, `Your ${name} plan ended on ${until}.`) : L('अभी कोई प्लान नहीं।', 'No plan yet.')}</p>;
@@ -98,12 +102,13 @@ export function MyPlan({ mine, access, locale }: { mine: MyStudentSubscriptionVi
         {mine.status === 'TRIALING' ? <span className="ml-2 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-extrabold text-success">{L('ट्रायल', 'Trial')}</span> : null}
       </p>
       {mine.graceEndsAt ? (
-        <Alert tone="warning">{L(`प्लान ${until} को खत्म हो गया। यह ${planDate(mine.graceEndsAt, true)} तक खुला रहेगा। जारी रखने के लिए अभी भुगतान करें।`, `Your plan ended on ${until}. It stays open until ${planDate(mine.graceEndsAt, false)}. Pay now to keep going.`)}</Alert>
+        <Alert tone="warning">{L(`प्लान ${until} को खत्म हो गया। यह ${planDate(mine.graceEndsAt, true)} तक खुला रहेगा। ${member ? theyRenew : 'जारी रखने के लिए अभी भुगतान करें।'}`, `Your plan ended on ${until}. It stays open until ${planDate(mine.graceEndsAt, false)}. ${member ? theyRenew : 'Pay now to keep going.'}`)}</Alert>
       ) : access && planEndsSoon(access) ? (
-        <Alert tone="warning">{L(`प्लान ${until} को खत्म होगा। जारी रखने के लिए और समय जोड़ें। बचे हुए दिन कम नहीं होंगे।`, `Your plan ends on ${until}. Add more time to keep going. You keep the days you have left.`)}</Alert>
+        <Alert tone="warning">{L(`प्लान ${until} को खत्म होगा। ${member ? theyRenew : 'जारी रखने के लिए और समय जोड़ें। बचे हुए दिन कम नहीं होंगे।'}`, `Your plan ends on ${until}. ${member ? theyRenew : 'Add more time to keep going. You keep the days you have left.'}`)}</Alert>
       ) : until ? (
         <p className="text-sm text-ink">{mine.autopay ? L(`${until} को अपने आप बढ़ेगा।`, `Renews by itself on ${until}.`) : L(`${until} तक चलेगा। अपने आप कोई पैसा नहीं कटेगा।`, `Runs until ${until}. Nothing is charged by itself.`)}</p>
       ) : null}
+      {mine.family ? <FamilyLines family={mine.family} locale={locale} /> : null}
       {mine.next ? <p className="text-sm text-ink">{L(`अगला प्लान: ${mine.next.planNameHi}, ${monthsLabel(mine.next.months, true)}, ${planDate(mine.next.startsAt, true)} से। भुगतान हो चुका है।`, `Next plan: ${mine.next.planNameEn}, ${monthsLabel(mine.next.months, false)}, from ${planDate(mine.next.startsAt, false)}. Already paid.`)}</p> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
       {waiting ? <Alert tone="info">{L('मंज़ूरी मिल गई। ऑटोपे चालू होने में कुछ मिनट लग सकते हैं।', 'Approved. Autopay may take a few minutes to turn on.')}</Alert> : offer && !mine.autopay ? (
@@ -133,6 +138,18 @@ export function MyPlan({ mine, access, locale }: { mine: MyStudentSubscriptionVi
         onCancel={() => setAsking(null)}
         onConfirm={() => void autopayOff()}
       />
+    </div>
+  );
+}
+
+/** Only numbers: children never see who else is on the plan. */
+function FamilyLines({ family: f, locale }: { family: NonNullable<MyStudentSubscriptionView['family']>; locale: 'hi' | 'en' }) {
+  const L = (h: string, e: string) => (locale === 'hi' ? h : e);
+  if (f.afterOwn) return <p className="text-sm text-ink">{L(`इसके बाद आपका परिवार प्लान शुरू होगा${f.endsAt ? `, ${planDate(f.endsAt, true)} तक` : ''}।`, `After this, your Family plan takes over${f.endsAt ? `, until ${planDate(f.endsAt, false)}` : ''}.`)}</p>;
+  return (
+    <div className="text-sm text-ink">
+      <p>{L(`इस प्लान पर ${f.max} में से ${f.children} ${f.children === 1 ? 'बच्चा है' : 'बच्चे हैं'}। आपके सवाल और आपका काम सिर्फ़ आपका है।`, `${f.children} of ${f.max} children ${f.children === 1 ? 'is' : 'are'} on this plan. Your questions and your work are only yours.`)}</p>
+      {f.holder ? <p>{L('बच्चों को जोड़ना या हटाना हो, तो भुगतान करने वाले ', 'To add or remove a child, the person who paid opens ')}<Link href={`/${locale}/my-family`} className="font-bold text-teal-600 underline">{L('मेरा परिवार', 'My family')}</Link>{L(' पेज खोलें।', '.')}</p> : null}
     </div>
   );
 }

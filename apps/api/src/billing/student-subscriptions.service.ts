@@ -8,8 +8,10 @@ import { RazorpayService } from '../payments/razorpay.service';
 import { AppError } from '../common/errors/app-error';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { parentMustPay } from '../student/parent-consent.util';
+import { FamilyMailService } from './family-mail.service';
+import { ensureFamily, familyPlaces, isFamily } from './family-plan.util';
 import type { PlanQuote } from './student-plan-purchases.service';
-import { PLAN_GRACE_MS, cycleOf, hasTimeLeft, isOpen, lockStudent, readPlan, refreshStudyPlan, type PlanRow } from './student-plan.util';
+import { PLAN_GRACE_MS, cycleOf, familyPlan, hasTimeLeft, isOpen, lockStudent, nextPlanOf, readOwnPlan, readPlan, refreshStudyPlan, type PlanRow } from './student-plan.util';
 
 // AT-03 — flat daily tutor-question cap for any live exam Plus or Pro buyer,
 // regardless of a self-learning plan's own cap (the higher of the two wins).
@@ -45,13 +47,14 @@ export class StudentSubscriptionsService {
     private readonly audit: AuditService,
     private readonly razorpay: RazorpayService,
     private readonly features: FeatureFlagsService,
+    private readonly familyMail: FamilyMailService,
   ) {}
 
-  /** Family is left out of the new plan list until parents can add their
-   *  children (SS-03). */
+  /** Family is in the new plan list only while it is sold (SS-03). */
   async listPlans() {
     const oneList = await this.features.isOn('one_student_plan');
-    const plans = await this.prisma.studentSubscriptionPlan.findMany({ where: { active: true, ...(oneList ? { maxChildren: null } : {}) }, orderBy: { sequence: 'asc' } });
+    const noFamily = oneList && !(await this.features.isOn('family_plan'));
+    const plans = await this.prisma.studentSubscriptionPlan.findMany({ where: { active: true, ...(noFamily ? { maxChildren: null } : {}) }, orderBy: { sequence: 'asc' } });
     const schoolLessons = await this.hasSchoolLessons();
     const hidden = { tutorMessagesPerDay: undefined, photosPerDay: undefined, lookupsPerDay: undefined, syllabusesPerMonth: undefined };
     return Promise.all(plans.map(async (plan) => ({ ...plan, ...hidden, ...(await this.shownLimits(plan, schoolLessons)) })));
@@ -81,8 +84,9 @@ export class StudentSubscriptionsService {
     if (actor.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
     const sub = await readPlan(this.prisma, actor.userId);
     if (!sub || !hasStarted(sub)) return null;
+    const mine = sub.userId === actor.userId;
     const next = sub.currentPeriodEnd
-      ? await this.prisma.studentPlanPurchase.findFirst({ where: { userId: actor.userId, queuedAt: { not: null }, appliedAt: null, refundedAt: null }, orderBy: { queuedAt: 'asc' }, include: { plan: true } })
+      ? await this.prisma.studentPlanPurchase.findFirst({ where: nextPlanOf(actor.userId, sub), orderBy: { queuedAt: 'asc' }, include: { plan: true } })
       : null;
     const inGrace = !hasTimeLeft(sub) && isOpen(sub);
     return {
@@ -98,14 +102,25 @@ export class StudentSubscriptionsService {
       dailyTutorQuestionCap: (await this.features.isOn('fair_limits')) ? sub.plan.tutorMessagesPerDay : sub.plan.dailyTutorQuestionCap,
       months: sub.months,
       autopay: Boolean(sub.razorpaySubscriptionId) && sub.status !== 'CANCELED',
+      family: await this.familyOf(actor.userId, sub),
       examAccess: sub.examAccess,
       examNameHi: sub.exam?.nameHi ?? null,
       examNameEn: sub.exam?.nameEn ?? null,
       subject: sub.subject,
       graceEndsAt: inGrace ? new Date(sub.currentPeriodEnd!.getTime() + PLAN_GRACE_MS).toISOString() : null,
-      autopayOffer: next ? null : await this.autopayOffer(sub),
+      autopayOffer: next || !mine ? null : await this.autopayOffer(sub),
       next: next ? { planNameHi: next.plan.nameHi, planNameEn: next.plan.nameEn, months: next.months, startsAt: sub.currentPeriodEnd!.toISOString() } : null,
     };
+  }
+
+  private async familyOf(userId: string, sub: PlanRow): Promise<MyStudentSubscriptionView['family']> {
+    const place = await this.prisma.studentFamilyMember.findFirst({ where: { userId, removedAt: null }, select: { family: { include: { members: { select: { removedAt: true } } } } } });
+    if (!place) return null;
+    const { family } = place;
+    const holder = family.holderId === userId;
+    const plan = isFamily(sub.plan) ? sub : holder ? null : await familyPlan(this.prisma, userId);
+    if (!plan || (plan !== sub && !hasTimeLeft(plan))) return null;
+    return { holder, children: family.members.filter((m) => !m.removedAt).length, max: familyPlaces(family, plan.plan, family.members).max, afterOwn: plan !== sub, endsAt: plan.currentPeriodEnd?.toISOString() ?? null };
   }
 
   /** AT-03 — flat daily cap a live exam Plus (exam-scoped) or Pro (all-exam)
@@ -253,6 +268,7 @@ export class StudentSubscriptionsService {
     if (!sub.months || sub.razorpaySubscriptionId || !hasTimeLeft(sub) || !sub.currentPeriodEnd) return null;
     if (sub.currentPeriodEnd.getTime() < Date.now() + AUTOPAY_NOTICE_MS) return null;
     if (!this.razorpay.configured || !sub.plan.active || !(await this.features.isOn('one_student_plan'))) return null;
+    if (isFamily(sub.plan) && !(await this.features.isOn('family_plan'))) return null;
     const months = sub.months === 12 ? 12 : 1;
     const amountMinor = planPriceMinor(sub.plan, months);
     if (!amountMinor || (await parentMustPay(this.prisma, this.features, sub.userId))) return null;
@@ -265,7 +281,7 @@ export class StudentSubscriptionsService {
     const { userId } = actor;
     const refusal = await parentMustPay(this.prisma, this.features, userId);
     if (refusal) throw refusal;
-    const sub = await readPlan(this.prisma, userId);
+    const sub = await readOwnPlan(this.prisma, userId);
     const waiting = await this.prisma.studentPlanPurchase.count({ where: { userId, queuedAt: { not: null }, appliedAt: null, refundedAt: null } });
     const offer = sub && !waiting ? await this.autopayOffer(sub) : null;
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true, razorpayCustomerId: true } });
@@ -407,7 +423,7 @@ export class StudentSubscriptionsService {
 
   /** The plan stays until the date already paid for. The id is cleared first:
    *  Razorpay's "cancelled" message must not find the plan and end it. */
-  private async turnAutopayOff(sub: StudentSubscription) {
+  async turnAutopayOff(sub: StudentSubscription) {
     if (!sub.razorpaySubscriptionId) {
       const user = await this.prisma.user.findUnique({ where: { id: sub.userId }, select: { locale: true } });
       throw AppError.conflict(user?.locale === 'hi' ? 'ऑटोपे पहले से बंद है। आपसे अपने आप कोई पैसा नहीं कटेगा।' : 'Autopay is already off. Nothing will be charged by itself.');
@@ -490,16 +506,20 @@ export class StudentSubscriptionsService {
       subject: checkout.subject,
     };
     const result = await this.prisma.$transaction(async (tx) => {
+      await lockStudent(tx, checkout.userId);
       const claimed = await tx.studentPlanCheckout.updateMany({ where: { id: checkout.id, startedAt: null }, data: { startedAt: now } });
       if (!claimed.count) return null;
       const previous = await tx.studentSubscription.findUnique({ where: { userId: checkout.userId } });
-      const sub = await tx.studentSubscription.upsert({ where: { userId: checkout.userId }, update: data, create: { userId: checkout.userId, ...data } });
-      return { previous, sub };
+      const sub = await tx.studentSubscription.upsert({ where: { userId: checkout.userId }, update: data, create: { userId: checkout.userId, ...data }, include: { plan: true } });
+      const family = Boolean(checkout.months) && isFamily(sub.plan);
+      if (family) await ensureFamily(tx, checkout.userId, sub.plan.maxChildren!);
+      return { previous, sub, family };
     });
     if (!result) return false;
     await this.audit.record({ actorUserId: checkout.userId, action: 'self_learning.plan_subscribed', targetType: 'StudentSubscription', targetId: result.sub.id, result: 'SUCCESS', after: { planId: checkout.planId, billingCycle: checkout.billingCycle, status: data.status } });
     await this.stopCharging(checkout.userId, result.previous);
     if (checkout.months) await refreshStudyPlan(this.prisma, checkout);
+    if (result.family) await this.familyMail.paid(checkout.userId);
     return true;
   }
 

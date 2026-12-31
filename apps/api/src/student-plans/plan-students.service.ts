@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
-import { PLAN_STUDENTS_PAGE, TUTOR_INR_PER_USD, type PlanStudentDetail, type PlanStudentEvent, type PlanStudentRow, type PlanStudentsOverview, type PlanStudentsPage, type PlanStudentsQuery, type PlanStudentStatus } from '@rajyarank/contracts';
+import { PLAN_STUDENTS_PAGE, TUTOR_INR_PER_USD, type PlanStudentDetail, type PlanStudentEvent, type PlanStudentFamily, type PlanStudentRow, type PlanStudentsOverview, type PlanStudentsPage, type PlanStudentsQuery, type PlanStudentStatus } from '@rajyarank/contracts';
 import { spendDay } from '../agent/tutor-ops.service';
 import { AuditService } from '../audit/audit.service';
+import { familyPlaces, familyStanding } from '../billing/family-plan.util';
 import { DAY_MS } from '../billing/student-plan-access';
 import { csvCell } from '../common/csv.util';
 import { AppError } from '../common/errors/app-error';
@@ -35,6 +36,7 @@ const usageDayAgo = (days: number) => spendDay(new Date(Date.now() - days * DAY_
 interface Row {
   id: string; name: string | null; email: string | null; phone: string | null; status: PlanStudentStatus; ends_at: Date | null; autopay: boolean;
   plan_code: string | null; plan_hi: string | null; plan_en: string | null; who: 'STUDENT' | 'PARENT' | 'AUTOPAY' | null; method: string | null; questions: number; cost: number;
+  fam_children: number | null; fam_names: string[] | null;
 }
 
 /** Every student without an institute, with the same state that
@@ -42,24 +44,50 @@ interface Row {
  *  test compares them. */
 export function planStudentsSql(): Prisma.Sql {
   const now = Prisma.sql`(NOW() AT TIME ZONE 'UTC')`;
+  // hasTimeLeft, for a paid plan.
+  const timeLeft = (s: Prisma.Sql, p: Prisma.Sql) => Prisma.sql`(${p}.price_monthly_minor > 0 AND ${s}.current_period_end > ${now} AND (${s}.status IN ('ACTIVE', 'TRIALING') OR (${s}.months IS NOT NULL AND ${s}.status = 'PAST_DUE')))`;
   return Prisma.sql`
   WITH base AS (
     SELECT u.id, u.display_name AS name, u.email, u.phone, u.created_at, f.ends_at AS free_end, f.held_at,
       s.status::text AS sub_status, s.months, s.current_period_end AS plan_end, p.code, p.name_hi, p.name_en, p.price_monthly_minor AS price,
+      s.id IS NOT NULL AND s.user_id <> u.id AND EXISTS (SELECT 1 FROM users h WHERE h.id = fam.holder_id AND h.org_id IS NULL AND h.deleted_at IS NULL) AS covered, fm.children AS fam_children, fm.names AS fam_names,
+      COALESCE(s.user_id = u.id AND fo.ends_at > s.current_period_end, false) AS family_next,
       COALESCE(s.razorpay_subscription_id IS NOT NULL AND s.status <> 'CANCELED' AND p.price_monthly_minor > 0, false) AS autopay,
       COALESCE(p.price_monthly_minor > 0 AND s.current_period_end IS NOT NULL, false) AS paid,
       n.code AS next_code, n.name_hi AS next_hi, n.name_en AS next_en, n.ends_at AS next_end,
       l.id AS old_id, l.title_hi AS old_hi, l.title_en AS old_en, l.ends_at AS old_end,
       y.by_parent, y.method, y.monthly, y.paid_at, c.by_parent AS auto_parent, c.started_at AS auto_at,
       (y.paid_at IS NOT NULL AND y.is_plan) OR c.started_at IS NOT NULL AS bought,
-      COALESCE(t.questions, 0)::int AS questions, COALESCE(t.cost, 0)::float AS cost, COALESCE(t.month_cost, 0)::float AS month_cost
+      (COALESCE(t.questions, 0) + COALESCE(fm.questions, 0))::int AS questions, (COALESCE(t.cost, 0) + COALESCE(fm.cost, 0))::float AS cost, (COALESCE(t.month_cost, 0) + COALESCE(fm.month_cost, 0))::float AS month_cost
     FROM users u
     LEFT JOIN student_free_days f ON f.user_id = u.id
-    LEFT JOIN student_subscriptions s ON s.user_id = u.id
+    LEFT JOIN LATERAL (
+      SELECT x.holder_id FROM student_family_members m JOIN student_families x ON x.id = m.family_id WHERE m.user_id = u.id AND m.removed_at IS NULL AND x.holder_id <> u.id
+    ) fam ON true
+    LEFT JOIN LATERAL (
+      -- readPlan: their own plan with time left, then the family's, then whichever ended later.
+      SELECT z.* FROM student_subscriptions z JOIN student_subscription_plans zp ON zp.id = z.plan_id
+      WHERE z.user_id = u.id OR (z.user_id = fam.holder_id AND zp.max_children IS NOT NULL)
+      ORDER BY COALESCE(${timeLeft(Prisma.sql`z`, Prisma.sql`zp`)}, false) DESC, CASE WHEN ${timeLeft(Prisma.sql`z`, Prisma.sql`zp`)} AND z.user_id = u.id THEN 0 ELSE 1 END, z.current_period_end DESC NULLS LAST, z.user_id = u.id DESC LIMIT 1
+    ) s ON true
     LEFT JOIN student_subscription_plans p ON p.id = s.plan_id
     LEFT JOIN LATERAL (
+      SELECT z.current_period_end AS ends_at FROM student_subscriptions z JOIN student_subscription_plans zp ON zp.id = z.plan_id WHERE z.user_id = fam.holder_id AND zp.max_children IS NOT NULL AND ${timeLeft(Prisma.sql`z`, Prisma.sql`zp`)}
+    ) fo ON true
+    LEFT JOIN LATERAL (
+      -- The holder's row carries the whole family. A child still on a plan of their own has a row, and a cost, of their own.
+      SELECT 1 + COUNT(*)::int AS children, ARRAY_AGG(mu.display_name) FILTER (WHERE mu.display_name IS NOT NULL) AS names, SUM(d.questions) AS questions, SUM(d.cost) AS cost, SUM(d.month_cost) AS month_cost
+      FROM student_families x JOIN student_family_members m ON m.family_id = x.id AND m.removed_at IS NULL AND m.user_id <> u.id JOIN users mu ON mu.id = m.user_id
+      LEFT JOIN LATERAL (
+        SELECT SUM(e.questions) FILTER (WHERE e.day >= ${usageDayAgo(6)}) AS questions, SUM(e.cost_usd) FILTER (WHERE e.day >= ${usageDayAgo(6)}) AS cost, SUM(e.cost_usd) FILTER (WHERE e.day >= ${`${spendDay().slice(0, 7)}-01`}) AS month_cost
+        FROM tutor_usage_days e WHERE e.user_id = m.user_id AND e.day >= ${usageDayAgo(31)}
+          AND NOT EXISTS (SELECT 1 FROM student_subscriptions z JOIN student_subscription_plans zp ON zp.id = z.plan_id WHERE z.user_id = m.user_id AND ${timeLeft(Prisma.sql`z`, Prisma.sql`zp`)})
+      ) d ON true
+      WHERE x.holder_id = u.id AND s.user_id = u.id AND p.max_children IS NOT NULL
+    ) fm ON p.max_children IS NOT NULL AND s.user_id = u.id
+    LEFT JOIN LATERAL (
       SELECT q.ends_at, pl.code, pl.name_hi, pl.name_en FROM student_plan_purchases q JOIN student_subscription_plans pl ON pl.id = q.plan_id
-      WHERE q.user_id = u.id AND q.queued_at IS NOT NULL AND q.applied_at IS NULL AND q.refunded_at IS NULL ORDER BY q.queued_at LIMIT 1
+      WHERE (q.user_id = u.id OR (q.user_id = s.user_id AND pl.max_children IS NOT NULL)) AND q.queued_at IS NOT NULL AND q.applied_at IS NULL AND q.refunded_at IS NULL ORDER BY q.queued_at LIMIT 1
     ) n ON true
     LEFT JOIN LATERAL (
       SELECT e.id, e.ends_at, pr.title_hi, pr.title_en FROM entitlements e JOIN products pr ON pr.id = e.product_id
@@ -84,7 +112,7 @@ export function planStudentsSql(): Prisma.Sql {
   ), stated AS (
     SELECT *, CASE
       WHEN paid AND sub_status = 'PAST_DUE' AND plan_end > ${now} - INTERVAL '3 days' AND next_code IS NULL AND old_id IS NULL THEN 'PAYMENT_FAILED'
-      WHEN live AND plan_end <= ${now} + INTERVAL '7 days' AND NOT autopay AND next_code IS NULL THEN 'ENDING'
+      WHEN live AND plan_end <= ${now} + INTERVAL '7 days' AND NOT autopay AND next_code IS NULL AND NOT family_next THEN 'ENDING'
       WHEN live OR next_code IS NOT NULL OR old_id IS NOT NULL THEN 'ACTIVE'
       WHEN free_end IS NULL OR held_at IS NOT NULL OR free_end > ${now} THEN 'FREE'
       WHEN paid AND sub_status <> 'CANCELED' AND plan_end > ${now} - INTERVAL '3 days' THEN 'GRACE'
@@ -107,11 +135,12 @@ export function planStudentsSql(): Prisma.Sql {
 }
 
 function matching({ q, show, plan }: Pick<PlanStudentsQuery, 'q' | 'show' | 'plan'>): Prisma.Sql {
-  const all: Prisma.Sql[] = [Prisma.sql`true`];
+  // A child on a family's plan is on the family's row, not one of their own.
+  const all: Prisma.Sql[] = [Prisma.sql`NOT covered`];
   if (q) {
     const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
     const digits = q.replace(/\D/g, '');
-    all.push(Prisma.sql`(name ILIKE ${like} OR email ILIKE ${like} ${digits.length >= 4 ? Prisma.sql`OR phone LIKE ${`%${digits}%`}` : Prisma.empty})`);
+    all.push(Prisma.sql`(name ILIKE ${like} OR EXISTS (SELECT 1 FROM UNNEST(fam_names) f WHERE f ILIKE ${like}) OR email ILIKE ${like} ${digits.length >= 4 ? Prisma.sql`OR phone LIKE ${`%${digits}%`}` : Prisma.empty})`);
   }
   if (show === 'AUTOPAY') all.push(Prisma.sql`autopay`);
   else if (show === 'COST_ABOVE') all.push(Prisma.sql`cost_above`);
@@ -120,13 +149,14 @@ function matching({ q, show, plan }: Pick<PlanStudentsQuery, 'q' | 'show' | 'pla
   return Prisma.join(all, ' AND ');
 }
 
-const COLUMNS = Prisma.sql`id, name, email, phone, status, ends_at, autopay, plan_code, plan_hi, plan_en, who, CASE WHEN who = 'STUDENT' OR by_parent THEN method END AS method, questions, cost`;
+const COLUMNS = Prisma.sql`id, name, email, phone, status, ends_at, autopay, plan_code, plan_hi, plan_en, who, CASE WHEN who = 'STUDENT' OR by_parent THEN method END AS method, questions, cost, fam_children, fam_names`;
 
 const view = (r: Row): PlanStudentRow => ({
   userId: r.id, name: r.name, email: r.email, phone: maskMobile(r.phone), status: r.status, endsAt: r.ends_at?.toISOString() ?? null, autopay: r.autopay,
   plan: r.plan_code ? { code: r.plan_code, nameHi: r.plan_hi ?? r.plan_code, nameEn: r.plan_en ?? r.plan_code } : null,
   paidBy: r.who ? { who: r.who, method: r.method } : null,
   tutor: { questions: r.questions, costMinor: costMinor(r.cost) },
+  family: r.fam_children ? { children: r.fam_children, names: r.fam_names ?? [] } : null,
 });
 
 /** What Super Admins see on the Student plans page. Chats are never read here:
@@ -142,8 +172,9 @@ export class PlanStudentsService {
   async overview(): Promise<PlanStudentsOverview> {
     const { today, month } = indiaStarts();
     const ofPlans = { order: { product: { kind: { in: [...PLAN_PRODUCTS] } } } };
-    const [switchedOn, [n], bought, charged, refunded, failedToday, refundsWaiting] = await Promise.all([
+    const [switchedOn, familyOn, [n], bought, charged, refunded, failedToday, refundsWaiting] = await Promise.all([
       this.features.isOn('one_student_plan'),
+      this.features.isOn('family_plan'),
       this.prisma.$queryRaw<Record<'free' | 'active' | 'paid' | 'tried' | 'due' | 'due_autopay' | 'grace' | 'cost', number>[]>`${planStudentsSql()}
         SELECT COUNT(*) FILTER (WHERE status = 'FREE')::int AS free,
           COUNT(*) FILTER (WHERE status IN ('ACTIVE', 'ENDING') OR (status = 'PAYMENT_FAILED' AND live))::int AS active,
@@ -153,7 +184,7 @@ export class PlanStudentsService {
           COUNT(*) FILTER (WHERE live AND autopay AND plan_end <= (NOW() AT TIME ZONE 'UTC') + INTERVAL '7 days')::int AS due_autopay,
           COUNT(*) FILTER (WHERE status = 'GRACE')::int AS grace,
           COUNT(*) FILTER (WHERE cost_above)::int AS cost
-        FROM s`,
+        FROM s WHERE NOT covered`,
       this.prisma.payment.aggregate({ where: { ...ofPlans, paidAt: { gte: month } }, _sum: { amountMinor: true } }),
       this.prisma.auditLog.findMany({ where: { action: 'self_learning.autopay_charged', createdAt: { gte: month } }, select: { after: true } }),
       this.prisma.refund.aggregate({ where: { status: 'PROCESSED', createdAt: { gte: month }, payment: ofPlans }, _sum: { amountMinor: true } }),
@@ -164,6 +195,7 @@ export class PlanStudentsService {
     const refundedMinor = refunded._sum.amountMinor ?? 0;
     return {
       switchedOn,
+      familyOn: switchedOn && familyOn,
       onFreeDays: n!.free,
       paidActive: n!.active,
       freeToPaid: { paid: n!.paid, of: n!.tried },
@@ -190,10 +222,10 @@ export class PlanStudentsService {
     const where = matching(query);
     const line = (cells: (string | number)[]) => `${cells.map((c) => (typeof c === 'number' ? String(c) : csvCell(c))).join(',')}\r\n`;
     return (async function* () {
-      yield `\uFEFF${line(['Name', 'Email', 'Mobile', 'Plan', 'Status', 'Ends', 'Autopay', 'Paid by', 'Method', 'Tutor questions, 7 days', 'Tutor cost, 7 days (INR)'])}`;
+      yield `\uFEFF${line(['Name', 'Email', 'Mobile', 'Plan', 'Status', 'Ends', 'Autopay', 'Paid by', 'Method', 'Tutor questions, 7 days', 'Tutor cost, 7 days (INR)', 'Children on plan'])}`;
       for (let after = ''; ; ) {
         const rows = await prisma.$queryRaw<Row[]>`${planStudentsSql()} SELECT ${COLUMNS} FROM s WHERE ${where} AND id > ${after} ORDER BY id LIMIT ${EXPORT_BATCH}`;
-        yield rows.map(view).map((r) => line([r.name ?? '', r.email ?? '', r.phone ?? '', r.plan?.nameEn ?? '', r.status, r.endsAt ? new Date(Date.parse(r.endsAt) + IST_MS).toISOString().slice(0, 10) : '', r.autopay ? 'Yes' : 'No', r.paidBy?.who ?? '', r.paidBy?.method ?? '', r.tutor.questions, r.tutor.costMinor / 100])).join('');
+        yield rows.map(view).map((r) => line([r.name ?? '', r.email ?? '', r.phone ?? '', r.plan?.nameEn ?? '', r.status, r.endsAt ? new Date(Date.parse(r.endsAt) + IST_MS).toISOString().slice(0, 10) : '', r.autopay ? 'Yes' : 'No', r.paidBy?.who ?? '', r.paidBy?.method ?? '', r.tutor.questions, r.tutor.costMinor / 100, r.family?.children ?? ''])).join('');
         if (rows.length < EXPORT_BATCH) return;
         after = rows.at(-1)!.id;
       }
@@ -231,6 +263,7 @@ export class PlanStudentsService {
       signedUpAt: user.createdAt.toISOString(),
       subscription: paidSub ? { planId: paidSub.planId, examId: paidSub.examId, subject: paidSub.subject, months: paidSub.months, endsAt: paidSub.currentPeriodEnd?.toISOString() ?? null } : null,
       freeEndsAt: user.studentFreeDays?.endsAt.toISOString() ?? null,
+      family: await this.familyOf(userId),
       events: await this.events(userId, user.createdAt, {
         payments,
         purchases: user.planPurchases,
@@ -250,6 +283,27 @@ export class PlanStudentsService {
         const open = (p.status === 'PAID' || p.status === 'REFUNDED_PARTIAL') && leftMinor > 0;
         return open ? [{ paymentId: p.id, titleHi: p.order.product.titleHi, titleEn: p.order.product.titleEn, paidAt: p.paidAt!.toISOString(), amountMinor: p.amountMinor, leftMinor }] : [];
       }),
+    };
+  }
+
+  /** Every child on this student's Family plan. */
+  private async familyOf(userId: string): Promise<PlanStudentFamily | null> {
+    const place = await this.prisma.studentFamilyMember.findFirst({
+      where: { userId, removedAt: null },
+      select: { family: { include: { members: { orderBy: { joinedAt: 'asc' }, select: { id: true, userId: true, joinedAt: true, removedAt: true, user: { select: { displayName: true, tutorUsageDays: { where: { day: { gte: usageDayAgo(6) } }, select: { questions: true, costUsd: true } } } } } } } } },
+    });
+    if (!place) return null;
+    const { family } = place;
+    const { plan } = await familyStanding(this.prisma, family.holderId);
+    if (!plan) return null; // the plan it was is over
+    const children = family.members.filter((m) => !m.removedAt);
+    const each = (await this.features.isOn('fair_limits')) ? plan.tutorMessagesPerDay : plan.dailyTutorQuestionCap;
+    return {
+      holderId: family.holderId, max: familyPlaces(family, plan, family.members).max, questionsADay: each === null ? null : each * children.length,
+      children: children.map((m) => ({
+        memberId: m.id, userId: m.userId, name: m.user.displayName, holder: m.userId === family.holderId, joinedAt: m.joinedAt.toISOString(),
+        tutor: { questions: m.user.tutorUsageDays.reduce((n, d) => n + d.questions, 0), costMinor: costMinor(m.user.tutorUsageDays.reduce((n, d) => n + d.costUsd, 0)) },
+      })),
     };
   }
 
@@ -300,7 +354,7 @@ export class PlanStudentsService {
 
 const RAZORPAY_SAYS = new Set(['self_learning.autopay_charged', 'self_learning.autopay_failed', 'self_learning.payment_failed', 'self_learning.plan_renewed']);
 /** A saved log row can hold more than this page should show. */
-const FACTS = ['days', 'startsAt', 'endsAt', 'planEndedAt', 'firstChargeAt', 'months', 'billingCycle', 'amountMinor', 'full', 'waiting', 'autopay', 'kind', 'inApp', 'email', 'method', 'razorpayPaymentId', 'reason'];
+const FACTS = ['days', 'startsAt', 'endsAt', 'planEndedAt', 'firstChargeAt', 'months', 'billingCycle', 'amountMinor', 'full', 'waiting', 'autopay', 'kind', 'inApp', 'email', 'method', 'razorpayPaymentId', 'reason', 'via'];
 function only(from: Record<string, unknown>): PlanStudentEvent['facts'] {
   return Object.fromEntries(FACTS.flatMap((k) => { const v = from[k]; return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? [[k, v]] : []; }));
 }

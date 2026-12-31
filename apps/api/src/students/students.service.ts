@@ -376,6 +376,7 @@ export class StudentsService {
       },
     });
     await this.prisma.studentProfile.updateMany({ where: { userId: id }, data: { signInEmail: null } });
+    await this.prisma.studentFamilyMember.updateMany({ where: { userId: id, removedAt: null }, data: { removedAt: new Date(), removedBy: 'ACCOUNT_DELETED' } });
     await this.authz.invalidate(id);
     await this.audit.record({
       actorUserId: actor.userId,

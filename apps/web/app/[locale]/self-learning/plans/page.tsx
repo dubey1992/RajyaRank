@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
@@ -52,6 +53,9 @@ export default async function SelfLearningPlansPage(props: { params: Promise<{ l
             <MyPlan mine={mine} access={access} locale={locale} />
           </section>
         ) : null}
+        {isPaused(me, 'family_plan') || mine?.family ? null : (
+          <p className="mb-5 text-sm text-site-body">{L('अभिभावक के पास परिवार प्लान है? ', 'Does a parent have a Family plan? ')}<Link href={`/${locale}/join-family`} className="inline-flex min-h-[44px] items-center font-extrabold text-site-sky-ink underline">{L('उससे जुड़ें', 'Join it')}</Link></p>
+        )}
         {paused
           ? <FeaturePaused locale={locale} title={L('प्लान खरीदना', 'Buying a plan')} backHref={`/${locale}/dashboard`} backLabel={L('डैशबोर्ड पर जाएँ', 'Go to dashboard')} />
           : <PlanShop plans={plans ?? []} exams={exams} mine={mine} access={access} locale={locale} loggedIn isMinor={me.isMinor} start={searchParams} />}

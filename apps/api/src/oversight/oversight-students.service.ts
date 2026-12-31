@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import { OVERSIGHT_PAGE, classLabel, type AccountStatusValue, type AttendanceMark, type OversightChoices, type OversightPage, type OversightStudentDetail, type OversightStudentRow, type OversightStudentsQuery } from '@rajyarank/contracts';
 import { AuditService } from '../audit/audit.service';
+import { readPlan } from '../billing/student-plan.util';
 import { AppError } from '../common/errors/app-error';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlanStudentsService, maskMobile, planStudentsSql } from '../student-plans/plan-students.service';
@@ -131,7 +132,6 @@ export class OversightStudentsService {
             select: { id: true, status: true, startsAt: true, endsAt: true, product: { select: { titleHi: true, titleEn: true, course: { select: { titleHi: true, titleEn: true } } } } },
           },
           batchMemberships: { orderBy: { joinedAt: 'desc' }, select: { id: true, status: true, joinedAt: true, batch: { select: { nameHi: true, nameEn: true, course: { select: { titleHi: true, titleEn: true } } } } } },
-          studentSubscription: { select: { currentPeriodEnd: true, plan: { select: { nameHi: true, nameEn: true, priceMonthlyMinor: true } } } },
         },
       }),
       this.prisma.attendanceRecord.groupBy({ by: ['status'], where: { studentId: id }, _count: { _all: true } }),
@@ -152,7 +152,7 @@ export class OversightStudentsService {
 
     const now = new Date();
     const profile = user.studentProfile;
-    const own = user.studentSubscription;
+    const own = row.org_id ? await readPlan(this.prisma, id) : null;
     const marks: Record<AttendanceMark, number> = { PRESENT: 0, ABSENT: 0, LATE: 0, LEAVE: 0 };
     for (const c of counts) marks[c.status] = c._count._all;
     return {
@@ -176,7 +176,7 @@ export class OversightStudentsService {
         rows: attempts.map((a) => ({ id: a.id, score: a.score ?? 0, maxScore: a.maxScore, submittedAt: a.submittedAt?.toISOString() ?? null, testId: a.testVersion.test.id, titleHi: a.testVersion.test.titleHi, titleEn: a.testVersion.test.titleEn, type: a.testVersion.test.type })),
       },
       plan: plan && { plan: plan.plan, status: plan.status, endsAt: plan.endsAt, autopay: plan.autopay },
-      ownPlan: row.org_id && own?.currentPeriodEnd && own.currentPeriodEnd > now && own.plan.priceMonthlyMinor > 0
+      ownPlan: own?.currentPeriodEnd && own.currentPeriodEnd > now && own.plan.priceMonthlyMinor > 0
         ? { nameHi: own.plan.nameHi, nameEn: own.plan.nameEn, endsAt: own.currentPeriodEnd.toISOString() } : null,
     };
   }

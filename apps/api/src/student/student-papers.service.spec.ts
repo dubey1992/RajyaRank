@@ -14,6 +14,7 @@ function build(opts: { paper?: Record<string, unknown>; paperReadingOn?: boolean
     },
     studentPaper: { findUniqueOrThrow: jest.fn(async () => paper) },
     studentSubscription: { findUnique: jest.fn(async () => null) },
+    studentFamilyMember: { findFirst: async () => null },
     studentSubscriptionPlan: { findUniqueOrThrow: jest.fn(async () => opts.plan ?? FREE_PLAN) },
   };
   const features = { isOn: jest.fn(async () => opts.paperReadingOn ?? true) };

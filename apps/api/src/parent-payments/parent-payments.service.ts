@@ -5,7 +5,8 @@ import type { ApiEnv } from '@rajyarank/config/env';
 import { PLAN_MONTHS, planPriceMinor, type AskParentToPay, type ConfirmParentPayment, type ParentPaymentCheckout, type ParentPaymentRequestView, type ParentPaymentView, type PlanChoice, type PlanMonths, type PlanSubject } from '@rajyarank/contracts';
 import { AuditService } from '../audit/audit.service';
 import { StudentPlanPurchasesService } from '../billing/student-plan-purchases.service';
-import { choiceName, planTitle } from '../billing/student-plan.util';
+import { provenEmail } from '../billing/family-plan.util';
+import { choiceName, hasTimeLeft, planTitle, readOwnPlan } from '../billing/student-plan.util';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AppError } from '../common/errors/app-error';
 import { randomToken, sha256 } from '../common/crypto.util';
@@ -35,12 +36,6 @@ const LINK_INCLUDE = {
   },
 } satisfies Prisma.ParentPaymentLinkInclude;
 type Link = Prisma.ParentPaymentLinkGetPayload<{ include: typeof LINK_INCLUDE }>;
-type Consent = NonNullable<Link['user']['studentProfile']>['parentConsent'];
-
-/** The address a parent proved is theirs. Nothing is sent to any other. */
-function provenEmail(consent: Consent | undefined): string | null {
-  return consent?.verifiedBy === 'EMAIL' && consent.otpVerifiedAt && !consent.revokedAt ? consent.parentEmail : null;
-}
 
 /**
  * A student under 18 picks something to buy and their parent pays for it from
@@ -82,15 +77,7 @@ export class ParentPaymentsService {
       throw AppError.conflict(locale === 'hi' ? 'आज के लिए इतने ही लिंक भेजे जा सकते हैं। कल फिर कोशिश करें।' : 'You’ve sent the most links allowed in a day. Try again tomorrow.');
     }
 
-    const token = randomToken();
-    const same = 'planId' in dto ? { planId: dto.planId } : { productId: dto.productId };
-    const [, link] = await this.prisma.$transaction([
-      this.prisma.parentPaymentLink.updateMany({ where: { userId: actor.userId, ...same, cancelledAt: null }, data: { cancelledAt: now } }),
-      this.prisma.parentPaymentLink.create({
-        data: { ...dto, userId: actor.userId, tokenHash: sha256(token), amountMinor: item.amountMinor, currency: item.currency, expiresAt: new Date(now.getTime() + LINK_DAYS * DAY_MS) },
-        include: LINK_INCLUDE,
-      }),
-    ]);
+    const { token, link, same } = await this.newLink(actor.userId, dto, item);
     // After "#", so the token never reaches a server log or another site.
     const { subject, html } = parentPaymentEmail(locale, {
       childFirstName: firstNameOf(user.displayName),
@@ -104,6 +91,28 @@ export class ParentPaymentsService {
     await this.notifier.sendEmail({ to: email, subject, html, locale });
     await this.audit.record({ actorUserId: actor.userId, action: 'parent_payment.link_sent', targetType: 'ParentPaymentLink', targetId: link.id, result: 'SUCCESS', after: { ...same, ...('months' in dto ? { months: dto.months } : {}), amountMinor: item.amountMinor } });
     return requestView(link, email, item);
+  }
+
+  private async newLink(userId: string, dto: AskParentToPay, item: Priced) {
+    const now = new Date();
+    const token = randomToken();
+    const same = 'planId' in dto ? { planId: dto.planId } : { productId: dto.productId };
+    const [, link] = await this.prisma.$transaction([
+      this.prisma.parentPaymentLink.updateMany({ where: { userId, ...same, cancelledAt: null }, data: { cancelledAt: now } }),
+      this.prisma.parentPaymentLink.create({
+        data: { ...dto, userId, tokenHash: sha256(token), amountMinor: item.amountMinor, currency: item.currency, expiresAt: new Date(now.getTime() + LINK_DAYS * DAY_MS) },
+        include: LINK_INCLUDE,
+      }),
+    ]);
+    return { token, link, same };
+  }
+
+  /** A parent renewing from the "My family" page, already proven by a code to
+   *  their email. The usual link, given to them there instead of emailed. */
+  async linkForRenewal(child: { userId: string; orgId?: string }, choice: PlanChoice): Promise<string> {
+    const { token, link } = await this.newLink(child.userId, choice, await this.price(child, choice));
+    await this.audit.record({ actorUserId: null, action: 'parent_payment.link_sent', targetType: 'ParentPaymentLink', targetId: link.id, result: 'SUCCESS', after: { planId: choice.planId, months: choice.months, amountMinor: link.amountMinor, byParent: true } });
+    return token;
   }
 
   /** Links the parent hasn't paid yet: "Waiting for your parent". */
@@ -154,6 +163,8 @@ export class ParentPaymentsService {
       plan: link.plan && link.months
         ? {
             code: link.plan.code,
+            maxChildren: link.plan.maxChildren,
+            ...(await this.startOf(link)),
             priceMonthlyMinor: link.plan.priceMonthlyMinor,
             hasExams: (await this.planPurchases.choices()).length > 0,
             months: link.months as PlanMonths,
@@ -226,6 +237,13 @@ export class ParentPaymentsService {
       await this.audit.record({ actorUserId: null, action: 'parent_payment.paid', targetType: 'ParentPaymentLink', targetId: link.id, result: 'SUCCESS' });
     }
     return { paid: true };
+  }
+
+  /** The day a plan bought now would start, when the child already has one. */
+  private async startOf(link: Link): Promise<{ startsAt: string | null; addsTime: boolean }> {
+    const now = await readOwnPlan(this.prisma, link.userId);
+    const live = now?.currentPeriodEnd && now.plan.priceMonthlyMinor > 0 && hasTimeLeft(now) ? now : null;
+    return { startsAt: live?.currentPeriodEnd?.toISOString() ?? null, addsTime: Boolean(live?.months && live.planId === link.planId && live.examId === link.examId && live.subject === link.subject) };
   }
 
   // ── Shared ─────────────────────────────────────────────────────────────
