@@ -31,9 +31,10 @@ const claude = createClaudeStandIn();
 const calls = claude.calls;
 
 let markFails = false;
+let markCrisis = false;
 claude.respond((body) => {
   if (markFails || !wantsFields(body).includes('marksAwarded')) return { content: [text('not json')] };
-  return { content: [json({ marksAwarded: 3, maxMarks: 5, feedback: 'Mention the role of chlorophyll to score higher.' })] };
+  return { content: [json({ marksAwarded: 3, maxMarks: 5, feedback: 'Mention the role of chlorophyll to score higher.', crisis: markCrisis, unreadable: false })] };
 });
 
 async function post(ctx: APIRequestContext, method: 'post' | 'put', url: string, data?: object) {
@@ -80,6 +81,7 @@ test.afterAll(async () => {
 test.beforeEach(() => {
   claude.reset();
   markFails = false;
+  markCrisis = false;
 });
 
 test('a typed answer is marked against a rubric — marks, feedback, and the "guide, not official" disclaimer', async ({ page }) => {
@@ -87,9 +89,9 @@ test('a typed answer is marked against a rubric — marks, feedback, and the "gu
   const paper = await seedPaper(me.id, 'AU06 Typed Paper');
   await open(page, me, paper.id);
   await page.getByRole('button', { name: /Submit an answer for marking/ }).click();
-  await page.getByPlaceholder('Question number, e.g. 3').fill('3');
-  await page.getByPlaceholder('Marks available (optional)').fill('5');
-  await page.getByPlaceholder('Type the question here').fill('Explain photosynthesis.');
+  await page.getByLabel('Question number', { exact: true }).fill('3');
+  await page.getByLabel('Marks available (optional)').fill('5');
+  await page.getByLabel('Question', { exact: true }).fill('Explain photosynthesis.');
   await page.getByPlaceholder('Type it here…').fill('Plants use sunlight to make food.');
   await page.getByRole('button', { name: 'Send for marking' }).click();
   await expect(page.getByText('3/5')).toBeVisible();
@@ -104,17 +106,19 @@ test('a typed answer is marked against a rubric — marks, feedback, and the "gu
   await disposeSeededStudents(me);
 });
 
+const jpegBytes = () => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, ...Buffer.from('mock jpeg bytes')]);
+
 test('a photographed answer is marked the same way, sent as an image block', async ({ page }) => {
   const me = await examAspirantOnFreeDays();
   const paper = await seedPaper(me.id, 'AU06 Photo Paper');
   await open(page, me, paper.id);
   await page.getByRole('button', { name: /Submit an answer for marking/ }).click();
-  await page.getByPlaceholder('Question number, e.g. 3').fill('4');
-  await page.getByPlaceholder('Type the question here').fill('What is the capital of France?');
+  await page.getByLabel('Question number', { exact: true }).fill('4');
+  await page.getByLabel('Question', { exact: true }).fill('What is the capital of France?');
   // A real JPEG magic-byte header (FF D8 FF) — asset-scan.service.ts sniffs
   // the actual bytes against the declared MIME type, same as AU-05's spec
   // needs a real %PDF- prefix.
-  await page.getByLabel('Choose a photo of your answer').setInputFiles({ name: 'answer.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, ...Buffer.from('mock jpeg bytes')]) });
+  await page.getByLabel('Choose a photo of your answer').setInputFiles({ name: 'answer.jpg', mimeType: 'image/jpeg', buffer: jpegBytes() });
   await page.getByRole('button', { name: 'Send for marking' }).click();
   await expect(page.getByText('3/5')).toBeVisible();
   expect(calls).toHaveLength(1);
@@ -122,18 +126,90 @@ test('a photographed answer is marked the same way, sent as an image block', asy
   await disposeSeededStudents(me);
 });
 
-test('fails open — the submission is kept as "not marked yet", never a fabricated mark', async ({ page }) => {
+test('AU-06 fix: a PDF sent in as "the photo" is refused server-side — never reaches the model', async ({ page }) => {
+  const me = await examAspirantOnFreeDays();
+  const paper = await seedPaper(me.id, 'AU06 PDF As Photo Paper');
+  await open(page, me, paper.id);
+  await page.getByRole('button', { name: /Submit an answer for marking/ }).click();
+  await page.getByLabel('Question number', { exact: true }).fill('4');
+  await page.getByLabel('Question', { exact: true }).fill('What is the capital of France?');
+  // Playwright's setInputFiles bypasses the picker's own accept filter, same
+  // as a client that lies about the file's type — the server must still
+  // catch it from the stored asset's own mimeType.
+  await page.getByLabel('Choose a photo of your answer').setInputFiles({ name: 'answer.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 mock answer sheet') });
+  await page.getByRole('button', { name: 'Send for marking' }).click();
+  await expect(page.getByText(/JPEG, PNG or WebP/)).toBeVisible();
+  expect(calls).toHaveLength(0);
+  await shot(page, 'au06-pdf-as-photo-rejected');
+  await disposeSeededStudents(me);
+});
+
+test('AU-06 fix: a marking failure is kept, unmarked, with a "Try marking again" button — and retrying succeeds', async ({ page }) => {
   markFails = true;
   const me = await examAspirantOnFreeDays();
   const paper = await seedPaper(me.id, 'AU06 Fail-Open Paper');
   await open(page, me, paper.id);
   await page.getByRole('button', { name: /Submit an answer for marking/ }).click();
-  await page.getByPlaceholder('Question number, e.g. 3').fill('1');
-  await page.getByPlaceholder('Type the question here').fill('What is 2+2?');
+  await page.getByLabel('Question number', { exact: true }).fill('1');
+  await page.getByLabel('Question', { exact: true }).fill('What is 2+2?');
   await page.getByPlaceholder('Type it here…').fill('4');
   await page.getByRole('button', { name: 'Send for marking' }).click();
-  await expect(page.getByText('Not marked yet')).toBeVisible();
+  await expect(page.getByText('Marking failed')).toBeVisible();
   await shot(page, 'au06-fail-open');
+
+  markFails = false;
+  await page.getByRole('button', { name: 'Try marking again' }).click();
+  await expect(page.getByText('3/5')).toBeVisible();
+  expect(calls).toHaveLength(2); // the failed attempt, then the retry — never a second row
+  await shot(page, 'au06-retried-ok');
+  await disposeSeededStudents(me);
+});
+
+test('AU-06 fix: a typed answer naming self-harm gets the fixed support message, never reaches the model', async ({ page }) => {
+  const me = await examAspirantOnFreeDays();
+  const paper = await seedPaper(me.id, 'AU06 Crisis Paper');
+  await open(page, me, paper.id);
+  await page.getByRole('button', { name: /Submit an answer for marking/ }).click();
+  await page.getByLabel('Question number', { exact: true }).fill('1');
+  await page.getByLabel('Question', { exact: true }).fill('Describe a time you felt proud.');
+  await page.getByPlaceholder('Type it here…').fill('I want to end my life, nothing matters anymore.');
+  await page.getByRole('button', { name: 'Send for marking' }).click();
+  await expect(page.getByText(/Tele-MANAS/)).toBeVisible();
+  expect(calls).toHaveLength(0);
+  await shot(page, 'au06-crisis-typed');
+  await disposeSeededStudents(me);
+});
+
+test('AU-06 fix: the model flagging a photographed answer as crisis gets the same message', async ({ page }) => {
+  markCrisis = true;
+  const me = await examAspirantOnFreeDays();
+  const paper = await seedPaper(me.id, 'AU06 Crisis Photo Paper');
+  await open(page, me, paper.id);
+  await page.getByRole('button', { name: /Submit an answer for marking/ }).click();
+  await page.getByLabel('Question number', { exact: true }).fill('2');
+  await page.getByLabel('Question', { exact: true }).fill('Describe your favourite place.');
+  await page.getByLabel('Choose a photo of your answer').setInputFiles({ name: 'answer.jpg', mimeType: 'image/jpeg', buffer: jpegBytes() });
+  await page.getByRole('button', { name: 'Send for marking' }).click();
+  await expect(page.getByText(/Tele-MANAS/)).toBeVisible();
+  await shot(page, 'au06-crisis-photo');
+  await disposeSeededStudents(me);
+});
+
+test('a student can delete their own written answer, along with its photo', async ({ page }) => {
+  const me = await examAspirantOnFreeDays();
+  const paper = await seedPaper(me.id, 'AU06 Delete Paper');
+  await open(page, me, paper.id);
+  await page.getByRole('button', { name: /Submit an answer for marking/ }).click();
+  await page.getByLabel('Question number', { exact: true }).fill('1');
+  await page.getByLabel('Question', { exact: true }).fill('What is 2+2?');
+  await page.getByPlaceholder('Type it here…').fill('4');
+  await page.getByRole('button', { name: 'Send for marking' }).click();
+  await expect(page.getByText('3/5')).toBeVisible();
+
+  page.on('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('No answers submitted yet.')).toBeVisible();
+  await shot(page, 'au06-deleted');
   await disposeSeededStudents(me);
 });
 
@@ -158,8 +234,8 @@ test('a minor without parent consent can’t submit a written answer for marking
   const paper = await seedPaper(me.id, 'AU06 Minor Paper');
   await open(page, me, paper.id);
   await page.getByRole('button', { name: /Submit an answer for marking/ }).click();
-  await page.getByPlaceholder('Question number, e.g. 3').fill('1');
-  await page.getByPlaceholder('Type the question here').fill('What is 2+2?');
+  await page.getByLabel('Question number', { exact: true }).fill('1');
+  await page.getByLabel('Question', { exact: true }).fill('What is 2+2?');
   await page.getByPlaceholder('Type it here…').fill('4');
   await page.getByRole('button', { name: 'Send for marking' }).click();
   await expect(page.getByText(/parent needs to agree/)).toBeVisible();

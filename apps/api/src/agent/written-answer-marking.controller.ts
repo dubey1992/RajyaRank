@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
 import { markWrittenAnswerSchema, type MarkWrittenAnswer } from '@rajyarank/contracts';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
@@ -21,5 +21,16 @@ export class WrittenAnswerMarkingController {
   @Get()
   list(@CurrentPrincipal() p: Principal, @Param('paperId') paperId: string) {
     return this.marking.list(p, paperId);
+  }
+
+  @Post(':id/retry')
+  @HttpCode(200)
+  retry(@CurrentPrincipal() p: Principal, @Param('paperId') paperId: string, @Param('id') id: string) {
+    return this.marking.retry(p, paperId, id);
+  }
+
+  @Delete(':id')
+  remove(@CurrentPrincipal() p: Principal, @Param('paperId') paperId: string, @Param('id') id: string) {
+    return this.marking.deleteAnswer(p, paperId, id);
   }
 }
