@@ -80,6 +80,13 @@ export interface StudentPaperReadResult {
   droppedForPrivacy: number;
 }
 
+/** A read that was started and carries on by itself. One that failed answers
+ *  with the error itself. */
+export interface StudentPaperReadStatus {
+  status: 'READING' | 'READY';
+  result: StudentPaperReadResult | null;
+}
+
 export const submitStudentPaperAttemptSchema = z.object({
   /** { [questionNumber]: "A" } — same key format as the parsed answer key. */
   answers: z.record(z.string(), z.string()),
