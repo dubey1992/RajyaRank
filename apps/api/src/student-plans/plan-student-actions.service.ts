@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
-import type { AddFreeDays, ChangeStudentPlan, RefundStudentPlan, ResendPlanReminder, ResendPlanReminderResult } from '@rajyarank/contracts';
+import type { AddFreeDays, ChangeStudentPlan, RefundStudentPlan, RemoveFamilyChild, ResendPlanReminder, ResendPlanReminderResult } from '@rajyarank/contracts';
 import { AuditService } from '../audit/audit.service';
+import { ensureFamily, isFamily, managerEmailOf } from '../billing/family-plan.util';
+import { FamilyPlansService } from '../billing/family-plans.service';
 import { PlanRemindersService } from '../billing/plan-reminders.service';
 import { daysUntil, istDate } from '../billing/plan-reminder.util';
 import { DAY_MS, studentPlanAccess } from '../billing/student-plan-access';
 import { StudentPlanPurchasesService } from '../billing/student-plan-purchases.service';
-import { addMonths, cycleOf, hasTimeLeft, lockStudent, readPlan, refreshStudyPlan } from '../billing/student-plan.util';
+import { addMonths, cycleOf, hasTimeLeft, lockStudent, readOwnPlan, refreshStudyPlan } from '../billing/student-plan.util';
 import { StudentSubscriptionsService } from '../billing/student-subscriptions.service';
 import { AppError } from '../common/errors/app-error';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
@@ -32,6 +34,7 @@ export class PlanStudentActionsService {
     private readonly purchases: StudentPlanPurchasesService,
     private readonly subscriptions: StudentSubscriptionsService,
     private readonly reminders: PlanRemindersService,
+    private readonly families: FamilyPlansService,
   ) {}
 
   async addFreeDays(actor: Principal, userId: string, dto: AddFreeDays): Promise<{ endsAt: string }> {
@@ -59,8 +62,13 @@ export class PlanStudentActionsService {
   async changePlan(actor: Principal, userId: string, dto: ChangeStudentPlan): Promise<{ endsAt: string }> {
     await this.standing(userId);
     const plan = await this.prisma.studentSubscriptionPlan.findUnique({ where: { id: dto.planId } });
-    // Family waits until parents can add their children (SS-03).
-    if (!plan?.active || plan.priceMonthlyMinor === 0 || plan.maxChildren) throw AppError.conflict('Choose a plan that is on sale.');
+    if (!plan?.active || plan.priceMonthlyMinor === 0) throw AppError.conflict('Choose a plan that is on sale.');
+    if (isFamily(plan) && !(await this.features.isOn('family_plan'))) {
+      // A family that has already paid can still have its end date moved.
+      const has = await readOwnPlan(this.prisma, userId);
+      if (has?.planId !== plan.id || !has.months) throw AppError.conflict('Choose a plan that is on sale.');
+    }
+    if (isFamily(plan) && !(await managerEmailOf(this.prisma, userId))) throw AppError.conflict('This student needs a parent’s confirmed email, or their own if they are an adult, before they can have a Family plan.');
     const oneExam = plan.examAccess === 'ONE_EXAM';
     if (oneExam && Boolean(dto.examId) === Boolean(dto.subject)) throw AppError.conflict('Choose one exam or one school subject.');
     if (oneExam && dto.examId && !(await this.purchases.choices()).some((e) => e.id === dto.examId)) throw AppError.conflict('There is no plan for this exam yet. Choose another one.');
@@ -69,10 +77,11 @@ export class PlanStudentActionsService {
     if (endsAt > addMonths(new Date(), YEARS_AHEAD * 12)) throw AppError.conflict(`Choose an end date within ${YEARS_AHEAD} years.`);
     const choice = { examId: oneExam ? (dto.examId ?? null) : null, subject: oneExam ? (dto.subject ?? null) : null };
 
-    await readPlan(this.prisma, userId); // a plan that was waiting starts first
+    await readOwnPlan(this.prisma, userId); // a plan that was waiting starts first
     const { before, autopay } = await this.prisma.$transaction(async (tx) => {
       await lockStudent(tx, userId);
       const now = new Date();
+      if (isFamily(plan)) await ensureFamily(tx, userId, plan.maxChildren!);
       const sub = await tx.studentSubscription.findUnique({ where: { userId }, include: { plan: true } });
       const paid = sub && sub.plan.priceMonthlyMinor > 0 ? sub : null;
       const live = paid?.currentPeriodEnd && hasTimeLeft(paid, now) ? paid : null;
@@ -94,12 +103,21 @@ export class PlanStudentActionsService {
     await this.log(actor, userId, { action: 'student_plan.admin_plan_changed', reason: dto.reason, before, after: { planCode: plan.code, ...choice, endsAt, autopay: false } });
     if (autopay) await this.subscriptions.cancelAtRazorpay(userId, autopay);
     await refreshStudyPlan(this.prisma, { userId, examAccess: plan.examAccess });
+    if (isFamily(plan) && before.planCode !== plan.code) await this.families.tellManager(userId);
     await this.tell(userId, {
       titleHi: 'RajyaRank ने आपका प्लान बदला है', titleEn: 'RajyaRank changed your plan',
       bodyHi: `अब आपके पास ${plan.nameHi} प्लान है, ${istDate(endsAt, 'hi')} तक।${autopay ? ' ऑटोपे बंद कर दिया गया है।' : ''}`,
       bodyEn: `You now have the ${plan.nameEn} plan until ${istDate(endsAt, 'en')}.${autopay ? ' Autopay is off.' : ''}`,
     });
     return { endsAt: endsAt.toISOString() };
+  }
+
+  /** Takes a child off a Family plan. Works while the switches are off too. */
+  async removeFamilyChild(actor: Principal, userId: string, dto: RemoveFamilyChild): Promise<{ removed: true }> {
+    const place = await this.prisma.studentFamilyMember.findFirst({ where: { userId, removedAt: null }, select: { familyId: true } });
+    if (!place) throw AppError.notFound('This student isn’t on a Family plan.');
+    await this.families.remove(place.familyId, dto.memberId, { as: 'STAFF', actor, reason: dto.reason }, 'en');
+    return { removed: true };
   }
 
   async resendReminder(actor: Principal, userId: string, dto: ResendPlanReminder): Promise<ResendPlanReminderResult> {

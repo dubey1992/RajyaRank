@@ -38,6 +38,9 @@ interface Facts {
    *  or someone with free days or Pro/Plus left. */
   pauses: boolean;
   isMinor: boolean;
+  /** On a Family plan that someone else pays for (SS-03): the other children,
+   *  and the parent's own copy. */
+  family?: 'CHILD' | 'MANAGER';
 }
 
 /** The words of a reminder, the same in the app and in the email. */
@@ -46,6 +49,7 @@ export function reminderText(f: Facts, locale: EmailLocale): { title: string; bo
   const plan = f.plan ? t(f.plan.nameHi, f.plan.nameEn) : '';
   const on = istDate(f.endsAt, locale);
   const when = f.days <= 0 ? t('आज', 'today') : f.days === 1 ? t('कल', 'tomorrow') : t(`${on} को`, `on ${on}`);
+  if (f.family) return familyText(f as Facts & { family: 'CHILD' | 'MANAGER' }, locale);
   const parent = f.isMinor ? t(' भुगतान आपके अभिभावक करेंगे।', ' Your parent can pay for you.') : '';
   const safe = t(' आपका स्टडी प्लान और पुराना काम सुरक्षित रहेगा।', ' Your study plan and earlier work stay safe.');
   if (f.kind.startsWith('FREE')) {
@@ -65,10 +69,25 @@ export function reminderText(f: Facts, locale: EmailLocale): { title: string; bo
   };
 }
 
+/** One Family plan ends for every child on the same day. */
+function familyText(f: Facts & { family: 'CHILD' | 'MANAGER' }, locale: EmailLocale): { title: string; body: string } {
+  const t = (hi: string, en: string) => L(locale, hi, en);
+  const on = istDate(f.endsAt, locale);
+  const when = f.days <= 0 ? t('आज', 'today') : f.days === 1 ? t('कल', 'tomorrow') : t(`${on} को`, `on ${on}`);
+  const who = f.family === 'CHILD'
+    ? t(' इसे वही बढ़ा सकते हैं जिन्होंने इसका भुगतान किया है।', ' The person who pays for it can renew it.')
+    : t(' "मेरा परिवार" पेज से आप इसे फिर से ले सकते हैं।', ' You can renew it from your “My family” page.');
+  const safe = t(' स्टडी प्लान और पुराना काम सुरक्षित रहेगा।', ' Study plans and earlier work stay safe.');
+  if (f.kind === 'PAUSED') return { title: t('आपका परिवार प्लान रुक गया है', 'Your Family plan is paused'), body: t('सभी बच्चों के पाठ, टेस्ट और RajyaRank AI ट्यूटर रुक गए हैं।', 'Lessons, tests and RajyaRank AI Tutor are paused for every child on it.') + who + safe };
+  if (f.kind === 'GRACE') return { title: t('आपका परिवार प्लान खत्म हो गया', 'Your Family plan has ended'), body: t(`यह सभी बच्चों के लिए ${istDate(f.graceEndsAt!, locale)} तक खुला रहेगा।`, `It stays open for every child until ${istDate(f.graceEndsAt!, locale)}.`) + who };
+  return { title: t(`आपका परिवार प्लान ${when} खत्म होगा`, `Your Family plan ends ${when}`), body: t('यह सभी बच्चों के लिए एक ही दिन खत्म होता है। यह अपने आप नहीं बढ़ेगा और कोई पैसा नहीं कटेगा।', 'It ends for every child on the same day. It won’t renew by itself and nothing will be charged.') + who };
+}
+
 export function reminderEmail(f: Facts, locale: EmailLocale, webUrl: string): { subject: string; html: string } {
   const { title, body } = reminderText(f, locale);
+  const cta = f.family === 'MANAGER' ? { label: L(locale, 'मेरा परिवार', 'My family'), href: `${webUrl}/${locale}/my-family` } : { label: L(locale, 'प्लान देखें', 'See plans'), href: `${webUrl}/${locale}/self-learning/plans` };
   return {
     subject: `RajyaRank: ${title}`,
-    html: renderEmailLayout({ locale, heading: title, preheader: body, bodyHtml: `<p style="margin:0;">${escapeHtml(body)}</p>`, cta: { label: L(locale, 'प्लान देखें', 'See plans'), href: `${webUrl}/${locale}/self-learning/plans` } }),
+    html: renderEmailLayout({ locale, heading: title, preheader: body, bodyHtml: `<p style="margin:0;">${escapeHtml(body)}</p>`, cta }),
   };
 }

@@ -70,6 +70,9 @@ export type BuyStudentPlanResult =
 /** Exams a one-exam plan can be bought for: those with something to open. */
 export interface PlanExamChoice { id: string; nameHi: string; nameEn: string }
 
+/** The most children a Super Admin can allow on one Family plan. */
+export const MAX_FAMILY_CHILDREN = 6;
+
 /** Super Admin's settings for one plan. */
 export const updateStudentPlanSettingsSchema = z
   .object({
@@ -93,6 +96,8 @@ export const updateStudentPlanSettingsSchema = z
     // AU-05/AU-06: papers and written answers the tutor marks, always on too.
     papersMarkedPerDay: z.number().int().min(0).max(100).nullable(),
     writtenAnswersPerDay: z.number().int().min(0).max(100).nullable(),
+    // SS-03: the Family plan only.
+    maxChildren: z.number().int().min(1).max(MAX_FAMILY_CHILDREN),
   })
   .partial()
   .strict();
@@ -137,6 +142,7 @@ export interface StudentSubscriptionPlanView extends PlanLimits, AiTestPlanLimit
   /** Null = unlimited tutor questions/day. */
   dailyTutorQuestionCap: number | null;
   trialDays: number | null;
+  /** Set only on the Family plan. Every limit is for each child. */
   maxChildren: number | null;
   active: boolean;
   sequence: number;
@@ -215,4 +221,14 @@ export interface MyStudentSubscriptionView {
   autopayOffer?: { amountMinor: number; months: 1 | 12; firstChargeAt: string } | null;
   /** Paid for, and starts when this plan ends. */
   next: { planNameHi: string; planNameEn: string; months: number; startsAt: string } | null;
+  /** The student is on a Family plan (SS-03). */
+  family?: {
+    /** The plan was bought for this student, so it is theirs to renew. */
+    holder: boolean;
+    children: number;
+    max: number;
+    /** They have a plan of their own first. Family takes over when it ends. */
+    afterOwn: boolean;
+    endsAt: string | null;
+  } | null;
 }

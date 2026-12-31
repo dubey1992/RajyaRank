@@ -5,7 +5,9 @@ import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { hasTimeLeft, lockStudent, readPlan, refreshStudyPlan, startPurchase, addMonths, cycleOf } from './student-plan.util';
+import { ensureFamily, isFamily, managerEmailOf } from './family-plan.util';
+import { FamilyMailService } from './family-mail.service';
+import { hasTimeLeft, lockStudent, readOwnPlan, readPlan, refreshStudyPlan, startPurchase, addMonths, cycleOf } from './student-plan.util';
 import { studentPlanAccess } from './student-plan-access';
 import { StudentSubscriptionsService } from './student-subscriptions.service';
 
@@ -29,6 +31,7 @@ export class StudentPlanPurchasesService {
     private readonly audit: AuditService,
     private readonly features: FeatureFlagsService,
     private readonly subscriptions: StudentSubscriptionsService,
+    private readonly familyMail: FamilyMailService,
   ) {}
 
   /** Exams with something of RajyaRank's own to open. */
@@ -53,11 +56,16 @@ export class StudentPlanPurchasesService {
     if (!(await this.features.isOn('one_student_plan'))) throw AppError.conflict(say('प्लान बदल गए हैं। पेज को फिर से लोड करें।', 'The plans have changed. Reload the page.'));
 
     const plan = await this.prisma.studentSubscriptionPlan.findUnique({ where: { id: choice.planId } });
-    // Family waits until parents can add their children (SS-03).
-    if (!plan?.active || plan.priceMonthlyMinor === 0 || plan.maxChildren) throw AppError.notFound(say('यह प्लान अभी नहीं मिल रहा।', 'This plan isn’t on sale.'));
+    if (!plan?.active || plan.priceMonthlyMinor === 0 || (isFamily(plan) && !(await this.features.isOn('family_plan')))) throw AppError.notFound(say('यह प्लान अभी नहीं मिल रहा।', 'This plan isn’t on sale.'));
     const amountMinor = planPriceMinor(plan, choice.months);
     if (!amountMinor) throw AppError.conflict(say('यह प्लान इतने समय के लिए नहीं मिलता।', 'This plan isn’t sold for that long.'));
     this.subscriptions.assertPaymentsWork();
+
+    if (isFamily(plan) && !(await managerEmailOf(this.prisma, userId))) {
+      const child = await this.prisma.studentProfile.count({ where: { userId, isMinor: true } });
+      if (child) throw AppError.parentConsentRequired(user?.locale === 'hi');
+      throw AppError.conflict(say('परिवार प्लान लेने से पहले अपने खाते में ईमेल जोड़ें और उसी से साइन इन करें। परिवार का पेज उसी ईमेल से खुलता है।', 'Add an email to your account and sign in with it before you buy Family. That email opens your family’s page.'));
+    }
 
     let exam: PlanQuote['exam'] = null;
     if (plan.examAccess === 'ONE_EXAM') {
@@ -75,6 +83,7 @@ export class StudentPlanPurchasesService {
       readPlan(this.prisma, userId),
       this.prisma.studentPlanPurchase.findFirst({ where: { userId, queuedAt: { not: null }, appliedAt: null, refundedAt: null }, select: { id: true } }),
     ]);
+    if (current && current.userId !== userId && hasTimeLeft(current)) throw AppError.conflict(say('आप पहले से परिवार प्लान पर हैं। उसे वही बढ़ा सकते हैं जिन्होंने उसका भुगतान किया है।', 'You’re already on a Family plan. The person who pays for it can renew it.'));
     if (waiting) throw AppError.conflict(say('आपका अगला प्लान पहले ही लिया जा चुका है।', 'Your next plan is already paid for.'));
     const live = current && current.plan.priceMonthlyMinor > 0 && hasTimeLeft(current);
     if (live && current.razorpaySubscriptionId && current.planId === plan.id) {
@@ -93,12 +102,13 @@ export class StudentPlanPurchasesService {
     const bought = await this.prisma.studentPlanPurchase.findUnique({ where: { orderId }, include: { plan: true, order: true } });
     if (!bought) return null;
     const { userId } = bought;
-    await readPlan(this.prisma, userId); // a plan that was waiting starts first
+    await readOwnPlan(this.prisma, userId); // a plan that was waiting starts first
     const done = await this.prisma.$transaction(async (tx) => {
       await lockStudent(tx, userId);
       const p = await tx.studentPlanPurchase.findUniqueOrThrow({ where: { orderId } });
       if (p.appliedAt || p.queuedAt || p.refundedAt) return null;
       const now = new Date();
+      if (isFamily(bought.plan)) await ensureFamily(tx, userId, bought.plan.maxChildren!);
       const sub = await tx.studentSubscription.findUnique({ where: { userId }, include: { plan: true } });
       const live = sub?.currentPeriodEnd && sub.plan.priceMonthlyMinor > 0 && hasTimeLeft(sub, now) ? sub : null;
       // Paying by hand replaces autopay, or both would be charged.
@@ -122,6 +132,7 @@ export class StudentPlanPurchasesService {
     });
     if (autopay) await this.subscriptions.cancelAtRazorpay(userId, autopay);
     if (p.appliedAt) await refreshStudyPlan(this.prisma, p);
+    if (isFamily(bought.plan)) await this.familyMail.paid(userId);
     return p;
   }
 

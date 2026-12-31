@@ -6,7 +6,7 @@ export const PLAN_GRACE_MS = 3 * 86_400_000;
 
 const WITH_PLAN = { plan: true, exam: { select: { nameHi: true, nameEn: true } } } satisfies Prisma.StudentSubscriptionInclude;
 export type PlanRow = Prisma.StudentSubscriptionGetPayload<{ include: typeof WITH_PLAN }>;
-type Db = Pick<PrismaClient, 'studentSubscription' | 'studentPlanPurchase' | 'studyPlan' | '$transaction'>;
+type Db = Pick<PrismaClient, 'studentSubscription' | 'studentPlanPurchase' | 'studentFamilyMember' | 'studyPlan' | '$transaction'>;
 
 /** Adds calendar months. 31 January plus one month is the last day of
  *  February, never a day in March. */
@@ -42,9 +42,39 @@ export function openExamPlans(now = new Date()): Prisma.StudentSubscriptionWhere
   return { months: { not: null }, examAccess: { not: 'NONE' }, status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] }, currentPeriodEnd: { gt: new Date(now.getTime() - PLAN_GRACE_MS) } };
 }
 
-/** The student's plan row. A plan they paid for that was waiting for this one
- *  to end starts here, the first time anyone looks. */
+/** The plan a student is using. The one place that decides it: everything that
+ *  asks what a student may use comes here. It is their own plan or, when that
+ *  has no time left, the Family plan they are on (SS-03). A Family plan's row
+ *  is its holder's, so `userId` on it can be another student's. */
 export async function readPlan(prisma: Db, userId: string): Promise<PlanRow | null> {
+  const own = await readOwnPlan(prisma, userId);
+  if (own && own.plan.priceMonthlyMinor > 0 && hasTimeLeft(own)) return own;
+  const family = await familyPlan(prisma, userId);
+  if (!family || hasTimeLeft(family)) return family ?? own;
+  // Both have ended: the one that lasted longer says where they stand.
+  const end = (p: PlanRow | null) => p?.currentPeriodEnd?.getTime() ?? 0;
+  return end(own) >= end(family) ? own : family;
+}
+
+/** The plan of the family this student joined. Null for the student it was
+ *  bought for, whose own plan it is, and once the holder is on another plan. */
+export async function familyPlan(prisma: Db, userId: string): Promise<PlanRow | null> {
+  const place = await prisma.studentFamilyMember.findFirst({ where: { userId, removedAt: null, family: { holderId: { not: userId } } }, select: { family: { select: { holderId: true } } } });
+  const sub = place && (await readOwnPlan(prisma, place.family.holderId));
+  return sub?.plan.maxChildren ? sub : null;
+}
+
+/** Paid for and not started: the student's own or, on a Family plan, the next
+ *  Family plan of its holder. */
+export const nextPlanOf = (userId: string, sub: Pick<PlanRow, 'userId'>): Prisma.StudentPlanPurchaseWhereInput => ({
+  queuedAt: { not: null }, appliedAt: null, refundedAt: null,
+  OR: [{ userId }, ...(sub.userId === userId ? [] : [{ userId: sub.userId, plan: { maxChildren: { not: null } } }])],
+});
+
+/** The student's own plan row, never a family's: for paying, renewing and
+ *  changing. A plan they paid for that was waiting for this one to end starts
+ *  here, the first time anyone looks. */
+export async function readOwnPlan(prisma: Db, userId: string): Promise<PlanRow | null> {
   const read = () => prisma.studentSubscription.findUnique({ where: { userId }, include: WITH_PLAN });
   const sub = await read();
   if (!sub || hasTimeLeft(sub)) return sub;

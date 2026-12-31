@@ -15,11 +15,12 @@ function buildService(overrides: {
   const prisma = {
     studentSubscription: { findUnique: jest.fn().mockResolvedValue(overrides.sub === undefined ? null : overrides.sub) },
     studentPlanPurchase: { findFirst: async () => null },
+    studentFamilyMember: { findFirst: async () => null },
     entitlement: { findFirst: jest.fn().mockResolvedValue(overrides.hasPlusOrPro ? { id: 'ent-1' } : null) },
   };
   const audit = { record: jest.fn() };
   const razorpay = {};
-  const service = new StudentSubscriptionsService(prisma as never, audit as never, razorpay as never, { isOn: async () => false } as never);
+  const service = new StudentSubscriptionsService(prisma as never, audit as never, razorpay as never, { isOn: async () => false } as never, {} as never);
   return { service, prisma };
 }
 

@@ -66,6 +66,7 @@ export class StudentPlansService {
     }
     if (free && dto.freeDays === null) throw AppError.conflict('Set how many days the Free plan lasts.');
     if (!free && dto.priceMonthlyMinor !== undefined && dto.priceMonthlyMinor < 100) throw AppError.conflict('A paid plan needs a monthly price of at least ₹1.');
+    if (dto.maxChildren !== undefined && before.maxChildren === null) throw AppError.conflict('Only the Family plan has a number of children.');
     if (!free && dto.freeDays) throw AppError.conflict('Only the Free plan has free days.');
     const after = await this.prisma.studentSubscriptionPlan.update({ where: { id }, data: dto });
     const changed = (Object.keys(dto) as (keyof UpdateStudentPlanSettings)[]).filter((k) => before[k] !== after[k]);

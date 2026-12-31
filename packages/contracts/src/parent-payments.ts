@@ -71,6 +71,12 @@ export type ParentPaymentView =
        *  and what it opens. */
       plan: {
         code: string;
+        /** Set on the Family plan. */
+        maxChildren?: number | null;
+        /** The child has a paid plan until this day. A new one starts after it,
+         *  or adds to it when it is the same plan. */
+        startsAt?: string | null;
+        addsTime?: boolean;
         priceMonthlyMinor: number;
         months: PlanMonths;
         options: { months: PlanMonths; amountMinor: number }[];

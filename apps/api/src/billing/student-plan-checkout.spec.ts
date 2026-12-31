@@ -26,6 +26,8 @@ function setup(initial?: Partial<Sub>) {
     user: { findUnique: async () => ({ razorpayCustomerId: null }) },
     entitlement: { findFirst: async () => null },
     studentPlanPurchase: { findFirst: async () => null },
+    studentFamilyMember: { findFirst: async () => null },
+    $queryRaw: async () => [],
     studentSubscription: {
       findUnique: async ({ where }: { where: Partial<Sub> }) => {
         const hit = sub && (where.userId ? sub.userId === where.userId : sub.razorpaySubscriptionId === where.razorpaySubscriptionId);
@@ -62,7 +64,7 @@ function setup(initial?: Partial<Sub>) {
   };
   const audit = { record: jest.fn() };
   const features = { isOn: async () => false };
-  const service = new StudentSubscriptionsService(prisma as never, audit as never, razorpay as never, features as never);
+  const service = new StudentSubscriptionsService(prisma as never, audit as never, razorpay as never, features as never, {} as never);
   jest.spyOn((service as unknown as { logger: { error: () => void } }).logger, 'error').mockImplementation(() => undefined);
   return {
     service, razorpay, audit,

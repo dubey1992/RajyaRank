@@ -2,10 +2,10 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { PlanAccessView } from '@rajyarank/contracts';
 import { AppError } from '../common/errors/app-error';
 import type { FeatureFlagsService } from '../feature-flags/feature-flags.service';
-import { PLAN_GRACE_MS, hasTimeLeft, readPlan } from './student-plan.util';
+import { PLAN_GRACE_MS, familyPlan, hasTimeLeft, nextPlanOf, readPlan } from './student-plan.util';
 
 export const DAY_MS = 86_400_000;
-type Db = Pick<PrismaClient, 'user' | 'entitlement' | 'auditLog' | 'studentFreeDays' | 'studentSubscriptionPlan' | 'studentSubscription' | 'studentPlanPurchase' | 'studyPlan' | '$transaction'>;
+type Db = Pick<PrismaClient, 'user' | 'entitlement' | 'auditLog' | 'studentFreeDays' | 'studentSubscriptionPlan' | 'studentSubscription' | 'studentPlanPurchase' | 'studentFamilyMember' | 'studyPlan' | '$transaction'>;
 
 /** Gives students their free days, starting now, unless they already have
  *  them. Later changes to the setting reach only students who start after. */
@@ -45,8 +45,14 @@ export async function studentPlanAccess(prisma: Db, features: Pick<FeatureFlagsS
 
   const paid = sub && sub.plan.priceMonthlyMinor > 0 && sub.currentPeriodEnd ? { ...sub, end: sub.currentPeriodEnd } : null;
   if (paid && hasTimeLeft(paid, now)) {
-    const next = await prisma.studentPlanPurchase.count({ where: { userId, queuedAt: { not: null }, appliedAt: null, refundedAt: null } });
-    return view('ACTIVE', paid.end, Boolean(paid.razorpaySubscriptionId) || next > 0);
+    const next = await prisma.studentPlanPurchase.count({ where: nextPlanOf(userId, paid) });
+    let goesOn = Boolean(paid.razorpaySubscriptionId) || next > 0;
+    if (!goesOn && paid.userId === userId) {
+      // Their family's plan takes over when their own one ends.
+      const family = await familyPlan(prisma, userId);
+      goesOn = Boolean(family?.currentPeriodEnd && hasTimeLeft(family, now) && family.currentPeriodEnd > paid.end);
+    }
+    return view('ACTIVE', paid.end, goesOn);
   }
   // Pro and Plus were bought before there was one plan list.
   if (await prisma.entitlement.count({ where: { userId, status: 'ACTIVE', product: { kind: 'SUBSCRIPTION' }, OR: [{ endsAt: null }, { endsAt: { gt: now } }] } })) return view('ACTIVE', null);

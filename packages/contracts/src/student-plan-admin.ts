@@ -39,12 +39,17 @@ export interface PlanStudentRow {
   paidBy: { who: 'STUDENT' | 'PARENT' | 'AUTOPAY'; method: string | null } | null;
   /** The last 7 days. */
   tutor: { questions: number; costMinor: number };
+  /** One row for the whole family (SS-03): its tutor use is all the children's
+   *  together. Set only on the child the plan was bought for. */
+  family: { children: number; names: string[] } | null;
 }
 export interface PlanStudentsPage { rows: PlanStudentRow[]; total: number }
 
 export interface PlanStudentsOverview {
   /** `one_student_plan` is on. While it is off nobody is paused or reminded. */
   switchedOn: boolean;
+  /** The Family plan can be sold and given. */
+  familyOn: boolean;
   onFreeDays: number;
   paidActive: number;
   /** Of students whose free days ended or who bought a plan. */
@@ -68,11 +73,21 @@ export interface PlanStudentEvent {
   facts: Record<string, string | number | boolean | null>;
 }
 
+/** Every child on one Family plan. */
+export interface PlanStudentFamily {
+  holderId: string;
+  max: number;
+  /** The most the whole family could ask in a day. Null = no limit. */
+  questionsADay: number | null;
+  children: { memberId: string; userId: string; name: string | null; holder: boolean; joinedAt: string; /** The last 7 days. */ tutor: { questions: number; costMinor: number } }[];
+}
+
 export interface PlanStudentDetail {
   student: PlanStudentRow;
   signedUpAt: string;
   subscription: { planId: string; examId: string | null; subject: string | null; months: number | null; endsAt: string | null } | null;
   freeEndsAt: string | null;
+  family: PlanStudentFamily | null;
   events: PlanStudentEvent[];
   /** The last 30 days, newest first, days without questions left out. */
   usage: { day: string; questions: number; costMinor: number }[];
@@ -97,4 +112,6 @@ export const resendPlanReminderSchema = z.object({ reason }).strict();
 export type ResendPlanReminder = z.infer<typeof resendPlanReminderSchema>;
 export const refundStudentPlanSchema = z.object({ paymentId: z.string().min(1).max(80), amountMinor: z.number().int().min(100).optional(), reason }).strict();
 export type RefundStudentPlan = z.infer<typeof refundStudentPlanSchema>;
+export const removeFamilyChildSchema = z.object({ memberId: z.string().min(1).max(80), reason }).strict();
+export type RemoveFamilyChild = z.infer<typeof removeFamilyChildSchema>;
 export interface ResendPlanReminderResult { inApp: boolean; email: 'QUEUED' | 'NO_ADDRESS' | 'TURNED_OFF' | null }

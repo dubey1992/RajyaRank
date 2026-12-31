@@ -42,6 +42,7 @@ function build(
       delete: jest.fn(async () => ({})),
     },
     studentSubscription: { findUnique: jest.fn(async () => null) },
+    studentFamilyMember: { findFirst: async () => null },
     studentSubscriptionPlan: { findUniqueOrThrow: jest.fn(async () => plan) },
   };
   const features = { assertOn: jest.fn() };
