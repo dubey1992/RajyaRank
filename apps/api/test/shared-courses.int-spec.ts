@@ -277,10 +277,10 @@ describe('suggesting a change', () => {
 
   it('an old waiting suggestion stays on the list however many newer ones were answered', async () => {
     const c = await course();
-    const { id } = (await send(headA, c.id, { changes: {}, note: 'Still waiting' })).body;
+    const { id } = (await send(headA, c.id, { changes: {}, note: 'Still waiting' })).body.data;
     const later = new Date(Date.now() + 60_000);
     await prisma.courseChangeRequest.createMany({ data: Array.from({ length: 101 }, () => ({ courseId: c.id, orgId: orgA, requestedBy: headA.userId, changes: {}, note: 'x', status: 'DECLINED' as const, reply: 'x', createdAt: later })) });
-    const rows = (await maker.call('get', `admin/course-suggestions?courseId=${c.id}`)).body;
+    const rows = (await maker.call('get', `admin/course-suggestions?courseId=${c.id}`)).body.data;
     expect(rows).toHaveLength(101);
     expect(rows[0]).toMatchObject({ id, status: 'PENDING' });
   });
