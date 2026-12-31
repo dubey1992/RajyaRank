@@ -3703,6 +3703,21 @@ model FeatureFlag {
   @@map("feature_flags")
 }
 
+/// RV-09: one row per menu item, listing which of the 4 age groups see it —
+/// the Super Admin's saved grid for `studentNavGroups`/`studentFooterLinks`.
+/// A single id row (singleton) rather than per-item rows, since the whole
+/// grid is always read and saved together from one admin page.
+model StudentMenuGrid {
+  id              String   @id @default("default")
+  /// StudentMenuItemKey -> the age groups (1-4) that see it, e.g. {"pyq":[4]}.
+  grid            Json
+  updatedByUserId String?  @map("updated_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("student_menu_grid")
+}
+
 /// How many tutor questions a student asked on a day and what they cost. Never
 /// what was asked. Same days as AiSpendDay.
 model TutorUsageDay {

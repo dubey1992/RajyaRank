@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/navigation/home_shell.dart';
+import '../../../../core/navigation/student_menu.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/dashboard_models.dart';
 import 'exam_countdown.dart';
@@ -54,6 +55,7 @@ class HeroPanel extends ConsumerWidget {
             )
           else
             Text(tr('No exam date set'), style: TextStyle(color: Colors.white70)),
+          if (ref.watch(studentMenuProvider).valueOrNull.shows('study-plan')) ...[
           const SizedBox(height: 16),
           OutlinedButton(
             style: OutlinedButton.styleFrom(
@@ -63,6 +65,7 @@ class HeroPanel extends ConsumerWidget {
             onPressed: () => ref.read(homeTabIndexProvider.notifier).state = 3,
             child: Text(tr('View study plan')),
           ),
+          ],
         ],
       ),
     );

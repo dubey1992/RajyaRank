@@ -20,6 +20,8 @@ import { NotificationService } from '../notifications/notification.service';
 import { passwordChangedEmail } from '../notifications/email-templates/auth';
 import { studentPlanAccess } from '../billing/student-plan-access';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { StudentMenuGridService } from '../student-menu/student-menu.service';
+import { ageGroupOf } from '../student-menu/age-group';
 import { AppError } from '../common/errors/app-error';
 import { lacksParentConsent } from '../student/parent-consent.util';
 import { PROGRESS_SELECT, parentSees } from '../student/parent-progress.util';
@@ -51,6 +53,7 @@ export class AuthService {
     private readonly tokens: TokenService,
     private readonly notifications: NotificationService,
     private readonly features: FeatureFlagsService,
+    private readonly studentMenuGrid: StudentMenuGridService,
   ) {}
 
   // ── Student ────────────────────────────────────────────────────────────────
@@ -621,7 +624,19 @@ export class AuthService {
     let orgTrialDaysLeft: number | null = null;
     let orgTrialExpired = false;
     const student =
-      user.kind === 'STUDENT' ? await this.prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { isMinor: true, dateOfBirth: true, ...PROGRESS_SELECT, parentConsent: { select: { verifiedBy: true, otpVerifiedAt: true, revokedAt: true } } } }) : null;
+      user.kind === 'STUDENT'
+        ? await this.prisma.studentProfile.findUnique({
+            where: { userId: user.id },
+            select: {
+              isMinor: true,
+              dateOfBirth: true,
+              targetExamId: true,
+              customExamName: true,
+              ...PROGRESS_SELECT,
+              parentConsent: { select: { verifiedBy: true, otpVerifiedAt: true, revokedAt: true } },
+            },
+          })
+        : null;
     const isMinor = student?.isMinor ?? false;
     const agreed = student?.parentConsent;
     const parentCanLook = agreed?.verifiedBy === 'EMAIL' && !!agreed.otpVerifiedAt && !agreed.revokedAt;
@@ -662,6 +677,10 @@ export class AuthService {
       knownFeatures: [...FEATURE_KEYS],
       pausedFeatures,
       studentMenu: user.kind === 'STUDENT' ? studentMenu({ orgId: detached ? null : user.orgId }) : undefined,
+      studentMenuVisibleKeys:
+        student && !pausedFeatures.includes('student_menu_groups')
+          ? await this.studentMenuGrid.visibleKeysFor(ageGroupOf(student))
+          : undefined,
       parentSees: isMinor && parentCanLook && !pausedFeatures.includes('parent_link') ? parentSees(student!) : undefined,
       planAccess: await studentPlanAccess(this.prisma, this.features, user.id),
     };

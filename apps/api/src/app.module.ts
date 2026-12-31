@@ -10,6 +10,7 @@ import { AuditModule } from './audit/audit.module';
 import { AuthzModule } from './authz/authz.module';
 import { FeatureFlagsModule } from './feature-flags/feature-flags.module';
 import { FeatureGuard } from './feature-flags/feature.guard';
+import { StudentMenuModule } from './student-menu/student-menu.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AuthModule } from './auth/auth.module';
 import { InvitationsModule } from './invitations/invitations.module';
@@ -91,6 +92,7 @@ import { CsrfGuard } from './authz/csrf.guard';
     NotificationsModule,
     AuthzModule,
     FeatureFlagsModule,
+    StudentMenuModule,
     AuthModule,
     InvitationsModule,
     StaffAdminModule,

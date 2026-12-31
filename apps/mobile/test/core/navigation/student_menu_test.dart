@@ -17,15 +17,16 @@ import 'package:rajyarank_student/features/my_quizzes/presentation/my_quizzes_sc
 
 /// Answers the profile with [menu] and everything else with nothing yet.
 class _Api implements HttpClientAdapter {
-  _Api(this.menu);
+  _Api(this.menu, this.visible);
   final Map<String, bool>? menu;
+  final List<String>? visible;
   final asked = <String>[];
 
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     asked.add(options.path);
     final Object? data = switch (options.path) {
-      '/auth/me' => {'pausedFeatures': <String>[], 'studentMenu': ?menu},
+      '/auth/me' => {'pausedFeatures': <String>[], 'studentMenu': ?menu, 'studentMenuVisibleKeys': ?visible},
       '/student/dashboard' => <String, dynamic>{},
       '/student/readiness' || '/student/mistake-dna' || '/student/revision' => <String, dynamic>{},
       '/app-releases/android/latest' => null,
@@ -47,11 +48,11 @@ class _Api implements HttpClientAdapter {
 const _institute = {'tests': true, 'myBatch': true};
 const _independent = {'tests': false, 'myBatch': false};
 
-Future<_Api> _open(WidgetTester tester, Map<String, bool>? menu, {String at = '/dashboard'}) async {
+Future<_Api> _open(WidgetTester tester, Map<String, bool>? menu, {String at = '/dashboard', List<String>? visible}) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final api = _Api(menu);
+  final api = _Api(menu, visible);
   final router = GoRouter(
     initialLocation: at,
     routes: [
@@ -135,6 +136,40 @@ void main() {
       expect(find.text(batch), findsOneWidget);
     });
   }
+
+  // What the API sends for Nursery to UKG with the starting settings.
+  const youngest = ['my-subjects', 'study-plan', 'my-courses', 'live-classes', 'tutor'];
+
+  testWidgets('the age group hides tabs, and the tabs left still open their own page', (tester) async {
+    final api = await _open(tester, _institute, visible: youngest);
+    for (final hidden in ['Tests', 'Revision']) {
+      expect(_tab(hidden), findsNothing);
+    }
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
+    expect(api.asked, isNot(contains('/student/tests')));
+    expect(find.text('Current Affairs'), findsNothing);
+    expect(find.text('My Practice Tests'), findsNothing);
+    await tester.tap(_tab('Study Plan'));
+    await _settle(tester);
+    expect(tester.widget<IndexedStack>(find.byType(IndexedStack).first).index, 3);
+  });
+
+  testWidgets('the age group hides cards in All features, never Help', (tester) async {
+    await _open(tester, _institute, at: '/all-features', visible: youngest);
+    for (final hidden in ['My Practice Tests', 'My Papers', 'Previous Year Questions', 'Tests & Practice', 'Revision', 'Current Affairs', 'My Doubts', 'My Batch']) {
+      expect(find.text(hidden), findsNothing, reason: hidden);
+    }
+    for (final shown in ['Study Plan', 'Live Classes', 'My Courses', 'Tutor', 'Help & Support']) {
+      expect(find.text(shown), findsOneWidget, reason: shown);
+    }
+  });
+
+  testWidgets('with only Home left there is no bar, and Home still opens', (tester) async {
+    await _open(tester, _independent, visible: ['my-subjects']);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('What should you study today?'), findsOneWidget);
+  });
 
   testWidgets('no live classes: each student is told what happens next', (tester) async {
     await _open(tester, _institute, at: '/live-classes');

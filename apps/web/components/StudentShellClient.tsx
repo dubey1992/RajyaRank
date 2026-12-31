@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { formatDate, LogoMark } from '@rajyarank/ui';
-import { studentNavGroups, studentFooterLinks, studentBottomTabs, type StudentIconName, type StudentMenu } from '@rajyarank/contracts';
+import { studentNavGroups, studentFooterLinks, studentBottomTabs, studentMenuShows, type StudentIconName, type StudentMenu } from '@rajyarank/contracts';
 import type { PlanAccessView } from '@rajyarank/contracts';
 import { apiFetch } from '@/lib/api';
 import { planDate } from '@/lib/plans';
@@ -48,6 +48,7 @@ export function StudentShellClient({
   activeEntitlementEndsAt,
   menu,
   paused,
+  visibleMenuKeys,
   planAccess,
   children,
 }: {
@@ -68,6 +69,10 @@ export function StudentShellClient({
   menu: StudentMenu;
   /** Features switched off for this student; their menu items are hidden. */
   paused: string[];
+  /** RV-09: this student's age-group grid result. Undefined shows every item,
+   *  same as before RV-09 (the switch is off, or this is server-rendered
+   *  without a signed-in student). */
+  visibleMenuKeys?: string[];
   /** How the one student plan stands. Missing while its switch is off. */
   planAccess?: PlanAccessView | null;
   children: ReactNode;
@@ -90,9 +95,9 @@ export function StudentShellClient({
     return pathname === p(clean) || pathname.startsWith(p(clean) + '/');
   };
 
-  const groups = studentNavGroups(menu, paused);
-  const footerLinks = studentFooterLinks();
-  const bottomTabs = studentBottomTabs();
+  const groups = studentNavGroups(menu, paused, visibleMenuKeys);
+  const footerLinks = studentFooterLinks(visibleMenuKeys);
+  const bottomTabs = studentBottomTabs(menu, visibleMenuKeys);
 
   async function logout() {
     // A shared family phone must never carry one student's unsent tutor
@@ -190,7 +195,7 @@ export function StudentShellClient({
         ))}
       </ul>
 
-      {hasActivePlan !== undefined ? (
+      {hasActivePlan !== undefined && studentMenuShows(visibleMenuKeys, 'my-plan') ? (
         <div className="mt-4">
           <div className={`rounded-2xl border p-4 ${plan ? 'border-site-mint-soft/30 bg-site-mint-soft/10' : 'border-site-saffron/30 bg-site-saffron/10'}`}>
             <strong className="text-[13px]">{freeDays ? L('मुफ़्त दिन', 'Free days') : plan ? L('मेरा प्लान', 'My plan') : L('कोई सक्रिय प्लान नहीं', 'No active plan')}</strong>
@@ -322,9 +327,9 @@ export function StudentShellClient({
         <main id="main-content" className="mx-auto max-w-[1540px] px-4 py-6 pb-24 sm:px-7 md:pb-8">{children}</main>
       </div>
 
-      {/* Phone bottom bar: 5 fixed tabs (RV-01) */}
+      {/* Phone bottom bar (RV-01) */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-[75] grid h-[64px] grid-cols-5 border-t border-site-rule bg-white/96 px-1 py-1.5 backdrop-blur-xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-[75] grid h-[64px] auto-cols-fr grid-flow-col border-t border-site-rule bg-white/96 px-1 py-1.5 backdrop-blur-xl md:hidden"
         aria-label={L('मुख्य मेन्यू', 'Main menu')}
       >
         {bottomTabs.map((tab) => (

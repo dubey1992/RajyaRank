@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/i18n/i18n.dart';
+import '../../../../core/navigation/student_menu.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../account/data/account_repository.dart';
 import '../../../my_papers/data/my_papers_repository.dart';
@@ -76,12 +77,17 @@ class _GettingStartedChecklistState extends ConsumerState<GettingStartedChecklis
     final hasQuiz = quizzes.maybeWhen(data: (list) => list.isNotEmpty, orElse: () => false);
     final hasPaper = papers.maybeWhen(data: (list) => list.isNotEmpty, orElse: () => false);
 
+    final menu = ref.watch(studentMenuProvider).valueOrNull;
     final steps = [
+      if (menu.shows('study-plan')) ...[
       (hasGoal, tr('Set your study goal'), '/dashboard'),
       (hasTopic, tr('Add your first topic'), '/dashboard'),
       (hasCompletedTask, tr('Complete your first task'), '/dashboard'),
+      ],
+      if (menu.shows('my-quizzes')) ...[
       (hasQuiz, tr('Try a practice test'), '/my-quizzes'),
       (hasPaper, tr('Explore Previous Year Papers'), '/my-papers'),
+      ],
     ];
     final doneCount = steps.where((s) => s.$1).length;
     if (doneCount == steps.length) return const SizedBox.shrink();
@@ -120,7 +126,7 @@ class _GettingStartedChecklistState extends ConsumerState<GettingStartedChecklis
             InkWell(
               borderRadius: BorderRadius.circular(10),
               onTap: () {
-                if (i <= 2) {
+                if (steps[i].$3 == '/dashboard') {
                   // Study-plan related steps live on the Study Plan tab, not
                   // a standalone route — HomeShell's tabs aren't go_router
                   // routes (see its own doc comment).

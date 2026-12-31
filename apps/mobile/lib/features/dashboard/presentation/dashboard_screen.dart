@@ -127,6 +127,7 @@ class _DashboardBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final name = data.greetingName;
+    final menu = ref.watch(studentMenuProvider).valueOrNull;
     final weakTopicCount = ref
         .watch(weakTopicsProvider)
         .maybeWhen(data: (list) => list.length, orElse: () => 0);
@@ -178,7 +179,7 @@ class _DashboardBody extends ConsumerWidget {
                   ),
                   const SizedBox(width: 10),
                 ],
-                Expanded(
+                if (menu.shows('current-affairs')) Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => context.push('/current-affairs'),
                     icon: const Icon(Icons.newspaper_outlined, size: 18),
@@ -188,7 +189,7 @@ class _DashboardBody extends ConsumerWidget {
               ],
             ),
             // With no Tests tab, the student's own tests need a way in.
-            if (!(ref.watch(studentMenuProvider).valueOrNull?.tests ?? true)) ...[
+            if (!((menu?.tests ?? true) && menu.shows('tests')) && menu.shows('my-quizzes')) ...[
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
@@ -202,8 +203,10 @@ class _DashboardBody extends ConsumerWidget {
             const SizedBox(height: 20),
             HeroPanel(data: data),
             const SizedBox(height: 20),
-            const LiveClassBanner(),
-            const SizedBox(height: 20),
+            if (menu.shows('live-classes')) ...[
+              const LiveClassBanner(),
+              const SizedBox(height: 20),
+            ],
             const GettingStartedChecklist(),
             GridView.count(
               crossAxisCount: 2,
@@ -244,6 +247,7 @@ class _DashboardBody extends ConsumerWidget {
             const SizedBox(height: 24),
             ContinueLearningSection(items: data.continueWatching),
             if (data.continueWatching.isNotEmpty) const SizedBox(height: 8),
+            if (menu.shows('study-plan')) ...[
             Text(
               tr("Today's plan"),
               style: Theme.of(context).textTheme.titleMedium,
@@ -294,6 +298,7 @@ class _DashboardBody extends ConsumerWidget {
                 ),
               ),
             const SizedBox(height: 24),
+            ],
             const ReadinessGaugeCard(),
             const SizedBox(height: 16),
             const MistakeDnaCard(),
@@ -304,8 +309,10 @@ class _DashboardBody extends ConsumerWidget {
               studyStreakDays: data.studyStreakDays,
               streakWeek: data.streakWeek,
             ),
-            const SizedBox(height: 16),
-            const NeedsAttentionCard(),
+            if (menu.shows('revision')) ...[
+              const SizedBox(height: 16),
+              const NeedsAttentionCard(),
+            ],
           ],
         ),
       ),
