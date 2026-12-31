@@ -40,7 +40,7 @@ After agreeing, the parent gets an email with a link to `/parent-progress`. Ther
 - An email we don't know gets the same answer as one we do.
 - Each visit is saved in the audit log as `parent_progress.opened`.
 
-A parent account, and sharing chats from Class 6 if the student agrees, come with SS-03.
+A parent account, and sharing chats from Class 6 if the student agrees, aren't built. Joining a [Family plan](family-plan.md) gives no consent and shows a parent nothing more.
 
 ## When an institute already has consent
 

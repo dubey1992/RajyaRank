@@ -21,7 +21,7 @@ One list of plans for school subjects, exams and the AI tutor. It replaces choos
 - **Exam courses are only mentioned where there are some.** `GET /self-learning/plans/exams` lists the exams that have something to open.
 - **Pro and Plus stop being sold** while the switch is on: on the website, in the app and in the API. They aren't deleted, and students who bought them keep their access to the last day.
 - **Students already on autopay keep their price and plan.** Exam courses aren't added to it.
-- **Family isn't sold** until a parent can add children (SS-03).
+- **Family is sold only with the `family_plan` switch on.** One payment covers several children: see [family-plan.md](family-plan.md).
 
 ## Free days
 
@@ -70,6 +70,7 @@ A student of 18 or over can turn autopay on while a plan is running, except in i
 | Of those, with an official look-up | 2 | 0 | 5 | 15 |
 | New syllabuses built (a month) | 1 | 0 | 3 | 10 |
 
+- **On Family, every limit is for each child separately.**
 - **Super Admins can change them:** Admin portal → Manage Plans → Student Plans → One plan, one price.
 - **A photo, look-up or syllabus is part of its question.** It isn't counted as a second one, and a failed one isn't counted.
 - **Counts start again at 5:30 AM India time.** Students see the time where they are: 4:00 AM in Dubai. Syllabuses start again on the 1st.
@@ -90,7 +91,7 @@ They apply once, the first time the switch is turned on, not when the code is de
 | Early Years | ₹99 | ₹279 | none |
 | Subject or One Exam | ₹199 | ₹549 | ₹1,499 |
 | Class or Exam | ₹499 | ₹1,399 | ₹3,999 |
-| Family (not on sale yet) | ₹799 | ₹2,199 | ₹6,399 |
+| Family (needs its own switch) | ₹799 | ₹2,199 | ₹6,399 |
 
 A price someone has already edited is left as it is. Students on autopay keep their price. The log row is `student_plan.launch_prices`.
 
