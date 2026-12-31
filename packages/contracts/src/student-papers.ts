@@ -5,13 +5,30 @@ import { z } from 'zod';
  *  per-request document ceiling (AU-05). */
 export const MAX_PAPER_READ_BYTES = 30 * 1024 * 1024;
 
-/** One question as the tutor's own paper reader (AU-05) extracted it — kept
- *  only when the paper showed no answer key, so a later attempt can still be
- *  marked without re-reading the file. */
+/** A scanned PDF over this many pages is refused for automatic reading, with
+ *  a clear message, before it's ever sent to the model — the slow part of a
+ *  long scan is the read itself, not just its byte size (AU-05 fix). A real
+ *  prelims paper rarely runs past 40 pages even scanned at low density. */
+export const MAX_PAPER_PAGES = 40;
+
+/** One multiple-choice option exactly as printed: its own label (1/2/3/4,
+ *  A/B/C/D, क/ख/ग/घ, ...) kept separate from its text, so the answer sheet
+ *  can show the paper's own labels and the student's answer is compared in
+ *  the same labels (AU-05 fix) — never a label this product re-numbers. */
+export const studentPaperOptionSchema = z.object({
+  label: z.string().trim().min(1).max(5),
+  text: z.string().trim().max(300),
+});
+export type StudentPaperOption = z.infer<typeof studentPaperOptionSchema>;
+
+/** One question as the tutor's own paper reader (AU-05) extracted it, kept
+ *  by its own printed number — not a sequential box index — whenever the
+ *  reader found any, regardless of whether a key was also found: a key that
+ *  only covers some questions still needs these for the rest (AU-05 fix). */
 export const studentPaperQuestionSchema = z.object({
   number: z.string().trim().min(1).max(10),
   text: z.string().trim().min(1).max(2000),
-  options: z.array(z.string().trim().max(300)).max(8).optional(),
+  options: z.array(studentPaperOptionSchema).max(8).optional(),
 });
 export type StudentPaperQuestion = z.infer<typeof studentPaperQuestionSchema>;
 
@@ -33,24 +50,34 @@ export const createStudentPaperSchema = z.object({
    *  { [questionNumber]: key }. Parsing happens server-side (not trusted
    *  client JSON) so a malformed paste can't corrupt the stored shape. */
   answerKeyText: z.string().trim().max(5000).optional(),
-  /** Passed through unedited from readStudentPaper's own response (AU-05),
-   *  when the paper had no answer key — lets a later attempt be marked by
-   *  the tutor itself without the file being read again. */
+  /** Passed through, possibly edited by the student, from readStudentPaper's
+   *  own response (AU-05) — kept whenever the reader found any questions,
+   *  even alongside an answer key that only covers some of them, so the rest
+   *  can still be marked by the tutor itself without the file being read
+   *  again (AU-05 fix: previously discarded whenever any key was present). */
   questions: z.array(studentPaperQuestionSchema).max(500).optional(),
 });
 export type CreateStudentPaper = z.infer<typeof createStudentPaperSchema>;
 
 /** What reading an uploaded paper (AU-05) gives back — a suggestion the
- *  student reviews before calling create(), never saved by itself. */
+ *  student reviews (and can correct) before calling create(), never saved
+ *  by itself. */
 export interface StudentPaperReadResult {
   title: string | null;
   year: number | null;
   /** Pre-formatted for the same answerKeyText field create() already takes
-   *  ("1:A, 2:B, ..."); empty when the page showed no key. */
+   *  ("1:A, 2:B, ..."); empty when the page showed no key, or showed one for
+   *  only some questions (both the key and `questions` are then non-empty). */
   answerKeyText: string;
   questionCount: number | null;
-  /** Empty whenever answerKeyText is non-empty — nothing left to mark later. */
+  /** Present whenever the reader found any questions — kept even alongside
+   *  a partial key (AU-05 fix), so the student can review and correct them,
+   *  and so the rest can still be marked by the tutor at submit time. */
   questions: StudentPaperQuestion[];
+  /** How many questions the reader found but left out because they looked
+   *  like they contained a phone, roll or Aadhaar number — 0 when none were
+   *  (AU-05 fix: previously silent). */
+  droppedForPrivacy: number;
 }
 
 export const submitStudentPaperAttemptSchema = z.object({
@@ -58,6 +85,19 @@ export const submitStudentPaperAttemptSchema = z.object({
   answers: z.record(z.string(), z.string()),
 });
 export type SubmitStudentPaperAttempt = z.infer<typeof submitStudentPaperAttemptSchema>;
+
+/** What starting a timed-practice attempt gives back (AU-05 fix). `questions`
+ *  is present, with the paper's own printed numbers and options, exactly
+ *  when the reader extracted them — the answer sheet renders real boxes and
+ *  shows real option labels for those. Null means a hand-typed paper with
+ *  only a question count: the answer sheet falls back to sequential 1..n
+ *  boxes, as it always has. */
+export interface StartStudentPaperAttempt {
+  attemptId: string;
+  assetId: string;
+  questionCount: number;
+  questions: StudentPaperQuestion[] | null;
+}
 
 export interface StudentPaperView {
   id: string;
@@ -76,20 +116,32 @@ export interface StudentPaperView {
   createdAt: string;
 }
 
+/** One question's outcome in an AI-involved attempt (AU-05 fix): a key that
+ *  only covers some questions can mix 'correct'/'incorrect' (from the key or
+ *  the tutor's own check) with 'not_marked' (neither could judge it) in the
+ *  same attempt — never guessed, and 'not_marked' never counted in
+ *  score/maxScore. */
+export interface StudentPaperMarkNote {
+  number: string;
+  status: 'correct' | 'incorrect' | 'not_marked';
+}
+
 export interface StudentPaperAttemptResult {
   id: string;
   paperId: string;
-  /** Null when the paper has no answer key and wasn't AI-marked either —
-   *  "submitted for manual review", not "scored zero". The UI must tell
-   *  these apart. */
+  /** Null when nothing at all could be scored — no answer key, and the
+   *  tutor couldn't mark any question either — "submitted for manual
+   *  review", not "scored zero". The UI must tell these apart. maxScore
+   *  only ever counts questions that were actually judged (by the key or
+   *  the tutor), never the paper's full question count (AU-05 fix). */
   score: number | null;
   maxScore: number | null;
   submittedAt: string;
-  /** True when `score` came from the tutor marking each answer itself
-   *  (AU-05) rather than a straight answer-key comparison — shown as
-   *  "Marked by RajyaRank AI Tutor", never as an official mark. */
+  /** True when at least one question in `score` came from the tutor marking
+   *  it itself (AU-05) rather than a straight answer-key comparison. */
   aiMarked: boolean;
-  /** One entry per question the tutor marked, in order — present only when
-   *  aiMarked is true. */
-  markNotes?: { number: string; ok: boolean }[];
+  /** One entry per question in the paper's own numbering — present whenever
+   *  any question was AI-marked or left unmarked, not only for a pure
+   *  key-scored attempt. */
+  markNotes?: StudentPaperMarkNote[];
 }

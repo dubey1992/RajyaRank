@@ -1,9 +1,10 @@
 import type { Principal } from '@rajyarank/auth';
-import { MAX_PAPER_READ_BYTES } from '@rajyarank/contracts';
+import { MAX_PAPER_PAGES, MAX_PAPER_READ_BYTES } from '@rajyarank/contracts';
 import { PaperReaderService } from './paper-reader.service';
 
 const student = { userId: 's1', kind: 'STUDENT', orgId: null } as unknown as Principal;
-const Q = (number: string, text: string, options: string[] = []) => ({ number, text, options });
+const O = (label: string, text = '') => ({ label, text });
+const Q = (number: string, text: string, options: { label: string; text: string }[] = []) => ({ number, text, options });
 const reply = (data: unknown, stop_reason = 'end_turn') => ({ stop_reason, usage: {}, content: [{ type: 'text', text: typeof data === 'string' ? data : JSON.stringify(data) }] });
 const OK = { title: null, year: null, questions: [], answerKey: [] };
 
@@ -25,19 +26,46 @@ function build(answer: unknown, asset: Record<string, unknown> = {}, locale = 'e
 
 it('reads questions and a printed answer key, formatted for the existing answerKeyText field', async () => {
   const { service, create, ops } = build(
-    reply({ title: 'UPSC Prelims 2023', year: 2023, questions: [Q('1', 'What is 2+2?', ['3', '4']), Q('2', 'Capital of France?', ['Paris', 'Lyon'])], answerKey: [{ number: '1', key: 'B' }, { number: '2', key: 'a' }] }),
+    reply({
+      title: 'UPSC Prelims 2023',
+      year: 2023,
+      questions: [Q('1', 'What is 2+2?', [O('A', '3'), O('B', '4')]), Q('2', 'Capital of France?', [O('A', 'Paris'), O('B', 'Lyon')])],
+      answerKey: [{ number: '1', key: 'B' }, { number: '2', key: 'a' }],
+    }),
   );
   const result = await service.read(student, 'a1');
-  expect(result).toEqual({ title: 'UPSC Prelims 2023', year: 2023, answerKeyText: '1:B, 2:A', questionCount: 2, questions: [] });
+  expect(result).toEqual({
+    title: 'UPSC Prelims 2023',
+    year: 2023,
+    answerKeyText: '1:B, 2:A',
+    questionCount: 2,
+    questions: [Q('1', 'What is 2+2?', [O('A', '3'), O('B', '4')]), Q('2', 'Capital of France?', [O('A', 'Paris'), O('B', 'Lyon')])],
+    droppedForPrivacy: 0,
+  });
   expect(ops.recordUsage).toHaveBeenCalledTimes(1);
   const body = create.mock.calls[0]![0];
   expect(body.messages[0].content[0]).toMatchObject({ type: 'document', source: { media_type: 'application/pdf' } });
 });
 
+it('keeps a printed answer key\'s own option labels (Hindi letters), not re-lettered A/B/C/D', async () => {
+  const { service } = build(reply({ ...OK, questions: [Q('1', 'भारत की राजधानी?', [O('क', 'मुंबई'), O('ख', 'दिल्ली'), O('ग', 'चेन्नई')])] }));
+  const result = await service.read(student, 'a1');
+  expect(result.questions[0]!.options).toEqual([O('क', 'मुंबई'), O('ख', 'दिल्ली'), O('ग', 'चेन्नई')]);
+});
+
+it('keeps the extracted questions even when the key only covers some of them — nothing is thrown away', async () => {
+  const { service } = build(
+    reply({ ...OK, questions: [Q('31', 'Q31 text'), Q('32', 'Q32 text'), Q('33', 'Q33 text')], answerKey: [{ number: '31', key: 'A' }] }),
+  );
+  const result = await service.read(student, 'a1');
+  expect(result.answerKeyText).toBe('31:A');
+  expect(result.questions.map((q) => q.number)).toEqual(['31', '32', '33']);
+});
+
 it('with no printed key, keeps the extracted questions so an attempt can be marked later', async () => {
   const { service } = build(reply({ ...OK, questions: [Q('1', 'What is 2+2?')] }));
   const result = await service.read(student, 'a1');
-  expect(result).toEqual({ title: null, year: null, answerKeyText: '', questionCount: 1, questions: [{ number: '1', text: 'What is 2+2?', options: [] }] });
+  expect(result).toEqual({ title: null, year: null, answerKeyText: '', questionCount: 1, questions: [{ number: '1', text: 'What is 2+2?', options: [] }], droppedForPrivacy: 0 });
 });
 
 it('sends an image block for a photo asset', async () => {
@@ -46,12 +74,20 @@ it('sends an image block for a photo asset', async () => {
   expect(create.mock.calls[0]![0].messages[0].content[0]).toMatchObject({ type: 'image', source: { media_type: 'image/jpeg' } });
 });
 
-it('drops a question with a phone or ID number, and stops at 200', async () => {
-  const many = Array.from({ length: 250 }, (_, i) => Q(String(i + 1), `Question number ${i}`));
-  const { service } = build(reply({ ...OK, questions: [Q('a', 'Call 98765 43210'), Q('b', 'Fine', ['Roll ९८७६५४३२१०']), ...many] }));
+it('keeps a maths/data question with several separate numbers that add up to 10+ digits in total', async () => {
+  const { service } = build(reply({ ...OK, questions: [Q('1', 'In 2024, out of 1200000 candidates, 345000 qualified — find the percentage.')] }));
+  const result = await service.read(student, 'a1');
+  expect(result.questions.map((q) => q.number)).toEqual(['1']);
+  expect(result.droppedForPrivacy).toBe(0);
+});
+
+it('drops a question with a phone or ID number (one number-shaped token, 10+ digits), tells how many, and stops at 200', async () => {
+  const many = Array.from({ length: 250 }, (_, i) => Q(String(i + 3), `Question number ${i}`));
+  const { service } = build(reply({ ...OK, questions: [Q('a', 'Call 98765 43210'), Q('b', 'Fine', [O('1', 'Roll ९८७६५४३२१०')]), ...many] }));
   const result = await service.read(student, 'a1');
   expect(result.questions).toHaveLength(200);
   expect(result.questions.some((q) => q.number === 'a' || q.number === 'b')).toBe(false);
+  expect(result.droppedForPrivacy).toBe(2);
 });
 
 it('dedupes repeated question numbers', async () => {
@@ -77,6 +113,28 @@ it('a file too large to read is refused before anything is charged', async () =>
   expect(agent.runStudentTurn).not.toHaveBeenCalled();
 });
 
+it('a PDF with too many pages is refused before anything is charged', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < MAX_PAPER_PAGES + 1; i++) doc.addPage();
+  const bytes = Buffer.from(await doc.save());
+  const { service, agent, s3 } = build(reply(OK));
+  s3.read.mockResolvedValueOnce(bytes);
+  await expect(service.read(student, 'a1')).rejects.toThrow('more than');
+  expect(agent.runStudentTurn).not.toHaveBeenCalled();
+});
+
+it('a PDF within the page limit is read as usual', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < MAX_PAPER_PAGES; i++) doc.addPage();
+  const bytes = Buffer.from(await doc.save());
+  const { service, agent, s3 } = build(reply(OK));
+  s3.read.mockResolvedValueOnce(bytes);
+  await service.read(student, 'a1');
+  expect(agent.runStudentTurn).toHaveBeenCalledTimes(1);
+});
+
 it('an upload that is not ready, or not the student’s own, is refused', async () => {
   const notReady = build(reply(OK), { status: 'UPLOADING' });
   await expect(notReady.service.read(student, 'a1')).rejects.toThrow('not ready');
@@ -91,4 +149,14 @@ it('staff can’t use it', async () => {
 it('asks in the student’s own language when the file can’t be read', async () => {
   const { service } = build(reply('not json'), {}, 'hi');
   await expect(service.read(student, 'a1')).rejects.toThrow('नहीं पढ़ी जा सकी');
+});
+
+it('asks in the student’s own language when a PDF has too many pages', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < MAX_PAPER_PAGES + 1; i++) doc.addPage();
+  const bytes = Buffer.from(await doc.save());
+  const { service, s3 } = build(reply(OK), {}, 'hi');
+  s3.read.mockResolvedValueOnce(bytes);
+  await expect(service.read(student, 'a1')).rejects.toThrow('ज़्यादा पेज');
 });

@@ -1378,13 +1378,17 @@ model StudentPaper {
   /// slots to render even when there's no answer key yet (derived from the
   /// key's own length if this is left unset but a key exists).
   questionCount Int?      @map("question_count")
-  /// Optional student-typed answer key: { [questionNumber]: "A" }. Absent =
-  /// attempts stay unscored forever (manual self-review against the paper's
-  /// own solutions), never guessed at server-side.
+  /// Optional student-typed or AI-read answer key: { [questionNumber]: "A" },
+  /// keyed by the paper's own printed question numbers. May cover only some
+  /// questions (AU-05 fix) — absent entirely = attempts stay unscored forever
+  /// (manual self-review against the paper's own solutions), never guessed
+  /// at server-side.
   answerKey     Json?     @map("answer_key")
-  /// Questions the tutor's own paper reader (AU-05) extracted — set only
-  /// when the paper showed no answer key, so a later attempt can still be
-  /// marked (by solving each question itself) without re-reading the file.
+  /// Questions the tutor's own paper reader (AU-05) extracted, with their
+  /// printed numbers and options — kept whenever the reader found any,
+  /// regardless of whether a key was also found (AU-05 fix: a key may cover
+  /// only some questions, so the rest still need the tutor to mark them
+  /// itself at submit time).
   questions     Json?     @map("questions")
   createdAt     DateTime  @default(now()) @map("created_at")
   deletedAt     DateTime? @map("deleted_at")
@@ -1408,12 +1412,16 @@ model StudentPaperAttempt {
   answers         Json?
   score           Int?
   maxScore        Int?      @map("max_score")
-  /// True when `score` came from the tutor marking each answer itself
-  /// against StudentPaper.questions (AU-05), not a straight answer-key
-  /// comparison — never set alongside a real answer-key-matched score.
+  /// True when at least one question in `score` came from the tutor marking
+  /// it itself (AU-05) rather than a straight answer-key comparison — a key
+  /// that only covers some questions can mix both in the same attempt (fix:
+  /// previously all-or-nothing, discarding the rest of the key).
   markedByAi      Boolean   @default(false) @map("marked_by_ai")
-  /// One entry per question marked that way: [{ number, ok }]. Absent
-  /// unless markedByAi is true.
+  /// One entry per question in the paper's own numbering:
+  /// [{ number, status: 'correct' | 'incorrect' | 'not_marked' }].
+  /// 'not_marked' means neither the key nor the tutor could judge it — never
+  /// guessed, and never counted in score/maxScore. Present whenever any
+  /// question was AI-marked or left unmarked (not only pure key-scoring).
   markNotes       Json?     @map("mark_notes")
   startedAt       DateTime  @default(now()) @map("started_at")
   submittedAt     DateTime? @map("submitted_at")
@@ -1449,6 +1457,13 @@ model StudentWrittenAnswer {
   maxMarks           Int?     @map("max_marks")
   feedback           String?
   markedByAi         Boolean  @default(false) @map("marked_by_ai")
+  /// A second photo, for a long answer that doesn't fit in one (AU-06 fix).
+  answerImageAssetId2 String? @map("answer_image_asset_id2")
+  /// Set for the duration of one marking attempt (the first submit, or a
+  /// retry) and cleared when it ends, success or failure — an atomic
+  /// updateMany claims it first, so two quick presses on "Try marking again"
+  /// mark and charge only once (AU-06 fix).
+  markingStartedAt   DateTime? @map("marking_started_at")
   createdAt          DateTime @default(now()) @map("created_at")
 
   paper   StudentPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
@@ -3381,6 +3396,13 @@ model StudentSubscriptionPlan {
   // null aiTestMaxQuestions = every size up to the test maker's own cap (100).
   aiTestsPerDay         Int?           @map("ai_tests_per_day")
   aiTestMaxQuestions    Int?           @map("ai_test_max_questions")
+  // AU-05/AU-06 paper fixes: separate daily caps for the tutor's own paper
+  // marking (no answer key — the paper reader's questions, answer-checked
+  // one by one) and its written-answer marking — both use the strong model,
+  // and neither spends one of the plan's own tutorMessagesPerDay. Null =
+  // unlimited, same convention as aiTestsPerDay.
+  papersMarkedPerDay    Int?           @map("papers_marked_per_day")
+  writtenAnswersPerDay  Int?           @map("written_answers_per_day")
   trialDays             Int?           @map("trial_days") // 7 for the Class plan today
   maxChildren           Int?           @map("max_children") // set only on the Family plan
   active                Boolean        @default(true)

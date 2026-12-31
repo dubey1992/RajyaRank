@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import type {
   CreateStudentPaper,
   PyqPaperDownload,
+  StartStudentPaperAttempt,
   StudentPaperAttemptResult,
+  StudentPaperMarkNote,
   StudentPaperQuestion,
   StudentPaperView,
   SubmitStudentPaperAttempt,
@@ -13,19 +16,32 @@ import { AppError } from '../common/errors/app-error';
 import { AssetsService } from '../assets/assets.service';
 import { S3Service } from '../s3/s3.service';
 import { assertPlanOpen } from '../billing/student-plan-access';
+import { isOpen, readPlan } from '../billing/student-plan.util';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { AgentQuotaService } from '../agent/agent-quota.service';
 import { AnswerCheckService } from '../agent/answer-check.service';
 
 /** Parses a lenient free-text answer key ("1:A, 2:C, 3:B" or one per line,
- *  "1) A" / "1. A" / "1 - A" all accepted) into { [questionNumber]: key }.
- *  Unparseable lines are silently skipped rather than rejecting the whole
- *  paste — a student typo in one line shouldn't block the other 49. */
+ *  "1) A" / "1. A" / "1 - A" all accepted) into { [questionNumber]: key },
+ *  keyed by the printed question number exactly as the paper reader (or the
+ *  student) wrote it — not only a plain digit: "Q.1:A", "1(a):A" and similar
+ *  are all accepted too (AU-05 fix), since a paper that starts at question
+ *  31, or numbers a part "1(a)", needs its own numbers kept, not a
+ *  sequential 1..n a student never typed. Unparseable lines are silently
+ *  skipped rather than rejecting the whole paste — a student typo in one
+ *  line shouldn't block the other 49. */
 export function parseAnswerKeyText(raw: string): Record<string, string> {
   const out: Record<string, string> = {};
   const parts = raw.split(/[,\n]/);
   for (const part of parts) {
-    const m = part.trim().match(/^(\d+)\s*[:.)-]?\s*([A-Za-z0-9]+)$/);
-    if (m) out[m[1]!] = m[2]!.toUpperCase();
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    // Lazily takes the shortest prefix before a separator (: . ) -) followed
+    // by a short key (a letter, digit, or Hindi option letter) at the very
+    // end — so "Q.1" and "1(a)" stay whole even though they contain a "."
+    // or ")" themselves.
+    const m = trimmed.match(/^(.+?)\s*[:.)-]\s*([A-Za-z0-9\u0915-\u0939]{1,3})$/);
+    if (m && m[1]!.trim()) out[m[1]!.trim()] = m[2]!.toUpperCase();
   }
   return out;
 }
@@ -45,6 +61,7 @@ export class StudentPapersService {
     private readonly s3: S3Service,
     private readonly features: FeatureFlagsService,
     private readonly answerCheck: AnswerCheckService,
+    private readonly quota: AgentQuotaService,
   ) {}
 
   private studentId(p: Principal): string {
@@ -52,16 +69,18 @@ export class StudentPapersService {
     return p.userId;
   }
 
-  /** The explicit count if the student set one, else derived from the
-   *  answer key's own length, else — AU-05 — from the tutor's own extracted
-   *  question count, so the answer sheet always knows how many slots to
-   *  render as long as ANY of the three was ever provided. */
+  /** The explicit count if the student set one, else the tutor's own
+   *  extracted question count (AU-05 fix: checked before the key's length,
+   *  since a key that only covers some questions is shorter than the real
+   *  total), else the answer key's own length, so the answer sheet always
+   *  knows how many slots to render as long as ANY of the three was ever
+   *  provided. */
   private effectiveQuestionCount(paper: { questionCount: number | null; answerKey: unknown; questions?: unknown }): number | null {
     if (paper.questionCount) return paper.questionCount;
-    const key = paper.answerKey as Record<string, string> | null;
-    if (key && Object.keys(key).length) return Object.keys(key).length;
     const questions = paper.questions as unknown[] | null;
-    return questions && questions.length ? questions.length : null;
+    if (questions && questions.length) return questions.length;
+    const key = paper.answerKey as Record<string, string> | null;
+    return key && Object.keys(key).length ? Object.keys(key).length : null;
   }
 
   createUploadIntent(p: Principal, dto: { fileName: string; mimeType: string; sizeBytes: number }) {
@@ -106,10 +125,10 @@ export class StudentPapersService {
 
     const answerKey = dto.answerKeyText ? parseAnswerKeyText(dto.answerKeyText) : null;
     const hasKey = !!(answerKey && Object.keys(answerKey).length);
-    // AU-05: extracted questions are only kept when there's no key to mark
-    // with — a key makes them pointless, since scoring never needs the
-    // question text itself.
-    const questions = !hasKey && dto.questions?.length ? dto.questions : null;
+    // AU-05 fix: kept whenever given, regardless of the key — a key may only
+    // cover some questions, and the rest still need these to be marked by
+    // the tutor itself at submit time (see submitAttempt below).
+    const questions = dto.questions?.length ? dto.questions : null;
     const paper = await this.prisma.studentPaper.create({
       data: {
         studentId,
@@ -141,9 +160,25 @@ export class StudentPapersService {
     return paper;
   }
 
+  /** Removes the paper's own written answers (rows and photo files) too —
+   *  they aren't reachable through the API once the paper is gone (list()
+   *  already 404s), but previously stayed in storage forever (AU-06 fix).
+   *  Deleting the whole account cascades everything through the DB's own
+   *  foreign keys instead; this only covers deleting one paper. */
   async deletePaper(p: Principal, paperId: string) {
     const studentId = this.studentId(p);
     await this.requireOwnedPaper(studentId, paperId);
+    const written = await this.prisma.studentWrittenAnswer.findMany({
+      where: { paperId },
+      select: { id: true, answerImageAssetId: true, answerImageAssetId2: true },
+    });
+    const assetIds = written.flatMap((w) => [w.answerImageAssetId, w.answerImageAssetId2].filter((id): id is string => !!id));
+    if (assetIds.length) {
+      const photoAssets = await this.prisma.mediaAsset.findMany({ where: { id: { in: assetIds } }, select: { id: true, storageKey: true } });
+      await Promise.all(photoAssets.map((a) => (a.storageKey ? this.s3.remove(a.storageKey).catch(() => undefined) : undefined)));
+      await this.prisma.mediaAsset.deleteMany({ where: { id: { in: photoAssets.map((a) => a.id) } } });
+    }
+    if (written.length) await this.prisma.studentWrittenAnswer.deleteMany({ where: { paperId } });
     await this.prisma.studentPaper.update({ where: { id: paperId }, data: { deletedAt: new Date() } });
     return { deleted: true };
   }
@@ -160,7 +195,7 @@ export class StudentPapersService {
     return { url, expiresInSeconds };
   }
 
-  async startAttempt(p: Principal, paperId: string) {
+  async startAttempt(p: Principal, paperId: string): Promise<StartStudentPaperAttempt> {
     const studentId = this.studentId(p);
     await assertPlanOpen(this.prisma, this.features, studentId);
     const paper = await this.requireOwnedPaper(studentId, paperId);
@@ -169,43 +204,42 @@ export class StudentPapersService {
     const attempt = await this.prisma.studentPaperAttempt.create({
       data: { paperId, studentId },
     });
-    return { attemptId: attempt.id, assetId: paper.assetId, questionCount };
+    // AU-05 fix: the paper's own printed numbers and options, when the
+    // reader extracted them, so the answer sheet can render real boxes
+    // instead of a sequential 1..n that never matches the key. Null for a
+    // hand-typed paper with only a question count, which keeps 1..n.
+    const questions = paper.questions as StudentPaperQuestion[] | null;
+    return { attemptId: attempt.id, assetId: paper.assetId, questionCount, questions: questions?.length ? questions : null };
   }
 
-  /** Builds one question's text for AnswerCheckService, options included so
-   *  an MCQ answer can be judged against them. */
+  /** Builds one question's text for AnswerCheckService, its own printed
+   *  option labels included (never re-lettered) so an MCQ answer is judged
+   *  against the same labels the student saw (AU-05 fix). */
   private formatQuestionForCheck(q: StudentPaperQuestion): string {
-    const options = q.options?.length ? `\nOptions: ${q.options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join(' ')}` : '';
+    const options = q.options?.length ? `\nOptions: ${q.options.map((o) => `${o.label}. ${o.text}`).join(' ')}` : '';
     return `${q.text}${options}`;
   }
 
-  /** AU-05: with no answer key but questions the tutor extracted, marks the
-   *  attempt by having AnswerCheckService solve each question itself and
-   *  judge whether the student's own answer is the right one — the same
-   *  "solve it yourself, never trust what's given" check AU-02 already uses,
-   *  just with the student's answer standing in for a test-maker's claimed
-   *  one. Scores only if EVERY question was actually checked (none fell
-   *  back/fails-open) — never a score mixing confirmed and merely-assumed
-   *  correctness. Returns null when marking didn't happen or isn't possible. */
-  private async markByAi(p: Principal, questions: StudentPaperQuestion[], answers: Record<string, string>): Promise<{ score: number; maxScore: number; markNotes: { number: string; ok: boolean }[] } | null> {
-    if (!questions.length || !(await this.features.isOn('ai_paper_reading', p))) return null;
-    const results = await this.answerCheck.checkQuestions(
-      questions.map((q) => ({ text: this.formatQuestionForCheck(q), correctAnswer: (answers[q.number] ?? '').trim() })),
-      p,
-    );
-    if (!results.length || !results.every((r) => r.checked)) return null;
-    return {
-      score: results.filter((r) => r.ok).length,
-      maxScore: questions.length,
-      markNotes: questions.map((q, i) => ({ number: q.number, ok: results[i]!.ok })),
-    };
+  private async papersMarkedPerDay(studentId: string): Promise<number | null> {
+    const sub = await readPlan(this.prisma, studentId);
+    const plan = sub && isOpen(sub) ? sub.plan : await this.prisma.studentSubscriptionPlan.findUniqueOrThrow({ where: { code: 'FREE' } });
+    return plan.papersMarkedPerDay;
   }
 
-  /** Scores when the paper has an answer key — a question-by-question key
-   *  comparison, no question bank involved — or, failing that, when the
-   *  tutor itself can mark it (AU-05, see markByAi). Neither = submitted
-   *  but left unscored (score/maxScore stay null), surfaced to the student
-   *  as "submit for manual review", never guessed at. */
+  /**
+   * Scores when the paper has an answer key — a question-by-question key
+   * comparison for whichever questions it covers — and, for any question it
+   * doesn't (including every question when there's no key at all), has the
+   * tutor mark it itself (AU-05): AnswerCheckService solves each one
+   * independently and judges the student's own answer, the same "solve it
+   * yourself, never trust what's given" check AU-02 already uses. A question
+   * neither can judge is left 'not_marked' — never guessed, and never
+   * counted in maxScore (AU-05 fix: previously all-or-nothing, so a key
+   * covering only some questions, or the tutor missing even one, discarded
+   * the whole attempt's score). Against its own daily papersMarkedPerDay cap
+   * (a separate counter from the tutor-chat quota); a marking attempt that
+   * checks nothing real gives the day back, same as a straight failure.
+   */
   async submitAttempt(p: Principal, attemptId: string, dto: SubmitStudentPaperAttempt): Promise<StudentPaperAttemptResult> {
     const studentId = this.studentId(p);
     const attempt = await this.prisma.studentPaperAttempt.findFirst({ where: { id: attemptId, studentId } });
@@ -213,32 +247,72 @@ export class StudentPapersService {
     if (attempt.submittedAt) throw AppError.conflict('This attempt was already submitted.');
 
     const paper = await this.prisma.studentPaper.findUniqueOrThrow({ where: { id: attempt.paperId } });
-    const answerKey = paper.answerKey as Record<string, string> | null;
+    const answerKey = (paper.answerKey as Record<string, string> | null) ?? {};
+    const questions = (paper.questions as StudentPaperQuestion[] | null) ?? [];
 
-    let score: number | null = null;
-    let maxScore: number | null = null;
+    // Paper order first (the reader's own printed sequence), then any
+    // key-only number not also among the extracted questions.
+    const order: string[] = [];
+    const seen = new Set<string>();
+    for (const q of questions) if (!seen.has(q.number)) { seen.add(q.number); order.push(q.number); }
+    for (const num of Object.keys(answerKey)) if (!seen.has(num)) { seen.add(num); order.push(num); }
+
+    const byNumber = new Map(questions.map((q) => [q.number, q]));
+    const toAiCheck = order.filter((num) => !(num in answerKey) && byNumber.has(num));
+
+    let score = 0;
+    let maxScore = 0;
     let markedByAi = false;
-    let markNotes: { number: string; ok: boolean }[] | undefined;
-    if (answerKey && Object.keys(answerKey).length) {
-      maxScore = Object.keys(answerKey).length;
-      score = 0;
-      for (const [qNum, correctKey] of Object.entries(answerKey)) {
-        if ((dto.answers[qNum] ?? '').trim().toUpperCase() === correctKey) score += 1;
-      }
-    } else {
-      const questions = paper.questions as StudentPaperQuestion[] | null;
-      const marked = questions?.length ? await this.markByAi(p, questions, dto.answers) : null;
-      if (marked) {
-        markedByAi = true;
-        score = marked.score;
-        maxScore = marked.maxScore;
-        markNotes = marked.markNotes;
+    const notes = new Map<string, StudentPaperMarkNote['status']>();
+    for (const num of order) {
+      if (num in answerKey) {
+        maxScore += 1;
+        const correct = (dto.answers[num] ?? '').trim().toUpperCase() === answerKey[num];
+        if (correct) score += 1;
+        notes.set(num, correct ? 'correct' : 'incorrect');
       }
     }
 
+    if (toAiCheck.length && (await this.features.isOn('ai_paper_reading', p))) {
+      const dailyCap = await this.papersMarkedPerDay(studentId);
+      const askedAt = new Date();
+      if (await this.quota.takePaperMark(studentId, dailyCap)) {
+        const results = await this.answerCheck.checkQuestions(
+          toAiCheck.map((num) => ({ text: this.formatQuestionForCheck(byNumber.get(num)!), correctAnswer: (dto.answers[num] ?? '').trim() })),
+          p,
+        );
+        if (!results.some((r) => r.checked)) await this.quota.giveBackPaperMark(studentId, askedAt);
+        toAiCheck.forEach((num, i) => {
+          const r = results[i];
+          if (r?.checked) {
+            markedByAi = true;
+            maxScore += 1;
+            if (r.ok) score += 1;
+            notes.set(num, r.ok ? 'correct' : 'incorrect');
+          } else {
+            notes.set(num, 'not_marked');
+          }
+        });
+      } else {
+        toAiCheck.forEach((num) => notes.set(num, 'not_marked'));
+      }
+    } else {
+      toAiCheck.forEach((num) => notes.set(num, 'not_marked'));
+    }
+
+    // Never a score out of only the questions that happened to be judged
+    // when nothing was actually judged at all (AU-05 fix) — "submitted for
+    // manual review", not a guessed zero.
+    const finalScore = maxScore > 0 ? score : null;
+    const finalMaxScore = maxScore > 0 ? maxScore : null;
+    // A per-question breakdown only makes sense once AI marking (or a gap
+    // neither the key nor the tutor could fill) is actually part of the
+    // picture — a pure, fully-keyed attempt shows just the score, as always.
+    const markNotes: StudentPaperMarkNote[] | undefined = toAiCheck.length ? order.map((number) => ({ number, status: notes.get(number) ?? 'not_marked' })) : undefined;
+
     const updated = await this.prisma.studentPaperAttempt.update({
       where: { id: attemptId },
-      data: { answers: dto.answers, score, maxScore, markedByAi, markNotes: markNotes ?? undefined, submittedAt: new Date() },
+      data: { answers: dto.answers, score: finalScore, maxScore: finalMaxScore, markedByAi, markNotes: (markNotes as unknown as Prisma.InputJsonValue) ?? undefined, submittedAt: new Date() },
     });
     return {
       id: updated.id,
@@ -247,7 +321,7 @@ export class StudentPapersService {
       maxScore: updated.maxScore,
       submittedAt: updated.submittedAt!.toISOString(),
       aiMarked: updated.markedByAi,
-      markNotes: (updated.markNotes as { number: string; ok: boolean }[] | null) ?? undefined,
+      markNotes: (updated.markNotes as StudentPaperMarkNote[] | null) ?? undefined,
     };
   }
 }

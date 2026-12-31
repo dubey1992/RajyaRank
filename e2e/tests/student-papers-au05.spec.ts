@@ -32,6 +32,10 @@ let checkOks: boolean[] = [true, false];
  *  same stand-in-failure pattern topic-session.spec.ts already uses. */
 let readFails = false;
 let readHasKey = true;
+/** Set by a test that wants the read to also surface a question that looks
+ *  like it has a phone/roll/Aadhaar number, so the reader drops it and the
+ *  page reports the drop (AU-05 fix point 2). */
+let includeDroppedQuestion = false;
 claude.respond((body) => {
   if (wantsFields(body).includes('results')) return { content: [json({ results: checkOks.map((ok) => ({ ok })) })] };
   if (readFails) return { content: [text('{"tit')], stopReason: 'max_tokens' };
@@ -40,8 +44,9 @@ claude.respond((body) => {
       title: 'Mock Prelims 2024',
       year: 2024,
       questions: [
-        { number: '1', text: 'What is 2+2?', options: ['3', '4'] },
-        { number: '2', text: 'Capital of France?', options: ['Paris', 'Rome'] },
+        { number: '1', text: 'What is 2+2?', options: [{ label: 'A', text: '3' }, { label: 'B', text: '4' }] },
+        { number: '2', text: 'Capital of France?', options: [{ label: 'A', text: 'Paris' }, { label: 'B', text: 'Rome' }] },
+        ...(includeDroppedQuestion ? [{ number: '3', text: 'Call 9876543210 for the answer to this question.', options: [] }] : []),
       ],
       answerKey: readHasKey ? [{ number: '1', key: 'B' }, { number: '2', key: 'A' }] : [],
     })],
@@ -85,6 +90,7 @@ test.beforeEach(() => {
   claude.reset();
   readHasKey = true;
   readFails = false;
+  includeDroppedQuestion = false;
   checkOks = [true, false];
 });
 
@@ -188,5 +194,41 @@ test('a minor without parent consent can’t have the tutor read their paper', a
   await expect(page.getByText(/parent needs to agree/)).toBeVisible();
   expect(calls).toHaveLength(0);
   await shot(page, 'au05-consent-needed');
+  await disposeSeededStudents(me);
+});
+
+test('a question that looks like it has a phone/roll/Aadhaar number is dropped, and the page says so', async ({ page }) => {
+  includeDroppedQuestion = true;
+  const me = await examAspirantOnFreeDays();
+  await open(page, me);
+  await page.getByRole('button', { name: /Upload a paper/ }).click();
+  await page.getByLabel('Choose a file').setInputFiles(pdfFile());
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  await page.getByRole('button', { name: /Let RajyaRank AI Tutor read it/ }).click();
+  await expect(page.getByText('2 questions read')).toBeVisible(); // the 3rd (dropped) one never counts
+  await expect(page.getByText(/1 question\(s\) were skipped/)).toBeVisible();
+  await shot(page, 'au05-dropped-for-privacy');
+  await disposeSeededStudents(me);
+});
+
+test('a student can correct a read question before saving, and the correction is what gets practiced', async ({ page }) => {
+  readHasKey = false;
+  const me = await examAspirantOnFreeDays();
+  await open(page, me);
+  await page.getByRole('button', { name: /Upload a paper/ }).click();
+  await page.getByLabel('Choose a file').setInputFiles(pdfFile());
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  await page.getByRole('button', { name: /Let RajyaRank AI Tutor read it/ }).click();
+  await expect(page.getByText('2 questions read')).toBeVisible();
+  await page.getByLabel('Question number').first().fill('1A'); // the student's own correction
+  await page.getByPlaceholder('Title, e.g. BPSC 2023 Prelims Paper').fill('Corrected Mock Test');
+  await shot(page, 'au05-correcting-question');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  const row = page.getByRole('link', { name: /Corrected Mock Test/ });
+  await row.click();
+  await page.getByRole('button', { name: /Start timed practice/ }).click();
+  await expect(page.getByLabel('Question 1A')).toBeVisible(); // the correction, not the original "1"
+  await shot(page, 'au05-corrected-in-practice');
   await disposeSeededStudents(me);
 });
