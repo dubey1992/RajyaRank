@@ -51,6 +51,11 @@ describe('parseAnswerKeyText', () => {
     expect(parseAnswerKeyText('1:क, 2:ख')).toEqual({ '1': 'क', '2': 'ख' });
   });
 
+  it('reads a key in brackets of its own, and keeps a bracketed question number whole', () => {
+    expect(parseAnswerKeyText('1:(A), 2.(b), 3-[C], 4: (क), 1(a):(D)')).toEqual({ '1': 'A', '2': 'B', '3': 'C', '4': 'क', '1(a)': 'D' });
+    expect(parseAnswerKeyText('5(a), 6:(A')).toEqual({});
+  });
+
   it('skips an unparseable line without losing the others', () => {
     expect(parseAnswerKeyText('1:A, garbage, 3:B')).toEqual({ '1': 'A', '3': 'B' });
   });
@@ -136,6 +141,18 @@ describe('submitAttempt — AU-05 fixes', () => {
     expect(result).toMatchObject({ score: null, maxScore: null, aiMarked: false });
   });
 
+  it('pairs "Q.1" on the paper with "1" in the key, and counts each question once', async () => {
+    const { service, answerCheck } = build({ paper: { answerKey: { '1': 'A', '2': 'B' }, questions: [{ number: 'Q.1', text: 'x' }, { number: 'Q.2', text: 'y' }] } });
+    const result = await service.submitAttempt(student, 'att1', { answers: { 'Q.1': 'A', 'Q.2': 'B' } });
+    expect(answerCheck.checkQuestions).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ score: 2, maxScore: 2 });
+  });
+
+  it('scores a hand-typed paper whose key says "Q.1" against the box numbered 1', async () => {
+    const { service } = build({ paper: { answerKey: { 'Q.1': 'A', 'Q.2': 'B' } } });
+    expect(await service.submitAttempt(student, 'att1', { answers: { '1': 'A' } })).toMatchObject({ score: 1, maxScore: 2 });
+  });
+
   it('refuses a second submit of the same attempt', async () => {
     const { service, prisma } = build({ paper: { answerKey: { '1': 'A' } } });
     (prisma.studentPaperAttempt.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'att1', paperId: 'p1', studentId: 's1', submittedAt: new Date() });
@@ -162,6 +179,23 @@ describe('startAttempt — AU-05 fix: real question numbers and options, not a s
     const { service } = buildStart({ questions: [{ number: '31', text: 'Q31', options: [O('A', 'x')] }, { number: '32', text: 'Q32' }] });
     const result = await service.startAttempt(student, 'p1');
     expect(result).toEqual({ attemptId: 'att1', assetId: 'a1', questionCount: 2, questions: [{ number: '31', text: 'Q31', options: [O('A', 'x')] }, { number: '32', text: 'Q32' }] });
+  });
+
+  it('gives a box to a question the key has but the reader left out, so it is never marked wrong unseen', async () => {
+    const { service } = buildStart({ questions: [{ number: '1', text: 'Q1' }, { number: '3', text: 'Q3' }], answerKey: { '1': 'A', '2': 'B', '3': 'C' } });
+    const result = await service.startAttempt(student, 'p1');
+    expect(result.questions!.map((q) => q.number)).toEqual(['1', '3', '2']);
+    expect(result.questionCount).toBe(3);
+  });
+
+  it('a hand-typed key that starts at 31 gets boxes numbered from 31', async () => {
+    const { service } = buildStart({ answerKey: { '31': 'A', '32': 'B' } });
+    expect((await service.startAttempt(student, 'p1')).questions!.map((q) => q.number)).toEqual(['31', '32']);
+  });
+
+  it('a hand-typed key numbered from 1 keeps the plain 1..n boxes', async () => {
+    const { service } = buildStart({ questionCount: 5, answerKey: { 'Q.1': 'A', '2': 'B' } });
+    expect(await service.startAttempt(student, 'p1')).toMatchObject({ questionCount: 5, questions: null });
   });
 
   it('falls back to null (sequential 1..n) for a hand-typed paper with only a question count', async () => {

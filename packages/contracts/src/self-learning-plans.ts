@@ -90,6 +90,9 @@ export const updateStudentPlanSettingsSchema = z
     // fair_limits, unlike the four above).
     aiTestsPerDay: z.number().int().min(0).max(100).nullable(),
     aiTestMaxQuestions: z.number().int().min(10).max(100).nullable(),
+    // AU-05/AU-06: papers and written answers the tutor marks, always on too.
+    papersMarkedPerDay: z.number().int().min(0).max(100).nullable(),
+    writtenAnswersPerDay: z.number().int().min(0).max(100).nullable(),
   })
   .partial()
   .strict();
@@ -113,7 +116,13 @@ export interface AiTestPlanLimits {
   aiTestMaxQuestions: number | null;
 }
 
-export interface StudentSubscriptionPlanView extends PlanLimits, AiTestPlanLimits {
+/** AU-05/AU-06's own limits, a day. Null = no limit. */
+export interface MarkingPlanLimits {
+  papersMarkedPerDay: number | null;
+  writtenAnswersPerDay: number | null;
+}
+
+export interface StudentSubscriptionPlanView extends PlanLimits, AiTestPlanLimits, MarkingPlanLimits {
   id: string;
   code: string;
   nameHi: string;

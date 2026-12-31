@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { AppError } from '../common/errors/app-error';
 import { ENV } from '../config/config.module';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { hasPersonalNumber } from './personal-number';
 import { countPdfPages } from './pdf-pages';
 import { shrinkPhoto } from './photo-shrink';
 import { PrismaService } from '../prisma/prisma.service';
@@ -79,19 +80,6 @@ const MESSAGES = {
  *  codebase already keeps answer-check.service.ts's helpers separate from
  *  ai-tests.service.ts's too. */
 const tidy = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max).trim();
-/** A single number-shaped token (digits, optionally grouped with a space or
- *  hyphen the way a phone number or Aadhaar number is often written) with
- *  10 or more digits in it is a phone, roll or Aadhaar number, not an
- *  ordinary maths or data question — which can easily have several short,
- *  separate numbers (a year, a percentage, a count) that add up to 10+
- *  digits *in total* across the whole sentence without ever being one
- *  number. Counting every digit anywhere in the string, as this used to,
- *  dropped those questions by mistake (AU-05 fix). */
-function hasLongNumber(s: string): boolean {
-  const tokens = s.match(/\p{Nd}[\p{Nd}\s-]{6,}\p{Nd}/gu) ?? [];
-  return tokens.some((t) => (t.match(/\p{Nd}/gu)?.length ?? 0) >= 10);
-}
-
 /** Reads the questions and, where shown, the answer key out of an already
  *  uploaded "My papers" file — a PDF or a photo (AU-05). The file is never
  *  re-sent by the student: it was already stored via the normal
@@ -180,7 +168,7 @@ export class PaperReaderService {
       }))
       .filter((q) => {
         if (!q.number || !q.text || seen.has(q.number)) return false;
-        if (hasLongNumber(q.text) || q.options.some((o) => hasLongNumber(o.text))) {
+        if (hasPersonalNumber(q.text) || q.options.some((o) => hasPersonalNumber(o.text))) {
           droppedForPrivacy += 1;
           return false;
         }
@@ -198,7 +186,7 @@ export class PaperReaderService {
       : '';
 
     return {
-      title: title && !hasLongNumber(title) ? title : null,
+      title: title && !hasPersonalNumber(title) ? title : null,
       year: answer.data.year,
       answerKeyText,
       questionCount: questions.length || null,
