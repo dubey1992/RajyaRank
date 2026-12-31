@@ -20,6 +20,7 @@ import { isOpen, readPlan } from '../billing/student-plan.util';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { AgentQuotaService } from '../agent/agent-quota.service';
 import { AnswerCheckService } from '../agent/answer-check.service';
+import { matchAnswerKey } from './paper-answer-key';
 
 /** Parses a lenient free-text answer key ("1:A, 2:C, 3:B" or one per line,
  *  "1) A" / "1. A" / "1 - A" all accepted) into { [questionNumber]: key },
@@ -39,9 +40,9 @@ export function parseAnswerKeyText(raw: string): Record<string, string> {
     // Lazily takes the shortest prefix before a separator (: . ) -) followed
     // by a short key (a letter, digit, or Hindi option letter) at the very
     // end — so "Q.1" and "1(a)" stay whole even though they contain a "."
-    // or ")" themselves.
-    const m = trimmed.match(/^(.+?)\s*[:.)-]\s*([A-Za-z0-9\u0915-\u0939]{1,3})$/);
-    if (m && m[1]!.trim()) out[m[1]!.trim()] = m[2]!.toUpperCase();
+    // or ")" themselves. The key may be in brackets of its own: "1:(A)".
+    const m = trimmed.match(/^(.+?)\s*[:.)-]\s*(?:\(\s*([A-Za-z0-9\u0915-\u0939]{1,3})\s*\)|\[\s*([A-Za-z0-9\u0915-\u0939]{1,3})\s*\]|([A-Za-z0-9\u0915-\u0939]{1,3}))$/);
+    if (m && m[1]!.trim()) out[m[1]!.trim()] = (m[2] ?? m[3] ?? m[4])!.toUpperCase();
   }
   return out;
 }
@@ -208,8 +209,24 @@ export class StudentPapersService {
     // reader extracted them, so the answer sheet can render real boxes
     // instead of a sequential 1..n that never matches the key. Null for a
     // hand-typed paper with only a question count, which keeps 1..n.
-    const questions = paper.questions as StudentPaperQuestion[] | null;
-    return { attemptId: attempt.id, assetId: paper.assetId, questionCount, questions: questions?.length ? questions : null };
+    const questions = this.answerSheet(paper, questionCount);
+    return { attemptId: attempt.id, assetId: paper.assetId, questionCount: questions?.length ?? questionCount, questions };
+  }
+
+  /** Every question that will be scored gets a box to answer in: the reader's
+   *  own questions, then any the key has but the reader left out (one dropped
+   *  for privacy, say), whose text is only in the paper itself. Null keeps
+   *  1..n, for a hand-typed paper whose key, if any, is numbered that way. */
+  private answerSheet(paper: { questions: unknown; answerKey: unknown }, questionCount: number): StudentPaperQuestion[] | null {
+    const questions = (paper.questions as StudentPaperQuestion[] | null) ?? [];
+    const answerKey = (paper.answerKey as Record<string, string> | null) ?? {};
+    const numbers = questions.length ? questions.map((q) => q.number) : Array.from({ length: questionCount }, (_, i) => String(i + 1));
+    const { keyFor, keyOnly } = matchAnswerKey(numbers, answerKey);
+    if (!questions.length && !keyOnly.length) return null;
+    // A hand-typed key that starts at 31 is the paper's own numbering, so 1..n
+    // isn't shown beside it.
+    const known = questions.length ? questions : keyFor.size ? numbers.map((number) => ({ number, text: '' })) : [];
+    return [...known, ...keyOnly.map((number) => ({ number, text: '' }))];
   }
 
   /** Builds one question's text for AnswerCheckService, its own printed
@@ -251,23 +268,27 @@ export class StudentPapersService {
     const questions = (paper.questions as StudentPaperQuestion[] | null) ?? [];
 
     // Paper order first (the reader's own printed sequence), then any
-    // key-only number not also among the extracted questions.
+    // key-only number not also among the extracted questions. A hand-typed
+    // paper has no questions of its own, so its boxes are the numbers answered.
+    const numbers = questions.length ? questions.map((q) => q.number) : Object.keys(dto.answers);
+    const { keyFor, keyOnly } = matchAnswerKey(numbers, answerKey);
     const order: string[] = [];
     const seen = new Set<string>();
     for (const q of questions) if (!seen.has(q.number)) { seen.add(q.number); order.push(q.number); }
-    for (const num of Object.keys(answerKey)) if (!seen.has(num)) { seen.add(num); order.push(num); }
+    for (const num of [...keyFor.keys(), ...keyOnly]) if (!seen.has(num)) { seen.add(num); order.push(num); }
+    for (const num of keyOnly) keyFor.set(num, answerKey[num]!);
 
     const byNumber = new Map(questions.map((q) => [q.number, q]));
-    const toAiCheck = order.filter((num) => !(num in answerKey) && byNumber.has(num));
+    const toAiCheck = order.filter((num) => !keyFor.has(num) && byNumber.has(num));
 
     let score = 0;
     let maxScore = 0;
     let markedByAi = false;
     const notes = new Map<string, StudentPaperMarkNote['status']>();
     for (const num of order) {
-      if (num in answerKey) {
+      if (keyFor.has(num)) {
         maxScore += 1;
-        const correct = (dto.answers[num] ?? '').trim().toUpperCase() === answerKey[num];
+        const correct = (dto.answers[num] ?? '').trim().toUpperCase() === keyFor.get(num);
         if (correct) score += 1;
         notes.set(num, correct ? 'correct' : 'incorrect');
       }

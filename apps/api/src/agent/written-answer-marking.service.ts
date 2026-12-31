@@ -20,6 +20,9 @@ import { CRISIS_RESPONSE_EN, CRISIS_RESPONSE_HI, isCrisisMessage } from './self-
 import { TutorOpsService } from './tutor-ops.service';
 
 const MARKING_TIMEOUT_MS = 60_000;
+/** A claim older than this was left by a server that stopped halfway: well
+ *  past the longest a real marking can take. */
+const STALE_CLAIM_MS = 10 * 60_000;
 
 const PROMPT = `You mark a student's written (descriptive, short or long) answer against a rubric for their board or exam, the way a real examiner would.
 Read the question and the student's answer (typed, or shown as a photo of their handwriting — sometimes across two photos, for one long answer). Decide how many marks it deserves out of the maximum given, and say briefly what's missing or what to add to score higher — specific to this answer, never generic.
@@ -163,7 +166,8 @@ export class WrittenAnswerMarkingService {
   /** AU-06 fix point 4: re-runs marking on the same row, keeping the
    *  student's own answer — never a new row, never a second charge for the
    *  same attempt. markingStartedAt is claimed atomically first so two quick
-   *  presses on "Try marking again" mark and charge only once. */
+   *  presses on "Try marking again" mark and charge only once. An answer that
+   *  already has marks is returned as it is, never marked over. */
   async retry(p: Principal, paperId: string, answerId: string): Promise<StudentWrittenAnswerView> {
     const studentId = this.studentId(p);
     await this.features.assertOn('written_answer_marking', p);
@@ -171,7 +175,12 @@ export class WrittenAnswerMarkingService {
     const existing = await this.prisma.studentWrittenAnswer.findFirst({ where: { id: answerId, paperId, studentId } });
     if (!existing) throw AppError.notFound('Written answer not found.');
 
-    const claimed = await this.prisma.studentWrittenAnswer.updateMany({ where: { id: answerId, markingStartedAt: null }, data: { markingStartedAt: new Date() } });
+    if (existing.marksAwarded != null) return this.toView(existing);
+
+    const claimed = await this.prisma.studentWrittenAnswer.updateMany({
+      where: { id: answerId, marksAwarded: null, OR: [{ markingStartedAt: null }, { markingStartedAt: { lt: new Date(Date.now() - STALE_CLAIM_MS) } }] },
+      data: { markingStartedAt: new Date() },
+    });
     if (claimed.count === 0) throw AppError.conflict((await this.wantsHindi(p, existing.questionText)) ? MESSAGES.alreadyMarking.hi : MESSAGES.alreadyMarking.en);
 
     try {

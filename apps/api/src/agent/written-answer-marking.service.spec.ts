@@ -233,6 +233,24 @@ describe('retry — AU-06 fix', () => {
     expect(agent.runStudentTurn).not.toHaveBeenCalled();
   });
 
+  it('an answer that already has marks keeps them, with no charge and no marking', async () => {
+    const { service, prisma, agent, quota } = build(mark(), { existing: { ...existingRow, marksAwarded: 4, feedback: 'Good', markedByAi: true, createdAt: new Date() } });
+    expect(await service.retry(student, 'p1', 'w1')).toMatchObject({ marksAwarded: 4, feedback: 'Good', markingFailed: false });
+    expect(quota.takeWrittenAnswer).not.toHaveBeenCalled();
+    expect(agent.runStudentTurn).not.toHaveBeenCalled();
+    expect(prisma.studentWrittenAnswer.update).not.toHaveBeenCalled();
+  });
+
+  it('a claim left by a server that stopped halfway can be taken again after 10 minutes', async () => {
+    const { service, prisma } = build(mark(), { existing: existingRow });
+    await service.retry(student, 'p1', 'w1');
+    const { where } = (prisma.studentWrittenAnswer.updateMany as jest.Mock).mock.calls[0]![0];
+    expect(where).toMatchObject({ id: 'w1', marksAwarded: null, OR: [{ markingStartedAt: null }, { markingStartedAt: { lt: expect.any(Date) } }] });
+    const age = Date.now() - where.OR[1].markingStartedAt.lt.getTime();
+    expect(age).toBeGreaterThanOrEqual(10 * 60_000);
+    expect(age).toBeLessThan(11 * 60_000);
+  });
+
   it('a retry that is itself not the student’s own row is refused', async () => {
     const { service } = build(mark(), { existing: null });
     await expect(service.retry(student, 'p1', 'w1')).rejects.toThrow('Written answer not found');

@@ -81,6 +81,11 @@ it('keeps a maths/data question with several separate numbers that add up to 10+
   expect(result.droppedForPrivacy).toBe(0);
 });
 
+it('keeps a number series and a subtraction, which only look long when every digit is counted', async () => {
+  const { service } = build(reply({ ...OK, questions: [Q('1', 'Find the next term: 2 4 8 16 32 64 128 ?'), Q('2', 'Find 1200000 - 345000')] }));
+  expect(await service.read(student, 'a1')).toMatchObject({ questionCount: 2, droppedForPrivacy: 0 });
+});
+
 it('drops a question with a phone or ID number (one number-shaped token, 10+ digits), tells how many, and stops at 200', async () => {
   const many = Array.from({ length: 250 }, (_, i) => Q(String(i + 3), `Question number ${i}`));
   const { service } = build(reply({ ...OK, questions: [Q('a', 'Call 98765 43210'), Q('b', 'Fine', [O('1', 'Roll ९८७६५४३२१०')]), ...many] }));
