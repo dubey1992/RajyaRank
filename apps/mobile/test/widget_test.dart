@@ -11,7 +11,7 @@ import 'package:rajyarank_student/core/auth/auth_repository.dart';
 import 'package:rajyarank_student/core/i18n/i18n.dart';
 import 'package:rajyarank_student/core/i18n/language_scope.dart';
 import 'package:rajyarank_student/features/auth/presentation/login_screen.dart';
-import 'package:rajyarank_student/features/explore/presentation/explore_screen.dart';
+import 'package:rajyarank_student/features/auth/presentation/welcome_screen.dart';
 import 'package:rajyarank_student/main.dart';
 
 class _OfflineAdapter implements HttpClientAdapter {
@@ -50,15 +50,13 @@ void main() {
   });
   tearDown(() => currentLanguage = AppLanguage.en);
 
-  testWidgets('app opens the public Explore screen when signed out', (
-    tester,
-  ) async {
+  testWidgets('app opens the welcome when signed out', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.byType(MaterialApp), findsOneWidget);
-    expect(find.byType(ExploreScreen), findsOneWidget);
+    expect(find.byType(WelcomeScreen), findsOneWidget);
   });
 
   testWidgets('switching language rebuilds the app in Hindi and remembers it', (
@@ -67,25 +65,34 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Your rank starts here.'), findsOneWidget);
+    expect(find.text('Create a free account'), findsOneWidget);
 
-    await tester.tap(find.text('हिंदी'));
+    await tester.tap(find.text('हिं'));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('आपकी रैंक यहीं से शुरू होती है।'), findsOneWidget);
-    expect(find.text('Your rank starts here.'), findsNothing);
+    expect(find.text('मुफ़्त खाता बनाएँ'), findsOneWidget);
+    expect(find.text('Create a free account'), findsNothing);
 
     currentLanguage = AppLanguage.en;
     await loadLanguage();
     expect(currentLanguage, AppLanguage.hi);
   });
 
-  testWidgets('the clock and battery can be read with and without an app bar', (
+  testWidgets('the clock and battery can be read on every page', (
     tester,
   ) async {
     await tester.pumpWidget(_app());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      SystemChrome.latestStyle?.statusBarIconBrightness,
+      Brightness.light,
+      reason: 'light on the dark welcome',
+    );
+
+    await tester.tap(find.text('See courses first'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(

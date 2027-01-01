@@ -22,6 +22,9 @@ class AppColors {
   static const inkChosen = Color(0xFF1B2C66);
   static const inkLine = Color(0xFF22336B);
 
+  /// A tick on [ink].
+  static const inkDone = Color(0xFF7FE3B5);
+
   /// Chosen item in the bottom bar, small headings and warnings.
   static const amber = Color(0xFFA84A06);
   static const cream = Color(0xFFFFF1E3);

@@ -16,7 +16,7 @@ import 'package:rajyarank_student/features/account/presentation/account_screen.d
 import 'package:rajyarank_student/features/all_features/presentation/all_features_screen.dart';
 import 'package:rajyarank_student/features/courses/presentation/my_courses_screen.dart';
 import 'package:rajyarank_student/features/dashboard/presentation/dashboard_screen.dart';
-import 'package:rajyarank_student/features/explore/presentation/explore_screen.dart';
+import 'package:rajyarank_student/features/auth/presentation/welcome_screen.dart';
 import 'package:rajyarank_student/features/my_papers/presentation/my_papers_screen.dart';
 import 'package:rajyarank_student/features/my_quizzes/presentation/my_quizzes_screen.dart';
 import 'package:rajyarank_student/features/notifications/presentation/notifications_screen.dart';
@@ -188,7 +188,7 @@ void main() {
     await tester.pump();
     unawaited(app.read(authControllerProvider.notifier).logout());
     await settle(tester);
-    expect(find.byType(ExploreScreen), findsOneWidget);
+    expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(app.read(studentMeProvider).me, isNull);
 
     api.answers['/auth/student/otp/verify'] = {

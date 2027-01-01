@@ -35,25 +35,34 @@ class AppLogo extends StatelessWidget {
       children: [
         LogoMark(size: size),
         SizedBox(width: size * 0.26),
-        Text.rich(
-          TextSpan(
-            text: 'Rajya',
-            children: [
-              TextSpan(
-                text: 'Rank',
-                style: TextStyle(
-                  color: onDark ? AppColors.saffron : AppColors.amber,
-                ),
-              ),
-            ],
-          ),
-          textScaler: TextScaler.noScaling,
-          style: AppText.pageTitle.copyWith(
-            fontSize: size * 0.56,
-            color: onDark ? Colors.white : AppColors.ink,
-          ),
+        LogoName(fontSize: size * 0.56, onDark: onDark),
+      ],
+    ),
+  );
+}
+
+/// The name alone, for under a large [LogoMark].
+class LogoName extends StatelessWidget {
+  const LogoName({super.key, required this.fontSize, this.onDark = false});
+
+  final double fontSize;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      text: 'Rajya',
+      children: [
+        TextSpan(
+          text: 'Rank',
+          style: TextStyle(color: onDark ? AppColors.saffron : AppColors.amber),
         ),
       ],
+    ),
+    textScaler: TextScaler.noScaling,
+    style: AppText.pageTitle.copyWith(
+      fontSize: fontSize,
+      color: onDark ? Colors.white : AppColors.ink,
     ),
   );
 }
