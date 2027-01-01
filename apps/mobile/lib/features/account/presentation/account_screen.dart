@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/i18n/language_switch.dart';
 import '../../../core/auth/auth_repository.dart';
+import '../../../core/navigation/student_me.dart';
 import '../../../core/navigation/student_menu.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_buttons.dart';
@@ -25,7 +26,7 @@ class AccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
-    final menu = ref.watch(studentMenuProvider).valueOrNull;
+    final menu = ref.watch(studentMenuProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(tr('Account'))),
@@ -106,7 +107,9 @@ class AccountScreen extends ConsumerWidget {
                           builder: (_) => EditProfileScreen(profile: data),
                         ),
                       );
-                      if (saved == true) ref.invalidate(profileProvider);
+                      if (saved != true) return;
+                      ref.invalidate(profileProvider);
+                      await ref.read(studentMeProvider.notifier).refresh();
                     },
                   ),
                 ],
@@ -129,7 +132,10 @@ class AccountScreen extends ConsumerWidget {
                       builder: (_) => StudyGoalsScreen(goals: goals),
                     ),
                   );
-                  if (saved == true) ref.invalidate(studyGoalsProvider);
+                  if (saved != true) return;
+                  ref.invalidate(studyGoalsProvider);
+                  // The class decides the age group, and so the menu.
+                  await ref.read(studentMeProvider.notifier).refresh();
                 },
               ),
             ),
@@ -372,6 +378,7 @@ class _InstitutionCardState extends ConsumerState<_InstitutionCard> {
     try {
       await ref.read(onboardingRepositoryProvider).joinInstitution(code);
       ref.invalidate(profileProvider);
+      await ref.read(studentMeProvider.notifier).refresh();
     } catch (error) {
       setState(() => _error = apiErrorMessage(error));
     } finally {
@@ -404,6 +411,7 @@ class _InstitutionCardState extends ConsumerState<_InstitutionCard> {
     try {
       await ref.read(accountRepositoryProvider).leaveInstitution();
       ref.invalidate(profileProvider);
+      await ref.read(studentMeProvider.notifier).refresh();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)

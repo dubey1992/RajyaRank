@@ -1,6 +1,19 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+
+/// An even share, or more when the words need it.
+class _EvenWidth extends IntrinsicColumnWidth {
+  const _EvenWidth(this.share);
+
+  final double share;
+
+  @override
+  double maxIntrinsicWidth(Iterable<RenderBox> cells, double containerWidth) =>
+      max(share, super.maxIntrinsicWidth(cells, containerWidth));
+}
 
 /// The tabs inside a page, such as My subjects, Study plan and Courses. They
 /// share the width; when the words don't fit, the strip scrolls sideways.
@@ -28,10 +41,15 @@ class AppTabStrip<T> extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: box.maxWidth),
-          child: IntrinsicWidth(
-            child: Row(
-              children: [for (final tab in tabs) Expanded(child: _tab(tab))],
-            ),
+          child: Table(
+            // Three share the width evenly. Four fit a phone only when a short
+            // word takes less than a long one.
+            defaultColumnWidth: tabs.length > 3
+                ? const IntrinsicColumnWidth(flex: 1)
+                : _EvenWidth(box.maxWidth / tabs.length),
+            children: [
+              TableRow(children: [for (final tab in tabs) _tab(tab)]),
+            ],
           ),
         ),
       ),

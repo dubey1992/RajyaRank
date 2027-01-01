@@ -77,7 +77,7 @@ class _GettingStartedChecklistState extends ConsumerState<GettingStartedChecklis
     final hasQuiz = quizzes.maybeWhen(data: (list) => list.isNotEmpty, orElse: () => false);
     final hasPaper = papers.maybeWhen(data: (list) => list.isNotEmpty, orElse: () => false);
 
-    final menu = ref.watch(studentMenuProvider).valueOrNull;
+    final menu = ref.watch(studentMenuProvider);
     final steps = [
       if (menu.shows('study-plan')) ...[
       (hasGoal, tr('Set your study goal'), '/dashboard'),

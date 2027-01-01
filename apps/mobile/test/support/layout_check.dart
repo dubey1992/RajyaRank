@@ -162,7 +162,16 @@ Future<Set<String>> _problems(
     await check(iOSTapTargetGuideline);
     await check(labeledTapTargetGuideline);
     await draw(_contrastZoom);
+    final here = page?.pixels ?? 0;
+    if (page != null &&
+        !(await textContrastGuideline.evaluate(tester)).passed) {
+      // Text half hidden by the edge of the page is compared with the line
+      // along that edge. Weak contrast is still there after a small scroll.
+      page.jumpTo(here >= 30 ? here - 30 : here + 30);
+      await tester.pump();
+    }
     await check(textContrastGuideline);
+    page?.jumpTo(here);
     await draw(1);
     if (page == null || page.pixels >= page.maxScrollExtent) return found;
     page.jumpTo(

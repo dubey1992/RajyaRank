@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/i18n/i18n.dart';
+import '../../../core/navigation/student_me.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_card.dart';
@@ -47,6 +50,7 @@ class _MyBatchScreenState extends ConsumerState<MyBatchScreen> {
       final membership = await joinBatchByCode(ref, code);
       _joinCodeController.clear();
       ref.invalidate(myBatchesProvider);
+      unawaited(ref.read(studentMeProvider.notifier).refresh());
       if (mounted) {
         setState(() {
           _joinMessage = tr('Joined the batch successfully!');

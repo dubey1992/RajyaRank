@@ -243,7 +243,6 @@ class _CourseCatalogueScreenState extends ConsumerState<CourseCatalogueScreen> {
               // cleanly unwind that — login would succeed server-side (every
               // time) but the screen would never actually advance.
               onPressed: () => context.go('/login'),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
               child: Text(tr('Log in')),
             ),
         ],

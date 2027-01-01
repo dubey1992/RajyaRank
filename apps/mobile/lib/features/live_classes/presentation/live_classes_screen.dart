@@ -18,7 +18,7 @@ class LiveClassesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final classes = ref.watch(upcomingLiveClassesProvider);
     // Only an institute's student has My Batch.
-    final hasInstitute = ref.watch(studentMenuProvider).valueOrNull?.myBatch ?? true;
+    final hasInstitute = ref.watch(studentMenuProvider).myBatch;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Live Classes'))),
       body: RefreshIndicator(

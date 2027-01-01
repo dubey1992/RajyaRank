@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_repository.dart';
+import '../../../core/navigation/student_me.dart';
 import 'study_plan_models.dart';
 
 final studyPlanWeekProvider = FutureProvider.autoDispose<List<StudyPlanDay>>((
@@ -30,13 +31,13 @@ typedef TopicFeatures = ({bool mySubjects, bool voice});
 /// What this student can use on the topics screen. Both are off on any error
 /// or an older API, which leaves the screen as it was before My subjects.
 final topicFeaturesProvider = FutureProvider.autoDispose<TopicFeatures>((ref) async {
+  final voice = ref.watch(
+    studentMeProvider.select((s) => s.me != null && !s.me!.isOff('voice_typing')),
+  );
   try {
-    final dio = ref.watch(apiClientProvider).dio;
     // Refused while My subjects is off.
-    await dio.get('/student/my-subjects');
-    final me = await dio.get('/auth/me');
-    final paused = (me.data['data'] as Map<String, dynamic>)['pausedFeatures'];
-    return (mySubjects: true, voice: paused is List && !paused.contains('voice_typing'));
+    await ref.watch(apiClientProvider).dio.get('/student/my-subjects');
+    return (mySubjects: true, voice: voice);
   } catch (_) {
     return (mySubjects: false, voice: false);
   }

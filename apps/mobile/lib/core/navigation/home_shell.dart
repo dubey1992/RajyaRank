@@ -7,7 +7,7 @@ import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/revision/presentation/revision_screen.dart';
 import '../../features/study_plan/presentation/study_plan_screen.dart';
 import '../../features/tests/presentation/test_catalogue_screen.dart';
-import '../theme/app_theme.dart';
+import 'menu_problem.dart';
 import 'student_menu.dart';
 
 /// Lets a widget inside one tab (e.g. a dashboard "View study plan" button)
@@ -29,9 +29,8 @@ class HomeShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Hidden until the answer is known, so the tab never appears and goes.
-    final menu = ref.watch(studentMenuProvider).valueOrNull;
-    final showTests = (menu?.tests ?? false) && menu.shows('tests');
+    final menu = ref.watch(studentMenuProvider);
+    final showTests = menu.tests;
     final inMenu = [true, menu.shows('my-courses'), showTests, menu.shows('study-plan'), menu.shows('revision')];
     final tabs = [
       for (var i = 0; i < inMenu.length; i++)
@@ -43,47 +42,47 @@ class HomeShell extends ConsumerWidget {
     final index = tabs.length < 2 || (chosen == _testsTab && !showTests) ? 0 : chosen;
     Widget page(int i, Widget screen) => inMenu[i] || index == i ? screen : const SizedBox.shrink();
     return Scaffold(
-      body: IndexedStack(
-        index: index,
+      body: Column(
         children: [
-          const DashboardScreen(),
-          page(1, const MyCoursesScreen()),
-          page(_testsTab, const TestCatalogueScreen()),
-          page(3, const StudyPlanScreen()),
-          page(4, const RevisionScreen()),
+          Expanded(
+            child: IndexedStack(
+              index: index,
+              children: [
+                const DashboardScreen(),
+                page(1, const MyCoursesScreen()),
+                page(_testsTab, const TestCatalogueScreen()),
+                page(3, const StudyPlanScreen()),
+                page(4, const RevisionScreen()),
+              ],
+            ),
+          ),
+          const MenuProblem(),
         ],
       ),
       bottomNavigationBar: tabs.length < 2 ? null : NavigationBar(
         selectedIndex: tabs.contains(index) ? tabs.indexOf(index) : 0,
         onDestinationSelected: (i) =>
             ref.read(homeTabIndexProvider.notifier).state = tabs[i],
-        backgroundColor: Colors.white,
-        indicatorColor: AppColors.navy100,
         destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home, color: AppColors.navy900),
             label: tr('Home'),
           ),
           if (inMenu[1]) NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book, color: AppColors.navy900),
             label: tr('Courses'),
           ),
           if (showTests)
             NavigationDestination(
               icon: Icon(Icons.quiz_outlined),
-              selectedIcon: Icon(Icons.quiz, color: AppColors.navy900),
               label: tr('Tests'),
             ),
           if (inMenu[3]) NavigationDestination(
             icon: Icon(Icons.event_note_outlined),
-            selectedIcon: Icon(Icons.event_note, color: AppColors.navy900),
             label: tr('Study Plan'),
           ),
           if (inMenu[4]) NavigationDestination(
             icon: Icon(Icons.bookmark_outline),
-            selectedIcon: Icon(Icons.bookmark, color: AppColors.navy900),
             label: tr('Revision'),
           ),
         ],
