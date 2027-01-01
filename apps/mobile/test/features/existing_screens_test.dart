@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rajyarank_student/core/i18n/i18n.dart';
 import 'package:rajyarank_student/features/all_features/presentation/all_features_screen.dart';
-import 'package:rajyarank_student/features/auth/presentation/login_screen.dart';
-import 'package:rajyarank_student/features/auth/presentation/signup_screen.dart';
 import 'package:rajyarank_student/features/courses/presentation/course_catalogue_screen.dart';
 import 'package:rajyarank_student/features/doubts/presentation/doubts_screen.dart';
 import 'package:rajyarank_student/features/explore/presentation/explore_screen.dart';
@@ -24,8 +22,6 @@ void main() {
   for (final (name, screen) in <(String, Widget Function())>[
     ('home', () => const StudentApp()),
     ('explore', () => const ExploreScreen()),
-    ('login', () => const LoginScreen()),
-    ('signup', () => const SignupScreen()),
     ('all-features', () => const AllFeaturesScreen()),
     ('courses', () => const CourseCatalogueScreen()),
     ('doubts', () => const DoubtsScreen()),

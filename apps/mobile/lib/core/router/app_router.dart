@@ -4,8 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/all_features/presentation/all_features_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
-import '../../features/auth/presentation/login_screen.dart';
-import '../../features/auth/presentation/signup_screen.dart';
+import '../../features/auth/presentation/sign_in_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/content_products/presentation/content_products_screen.dart';
 import '../../features/courses/presentation/course_catalogue_screen.dart';
@@ -89,14 +88,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: 'explore',
             builder: (context, state) => const ExploreScreen(),
           ),
-          GoRoute(
-            path: 'login',
-            builder: (context, state) => const LoginScreen(),
-          ),
-          GoRoute(
-            path: 'signup',
-            builder: (context, state) => const SignupScreen(),
-          ),
+          for (final (path, createAccount) in const [
+            ('login', false),
+            ('signup', true),
+          ])
+            GoRoute(
+              path: path,
+              // One key for both, so changing tab keeps what was typed.
+              pageBuilder: (context, state) => MaterialPage(
+                key: const ValueKey('sign-in'),
+                child: SignInScreen(createAccount: createAccount),
+              ),
+            ),
           GoRoute(
             path: 'forgot-password',
             builder: (context, state) => const ForgotPasswordScreen(),
