@@ -81,6 +81,46 @@ void main() {
     expect(found, contains('44'));
   });
 
+  // Away from the edge of the phone, where Flutter's check skips them.
+  Widget buttons(double height) => ListView(
+    padding: const EdgeInsets.all(8),
+    children: [
+      for (var i = 0; i < 40; i++)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Semantics(
+            button: true,
+            label: 'button $i',
+            child: GestureDetector(
+              onTap: () {},
+              child: SizedBox(width: 100, height: height),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  testWidgets('a small control in a page that scrolls fails', (tester) async {
+    final found = await problems(tester, buttons(40));
+    for (final i in [0, 20, 39]) {
+      expect(found, contains('button $i"'));
+    }
+  });
+
+  testWidgets('a good control half under the top bar passes', (tester) async {
+    final found = await problems(
+      tester,
+      Column(
+        children: [
+          const SizedBox(height: 70),
+          Expanded(child: buttons(50)),
+          const SizedBox(height: 70),
+        ],
+      ),
+    );
+    expect(found, '');
+  });
+
   testWidgets('an icon button with no label fails', (tester) async {
     final found = await problems(
       tester,

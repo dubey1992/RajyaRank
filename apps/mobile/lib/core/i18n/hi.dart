@@ -134,6 +134,7 @@ const hindi = <String, String>{
   'Qualification': 'योग्यता',
   'Daily study time': 'रोज़ पढ़ाई का समय',
   '{0}h {1}m / day': '{0} घंटे {1} मिनट / दिन',
+  '{0}h / day': '{0} घंटे / दिन',
   '{0}m / day': '{0} मिनट / दिन',
   '{0} min': '{0} मिनट',
   'No target date set': 'कोई लक्ष्य तारीख तय नहीं',
@@ -415,69 +416,25 @@ const hindi = <String, String>{
   'CLOSED': 'बंद',
   'IN_PROGRESS': 'काम जारी',
   // Explore
-  'Daily study plan': 'रोज़ का स्टडी प्लान',
-  'What to study each day — lessons, practice, current affairs and revision.':
-      'हर दिन क्या पढ़ना है: पाठ, अभ्यास, करंट अफेयर्स और रिवीज़न।',
+  'Daily study plan': 'दैनिक स्टडी प्लान',
   'Short concept videos': 'छोटे कॉन्सेप्ट वीडियो',
   'Chapter-wise videos that run on low data, with resume playback.':
-      'कम डेटा में चलने वाले अध्याय-वार वीडियो, जहाँ छोड़ा वहीं से शुरू।',
+      'कम डेटा में चलने वाले चैप्टर-वाइज़ वीडियो, जहाँ छोड़ा वहीं से शुरू।',
   'Protected notes': 'सुरक्षित नोट्स',
   'Course-linked PDFs, bookmarks and revision-friendly short notes.':
       'कोर्स से जुड़े PDF, बुकमार्क और रिवीज़न के लिए छोटे नोट्स।',
-  'Smart mock tests': 'स्मार्ट मॉक टेस्ट',
-  'Accuracy, time, weak topics, skipped questions and detailed solutions.':
-      'सटीकता, समय, कमज़ोर टॉपिक, छोड़े गए प्रश्न और विस्तृत हल।',
   'Revision centre': 'रिवीज़न सेंटर',
   'Wrong questions, bookmarks and pending lessons in one place.':
       'गलत प्रश्न, बुकमार्क और बाकी पाठ एक ही जगह।',
-  'Doubt support': 'डाउट में मदद',
-  'Ask by text or image; get lesson-linked answers.':
-      'लिखकर या फ़ोटो से पूछें और पाठ से जुड़े उत्तर पाएँ।',
+  'Doubt support': 'डाउट सपोर्ट',
   'Exam alerts': 'परीक्षा अलर्ट',
-  'Official notices, admit cards, answer keys and important-date reminders.': 'आधिकारिक सूचनाएँ, एडमिट कार्ड, उत्तर कुंजी और ज़रूरी तारीखों के रिमाइंडर।',
-  'Low-network friendly': 'कम नेटवर्क में भी',
-  'Lightweight pages, test auto-save and selected content offline-ready.':
-      'हल्के पेज, टेस्ट अपने आप सेव और चुनी हुई सामग्री ऑफ़लाइन।',
-  'Complete Combined Graduate Level prep — syllabus plan, practice sets and mock tests.': 'कंबाइंड ग्रेजुएट लेवल की पूरी तैयारी: सिलेबस प्लान, अभ्यास सेट और मॉक टेस्ट।',
-  'Railways (RRB)': 'रेलवे (RRB)',
-  'Banking (IBPS)': 'बैंकिंग (IBPS)',
-  'Defence (NDA/Agniveer)': 'रक्षा (NDA/अग्निवीर)',
-  'Teaching (CTET/TET)': 'शिक्षण (CTET/TET)',
-  'Hindi': 'हिंदी',
-  'Bilingual': 'हिंदी और अंग्रेज़ी',
-  '60+ videos': '60+ वीडियो',
-  '80+ videos': '80+ वीडियो',
-  '50+ videos': '50+ वीडियो',
-  '90+ videos': '90+ वीडियो',
-  '45+ videos': '45+ वीडियो',
-  '55+ videos': '55+ वीडियो',
-  '20 mocks': '20 मॉक',
-  '25 mocks': '25 मॉक',
-  '15 mocks': '15 मॉक',
-  'Practice PDFs': 'अभ्यास PDF',
-  'Exam-cycle validity': 'परीक्षा चक्र तक वैध',
-  '4 months validity': '4 महीने की वैधता',
-  '6 months validity': '6 महीने की वैधता',
-  '8 months validity': '8 महीने की वैधता',
-  'Subject-wise study plan, previous-year questions and full-length test series.':
-      'विषय-वार स्टडी प्लान, पिछले वर्षों के प्रश्न और पूरी टेस्ट सीरीज़।',
-  'Concept videos, MCQs and exam-oriented revision notes.':
-      'कॉन्सेप्ट वीडियो, MCQ और परीक्षा के लिए रिवीज़न नोट्स।',
-  'Structured prep for general studies, reasoning, language and quantitative aptitude.':
-      'सामान्य अध्ययन, रीज़निंग, भाषा और गणितीय योग्यता की व्यवस्थित तैयारी।',
-  'Full written-exam prep covering maths, general knowledge and English.':
-      'गणित, सामान्य ज्ञान और अंग्रेज़ी सहित लिखित परीक्षा की पूरी तैयारी।',
-  'Prep with child development, pedagogy and subject-wise practice sets.':
-      'बाल विकास, शिक्षाशास्त्र और विषय-वार अभ्यास सेट के साथ तैयारी।',
+  'Official notices, admit cards, answer keys and important-date reminders.':
+      'आधिकारिक सूचना, एडमिट कार्ड, आंसर की और ज़रूरी तारीखों के रिमाइंडर।',
   'Popular courses': 'लोकप्रिय कोर्स',
   'From current affairs': 'करंट अफेयर्स से',
   'Browse all courses': 'सभी कोर्स देखें',
   'Your rank starts here.': 'आपकी रैंक यहीं से शुरू होती है।',
-  'Live classes, mock tests and daily current affairs — for every state and national exam, in English and Hindi.': 'लाइव क्लास, मॉक टेस्ट और रोज़ के करंट अफेयर्स। हर राज्य और राष्ट्रीय परीक्षा के लिए, हिंदी और अंग्रेज़ी में।',
   'Search UPSC, SSC, State PCS…': 'UPSC, SSC, राज्य PCS खोजें…',
-  'Students': 'छात्र',
-  'Institutes': 'संस्थान',
-  'Courses live': 'लाइव कोर्स',
   'See all': 'सभी देखें',
   'Couldn\'t load courses.': 'कोर्स लोड नहीं हो पाए।',
   'No courses live yet — check back soon.':
@@ -486,15 +443,22 @@ const hindi = <String, String>{
   'Nothing published yet — check back soon.':
       'अभी कुछ प्रकाशित नहीं हुआ है। जल्द ही फिर देखें।',
   '{0}h': '{0} घं',
-  'Find the right exam for your goal': 'अपने लक्ष्य के लिए सही परीक्षा चुनें',
-  'Popular government exams from All Over India. More categories are added as the platform grows.': 'पूरे भारत की लोकप्रिय सरकारी परीक्षाएँ। समय के साथ और परीक्षाएँ जोड़ी जाएँगी।',
-  'Popular': 'लोकप्रिय',
   'Common questions': 'सामान्य प्रश्न',
-  'A complete preparation system': 'तैयारी की पूरी व्यवस्था',
-  'Every feature exists to give you clear direction, practice and performance feedback.':
-      'हर सुविधा आपको सही दिशा, अभ्यास और प्रदर्शन की जानकारी देने के लिए है।',
+  'A complete preparation system': 'तैयारी का पूरा सिस्टम',
   'What students say': 'छात्र क्या कहते हैं',
-  '{0} aspirant': '{0} की तैयारी',
+  'What to study each day: lessons, practice, current affairs and revision.':
+      'हर दिन क्या पढ़ना है: पाठ, अभ्यास, करेंट अफेयर्स और रिवीज़न।',
+  'Ask by text or image; a teacher or RajyaRank expert answers.':
+      'टेक्स्ट या इमेज से पूछें; शिक्षक या RajyaRank विशेषज्ञ जवाब देते हैं।',
+  'Video classes in simple language, notes, previous-year questions and a personalised daily study plan. Hindi-first, for students all over India.':
+      'आसान भाषा में वीडियो क्लास, नोट्स, पिछले वर्षों के प्रश्न और हर दिन का अपना स्टडी प्लान। हिंदी-प्रथम, पूरे भारत के छात्रों के लिए।',
+  'Active students': 'सक्रिय छात्र',
+  'Partner institutes': 'साझेदार संस्थान',
+  'Government exams': 'सरकारी परीक्षाएँ',
+  'Prepare for': 'इनकी तैयारी करें',
+  '{0} out of 5': '5 में से {0}',
+  'Every feature exists to give students clear direction, practice and performance feedback.':
+      'हर फ़ीचर छात्र को साफ़ दिशा, अभ्यास और अपने प्रदर्शन की जानकारी देने के लिए है।',
   // Lessons and live classes
   'Lesson marked complete': 'पाठ पूरा हो गया',
   'Spend a little more time on this lesson before marking it complete.':
@@ -683,6 +647,13 @@ const hindi = <String, String>{
   'Postgraduate': 'स्नातकोत्तर',
   'Technical / diploma': 'तकनीकी / डिप्लोमा',
   'Skip': 'छोड़ें',
+  'Skip for now': 'अभी छोड़ें',
+  'Step {0} of {1}': '{1} में से चरण {0}',
+  'Nothing to choose from yet. You can skip this for now.':
+      'चुनने के लिए अभी कुछ नहीं है। आप इसे अभी छोड़ सकते हैं।',
+  'Let\'s set you up': 'चलिए शुरू करें',
+  'The rest of your profile was saved. You can join an institution later from Profile & Settings.':
+      'आपकी बाकी प्रोफ़ाइल सहेज ली गई है। आप संस्थान से बाद में प्रोफ़ाइल व सेटिंग्स से जुड़ सकते हैं।',
   'Finish': 'पूरा करें',
   'Where are you preparing from?': 'आप कहाँ से तैयारी कर रहे हैं?',
   'This helps us surface the right state-level exams for you.':
