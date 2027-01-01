@@ -89,3 +89,12 @@ can suggest new text or send a message from Course Studio. RajyaRank's own staff
 `course.manage` for that course answer at Content → Course Suggestions. Only approving changes the
 course. Both sides are told, and each step is in the audit log (`course.change_suggested`,
 `course.change_approved`, `course.change_declined`).
+
+**Batches and live classes** belong to the institute that runs them (`Batch.orgId`, `LiveClass.orgId`),
+on RajyaRank's shared courses too. Institute staff reach only their own institute's; any other answers
+HTTP 404. That covers the roster, timetable, attendance, class notes, leave requests, smart rules and
+parent consent. One with no institute is RajyaRank's own and closed to institutes, except that a teacher
+can always reach a session they teach. Smart rules on an institute's batch match only its own students.
+RajyaRank's staff are held to their course scope, as before. Migration
+`20270121090000_batches_belong_to_institute` fills in older rows from the course, the person who made
+the batch, its teachers, then its students.

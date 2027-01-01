@@ -342,9 +342,9 @@ model CourseChangeRequest {
 model Batch {
   id        String           @id @default(uuid())
   courseId  String           @map("course_id")
-  // Denormalized from Course.orgId, same no-FK convention as LiveClass.orgId
-  // — lets batch list/rollup queries filter by institution without joining
-  // through Course.
+  // The institute that runs this batch (no FK, like LiveClass.orgId). Null
+  // only for RajyaRank's own. Not always Course.orgId: institutes run batches
+  // on RajyaRank's shared courses, where the course has none.
   orgId     String?          @map("org_id")
   code      String
   nameHi    String           @map("name_hi")
@@ -2759,7 +2759,7 @@ enum LiveClassStatus {
 model LiveClass {
   id                 String          @id @default(uuid())
   courseId           String          @map("course_id")
-  orgId              String?         @map("org_id") // denormalized from Course.orgId, same no-FK convention as StudentRiskSignal.orgId
+  orgId              String?         @map("org_id") // the institute that runs it, null only for RajyaRank's own; see Batch.orgId
   hostUserId         String          @map("host_user_id")
   // Record-keeping only — shown alongside the host in the roster/listing.
   // Never consulted by join()/stream delivery: the actual video is a single
