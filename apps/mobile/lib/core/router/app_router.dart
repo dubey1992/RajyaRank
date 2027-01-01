@@ -6,6 +6,7 @@ import '../../features/all_features/presentation/all_features_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
+import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/content_products/presentation/content_products_screen.dart';
 import '../../features/courses/presentation/course_catalogue_screen.dart';
 import '../../features/courses/presentation/course_detail_screen.dart';
@@ -30,10 +31,12 @@ import '../../features/tests/presentation/test_review_screen.dart';
 import '../../features/tests/presentation/test_runner_screen.dart';
 import '../../features/wishlist/presentation/wishlist_screen.dart';
 import '../auth/auth_repository.dart';
+import '../i18n/language_scope.dart';
 import '../navigation/home_place.dart';
 import '../navigation/home_shell.dart';
 
 const _publicRoutes = {
+  '/',
   '/login',
   '/signup',
   '/forgot-password',
@@ -52,8 +55,10 @@ bool _isCoursesBrowsing(String location) =>
     location == '/courses' || location.startsWith('/courses/');
 
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final reopen = pageToReopen;
+  pageToReopen = null;
   return GoRouter(
-    initialLocation: '/dashboard',
+    initialLocation: reopen ?? '/dashboard',
     refreshListenable: _AuthListenable(ref),
     redirect: (context, state) {
       final status = ref.read(authControllerProvider).status;
@@ -65,24 +70,38 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (status == AuthStatus.signedOut &&
           !onPublicRoute &&
           !browsingCourses) {
-        return '/explore';
+        return '/';
       }
-      if (status == AuthStatus.signedIn && loc == '/login') return '/dashboard';
+      if (status == AuthStatus.signedIn &&
+          const {'/', '/login', '/signup'}.contains(loc)) {
+        return '/dashboard';
+      }
       return null;
     },
     routes: [
+      // The pages of a signed-out student open over the welcome, so Back
+      // returns to it from any link to them.
       GoRoute(
-        path: '/explore',
-        builder: (context, state) => const ExploreScreen(),
-      ),
-      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-      GoRoute(
-        path: '/signup',
-        builder: (context, state) => const SignupScreen(),
-      ),
-      GoRoute(
-        path: '/forgot-password',
-        builder: (context, state) => const ForgotPasswordScreen(),
+        path: '/',
+        builder: (context, state) => const WelcomeScreen(),
+        routes: [
+          GoRoute(
+            path: 'explore',
+            builder: (context, state) => const ExploreScreen(),
+          ),
+          GoRoute(
+            path: 'login',
+            builder: (context, state) => const LoginScreen(),
+          ),
+          GoRoute(
+            path: 'signup',
+            builder: (context, state) => const SignupScreen(),
+          ),
+          GoRoute(
+            path: 'forgot-password',
+            builder: (context, state) => const ForgotPasswordScreen(),
+          ),
+        ],
       ),
       GoRoute(
         path: '/onboarding',

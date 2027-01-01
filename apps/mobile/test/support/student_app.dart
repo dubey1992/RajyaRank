@@ -39,6 +39,12 @@ void rememberStudent() {
   SharedPreferences.setMockInitialValues({});
 }
 
+/// Call in `setUp`: nobody is signed in.
+void forgetStudent() {
+  FlutterSecureStorage.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({});
+}
+
 /// `/auth/me` for a student of an institute, or of none.
 Map<String, Object?> studentMe({
   bool institute = false,

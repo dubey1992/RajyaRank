@@ -207,6 +207,15 @@ const hindi = <String, String>{
   'Welcome back': 'वापसी पर स्वागत है',
   'Sign in to continue your exam prep with RajyaRank.':
       'RajyaRank के साथ तैयारी जारी रखने के लिए साइन इन करें।',
+  'Study any class or exam, at your own pace':
+      'अपनी कक्षा या परीक्षा — अपनी रफ़्तार से पढ़ें',
+  '{0} free days, no card needed': '{0} दिन मुफ़्त, बिना कार्ड के',
+  'A daily plan, in Hindi or English':
+      'हिंदी या अंग्रेज़ी में रोज़ का पढ़ाई प्लान',
+  'Ask RajyaRank AI Tutor by typing':
+      'RajyaRank AI ट्यूटर से टाइप करके पूछें',
+  'Create a free account': 'मुफ़्त खाता बनाएँ',
+  'See courses first': 'पहले कोर्स देखें',
   'Don\'t have an account? Sign up': 'खाता नहीं है? साइन अप करें',
   'Enter a valid email address': 'सही ईमेल पता डालें',
   'Password': 'पासवर्ड',

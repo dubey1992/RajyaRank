@@ -6,6 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rajyarank_student/core/api/api_client.dart';
 import 'package:rajyarank_student/core/auth/auth_repository.dart';
 
+/// What the server says no with: `{ error: { message } }`.
+class ApiRefusal {
+  const ApiRefusal(this.status, this.message);
+
+  final int status;
+  final String message;
+}
+
 /// Answers each path in [answers], and any other path with an empty list. A
 /// [Future] answers when it completes, and [fails] is an error from the server.
 class ApiStandIn implements HttpClientAdapter {
@@ -15,6 +23,9 @@ class ApiStandIn implements HttpClientAdapter {
 
   final Map<String, Object?> answers;
   final asked = <String>[];
+
+  /// The last thing sent to each path.
+  final sent = <String, Object?>{};
 
   Override get asOverride => apiClientProvider.overrideWith((ref) {
     final client = ApiClient(ref.watch(tokenStoreProvider));
@@ -29,14 +40,24 @@ class ApiStandIn implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     asked.add(options.path);
+    sent[options.path] = options.data;
     final answer = answers.containsKey(options.path)
         ? answers[options.path]
         : <Object>[];
     final data = answer is Future ? await answer : answer;
-    final failed = identical(data, fails);
+    final (status, body) = switch (data) {
+      ApiRefusal(:final status, :final message) => (
+        status,
+        {
+          'error': {'message': message},
+        },
+      ),
+      _ when identical(data, fails) => (500, null),
+      _ => (200, {'data': data}),
+    };
     return ResponseBody.fromString(
-      jsonEncode(failed ? null : {'data': data}),
-      failed ? 500 : 200,
+      jsonEncode(body),
+      status,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
       },

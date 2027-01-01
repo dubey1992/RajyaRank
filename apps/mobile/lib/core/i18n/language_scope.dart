@@ -5,6 +5,10 @@ import 'i18n.dart';
 
 const _languageKey = 'rr_language';
 
+/// The page a language change was made on. The app starts again after one, and
+/// the router opens here instead of on Home.
+String? pageToReopen;
+
 /// Applies the student's saved language, or Hindi when the phone itself is
 /// set to Hindi. Never blocks startup for long: a slow or failing read just
 /// means the phone's language is used.
