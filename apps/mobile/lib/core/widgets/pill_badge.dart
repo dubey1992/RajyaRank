@@ -2,16 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// The website's "eyebrow" pill badge — rounded-full, a tinted border +
-/// background, bold small text. Generalizes the inline pattern already used
-/// in course_catalogue_screen.dart so every screen can share one definition.
-enum PillTone { teal, orange, navy, muted }
+/// done = right or finished, warning = wrong or due, info = can be started,
+/// quiet = not answered.
+enum PillTone { done, warning, info, quiet }
 
 class PillBadge extends StatelessWidget {
   const PillBadge({
     super.key,
     required this.label,
-    this.tone = PillTone.teal,
+    this.tone = PillTone.done,
     this.icon,
   });
 
@@ -19,54 +18,31 @@ class PillBadge extends StatelessWidget {
   final PillTone tone;
   final IconData? icon;
 
-  (Color border, Color bg, Color text) _colors() {
-    switch (tone) {
-      case PillTone.teal:
-        return (
-          AppColors.teal500.withValues(alpha: 0.4),
-          AppColors.teal100,
-          AppColors.teal600,
-        );
-      case PillTone.orange:
-        return (
-          AppColors.orange500.withValues(alpha: 0.4),
-          AppColors.orange100,
-          AppColors.orange600,
-        );
-      case PillTone.navy:
-        return (
-          AppColors.navy900.withValues(alpha: 0.2),
-          AppColors.navy100,
-          AppColors.navy900,
-        );
-      case PillTone.muted:
-        return (AppColors.line, AppColors.surfaceSoft, AppColors.muted);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final (border, bg, text) = _colors();
+    final (background, color) = switch (tone) {
+      PillTone.done => (AppColors.mint, AppColors.green),
+      PillTone.warning => (AppColors.cream, AppColors.amber),
+      PillTone.info => (AppColors.sky, AppColors.link),
+      PillTone.quiet => (AppColors.track, AppColors.body),
+    };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: border),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+      decoration: ShapeDecoration(
+        color: background,
+        shape: const StadiumBorder(),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 14, color: text),
+            Icon(icon, size: 14, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              color: text,
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
+          Flexible(
+            child: Text(
+              label,
+              style: AppText.tab.copyWith(fontSize: 13, color: color),
             ),
           ),
         ],

@@ -64,16 +64,8 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
-      # Not a required gate today — flutter test currently fails on
-      # unrelated Flutter-test-harness timer cleanup (a pending Timer at
-      # teardown, not an app bug: the same code builds and runs correctly in
-      # a real release build). Left non-blocking rather than papering over
-      # it or sinking CI-setup time into hermetic widget-test plumbing that
-      # wasn't part of what was asked for. Revisit if real test coverage is
-      # ever added.
-      - name: Test (non-blocking)
-        run: flutter test || echo "::warning::flutter test failed — known non-blocking issue, see workflow comment"
-        continue-on-error: true
+      - name: Test
+        run: flutter test
 
       # A debug build first — CI has no access to the release signing key
       # (deliberately kept outside the repo entirely, see

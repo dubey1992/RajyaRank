@@ -12,6 +12,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/embed_webview_guard.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -324,7 +325,7 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                           if (_completed)
                             PillBadge(
                               label: tr('Completed'),
-                              tone: PillTone.teal,
+                              tone: PillTone.done,
                             ),
                         ],
                       ),
@@ -425,9 +426,10 @@ class _PlayerArea extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                       ],
-                      ElevatedButton(
+                      // Not an ink button: it would vanish on this ink panel.
+                      MainButton(
+                        label: error != null ? tr('Retry') : tr('Load lesson'),
                         onPressed: onLoad,
-                        child: Text(error != null ? tr('Retry') : tr('Load lesson')),
                       ),
                     ],
                   ),

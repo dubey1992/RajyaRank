@@ -1,7 +1,6 @@
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +10,7 @@ import 'package:rajyarank_student/core/api/api_client.dart';
 import 'package:rajyarank_student/core/auth/auth_repository.dart';
 import 'package:rajyarank_student/core/i18n/i18n.dart';
 import 'package:rajyarank_student/core/i18n/language_scope.dart';
+import 'package:rajyarank_student/features/auth/presentation/login_screen.dart';
 import 'package:rajyarank_student/features/explore/presentation/explore_screen.dart';
 import 'package:rajyarank_student/main.dart';
 
@@ -80,5 +80,28 @@ void main() {
     currentLanguage = AppLanguage.en;
     await loadLanguage();
     expect(currentLanguage, AppLanguage.hi);
+  });
+
+  testWidgets('the clock and battery can be read with and without an app bar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      SystemChrome.latestStyle?.statusBarIconBrightness,
+      Brightness.light,
+      reason: 'white on the ink app bar',
+    );
+
+    await tester.tap(find.text('Log in').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(
+      SystemChrome.latestStyle?.statusBarIconBrightness,
+      Brightness.dark,
+      reason: 'dark on the light login page',
+    );
   });
 }

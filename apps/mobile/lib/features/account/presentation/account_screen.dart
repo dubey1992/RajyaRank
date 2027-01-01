@@ -241,6 +241,13 @@ class AccountScreen extends ConsumerWidget {
               ),
               child: Text(tr('Sign out')),
             ),
+            TextButton(
+              onPressed: () => showLicensePage(
+                context: context,
+                applicationName: 'RajyaRank',
+              ),
+              child: Text(tr('Open-source licences')),
+            ),
             const SizedBox(height: 24),
             const Divider(),
             const SizedBox(height: 12),
