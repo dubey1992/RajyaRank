@@ -32,8 +32,9 @@ export class LiveClassReminderScheduler implements OnModuleInit, OnModuleDestroy
   ) {}
 
   onModuleInit() {
-    this.timer = setInterval(() => void this.sweep(), 60_000);
-    void this.sweep();
+    const run = () => void this.sweep().catch((e: Error) => this.logger.error(`Live class reminders did not run: ${e.message}`));
+    this.timer = setInterval(run, 60_000);
+    run();
   }
 
   onModuleDestroy() {

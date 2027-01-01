@@ -77,6 +77,8 @@ beforeAll(async () => {
 }, 60_000);
 beforeEach(() => { choosing = true; });
 afterAll(async () => {
+  // They start soon, so the next test file's API would send their reminders.
+  await prisma.liveClass.deleteMany({ where: { courseId: { in: [shared, ownA] } } });
   await app.close();
   await prisma.$disconnect();
 });
