@@ -40,6 +40,17 @@ export function ownOrShared(actor: Principal): { OR?: ({ orgId: string } | { org
   return !actor.isSuperAdmin && actor.orgId ? { OR: [{ orgId: actor.orgId }, { orgId: null }] } : {};
 }
 
+/** For batches and live classes, which show students' names. Unlike a course,
+ *  one with no institute is RajyaRank's own and not shared. */
+export function ownInstituteOnly(actor: Principal): { orgId?: string } {
+  return !actor.isSuperAdmin && actor.orgId ? { orgId: actor.orgId } : {};
+}
+
+/** The same rule for a row already read. Answers "not found". */
+export function notOutsideInstitute(actor: Principal, orgId: string | null | undefined, what: string): void {
+  if (!actor.isSuperAdmin && actor.orgId && orgId !== actor.orgId) throw AppError.notFound(`${what} not found.`);
+}
+
 /** Refuses a request that names a staff member of another institute. */
 export async function checkStaff(prisma: PrismaService, actor: Principal, ...ids: (string | null | undefined)[]): Promise<void> {
   const wanted = [...new Set(ids.filter((id): id is string => !!id))];

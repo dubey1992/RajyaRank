@@ -18,7 +18,7 @@ import { TokenService } from '../auth/token.service';
 import { NotificationService } from '../notifications/notification.service';
 import { S3Service } from '../s3/s3.service';
 import { AppError } from '../common/errors/app-error';
-import { notSharedCourse, ownOrShared } from '../common/org-scope';
+import { notSharedCourse, ownInstituteOnly } from '../common/org-scope';
 
 // Static, admin-authored onboarding video (not user-uploaded content) —
 // uploaded once directly to the private bucket under this fixed key. Served
@@ -190,10 +190,12 @@ export class CoursesService {
   }
 
   async addBatch(principal: Principal, courseId: string, dto: CreateBatch) {
-    this.assertScope(principal, await this.courseScope(courseId));
+    const scope = await this.courseScope(courseId);
+    this.assertScope(principal, scope);
     return this.prisma.batch.create({
       data: {
         courseId,
+        orgId: scope.orgId ?? principal.orgId ?? null,
         code: dto.code,
         nameHi: dto.nameHi,
         nameEn: dto.nameEn,
@@ -315,7 +317,7 @@ export class CoursesService {
       include: {
         // For LiveClassesTab's batch display-tag picker (Phase 5) — cosmetic
         // only, never used for access control.
-        batches: { where: { deletedAt: null, ...ownOrShared(actor) }, orderBy: { code: 'asc' }, select: { id: true, code: true, nameHi: true, nameEn: true } },
+        batches: { where: { deletedAt: null, ...ownInstituteOnly(actor) }, orderBy: { code: 'asc' }, select: { id: true, code: true, nameHi: true, nameEn: true } },
         subjects: {
           where: { deletedAt: null },
           orderBy: { sequence: 'asc' },
