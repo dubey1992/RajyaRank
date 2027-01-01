@@ -2,7 +2,7 @@
 // memory, so nothing reaches the real service. Read or steer it on port 4555.
 const http = require('node:http');
 const realFetch = globalThis.fetch;
-const state = { created: [], cancelled: [], orders: [], customers: 0, failCancel: false };
+const state = { created: [], cancelled: [], orders: [], links: [], customers: 0, failCancel: false };
 let n = Date.now();
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 globalThis.fetch = async (url, init = {}) => {
@@ -18,6 +18,15 @@ globalThis.fetch = async (url, init = {}) => {
     const id = `order_t${++n}`;
     state.orders.push({ id, ...JSON.parse(init.body) });
     return reply(200, { id });
+  }
+  if (pathname === '/v1/payment_links') {
+    const id = `plink_t${++n}`;
+    state.links.push({ id, ...JSON.parse(init.body) });
+    return reply(200, { id, short_url: `https://example.com/${id}`, status: 'created' });
+  }
+  if (/^\/v1\/payment_links\/\w+\/cancel$/.test(pathname)) {
+    state.cancelled.push(pathname.split('/')[3]);
+    return reply(200, { id: pathname.split('/')[3], status: 'cancelled' });
   }
   if (pathname === '/v1/customers') return reply(200, { id: `cust_t${++state.customers}` });
   if (/^\/v1\/payments\/\w+$/.test(pathname)) return reply(200, { id: pathname.split('/').pop() });

@@ -194,12 +194,18 @@ export class AiCreditsService {
     }
   }
 
-  async creditFromTopUp(orgId: string, amount: number) {
+  /** With an orderId, a second call for the same order does nothing. */
+  async creditFromTopUp(orgId: string, amount: number, orderId?: string) {
     const ledger = await this.getOrCreateLedger(orgId);
-    await this.prisma.$transaction([
-      this.prisma.orgAiCreditLedger.update({ where: { id: ledger.id }, data: { balance: { increment: amount } } }),
-      this.prisma.aiCreditTransaction.create({ data: { ledgerId: ledger.id, kind: 'CREDIT', amount, reason: 'top_up' } }),
-    ]);
+    try {
+      await this.prisma.$transaction([
+        this.prisma.aiCreditTransaction.create({ data: { ledgerId: ledger.id, kind: 'CREDIT', amount, reason: 'top_up', orderId } }),
+        this.prisma.orgAiCreditLedger.update({ where: { id: ledger.id }, data: { balance: { increment: amount } } }),
+      ]);
+    } catch (err) {
+      if (orderId && err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return;
+      throw err;
+    }
   }
 
   /** Called once near the start of each UTC calendar month by the worker
@@ -224,23 +230,6 @@ export class AiCreditsService {
     ]);
   }
 
-  async setAutoTopUp(actor: Principal, orgId: string, enabled: boolean, packProductId: string | null) {
-    const ledger = await this.getOrCreateLedger(orgId);
-    const updated = await this.prisma.orgAiCreditLedger.update({
-      where: { id: ledger.id },
-      data: { autoTopUpEnabled: enabled, autoTopUpPackProductId: enabled ? packProductId : null },
-    });
-    await this.audit.record({
-      actorUserId: actor.userId,
-      action: 'ai_credits.auto_top_up_set',
-      targetType: 'Organization',
-      targetId: orgId,
-      result: 'SUCCESS',
-      after: { enabled, packProductId },
-    });
-    return updated;
-  }
-
   async setPaused(actor: Principal, orgId: string, paused: boolean) {
     const ledger = await this.getOrCreateLedger(orgId);
     const updated = await this.prisma.orgAiCreditLedger.update({ where: { id: ledger.id }, data: { assistantPaused: paused } });
@@ -253,21 +242,6 @@ export class AiCreditsService {
       after: { paused },
     });
     return updated;
-  }
-
-  /** Best-effort notice, NOT a real silent charge — called by AgentService
-   *  right after a debit comes back `exhausted` with autoTopUpEnabled on.
-   *  Actually charging a saved card with no customer present at checkout
-   *  needs Razorpay's recurring-charge-on-token flow, which nothing in this
-   *  codebase integrates yet (every existing saved-card use is still
-   *  customer-initiated at Checkout, per razorpay.service.ts) — building that
-   *  unreviewed here would be the highest-risk part of this feature, so this
-   *  intentionally only logs for now. The admin AI-credits page's top-up
-   *  buttons are the real, working purchase path in the meantime. */
-  async triggerAutoTopUpIfNeeded(orgId: string) {
-    const ledger = await this.getOrCreateLedger(orgId);
-    if (!ledger.autoTopUpEnabled || !ledger.autoTopUpPackProductId || ledger.balance > 0) return;
-    this.logger.warn(`Org ${orgId} AI-credit balance exhausted with auto-top-up enabled — no automatic charge was made (not yet implemented); an admin must top up manually from AI Credits.`);
   }
 
   // ── Super Admin: top-up pack catalog (Manage Plans → AI Credits tab) ──

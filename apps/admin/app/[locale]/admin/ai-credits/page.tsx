@@ -6,10 +6,11 @@ import { isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AiCreditsPanel } from '@/components/AiCreditsPanel';
+import { AiCreditAutoTopUp } from '@/components/AiCreditAutoTopUp';
 import { AiCreditStatements } from '@/components/AiCreditStatements';
 import { AiActivityLog } from '@/components/AiActivityLog';
 import { TabbedSections } from '@/components/TabbedSections';
-import type { AiCreditsBalanceView, AiCreditsUsageView, AiCreditNoticesView, ProductView, AiCreditPurchaseView } from '@rajyarank/contracts';
+import type { AiCreditsBalanceView, AiCreditsUsageView, AiCreditNoticesView, AiCreditAutoTopUpView, ProductView, AiCreditPurchaseView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,17 +33,19 @@ export default async function AiCreditsPage(props: { params: Promise<{ locale: s
     );
   }
   const cookieHeader = (await cookies()).toString();
-  const [balance, usage, topUpPacks, purchases, notices] = await Promise.all([
+  const [balance, usage, topUpPacks, purchases, notices, autoTopUp] = await Promise.all([
     apiFetchServer<AiCreditsBalanceView>('/academic/ai-credits', cookieHeader),
     apiFetchServer<AiCreditsUsageView>('/academic/ai-credits/usage', cookieHeader),
     apiFetchServer<ProductView[]>('/academic/ai-credits/top-up-packs', cookieHeader),
     apiFetchServer<AiCreditPurchaseView[]>('/academic/ai-credits/purchases', cookieHeader),
     isPaused(me, 'ai_credit_notices') ? null : apiFetchServer<AiCreditNoticesView>('/academic/ai-credits/statements', cookieHeader),
+    isPaused(me, 'ai_credit_auto_top_up') || isPaused(me, 'ai_credit_top_ups') ? null : apiFetchServer<AiCreditAutoTopUpView>('/academic/ai-credits/auto-top-up', cookieHeader),
   ]);
 
   const panel =
     balance && usage && topUpPacks ? (
       <>
+        {autoTopUp ? <AiCreditAutoTopUp initial={autoTopUp} packs={topUpPacks} locale={locale} /> : null}
         <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} purchases={purchases ?? []} topUpsPaused={isPaused(me, 'ai_credit_top_ups')} locale={locale} />
         {notices ? <AiCreditStatements notices={notices} locale={locale} /> : null}
       </>

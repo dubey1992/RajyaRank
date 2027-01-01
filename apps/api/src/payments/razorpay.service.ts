@@ -5,6 +5,7 @@ import type { ApiEnv } from '@rajyarank/config/env';
 
 /** Payouts run while holding a row lock, so they must not wait forever. */
 const TRANSFER_TIMEOUT_MS = 10_000;
+const LINK_TIMEOUT_MS = 10_000;
 
 interface RazorpayTransfer {
   id: string;
@@ -40,6 +41,30 @@ export class RazorpayService {
     }
     const data = await this.request<{ id: string }>('POST', '/orders', { amount: amountMinor, currency, receipt });
     return data.id;
+  }
+
+  /** A page on Razorpay where the customer pays once. We send the link
+   *  ourselves. Only its payment_link.paid webhook says it was paid. */
+  async createPaymentLink(input: { amountMinor: number; currency: string; reference: string; description: string; customer: { name: string; email?: string }; expiresAt: Date; returnUrl: string }): Promise<{ id: string; url: string }> {
+    const data = await this.request<{ id: string; short_url: string }>('POST', '/payment_links', {
+      amount: input.amountMinor,
+      currency: input.currency,
+      accept_partial: false,
+      reference_id: input.reference,
+      description: input.description,
+      customer: input.customer,
+      expire_by: Math.floor(input.expiresAt.getTime() / 1000),
+      notify: { sms: false, email: false },
+      reminder_enable: false,
+      callback_url: input.returnUrl,
+      callback_method: 'get',
+    }, LINK_TIMEOUT_MS);
+    return { id: data.id, url: data.short_url };
+  }
+
+  /** Throws when the link was already paid: Razorpay refuses. */
+  async cancelPaymentLink(id: string): Promise<void> {
+    await this.request('POST', `/payment_links/${id}/cancel`, {}, LINK_TIMEOUT_MS);
   }
 
   // ── Subscriptions (institution → platform recurring billing) ──────────────

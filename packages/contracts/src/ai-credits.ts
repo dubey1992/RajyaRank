@@ -18,11 +18,23 @@ export interface AiCreditsUsageView {
   byBatch: { batchId: string; nameHi: string; nameEn: string; amount: number }[];
 }
 
-export const setAutoTopUpSchema = z.object({
-  enabled: z.boolean(),
-  packProductId: z.guid().nullable(),
-});
+// Not .guid(): seeded packs have readable ids, as in the top-up order.
+export const setAutoTopUpSchema = z
+  .object({
+    enabled: z.boolean(),
+    packProductId: z.string().min(1).max(80).nullable(),
+  })
+  .refine((v) => !v.enabled || v.packProductId, { message: 'Choose a pack.', path: ['packProductId'] });
 export type SetAutoTopUp = z.infer<typeof setAutoTopUpSchema>;
+
+/** Auto top-up sends a payment link. It never charges by itself. */
+export interface AiCreditAutoTopUpView {
+  enabled: boolean;
+  /** null: none chosen, or the chosen one is no longer sold. */
+  packProductId: string | null;
+  /** The link waiting to be paid. */
+  link: { url: string; titleHi: string; titleEn: string; credits: number; amountMinor: number; sentAt: string; expiresAt: string } | null;
+}
 
 export const setAssistantPausedSchema = z.object({
   paused: z.boolean(),

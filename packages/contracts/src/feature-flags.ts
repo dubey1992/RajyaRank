@@ -59,6 +59,7 @@ export const FEATURE_KEYS = [
   'live_class_audience',
   'family_plan',
   'ai_credit_notices',
+  'ai_credit_auto_top_up',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -449,6 +450,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'AI क्रेडिट की चेतावनी और मासिक विवरण', nameEn: 'AI credit alerts and monthly statement',
     descHi: 'संस्थान प्रमुख को न तो क्रेडिट कम होने या खत्म होने की सूचना मिलेगी, न मासिक विवरण, और AI क्रेडिट पेज पर यह हिस्सा नहीं दिखेगा। चालू होने पर, 80% क्रेडिट इस्तेमाल होने पर और क्रेडिट खत्म होने पर महीने में एक-एक बार सूचना और ईमेल जाता है, और हर महीने की 1 तारीख़ को पिछले महीने का विवरण बनता है।',
     descEn: 'Academic Heads aren’t told when credits are low or used up, get no monthly statement, and don’t see this part of the AI Credits page. When on, a notice and an email go out once a month each, at 80% used and when credits run out, and last month’s statement is made on the 1st of every month.',
+    defaultOn: false, orgs: true, percent: false,
+  },
+  ai_credit_auto_top_up: {
+    nameHi: 'AI क्रेडिट ऑटो टॉप-अप लिंक', nameEn: 'AI credit auto top-up links',
+    descHi: 'AI क्रेडिट पेज पर ऑटो टॉप-अप नहीं दिखेगा और कोई भुगतान लिंक नहीं भेजा जाएगा। पहले भेजे गए लिंक से भुगतान होने पर क्रेडिट फिर भी जुड़ेंगे। चालू होने पर, जिन संस्थानों ने ऑटो टॉप-अप चुना है, उनके प्रमुख को क्रेडिट कम होने पर Razorpay का भुगतान लिंक मिलता है। अपने आप पैसा कभी नहीं कटता। इसके लिए “AI क्रेडिट टॉप-अप” भी चालू होना चाहिए।',
+    descEn: 'The AI Credits page doesn’t show auto top-up, and no payment links are sent. Links sent earlier still add credits when paid. When on, the Academic Head of an institute that chose auto top-up gets a Razorpay payment link when credits are low. Nothing is ever charged automatically. “AI credit top-ups” must be on too.',
     defaultOn: false, orgs: true, percent: false,
   },
 };
