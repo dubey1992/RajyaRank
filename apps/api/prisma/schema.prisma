@@ -379,6 +379,7 @@ model Batch {
   // another column on the same row needs no constraint here but validating
   // against a sibling row (this join table) does.
   additionalCourses BatchCourse[]
+  aiCreditLimits    AiCreditLimit[]
 
   @@unique([courseId, code])
   @@index([courseId])
@@ -876,6 +877,7 @@ model User {
   // — reused for every saved card and, later, for offering them at checkout.
   razorpayCustomerId  String?              @map("razorpay_customer_id")
   savedPaymentMethods SavedPaymentMethod[]
+  aiCreditLimits AiCreditLimit[]
 
   @@unique([kind, email])
   @@unique([kind, phone])
@@ -3284,6 +3286,7 @@ model Organization {
   aiCreditAlerts       AiCreditAlert[]
   aiCreditStatements   AiCreditStatement[]
   aiCreditTopUpLinks   AiCreditTopUpLink[]
+  aiCreditLimits       AiCreditLimit[]
   courseChangeRequests CourseChangeRequest[]
 
   @@map("organizations")
@@ -3867,6 +3870,43 @@ model AiCreditTopUpLink {
 
   @@index([orgId, sentAt])
   @@map("ai_credit_top_up_links")
+}
+
+// What an Academic Head set for one person or one batch (CL-03). Exactly one of
+// userId and batchId is set; the migration has a check for it.
+model AiCreditLimit {
+  id           String    @id @default(uuid())
+  orgId        String    @map("org_id")
+  userId       String?   @map("user_id")
+  batchId      String?   @map("batch_id")
+  monthlyLimit Int?      @map("monthly_limit") // null: no limit
+  // Set while this person can't use the institute's credits.
+  offAt        DateTime? @map("off_at")
+  offReason    String?   @map("off_reason")
+  updatedBy    String    @map("updated_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batch        Batch?       @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+  @@unique([orgId, batchId])
+  @@map("ai_credit_limits")
+}
+
+// One row per message about a person's credits, so it is sent once (CL-03).
+model AiCreditPersonNotice {
+  id        String   @id @default(uuid())
+  orgId     String   @map("org_id")
+  userId    String   @map("user_id")
+  kind      String // UNUSUAL_USE (to the Head) | OFF | BATCH_LIMIT (to the student)
+  period    String // the day, the time it was switched off, or the month
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([orgId, userId, kind, period])
+  @@map("ai_credit_person_notices")
 }
 
 // On/off switches a Super Admin can flip without a deploy (UF-03). The list of

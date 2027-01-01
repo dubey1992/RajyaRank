@@ -5,6 +5,9 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
+import { AiCreditLimitsService, type LimitReached } from './ai-credit-limits.service';
+
+type Debited = { ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' | LimitReached };
 
 function staffRole(principal: Pick<Principal, 'roleKeys'>): AiCreditUserRole {
   if (principal.roleKeys.includes('ACADEMIC_HEAD')) return 'ACADEMIC_HEAD';
@@ -26,6 +29,7 @@ export class AiCreditsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly limits: AiCreditLimitsService,
   ) {}
 
   private async getOrCreateLedger(orgId: string) {
@@ -104,17 +108,20 @@ export class AiCreditsService {
    *  already uses a few lines away in AgentService.chat. `paused` is
    *  reported separately from `exhausted` so the caller can give the staff
    *  member a distinct, actionable message for each. */
-  async debitOneForTurn(orgId: string, staff: Pick<Principal, 'userId' | 'roleKeys'>, chatId: string): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
+  async debitOneForTurn(orgId: string, staff: Pick<Principal, 'userId' | 'roleKeys'>, chatId: string): Promise<Debited> {
     const ledger = await this.getOrCreateLedger(orgId);
     if (ledger.assistantPaused) return { ok: false, reason: 'paused' };
-    const updated = await this.prisma.orgAiCreditLedger.updateMany({
-      where: { id: ledger.id, balance: { gte: 1 } },
+    return this.limits.within(orgId, ledger.id, { userId: staff.userId }, (db) =>
+      this.debit(db, { ledgerId: ledger.id, reason: 'staff_assistant_turn', userId: staff.userId, role: staffRole(staff), chatId }));
+  }
+
+  private async debit(db: Pick<Prisma.TransactionClient, 'orgAiCreditLedger' | 'aiCreditTransaction'>, used: { ledgerId: string } & Pick<Prisma.AiCreditTransactionUncheckedCreateInput, 'reason' | 'action' | 'batchId' | 'userId' | 'role' | 'chatId'>): Promise<Debited> {
+    const updated = await db.orgAiCreditLedger.updateMany({
+      where: { id: used.ledgerId, balance: { gte: 1 } },
       data: { balance: { decrement: 1 } },
     });
     if (updated.count === 0) return { ok: false, reason: 'exhausted' };
-    const tx = await this.prisma.aiCreditTransaction.create({
-      data: { ledgerId: ledger.id, kind: 'DEBIT', amount: 1, reason: 'staff_assistant_turn', userId: staff.userId, role: staffRole(staff), chatId },
-    });
+    const tx = await db.aiCreditTransaction.create({ data: { kind: 'DEBIT', amount: 1, ...used } });
     return { ok: true, transactionId: tx.id };
   }
 
@@ -124,29 +131,14 @@ export class AiCreditsService {
    *  own active batch membership resolves immediately) rather than needing
    *  the create-pending-then-annotate-after idiom the staff-assistant path
    *  uses once its tool call's target student becomes known. */
-  async debitOneForStudentTurn(orgId: string, studentId: string, chatId: string | null): Promise<{ ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' }> {
+  async debitOneForStudentTurn(orgId: string, studentId: string, chatId: string | null): Promise<Debited> {
     const ledger = await this.getOrCreateLedger(orgId);
     if (ledger.assistantPaused) return { ok: false, reason: 'paused' };
-    const updated = await this.prisma.orgAiCreditLedger.updateMany({
-      where: { id: ledger.id, balance: { gte: 1 } },
-      data: { balance: { decrement: 1 } },
-    });
-    if (updated.count === 0) return { ok: false, reason: 'exhausted' };
-    const membership = await this.prisma.batchMembership.findFirst({ where: { studentId, status: 'ACTIVE' }, select: { batchId: true } });
-    const tx = await this.prisma.aiCreditTransaction.create({
-      data: {
-        ledgerId: ledger.id,
-        kind: 'DEBIT',
-        amount: 1,
-        reason: 'student_tutor_turn',
-        action: 'student_tutor',
-        batchId: membership?.batchId ?? null,
-        userId: studentId,
-        role: 'STUDENT',
-        chatId,
-      },
-    });
-    return { ok: true, transactionId: tx.id };
+    // In two batches: always the one they joined first, so a limit means the same each time.
+    const membership = await this.prisma.batchMembership.findFirst({ where: { studentId, status: 'ACTIVE' }, orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }], select: { batchId: true } });
+    const batchId = membership?.batchId ?? null;
+    return this.limits.within(orgId, ledger.id, { userId: studentId, batchId }, (db) =>
+      this.debit(db, { ledgerId: ledger.id, reason: 'student_tutor_turn', action: 'student_tutor', batchId, userId: studentId, role: 'STUDENT', chatId }));
   }
 
   async setStudentDailyLimit(actor: Principal, orgId: string, limit: number) {

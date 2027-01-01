@@ -157,6 +157,10 @@ const ROUTES: Record<string, Ask> = {
   'GET academic/orders/:id/receipt': [(w) => [w.order]],
   'GET academic/ai-credits/purchases/:id/receipt': [(w) => [w.packOrder]],
   'GET academic/ai-credits/statements/:id/pdf': [(w) => [w.statement]],
+  'PUT academic/ai-credits/limits/staff/:userId': [(w) => [w.teacher], () => ({ monthlyLimit: 5 })],
+  'PUT academic/ai-credits/limits/batches/:batchId': [(w) => [w.batch], () => ({ monthlyLimit: 5 })],
+  'POST academic/ai-credits/limits/people/:userId/off': [(w) => [w.student], () => ({ reason: 'Too many questions' })],
+  'POST academic/ai-credits/limits/people/:userId/on': [(w) => [w.student]],
   // Lessons
   ...all('staff/assets/:id', (w) => [w.asset], { 'GET /status': true, 'POST /complete': () => ({}) }),
   ...all('staff/content/versions/:id', (w) => [w.version], {

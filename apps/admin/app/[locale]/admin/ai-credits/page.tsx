@@ -7,10 +7,11 @@ import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AiCreditsPanel } from '@/components/AiCreditsPanel';
 import { AiCreditAutoTopUp } from '@/components/AiCreditAutoTopUp';
+import { AiCreditLimits } from '@/components/AiCreditLimits';
 import { AiCreditStatements } from '@/components/AiCreditStatements';
 import { AiActivityLog } from '@/components/AiActivityLog';
 import { TabbedSections } from '@/components/TabbedSections';
-import type { AiCreditsBalanceView, AiCreditsUsageView, AiCreditNoticesView, AiCreditAutoTopUpView, ProductView, AiCreditPurchaseView } from '@rajyarank/contracts';
+import type { AiCreditsBalanceView, AiCreditsUsageView, AiCreditNoticesView, AiCreditLimitsView, AiCreditAutoTopUpView, ProductView, AiCreditPurchaseView } from '@rajyarank/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,13 +34,14 @@ export default async function AiCreditsPage(props: { params: Promise<{ locale: s
     );
   }
   const cookieHeader = (await cookies()).toString();
-  const [balance, usage, topUpPacks, purchases, notices, autoTopUp] = await Promise.all([
+  const [balance, usage, topUpPacks, purchases, notices, autoTopUp, limits] = await Promise.all([
     apiFetchServer<AiCreditsBalanceView>('/academic/ai-credits', cookieHeader),
     apiFetchServer<AiCreditsUsageView>('/academic/ai-credits/usage', cookieHeader),
     apiFetchServer<ProductView[]>('/academic/ai-credits/top-up-packs', cookieHeader),
     apiFetchServer<AiCreditPurchaseView[]>('/academic/ai-credits/purchases', cookieHeader),
     isPaused(me, 'ai_credit_notices') ? null : apiFetchServer<AiCreditNoticesView>('/academic/ai-credits/statements', cookieHeader),
     isPaused(me, 'ai_credit_auto_top_up') || isPaused(me, 'ai_credit_top_ups') ? null : apiFetchServer<AiCreditAutoTopUpView>('/academic/ai-credits/auto-top-up', cookieHeader),
+    isPaused(me, 'ai_credit_person_limits') ? null : apiFetchServer<AiCreditLimitsView>('/academic/ai-credits/limits', cookieHeader),
   ]);
 
   const panel =
@@ -47,6 +49,7 @@ export default async function AiCreditsPage(props: { params: Promise<{ locale: s
       <>
         {autoTopUp ? <AiCreditAutoTopUp initial={autoTopUp} packs={topUpPacks} locale={locale} /> : null}
         <AiCreditsPanel initialBalance={balance} initialUsage={usage} topUpPacks={topUpPacks} purchases={purchases ?? []} topUpsPaused={isPaused(me, 'ai_credit_top_ups')} locale={locale} />
+        {limits ? <AiCreditLimits initial={limits} myId={me.userId} locale={locale} /> : null}
         {notices ? <AiCreditStatements notices={notices} locale={locale} /> : null}
       </>
     ) : (
@@ -67,7 +70,7 @@ export default async function AiCreditsPage(props: { params: Promise<{ locale: s
         <TabbedSections
           sections={[
             { key: 'credits', label: L('क्रेडिट', 'Credits'), content: panel },
-            { key: 'activity', label: L('गतिविधि लॉग', 'Activity log'), content: <AiActivityLog locale={locale} /> },
+            { key: 'activity', label: L('गतिविधि लॉग', 'Activity log'), content: <AiActivityLog locale={locale} canSwitchOff={!isPaused(me, 'ai_credit_person_limits')} myId={me.userId} /> },
           ]}
         />
       )}

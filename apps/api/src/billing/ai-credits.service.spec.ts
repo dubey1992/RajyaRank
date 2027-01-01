@@ -45,7 +45,8 @@ function buildService(ledgerState: { balance: number; assistantPaused: boolean }
     },
   };
   const audit = { record: jest.fn() };
-  const service = new AiCreditsService(prisma as never, audit as never);
+  const limits = { within: jest.fn((_org: string, _ledger: string, _who: object, take: (db: unknown) => unknown) => take(prisma)) };
+  const service = new AiCreditsService(prisma as never, audit as never, limits as never);
   return { service, ledgerRow, prisma };
 }
 

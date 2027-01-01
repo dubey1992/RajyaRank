@@ -14,7 +14,7 @@ import { AiCreditsService } from '../src/billing/ai-credits.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 
 const prisma = new PrismaClient();
-const credits = new AiCreditsService(prisma as unknown as PrismaService, {} as AuditService);
+const credits = new AiCreditsService(prisma as unknown as PrismaService, {} as AuditService, { within: (_o: string, _l: string, _w: object, take: (db: unknown) => unknown) => take(prisma) } as never);
 const tag = `cl01-${randomUUID().slice(0, 8)}`;
 let orgId: string;
 const balance = async () => (await prisma.orgAiCreditLedger.findUniqueOrThrow({ where: { orgId } })).balance;

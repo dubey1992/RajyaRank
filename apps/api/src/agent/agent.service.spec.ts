@@ -43,7 +43,7 @@ function studentPrincipal(orgId: string | null): Principal {
 function buildService(overrides: {
   orgSettings?: { assistantPaused: boolean; studentDailyLimit: number };
   consumeOrgStudentDaily?: boolean;
-  debitOneForStudentTurn?: { ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' };
+  debitOneForStudentTurn?: { ok: true; transactionId: string } | { ok: false; reason: 'paused' | 'exhausted' | 'off' | 'batch_limit' };
   planCap?: number | null | undefined;
   personalQuotaAllowed?: boolean;
   usedToday?: number;
@@ -101,8 +101,9 @@ function buildService(overrides: {
     getBalance: jest.fn().mockResolvedValue({ balance: overrides.balance ?? 0, assistantPaused: false, studentDailyTutorLimit: 10 }),
   };
   const photos = { assertOwn: jest.fn(), read: jest.fn().mockResolvedValue(overrides.photoFile === undefined ? Buffer.from('PHOTO') : overrides.photoFile), gone: jest.fn(async () => AppError.conflict('This photo is no longer here.')) };
-  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => !off.includes(key) && (key !== 'tutor_parent_consent' || !!overrides.consentSwitch) && (key !== 'tutor_prompt_cache' || !!overrides.promptCache)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue(off) } as never, ops as never, { active: jest.fn().mockResolvedValue(overrides.sites ?? SITES) } as never, photos as never);
-  return { photos, service, prisma, quota, studentSubscriptions, aiCredits, tools, ops };
+  const creditLimits = { tellStudent: jest.fn() };
+  const service = new AgentService(env as never, prisma as never, audit as never, tools as never, quota as never, studentSubscriptions as never, aiCredits as never, { isOn: jest.fn(async (key: string) => !off.includes(key) && (key !== 'tutor_parent_consent' || !!overrides.consentSwitch) && (key !== 'tutor_prompt_cache' || !!overrides.promptCache)), assertOn: jest.fn(), pausedFor: jest.fn().mockResolvedValue(off) } as never, ops as never, { active: jest.fn().mockResolvedValue(overrides.sites ?? SITES) } as never, photos as never, creditLimits as never);
+  return { creditLimits, photos, service, prisma, quota, studentSubscriptions, aiCredits, tools, ops };
 }
 
 describe('AgentService.chat — AT-02 institute AI-credits gate for STUDENT_TUTOR', () => {
@@ -188,6 +189,20 @@ describe('AgentService.chat — AT-02 institute AI-credits gate for STUDENT_TUTO
       personalQuotaAllowed: false,
     });
     await expect(service.chat(studentPrincipal('org-1'), { message: 'hello' })).rejects.toThrow("institute's daily tutor limit");
+  });
+
+  it.each([
+    ['off', 'hello', 'Your institute has switched off its AI credits for you'],
+    ['off', 'नमस्ते', 'आपके संस्थान ने अपने एआई क्रेडिट आपके लिए बंद कर दिए हैं'],
+    ['batch_limit', 'hello', 'AI limit for your batch is reached for this month'],
+    ['batch_limit', 'नमस्ते', 'आपके बैच के लिए संस्थान की इस महीने की एआई सीमा पूरी हो गई है'],
+  ] as const)('%s: a student falls back to their own plan, and is told why once that is used too (%s)', async (reason, message, text) => {
+    const blocked = { orgSettings: { assistantPaused: false, studentDailyLimit: 10 }, consumeOrgStudentDaily: true, debitOneForStudentTurn: { ok: false as const, reason }, planCap: undefined };
+    const { service, quota, creditLimits } = buildService({ ...blocked, personalQuotaAllowed: true });
+    expect((await service.chat(studentPrincipal('org-1'), { message })).reply).toBe('ok');
+    expect(creditLimits.tellStudent).toHaveBeenCalledWith('org-1', 'student-1', reason);
+    expect(quota.giveBackOrgStudentDaily).toHaveBeenCalledTimes(1); // no credit, so not one of today's institute questions
+    await expect(buildService({ ...blocked, personalQuotaAllowed: false }).service.chat(studentPrincipal('org-1'), { message })).rejects.toThrow(text);
   });
 
   it('an independent student with an exhausted personal cap gets the plain Free-cap message, never institute wording', async () => {

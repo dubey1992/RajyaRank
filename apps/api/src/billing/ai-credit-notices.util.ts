@@ -1,7 +1,21 @@
+import type { AiCreditsOff } from '@rajyarank/contracts';
+
 const IST = 330 * 60_000;
+
+export const creditsOff = (row?: { offAt: Date | null; offReason: string | null } | null): AiCreditsOff | null =>
+  row?.offAt ? { since: row.offAt.toISOString(), reason: row.offReason ?? '' } : null;
 
 /** YYYY-MM in Indian time. */
 export const istMonth = (at: Date) => new Date(at.getTime() + IST).toISOString().slice(0, 7);
+
+/** YYYY-MM-DD in Indian time. */
+export const istDay = (at: Date) => new Date(at.getTime() + IST).toISOString().slice(0, 10);
+
+export const UNUSUAL_USE_DAYS = 14;
+/** More than `times` the person's own daily average over the 14 days before,
+ *  and at least `min` credits today. `before`: all credits in those days. */
+export const usedUnusually = (today: number, before: number, { times, min }: { times: number; min: number }) =>
+  today >= min && today * UNUSUAL_USE_DAYS > before * times;
 
 /** The first moment of a month in Indian time, and of the month after it. */
 export function monthRange(month: string): { gte: Date; lt: Date } {

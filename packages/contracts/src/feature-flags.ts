@@ -60,6 +60,7 @@ export const FEATURE_KEYS = [
   'family_plan',
   'ai_credit_notices',
   'ai_credit_auto_top_up',
+  'ai_credit_person_limits',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -456,6 +457,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'AI क्रेडिट ऑटो टॉप-अप लिंक', nameEn: 'AI credit auto top-up links',
     descHi: 'AI क्रेडिट पेज पर ऑटो टॉप-अप नहीं दिखेगा और कोई भुगतान लिंक नहीं भेजा जाएगा। पहले भेजे गए लिंक से भुगतान होने पर क्रेडिट फिर भी जुड़ेंगे। चालू होने पर, जिन संस्थानों ने ऑटो टॉप-अप चुना है, उनके प्रमुख को क्रेडिट कम होने पर Razorpay का भुगतान लिंक मिलता है। अपने आप पैसा कभी नहीं कटता। इसके लिए “AI क्रेडिट टॉप-अप” भी चालू होना चाहिए।',
     descEn: 'The AI Credits page doesn’t show auto top-up, and no payment links are sent. Links sent earlier still add credits when paid. When on, the Academic Head of an institute that chose auto top-up gets a Razorpay payment link when credits are low. Nothing is ever charged automatically. “AI credit top-ups” must be on too.',
+    defaultOn: false, orgs: true, percent: false,
+  },
+  ai_credit_person_limits: {
+    nameHi: 'हर व्यक्ति और बैच की AI क्रेडिट सीमा', nameEn: 'AI credit limits per person and batch',
+    descHi: 'AI क्रेडिट पेज पर स्टाफ़ और बैच की मासिक सीमा नहीं दिखेगी। पहले से लगी सीमाएँ काम नहीं करेंगी, और जिनके लिए क्रेडिट बंद किए गए थे वे फिर से इस्तेमाल कर सकेंगे। किसी के असामान्य इस्तेमाल की सूचना भी नहीं जाएगी।',
+    descEn: 'The AI Credits page doesn’t show monthly limits for staff and batches. Limits already set don’t apply, and people whose credits were switched off can use them again. Academic Heads aren’t told about unusual use either.',
     defaultOn: false, orgs: true, percent: false,
   },
 };

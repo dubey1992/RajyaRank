@@ -1,4 +1,4 @@
-import { alertThreshold, istMonth, monthBefore, monthRange, shouldSendLink } from './ai-credit-notices.util';
+import { istDay, usedUnusually, alertThreshold, istMonth, monthBefore, monthRange, shouldSendLink } from './ai-credit-notices.util';
 
 describe('alertThreshold', () => {
   it.each([
@@ -35,4 +35,16 @@ describe('shouldSendLink', () => {
   ] as const)('%s', (_name, reached, last, bought, send) => {
     expect(shouldSendLink(reached, '2031-03', last, bought)).toBe(send);
   });
+});
+
+describe('unusual use', () => {
+  const rule = { times: 3, min: 30 };
+  it.each([
+    [29, 0, false], // under the smallest amount, even for a new person
+    [30, 0, true],
+    [30, 140, false], // exactly 3 times their average of 10
+    [31, 140, true],
+    [100, 14 * 40, false],
+  ])('%d credits today after %d in 14 days: %s', (today, before, unusual) => expect(usedUnusually(today, before, rule)).toBe(unusual));
+  it('days are Indian days', () => expect([istDay(new Date('2031-03-05T18:29:00Z')), istDay(new Date('2031-03-05T18:30:00Z'))]).toEqual(['2031-03-05', '2031-03-06']));
 });
