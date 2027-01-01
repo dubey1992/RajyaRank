@@ -335,6 +335,40 @@ export class EntitlementService {
     return (await this.forAudience([userId], lc)).length > 0;
   }
 
+  /** Every live class this student may join, as a filter: the same answer as
+   *  hasCourseAccess and isForStudent for each class, in a fixed number of
+   *  queries. Change those and this together. */
+  async liveClassesFor(userId: string): Promise<Prisma.LiveClassWhereInput> {
+    const [user, entitlements, plan] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { orgId: true, org: { select: { status: true } } } }),
+      this.prisma.entitlement.findMany({ where: { userId, ...this.activeWhere() }, select: { courseId: true, product: { select: { kind: true, examId: true } } } }),
+      this.planExams(userId),
+    ]);
+    const ownOrg = user?.orgId ?? null;
+    const suspended = user?.org?.status === 'SUSPENDED';
+    // "Not this institute's", which a plain `not` would also make "not RajyaRank's".
+    const notOwnOrg = suspended ? { OR: [{ orgId: null }, { orgId: { not: ownOrg } }] } : {};
+
+    const subscriptions = entitlements.filter((e) => e.product.kind === 'SUBSCRIPTION').map((e) => e.product.examId);
+    const course: Prisma.CourseWhereInput = subscriptions.includes(null)
+      ? {}
+      : {
+          OR: [
+            { id: { in: entitlements.flatMap((e) => e.courseId ?? []) } },
+            { examId: { in: subscriptions.flatMap((id) => id ?? []) } },
+            { orgId: null, ...(plan.all ? {} : { examId: { in: plan.examIds } }) },
+          ],
+        };
+    return {
+      course: { AND: [notOwnOrg, course] },
+      OR: [
+        { audience: 'PUBLIC' },
+        ...(ownOrg && !suspended ? [{ orgId: ownOrg }] : []),
+        { AND: [notOwnOrg, { batch: { memberships: { some: { studentId: userId, status: 'ACTIVE' as const } } } }] },
+      ],
+    };
+  }
+
   /** Everyone to tell about a live class. */
   async entitledUserIdsForLiveClass(lc: LiveClassFor, examId: string | null): Promise<string[]> {
     return this.forAudience(await this.entitledUserIdsForCourse(lc.courseId, examId), lc);
