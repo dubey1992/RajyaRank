@@ -73,7 +73,10 @@ class _LiveClassJoinScreenState extends ConsumerState<LiveClassJoinScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        backgroundColor: AppColors.navy900,
+        backgroundColor: AppColors.ink,
+        foregroundColor: Colors.white,
+        titleTextStyle: AppText.cardTitle.copyWith(color: Colors.white),
+        systemOverlayStyle: AppTheme.statusBar,
         title: Text(tr('Live class')),
       ),
       body: _error != null

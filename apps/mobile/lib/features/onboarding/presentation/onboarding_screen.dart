@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/i18n/i18n.dart';
+import '../../../core/navigation/student_me.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../dashboard/data/dashboard_repository.dart';
@@ -89,6 +92,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       if (mounted) {
         ref.invalidate(dashboardProvider);
+        unawaited(ref.read(studentMeProvider.notifier).refresh());
         context.go('/dashboard');
       }
     } catch (error) {

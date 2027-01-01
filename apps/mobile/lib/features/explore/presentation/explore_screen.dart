@@ -34,12 +34,11 @@ class ExploreScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('RajyaRank'),
         actions: [
-          const LanguageSwitchButton(color: Colors.white),
+          const LanguageSwitchButton(),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: TextButton(
               onPressed: () => context.go('/login'),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
               child: Text(tr('Log in')),
             ),
           ),

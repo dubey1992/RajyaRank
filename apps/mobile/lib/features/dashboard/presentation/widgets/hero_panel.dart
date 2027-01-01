@@ -55,7 +55,7 @@ class HeroPanel extends ConsumerWidget {
             )
           else
             Text(tr('No exam date set'), style: TextStyle(color: Colors.white70)),
-          if (ref.watch(studentMenuProvider).valueOrNull.shows('study-plan')) ...[
+          if (ref.watch(studentMenuProvider).shows('study-plan')) ...[
           const SizedBox(height: 16),
           OutlinedButton(
             style: OutlinedButton.styleFrom(

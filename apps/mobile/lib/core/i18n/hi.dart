@@ -2,6 +2,7 @@
 /// code. `{0}`, `{1}` are filled in by `tr`. A key ending `|note` applies only
 /// where `tr` is called with that note.
 const hindi = <String, String>{
+  'Your menu couldn’t be loaded.': 'आपका मेन्यू लोड नहीं हो पाया।',
   // Shared
   'Could not reach RajyaRank. Check your internet connection.':
       'RajyaRank से संपर्क नहीं हो पाया। अपना इंटरनेट कनेक्शन जाँचें।',

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rajyarank_student/core/api/api_client.dart';
@@ -14,6 +13,8 @@ import 'package:rajyarank_student/core/navigation/home_shell.dart';
 import 'package:rajyarank_student/features/all_features/presentation/all_features_screen.dart';
 import 'package:rajyarank_student/features/live_classes/presentation/live_classes_screen.dart';
 import 'package:rajyarank_student/features/my_quizzes/presentation/my_quizzes_screen.dart';
+
+import '../../support/student_app.dart';
 
 /// Answers the profile with [menu] and everything else with nothing yet.
 class _Api implements HttpClientAdapter {
@@ -88,7 +89,7 @@ Future<void> _settle(WidgetTester tester) async {
 Finder _tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
 void main() {
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(rememberStudent);
   tearDown(() => currentLanguage = AppLanguage.en);
 
   for (final (language, tests, plan, own, batch) in [
@@ -184,8 +185,8 @@ void main() {
     expect(find.text('the course list'), findsOneWidget);
   });
 
-  testWidgets('with an older API nothing is hidden', (tester) async {
+  testWidgets('with an older API a student of no institute has no Tests', (tester) async {
     await _open(tester, null);
-    expect(_tab('Tests'), findsOneWidget);
+    expect(_tab('Tests'), findsNothing);
   });
 }

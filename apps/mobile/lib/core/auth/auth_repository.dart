@@ -164,7 +164,10 @@ class AuthController extends StateNotifier<AuthState> {
       accessToken: data['accessToken'] as String,
       refreshToken: data['refreshToken'] as String,
     );
-    state = const AuthState(AuthStatus.signedIn);
+    // Not const: a second sign-in must count as a change, or the app would keep
+    // the first student's menu.
+    // ignore: prefer_const_constructors
+    state = AuthState(AuthStatus.signedIn);
   }
 
   Future<void> logout() async {

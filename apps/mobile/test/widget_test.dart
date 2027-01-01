@@ -90,8 +90,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(
       SystemChrome.latestStyle?.statusBarIconBrightness,
-      Brightness.light,
-      reason: 'white on the ink app bar',
+      Brightness.dark,
+      reason: 'dark on the white app bar',
     );
 
     await tester.tap(find.text('Log in').last);
