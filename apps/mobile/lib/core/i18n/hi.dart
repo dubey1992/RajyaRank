@@ -205,8 +205,8 @@ const hindi = <String, String>{
       'आपका पासवर्ड बदल गया है। अब नए पासवर्ड से साइन इन करें।',
   'Go to login': 'लॉगिन पर जाएँ',
   'Welcome back': 'वापसी पर स्वागत है',
-  'Sign in to continue your exam prep with RajyaRank.':
-      'RajyaRank के साथ तैयारी जारी रखने के लिए साइन इन करें।',
+  'Sign in to continue your learning.':
+      'अपनी पढ़ाई जारी रखने के लिए साइन इन करें।',
   'Study any class or exam, at your own pace':
       'अपनी कक्षा या परीक्षा — अपनी रफ़्तार से पढ़ें',
   '{0} free days, no card needed': '{0} दिन मुफ़्त, बिना कार्ड के',
@@ -216,8 +216,8 @@ const hindi = <String, String>{
       'RajyaRank AI ट्यूटर से टाइप करके पूछें',
   'Create a free account': 'मुफ़्त खाता बनाएँ',
   'See courses first': 'पहले कोर्स देखें',
-  'Don\'t have an account? Sign up': 'खाता नहीं है? साइन अप करें',
-  'Enter a valid email address': 'सही ईमेल पता डालें',
+  'Change': 'बदलें',
+  'Code sent to {0}': '{0} पर कोड भेजा गया',
   'Password': 'पासवर्ड',
   'Enter your password': 'अपना पासवर्ड डालें',
   'Forgot password?': 'पासवर्ड भूल गए?',
@@ -230,16 +230,12 @@ const hindi = <String, String>{
   'Code sent to +91 {0}': '+91 {0} पर कोड भेजा गया',
   'Resend in {0}s': '{0} सेकंड में फिर भेजें',
   'Resend code': 'कोड फिर भेजें',
-  'Enter the 6-digit code from your email': 'ईमेल में आया 6 अंकों का कोड डालें',
-  'Password does not meet all requirements':
-      'पासवर्ड सभी शर्तें पूरी नहीं करता',
   'Create your account': 'अपना खाता बनाएँ',
-  'Start preparing with RajyaRank today.':
-      'आज ही RajyaRank के साथ तैयारी शुरू करें।',
+  'Create a free account to get started.':
+      'शुरू करने के लिए मुफ़्त खाता बनाएँ।',
   'Create a password': 'पासवर्ड बनाएँ',
   'Create account': 'खाता बनाएँ',
   'Send verification code': 'सत्यापन कोड भेजें',
-  'Already have an account? Sign in': 'पहले से खाता है? साइन इन करें',
   // Courses and content
   'No individual content yet': 'अभी कोई अलग सामग्री नहीं',
   'Check back later — institutes are still adding lessons, tests, and packs you can buy on their own.': 'बाद में देखें। संस्थान अभी अलग से खरीदे जा सकने वाले पाठ, टेस्ट और पैक जोड़ रहे हैं।',

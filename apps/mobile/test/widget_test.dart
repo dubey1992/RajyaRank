@@ -10,7 +10,7 @@ import 'package:rajyarank_student/core/api/api_client.dart';
 import 'package:rajyarank_student/core/auth/auth_repository.dart';
 import 'package:rajyarank_student/core/i18n/i18n.dart';
 import 'package:rajyarank_student/core/i18n/language_scope.dart';
-import 'package:rajyarank_student/features/auth/presentation/login_screen.dart';
+import 'package:rajyarank_student/features/auth/presentation/sign_in_screen.dart';
 import 'package:rajyarank_student/features/auth/presentation/welcome_screen.dart';
 import 'package:rajyarank_student/main.dart';
 
@@ -104,7 +104,7 @@ void main() {
     await tester.tap(find.text('Log in').last);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(SignInScreen), findsOneWidget);
     expect(
       SystemChrome.latestStyle?.statusBarIconBrightness,
       Brightness.dark,
