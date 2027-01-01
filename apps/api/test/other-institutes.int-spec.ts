@@ -81,6 +81,7 @@ async function world(status: ContentStatus, head = b) {
   const invitation = await prisma.staffInvitation.create({ data: { email: `${code}-i@example.com`, fullName: code, orgId, roleKeys: ['TEACHER'], assignments: [], tokenHash: code, expiresAt: soon(24), invitedBy: createdBy } });
   const pack = await prisma.product.create({ data: { kind: 'AI_CREDIT_PACK', ...titles, priceMinor: 100 } });
   const packOrder = await prisma.order.create({ data: { userId: head.userId, productId: pack.id, amountMinor: 100, status: 'PAID' } });
+  const statement = await prisma.aiCreditStatement.create({ data: { orgId, month: id, opening: 0, granted: 0, toppedUp: 0, otherAdded: 0, used: 0, closing: 0, details: { byFeature: [], byBatch: [] } } });
   const suggestion = await prisma.courseChangeRequest.create({ data: { courseId: course.id, orgId, requestedBy: createdBy, changes: {}, note: code } });
   const template = await prisma.batchMatchRuleTemplate.create({ data: { orgId, ...names, conditions: [] } });
   await prisma.studentRiskSignal.create({ data: { studentId: student.id, orgId, riskLevel: 'HIGH', inactiveDays: 9 } });
@@ -88,7 +89,7 @@ async function world(status: ContentStatus, head = b) {
   const item = await prisma.product.create({ data: { kind: 'LESSON', lessonId: lesson.id, orgId, ...titles, priceMinor: 0, active: false } });
   const plainPack = await prisma.product.create({ data: { kind: 'BUNDLE', ...titles, priceMinor: 100, bundleItems: { create: { itemProductId: item.id } } } });
   await prisma.coupon.create({ data: { code, type: 'PERCENT', value: 5, courseId: course.id } });
-  return { id, code, plainPack, exam, course, course2, subject, chapter, topic, lesson, version, asset, question, questionVersion, approved, test, testVersion, section, paper, concept, student, teacher, batch, batch2, schedule, session, membership, leave, live, doubt, ticket, rating, product, order, packOrder, template, invitation, suggestion };
+  return { id, code, plainPack, exam, course, course2, subject, chapter, topic, lesson, version, asset, question, questionVersion, approved, test, testVersion, section, paper, concept, student, teacher, batch, batch2, schedule, session, membership, leave, live, doubt, ticket, rating, product, order, packOrder, template, invitation, suggestion, statement };
 }
 type World = Awaited<ReturnType<typeof world>>;
 type Row = { id: string };
@@ -155,6 +156,7 @@ const ROUTES: Record<string, Ask> = {
   'PUT admin/content-packs/:id': [(w) => [w.product], (w) => ({ titleHi: 'पैक', titleEn: 'Pack', priceMinor: 100, items: [{ kind: 'LESSON', id: w.lesson.id }, { kind: 'TEST', id: w.test.id }] })],
   'GET academic/orders/:id/receipt': [(w) => [w.order]],
   'GET academic/ai-credits/purchases/:id/receipt': [(w) => [w.packOrder]],
+  'GET academic/ai-credits/statements/:id/pdf': [(w) => [w.statement]],
   // Lessons
   ...all('staff/assets/:id', (w) => [w.asset], { 'GET /status': true, 'POST /complete': () => ({}) }),
   ...all('staff/content/versions/:id', (w) => [w.version], {

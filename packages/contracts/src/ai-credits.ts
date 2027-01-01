@@ -156,6 +156,41 @@ export interface AiActivitySummary {
   person: { userId: string; userName: string | null; role: AiCreditUserRole; dailyLimit: number | null } | null;
 }
 
+const MONTHS = {
+  hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
+/** '2026-12' as "December 2026". Written out, not Intl, so the server and
+ *  every browser show the same Hindi. */
+export const creditMonthLabel = (month: string, lang: 'hi' | 'en') => `${MONTHS[lang][Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+
+/** One month of an institute's credits (UF-06).
+ *  opening + granted + toppedUp + otherAdded - used = closing. */
+export interface AiCreditStatementView {
+  id: string;
+  /** YYYY-MM in Indian time. */
+  month: string;
+  opening: number;
+  granted: number;
+  toppedUp: number;
+  otherAdded: number;
+  used: number;
+  closing: number;
+  createdAt: string;
+}
+export interface AiCreditStatementDetails {
+  byFeature: { feature: AiCreditFeature; credits: number }[];
+  /** batchId null: used by someone without a batch. */
+  byBatch: { batchId: string | null; nameHi: string; nameEn: string; credits: number }[];
+}
+export interface AiCreditNoticesView {
+  /** threshold is the percent used: 80 or 100. */
+  lastAlert: { threshold: number; sentAt: string } | null;
+  /** Newest first. */
+  statements: AiCreditStatementView[];
+}
+export const aiCreditStatementPdfQuerySchema = z.object({ locale: z.enum(['hi', 'en']).default('en') });
+
 /** An institute's own AI-credit top-up purchase history — academic/ai-credits/
  *  purchases. Separate from InstitutionInvoiceView (subscription invoices):
  *  top-ups are one-time Order/Payment purchases, reusing the generic
