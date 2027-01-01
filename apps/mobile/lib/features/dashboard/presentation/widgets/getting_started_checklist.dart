@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/i18n/i18n.dart';
+import '../../../../core/navigation/home_place.dart';
 import '../../../../core/navigation/student_menu.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../account/data/account_repository.dart';
@@ -80,9 +80,9 @@ class _GettingStartedChecklistState extends ConsumerState<GettingStartedChecklis
     final menu = ref.watch(studentMenuProvider);
     final steps = [
       if (menu.shows('study-plan')) ...[
-      (hasGoal, tr('Set your study goal'), '/dashboard'),
-      (hasTopic, tr('Add your first topic'), '/dashboard'),
-      (hasCompletedTask, tr('Complete your first task'), '/dashboard'),
+      (hasGoal, tr('Set your study goal'), '/account'),
+      (hasTopic, tr('Add your first topic'), '/my-subjects'),
+      (hasCompletedTask, tr('Complete your first task'), '/study-plan'),
       ],
       if (menu.shows('my-quizzes')) ...[
       (hasQuiz, tr('Try a practice test'), '/my-quizzes'),
@@ -125,16 +125,7 @@ class _GettingStartedChecklistState extends ConsumerState<GettingStartedChecklis
           for (var i = 0; i < steps.length; i++)
             InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: () {
-                if (steps[i].$3 == '/dashboard') {
-                  // Study-plan related steps live on the Study Plan tab, not
-                  // a standalone route — HomeShell's tabs aren't go_router
-                  // routes (see its own doc comment).
-                  context.go('/dashboard');
-                } else {
-                  context.push(steps[i].$3);
-                }
-              },
+              onTap: () => openPage(context, steps[i].$3),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(

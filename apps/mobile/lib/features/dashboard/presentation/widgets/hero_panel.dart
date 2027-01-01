@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/i18n/i18n.dart';
-import '../../../../core/navigation/home_shell.dart';
 import '../../../../core/navigation/student_menu.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/dashboard_models.dart';
@@ -62,7 +62,7 @@ class HeroPanel extends ConsumerWidget {
               foregroundColor: Colors.white,
               side: const BorderSide(color: Colors.white54),
             ),
-            onPressed: () => ref.read(homeTabIndexProvider.notifier).state = 3,
+            onPressed: () => context.go('/study-plan'),
             child: Text(tr('View study plan')),
           ),
           ],

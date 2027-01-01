@@ -6,6 +6,7 @@ import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/speech/speech_input.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/page_actions.dart';
 import '../data/study_plan_models.dart';
 import '../data/study_plan_repository.dart';
 
@@ -240,19 +241,16 @@ class _CustomTopicsScreenState extends ConsumerState<CustomTopicsScreen> {
     final access = ref.watch(studyPlanAccessStatusProvider);
     final features = ref.watch(topicFeaturesProvider).valueOrNull ?? (mySubjects: false, voice: false);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('My Topics')),
-        actions: [
-          IconButton(
-            icon: Icon(_adding ? Icons.close : Icons.add),
-            tooltip: _adding ? tr('Cancel') : tr('Add topic'),
-            onPressed: () => setState(() => _adding = !_adding),
-          ),
-        ],
-      ),
+    return PageWithActions(
+      actions: [
+        (
+          icon: _adding ? Icons.close : Icons.add,
+          label: _adding ? tr('Cancel') : tr('Add topic'),
+          onPressed: () => setState(() => _adding = !_adding),
+        ),
+      ],
       // One scroll view, so the form is never cut off by the keyboard.
-      body: CustomScrollView(
+      child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(child: access.maybeWhen(
             data: (status) => status.hasActiveSubscription

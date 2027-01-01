@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/i18n/i18n.dart';
-import '../../../../core/navigation/home_shell.dart';
 import '../../../../core/navigation/student_menu.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/dashboard_models.dart';
@@ -28,7 +27,7 @@ class ContinueLearningSection extends ConsumerWidget {
             ),
             if (ref.watch(studentMenuProvider).shows('my-courses')) TextButton(
               style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 30)),
-              onPressed: () => ref.read(homeTabIndexProvider.notifier).state = 1,
+              onPressed: () => context.go('/my-courses'),
               child: Text(tr('View all')),
             ),
           ],

@@ -71,7 +71,10 @@ class AppTabStrip<T> extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minHeight: 44),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: tabs.length > 3 ? 3 : 8,
+              vertical: 6,
+            ),
             child: Text(
               tab.label,
               maxLines: 1,

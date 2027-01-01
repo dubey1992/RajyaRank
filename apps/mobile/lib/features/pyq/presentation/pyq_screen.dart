@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/page_actions.dart';
 import '../data/pyq_repository.dart';
 import 'pyq_viewer_screen.dart';
 
@@ -15,18 +16,15 @@ class PyqScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final papers = ref.watch(pyqPapersProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('Previous Year Questions')),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.upload_file),
-            tooltip: tr('My Papers'),
-            onPressed: () => context.push('/my-papers'),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
+    return PageWithActions(
+      actions: [
+        (
+          icon: Icons.upload_file,
+          label: tr('My Papers'),
+          onPressed: () => context.push('/my-papers'),
+        ),
+      ],
+      child: RefreshIndicator(
         onRefresh: () async => ref.invalidate(pyqPapersProvider),
         child: papers.when(
           loading: () => const Center(child: CircularProgressIndicator()),

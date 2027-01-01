@@ -8,7 +8,6 @@ import '../../../core/navigation/student_menu.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/updates/app_update_banner.dart';
-import '../../../core/widgets/confirm_logout.dart';
 import '../data/dashboard_models.dart';
 import '../data/dashboard_repository.dart';
 import 'widgets/continue_learning_section.dart';
@@ -38,52 +37,18 @@ class DashboardScreen extends ConsumerWidget {
       });
     });
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('RajyaRank'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.apps),
-            tooltip: tr('Explore features'),
-            onPressed: () => context.push('/all-features'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.search),
-            tooltip: tr('Search'),
-            onPressed: () => context.push('/search'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.notifications_none),
-            tooltip: tr('Notifications'),
-            onPressed: () => context.push('/notifications'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.account_circle_outlined),
-            tooltip: tr('Account'),
-            onPressed: () => context.push('/account'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: tr('Sign out'),
-            onPressed: () => confirmLogout(context, ref),
-          ),
-        ],
+    return dashboard.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => _DashboardError(
+        message: apiErrorMessage(error),
+        onRetry: () => ref.invalidate(dashboardProvider),
       ),
-      body: SafeArea(
-        child: dashboard.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => _DashboardError(
-            message: apiErrorMessage(error),
-            onRetry: () => ref.invalidate(dashboardProvider),
-          ),
-          data: (data) => _DashboardBody(
-            data: data,
-            onRefresh: () async {
-              ref.invalidate(dashboardProvider);
-              await ref.read(studentMeProvider.notifier).refresh();
-            },
-          ),
-        ),
+      data: (data) => _DashboardBody(
+        data: data,
+        onRefresh: () async {
+          ref.invalidate(dashboardProvider);
+          await ref.read(studentMeProvider.notifier).refresh();
+        },
       ),
     );
   }
@@ -195,7 +160,7 @@ class _DashboardBody extends ConsumerWidget {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () => context.push('/my-quizzes'),
+                  onPressed: () => context.go('/my-quizzes'),
                   icon: const Icon(Icons.edit_note, size: 18),
                   label: Text(tr('My Practice Tests')),
                 ),

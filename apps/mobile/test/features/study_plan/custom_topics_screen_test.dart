@@ -75,11 +75,11 @@ Future<_FakeRepository> _open(WidgetTester tester, {required TopicFeatures featu
         ),
         speechInputProvider.overrideWithValue(speech ?? _FakeSpeech(words: '')),
       ],
-      child: const MaterialApp(home: CustomTopicsScreen()),
+      child: const MaterialApp(home: Scaffold(body: CustomTopicsScreen())),
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byTooltip('Add topic'));
+  await tester.tap(find.text('Add topic'));
   await tester.pumpAndSettle();
   return repository;
 }

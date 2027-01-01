@@ -7,7 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
+import '../../../core/navigation/student_menu.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../data/tutor_models.dart';
 import '../data/tutor_repository.dart';
 import 'plan_card.dart';
@@ -129,136 +131,143 @@ class _TutorScreenState extends ConsumerState<TutorScreen> {
   @override
   Widget build(BuildContext context) {
     final status = _status;
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Tutor'))),
-      body: Column(
-        children: [
-          if (status != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Text(
-                status.remainingToday == null
-                    ? tr('Unlimited questions today')
-                    : tr('{0} of {1} questions left today', args: [status.remainingToday, status.dailyCap]),
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-            ),
+    if (ref.watch(studentMenuProvider).isOff('student_tutor')) {
+      return Center(
+        child: EmptyState(
+          icon: Icons.pause_circle_outline,
+          title: tr('The tutor is paused right now'),
+          message: tr('We’ll switch it back on. Your earlier work is safe.'),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        if (status != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: Row(
-              children: [
-                for (final lang in _ChatLang.values) ...[
-                  _LangChip(
-                    label: switch (lang) {
-                      _ChatLang.hi => 'हिंदी',
-                      _ChatLang.hinglish => 'Hinglish',
-                      _ChatLang.en => 'English',
-                    },
-                    selected: _lang == lang,
-                    onTap: () => setState(() => _lang = lang),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ],
+            child: Text(
+              status.remainingToday == null
+                  ? tr('Unlimited questions today')
+                  : tr('{0} of {1} questions left today', args: [status.remainingToday, status.dailyCap]),
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
             ),
           ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.danger.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(color: AppColors.danger, fontSize: 13),
-                ),
-              ),
-            ),
-          Expanded(
-            child: _messages.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        tr('Ask your tutor anything — in Hindi, Hinglish, or English.'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.muted),
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _messages.length + (_sending ? 1 : 0),
-                    itemBuilder: (context, i) {
-                      if (i == _messages.length) {
-                        return Padding(
-                          padding: EdgeInsets.only(top: 4),
-                          child: Text(tr('Tutor is typing…'), style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                        );
-                      }
-                      final message = _messages[i];
-                      return Column(
-                        crossAxisAlignment: message.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                        children: [
-                          Align(
-                            alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: message.isUser ? AppColors.orange500 : AppColors.surfaceSoft,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: _MessageText(message: message),
-                            ),
-                          ),
-                          for (final card in message.cards)
-                            card.isPlan
-                                ? PlanCard(
-                                    key: ValueKey('plan-${card.until}-${card.minutesPerDay}'),
-                                    until: card.until!,
-                                    minutesPerDay: card.minutesPerDay!,
-                                    saves: _saves,
-                                  )
-                                : SyllabusCard(
-                                    key: ValueKey('syllabus-${card.draftId}'),
-                                    draftId: card.draftId!,
-                                    onSaved: (_) => setState(() => _saves++),
-                                    onAsk: (text) => unawaited(_sendText(text)),
-                                  ),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    enabled: !_sending,
-                    decoration: InputDecoration(hintText: tr('Type your question…')),
-                    onSubmitted: (_) => _send(),
-                  ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Row(
+            children: [
+              for (final lang in _ChatLang.values) ...[
+                _LangChip(
+                  label: switch (lang) {
+                    _ChatLang.hi => 'हिंदी',
+                    _ChatLang.hinglish => 'Hinglish',
+                    _ChatLang.en => 'English',
+                  },
+                  selected: _lang == lang,
+                  onTap: () => setState(() => _lang = lang),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _sending ? null : _send,
-                  icon: const Icon(Icons.send),
-                ),
               ],
+            ],
+          ),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.danger.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: AppColors.danger, fontSize: 13),
+              ),
             ),
           ),
-        ],
-      ),
+        Expanded(
+          child: _messages.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      tr('Ask your tutor anything — in Hindi, Hinglish, or English.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _messages.length + (_sending ? 1 : 0),
+                  itemBuilder: (context, i) {
+                    if (i == _messages.length) {
+                      return Padding(
+                        padding: EdgeInsets.only(top: 4),
+                        child: Text(tr('Tutor is typing…'), style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                      );
+                    }
+                    final message = _messages[i];
+                    return Column(
+                      crossAxisAlignment: message.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                      children: [
+                        Align(
+                          alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: message.isUser ? AppColors.orange500 : AppColors.surfaceSoft,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: _MessageText(message: message),
+                          ),
+                        ),
+                        for (final card in message.cards)
+                          card.isPlan
+                              ? PlanCard(
+                                  key: ValueKey('plan-${card.until}-${card.minutesPerDay}'),
+                                  until: card.until!,
+                                  minutesPerDay: card.minutesPerDay!,
+                                  saves: _saves,
+                                )
+                              : SyllabusCard(
+                                  key: ValueKey('syllabus-${card.draftId}'),
+                                  draftId: card.draftId!,
+                                  onSaved: (_) => setState(() => _saves++),
+                                  onAsk: (text) => unawaited(_sendText(text)),
+                                ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  enabled: !_sending,
+                  decoration: InputDecoration(hintText: tr('Type your question…')),
+                  onSubmitted: (_) => _send(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                onPressed: _sending ? null : _send,
+                tooltip: tr('Send'),
+                icon: const Icon(Icons.send),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -328,18 +337,23 @@ class _LangChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       onTap: onTap,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: selected ? AppColors.orange500 : AppColors.line),
           color: selected ? AppColors.orange500.withValues(alpha: 0.08) : Colors.white,
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? AppColors.orange500 : AppColors.muted,
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: selected ? AppColors.orange500 : AppColors.muted,
+            ),
           ),
         ),
       ),

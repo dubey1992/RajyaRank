@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rajyarank_student/core/navigation/student_menu.dart';
 import 'package:rajyarank_student/features/tutor/data/tutor_models.dart';
 import 'package:rajyarank_student/features/tutor/data/tutor_repository.dart';
 import 'package:rajyarank_student/features/tutor/presentation/tutor_screen.dart';
@@ -64,8 +65,11 @@ class _FakeTutorRepository implements TutorRepository {
 Future<void> _pumpTutorScreen(WidgetTester tester, TutorRepository repository) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [tutorRepositoryProvider.overrideWithValue(repository)],
-      child: const MaterialApp(home: TutorScreen()),
+      overrides: [
+        tutorRepositoryProvider.overrideWithValue(repository),
+        studentMenuProvider.overrideWithValue(const StudentMenu(null)),
+      ],
+      child: const MaterialApp(home: Scaffold(body: TutorScreen())),
     ),
   );
   await tester.pumpAndSettle();

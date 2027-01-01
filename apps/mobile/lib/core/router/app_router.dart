@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/account/presentation/account_screen.dart';
 import '../../features/all_features/presentation/all_features_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -20,20 +19,18 @@ import '../../features/my_batch/presentation/my_batch_screen.dart';
 import '../../features/my_papers/presentation/my_paper_detail_screen.dart';
 import '../../features/my_papers/presentation/my_papers_screen.dart';
 import '../../features/my_quizzes/presentation/my_quiz_detail_screen.dart';
-import '../../features/my_quizzes/presentation/my_quizzes_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/payments/presentation/order_history_screen.dart';
 import '../../features/payments/presentation/pricing_screen.dart';
 import '../../features/payments/presentation/saved_cards_screen.dart';
-import '../../features/pyq/presentation/pyq_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
 import '../../features/support/presentation/support_tickets_screen.dart';
 import '../../features/tests/presentation/test_review_screen.dart';
 import '../../features/tests/presentation/test_runner_screen.dart';
-import '../../features/tutor/presentation/tutor_screen.dart';
 import '../../features/wishlist/presentation/wishlist_screen.dart';
 import '../auth/auth_repository.dart';
+import '../navigation/home_place.dart';
 import '../navigation/home_shell.dart';
 
 const _publicRoutes = {
@@ -91,10 +88,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/onboarding',
         builder: (context, state) => const OnboardingScreen(),
       ),
-      GoRoute(
-        path: '/dashboard',
-        builder: (context, state) => const HomeShell(),
-      ),
+      for (final place in HomePlace.values)
+        GoRoute(
+          path: place.path,
+          pageBuilder: (context, state) => NoTransitionPage(
+            // One key for all of them, so the shell stays and only the page
+            // inside it changes. A pushed one is a page of its own.
+            key: state.pageKey.value.startsWith(place.path)
+                ? const ValueKey('home')
+                : state.pageKey,
+            child: HomeShell(place: place),
+          ),
+        ),
       GoRoute(
         path: '/live-classes',
         builder: (context, state) => const LiveClassesScreen(),
@@ -137,10 +142,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             TestReviewScreen(attemptId: state.pathParameters['attemptId']!),
       ),
       GoRoute(
-        path: '/account',
-        builder: (context, state) => const AccountScreen(),
-      ),
-      GoRoute(
         path: '/account/orders',
         builder: (context, state) => const OrderHistoryScreen(),
       ),
@@ -152,14 +153,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/pricing',
         builder: (context, state) => const PricingScreen(),
       ),
-      GoRoute(path: '/pyq', builder: (context, state) => const PyqScreen()),
       GoRoute(
         path: '/doubts',
         builder: (context, state) => const DoubtsScreen(),
-      ),
-      GoRoute(
-        path: '/tutor',
-        builder: (context, state) => const TutorScreen(),
       ),
       GoRoute(
         path: '/current-affairs',
@@ -180,10 +176,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/notifications',
         builder: (context, state) => const NotificationsScreen(),
-      ),
-      GoRoute(
-        path: '/my-quizzes',
-        builder: (context, state) => const MyQuizzesScreen(),
       ),
       GoRoute(
         path: '/my-quizzes/:id',

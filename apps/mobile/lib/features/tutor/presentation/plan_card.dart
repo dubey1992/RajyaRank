@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
-import '../../../core/navigation/home_shell.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/tutor_models.dart';
 import '../data/tutor_repository.dart';
@@ -97,8 +96,7 @@ class _PlanCardState extends ConsumerState<PlanCard> {
   }
 
   void _openStudyPlan() {
-    ref.read(homeTabIndexProvider.notifier).state = 3;
-    context.go('/dashboard');
+    context.go('/study-plan');
   }
 
   Future<void> _pickUntil() async {

@@ -57,7 +57,7 @@ class _Body extends StatelessWidget {
           if (onboardingIncomplete) ...[
             const SizedBox(height: 10),
             TextButton(
-              onPressed: () => context.push('/account'),
+              onPressed: () => context.go('/account'),
               child: Text(tr('Set target exam')),
             ),
           ],

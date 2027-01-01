@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/i18n/i18n.dart';
-import '../../../../core/navigation/home_shell.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../data/dashboard_repository.dart';
@@ -38,8 +38,7 @@ class NeedsAttentionCard extends ConsumerWidget {
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(0, 30),
                     ),
-                    onPressed: () =>
-                        ref.read(homeTabIndexProvider.notifier).state = 4,
+                    onPressed: () => context.go('/revision'),
                     child: Text(tr('Revise')),
                   ),
                 ],
