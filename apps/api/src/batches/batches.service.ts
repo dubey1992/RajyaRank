@@ -32,7 +32,7 @@ import { AuditService } from '../audit/audit.service';
 import { NotificationService } from '../notifications/notification.service';
 import { announcementEmail } from '../notifications/email-templates/engagement';
 import { AppError } from '../common/errors/app-error';
-import { checkStaff, notOutsideInstitute, ownInstituteOnly, ownOrShared } from '../common/org-scope';
+import { checkStaff, ownOrShared } from '../common/org-scope';
 import { visibleCourse } from '../common/suspended-org.util';
 
 interface Scope {
@@ -86,16 +86,6 @@ export class BatchesService {
     const course = await this.prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
     if (!course) throw AppError.notFound('Course not found.');
     return { orgId: course.orgId ?? undefined, stateId: course.stateId, examId: course.examId, courseId: course.id };
-  }
-
-  /** Asks whose batch it is as well as whether the course is in scope: many
-   *  institutes run batches on the same RajyaRank course. A teacher may always
-   *  reach a session they teach. */
-  async assertBatch(principal: Principal, batch: { courseId: string; orgId: string | null }, permission = 'batch.manage', teacherId?: string | null): Promise<Scope> {
-    if (!teacherId || teacherId !== principal.userId) notOutsideInstitute(principal, batch.orgId, 'Batch');
-    const scope = await this.courseScope(batch.courseId);
-    this.assertScope(principal, scope, permission);
-    return scope;
   }
 
   /** True when the actor is bound to a single institution (not a platform admin) — same convention as CoursesService#orgScoped. */
@@ -341,7 +331,7 @@ export class BatchesService {
 
   async clashCheck(principal: Principal, batchId: string, dto: ClashCheckInput): Promise<{ conflicts: BatchScheduleView[] }> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     await checkStaff(this.prisma, principal, dto.teacherId);
     const conflicts = await this.findClashes(dto.teacherId, dto.dayOfWeek, dto.startMinute, dto.endMinute, dto.excludeScheduleId);
     return { conflicts: conflicts.map((c) => this.toScheduleView(c)) };
@@ -399,7 +389,7 @@ export class BatchesService {
       const createdBatch = await tx.batch.create({
         data: {
           courseId: dto.courseId,
-          orgId: scope.orgId ?? principal.orgId ?? null,
+          orgId: scope.orgId ?? null,
           code: dto.code,
           nameHi: dto.nameHi,
           nameEn: dto.nameEn,
@@ -460,7 +450,7 @@ export class BatchesService {
         deletedAt: null,
         AND: [
           // Each in its own entry: two `OR`s in one filter replace each other.
-          ownInstituteOnly(principal),
+          this.orgVisibility(principal),
           // Matches a batch whose PRIMARY course is courseId, or that merely
           // additionally covers it (fix-note item 9) — either way the batch
           // is relevant when staff filters the list by that course.
@@ -478,7 +468,7 @@ export class BatchesService {
 
   async detail(principal: Principal, id: string): Promise<BatchView & { schedules: BatchScheduleView[] }> {
     const batch = await this.loadBatchForStaff(id);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     const full = await this.prisma.batch.findUniqueOrThrow({ where: { id }, include: BatchesService.BATCH_INCLUDE });
     const schedules = await this.prisma.batchSchedule.findMany({ where: { batchId: id, deletedAt: null }, include: BatchesService.SCHEDULE_INCLUDE });
     const counts = await this.membershipCounts([id]);
@@ -487,7 +477,7 @@ export class BatchesService {
 
   async update(principal: Principal, id: string, dto: UpdateBatchInput): Promise<BatchView> {
     const batch = await this.loadBatchForStaff(id);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     const updated = await this.prisma.batch.update({
       where: { id },
       data: {
@@ -517,7 +507,7 @@ export class BatchesService {
    *  reach by attaching it to a batch they already manage. */
   async addCourse(principal: Principal, batchId: string, courseId: string): Promise<BatchView> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     if (courseId === batch.courseId) throw AppError.conflict('This is already the batch\u2019s primary course.');
     this.assertScope(principal, await this.courseScope(courseId));
 
@@ -534,7 +524,7 @@ export class BatchesService {
 
   async removeCourse(principal: Principal, batchId: string, courseId: string): Promise<BatchView> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
 
     const existing = await this.prisma.batchCourse.findUnique({ where: { batchId_courseId: { batchId, courseId } } });
     if (!existing) throw AppError.notFound('This course is not attached to the batch.');
@@ -550,7 +540,7 @@ export class BatchesService {
 
   async addSchedule(principal: Principal, batchId: string, dto: AddScheduleInput): Promise<BatchScheduleView> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     await this.checkPeopleAndSubjects(principal, [dto]);
     if (dto.teacherId) {
       const clashes = await this.findClashes(dto.teacherId, dto.dayOfWeek, dto.startMinute, dto.endMinute);
@@ -570,7 +560,7 @@ export class BatchesService {
 
   async updateSchedule(principal: Principal, batchId: string, scheduleId: string, dto: UpdateScheduleInput): Promise<BatchScheduleView> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     const existing = await this.prisma.batchSchedule.findFirst({ where: { id: scheduleId, batchId, deletedAt: null } });
     if (!existing) throw AppError.notFound('Schedule not found.');
     await this.checkPeopleAndSubjects(principal, [dto]);
@@ -600,7 +590,7 @@ export class BatchesService {
 
   async removeSchedule(principal: Principal, batchId: string, scheduleId: string): Promise<{ id: string }> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     const existing = await this.prisma.batchSchedule.findFirst({ where: { id: scheduleId, batchId, deletedAt: null } });
     if (!existing) throw AppError.notFound('Schedule not found.');
     await this.prisma.batchSchedule.update({ where: { id: scheduleId }, data: { deletedAt: new Date() } });
@@ -641,7 +631,7 @@ export class BatchesService {
 
   async listMembers(principal: Principal, batchId: string): Promise<BatchMembershipView[]> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     const rows = await this.prisma.batchMembership.findMany({
       where: { batchId, status: { in: ['ACTIVE', 'WAITLISTED'] } },
       orderBy: { joinedAt: 'asc' },
@@ -652,7 +642,7 @@ export class BatchesService {
 
   async addMembers(principal: Principal, batchId: string, dto: AddMembersInput): Promise<AddMembersResponse> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
 
     const resolved = await Promise.all(dto.identifiers.map(async (identifier) => ({ identifier, studentId: await this.resolveStudentId(identifier) })));
     const unresolvedIdentifiers = resolved.filter((r) => !r.studentId).map((r) => r.identifier);
@@ -691,11 +681,11 @@ export class BatchesService {
 
   async moveMember(principal: Principal, batchId: string, membershipId: string, dto: MoveMemberInput): Promise<BatchMembershipView> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     const membership = await this.prisma.batchMembership.findFirst({ where: { id: membershipId, batchId } });
     if (!membership) throw AppError.notFound('Membership not found.');
     const targetBatch = await this.loadBatchForStaff(dto.targetBatchId);
-    await this.assertBatch(principal, targetBatch);
+    this.assertScope(principal, await this.courseScope(targetBatch.courseId));
 
     const targetActiveCount = await this.prisma.batchMembership.count({ where: { batchId: dto.targetBatchId, status: 'ACTIVE' } });
     const status = targetBatch.capacity && targetActiveCount >= targetBatch.capacity ? 'WAITLISTED' : 'ACTIVE';
@@ -719,7 +709,7 @@ export class BatchesService {
 
   async removeMember(principal: Principal, batchId: string, membershipId: string): Promise<{ id: string }> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
+    this.assertScope(principal, await this.courseScope(batch.courseId));
     const membership = await this.prisma.batchMembership.findFirst({ where: { id: membershipId, batchId } });
     if (!membership) throw AppError.notFound('Membership not found.');
     await this.prisma.batchMembership.update({ where: { id: membershipId }, data: { status: 'REMOVED', removedAt: new Date() } });
@@ -754,13 +744,13 @@ export class BatchesService {
 
   // ── Smart-batch rule engine (Phase 2) ───────────────────────────────
 
-  private matchStudentWhere(orgId: string | null, conditions: BatchMatchCondition[], excludeIds: string[]) {
+  private matchStudentWhere(scope: Scope, conditions: BatchMatchCondition[], excludeIds: string[]) {
     const profileWhere: Record<string, string> = {};
     for (const c of conditions) profileWhere[c.field] = c.value;
     return {
       kind: 'STUDENT' as const,
       deletedAt: null,
-      ...(orgId ? { orgId } : {}),
+      ...(scope.orgId ? { orgId: scope.orgId } : {}),
       studentProfile: profileWhere,
       ...(excludeIds.length ? { id: { notIn: excludeIds } } : {}),
     };
@@ -776,8 +766,9 @@ export class BatchesService {
    *  total so a broad rule's count is never understated. */
   async previewMatch(principal: Principal, batchId: string, rule: BatchMatchRuleInput): Promise<BatchMatchPreviewView> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
-    const where = this.matchStudentWhere(batch.orgId, rule.conditions, await this.existingMemberIds(batchId));
+    const scope = await this.courseScope(batch.courseId);
+    this.assertScope(principal, scope);
+    const where = this.matchStudentWhere(scope, rule.conditions, await this.existingMemberIds(batchId));
     const [matchCount, rows] = await Promise.all([
       this.prisma.user.count({ where }),
       this.prisma.user.findMany({ where, select: { id: true, displayName: true, studentProfile: { select: { fullName: true } } }, take: 200, orderBy: { createdAt: 'desc' } }),
@@ -791,8 +782,9 @@ export class BatchesService {
    *  match (not just the previewed 200). */
   async applyMatchRule(principal: Principal, batchId: string, dto: ApplyMatchRuleInput): Promise<AddMembersResponse> {
     const batch = await this.loadBatchForStaff(batchId);
-    await this.assertBatch(principal, batch);
-    const where = this.matchStudentWhere(batch.orgId, dto.conditions, await this.existingMemberIds(batchId));
+    const scope = await this.courseScope(batch.courseId);
+    this.assertScope(principal, scope);
+    const where = this.matchStudentWhere(scope, dto.conditions, await this.existingMemberIds(batchId));
     const matches = await this.prisma.user.findMany({ where, select: { id: true } });
     const matchIds = new Set(matches.map((m) => m.id));
     const studentIds = dto.mode === 'AUTO' ? [...matchIds] : (dto.selectedStudentIds ?? []).filter((id) => matchIds.has(id));
@@ -929,12 +921,13 @@ export class BatchesService {
     return { id };
   }
 
-  /** Admin-side — only requests about the institute's own batches. */
+  /** Admin-side — org-scoped via the session's batch→course, same
+   *  orgVisibility() join pattern used elsewhere in this file. */
   async listLeaveRequests(principal: Principal, status?: string): Promise<TeacherLeaveRequestView[]> {
     const rows = await this.prisma.teacherLeaveRequest.findMany({
       where: {
         ...(status ? { status: status as TeacherLeaveRequestView['status'] } : {}),
-        session: { batch: ownInstituteOnly(principal) },
+        session: { batch: { ...this.orgVisibility(principal) } },
       },
       orderBy: { createdAt: 'desc' },
       include: BatchesService.LEAVE_REQUEST_INCLUDE,
@@ -954,7 +947,7 @@ export class BatchesService {
 
   async approveLeaveRequest(principal: Principal, id: string, dto: ReviewLeaveRequestInput): Promise<TeacherLeaveRequestView> {
     const request = await this.loadLeaveRequestForReview(id);
-    await this.assertBatch(principal, request.session.batch);
+    this.assertScope(principal, await this.courseScope(request.session.batch.courseId));
 
     await checkStaff(this.prisma, principal, dto.substituteTeacherId);
     if (dto.substituteTeacherId) {
@@ -992,7 +985,7 @@ export class BatchesService {
 
   async rejectLeaveRequest(principal: Principal, id: string): Promise<TeacherLeaveRequestView> {
     const request = await this.loadLeaveRequestForReview(id);
-    await this.assertBatch(principal, request.session.batch);
+    this.assertScope(principal, await this.courseScope(request.session.batch.courseId));
 
     const updated = await this.prisma.teacherLeaveRequest.update({
       where: { id },
@@ -1048,7 +1041,7 @@ export class BatchesService {
 
   async cancelSession(principal: Principal, sessionId: string, dto: CancelSessionInput): Promise<BatchSessionView> {
     const session = await this.loadSessionForHeadControl(sessionId);
-    await this.assertBatch(principal, session.batch, 'attendance.override', session.teacherId);
+    this.assertScope(principal, await this.courseScope(session.batch.courseId), 'attendance.override');
 
     await this.prisma.batchSession.update({ where: { id: sessionId }, data: { cancelled: true, cancelReason: dto.reason } });
     await this.audit.record({ actorUserId: principal.userId, action: 'batch_session.cancel', targetType: 'BatchSession', targetId: sessionId, result: 'SUCCESS', after: { reason: dto.reason } });
@@ -1066,7 +1059,7 @@ export class BatchesService {
 
   async rescheduleSession(principal: Principal, sessionId: string, dto: RescheduleSessionInput): Promise<BatchSessionView> {
     const session = await this.loadSessionForHeadControl(sessionId);
-    await this.assertBatch(principal, session.batch, 'attendance.override', session.teacherId);
+    this.assertScope(principal, await this.courseScope(session.batch.courseId), 'attendance.override');
 
     const newStartsAt = new Date(dto.startsAt);
     const newEndsAt = new Date(dto.endsAt);

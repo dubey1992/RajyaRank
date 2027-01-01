@@ -17,7 +17,7 @@ import { EntitlementService } from '../payments/entitlement.service';
 import { NotificationService } from '../notifications/notification.service';
 import { toEmbeddableUrl } from '../assets/assets.service';
 import { AppError } from '../common/errors/app-error';
-import { checkStaff, notOutsideInstitute, ownInstituteOnly, sharedAndLocked } from '../common/org-scope';
+import { checkStaff, ownOrShared, sharedAndLocked } from '../common/org-scope';
 import { BatchesService } from '../batches/batches.service';
 
 /** Formats a date for the reschedule notification body — short, locale-aware,
@@ -87,7 +87,7 @@ export class LiveClassesService {
 
   private async checkHostAndBatch(principal: Principal, dto: { coHostUserId?: string | null; batchId?: string | null }) {
     await checkStaff(this.prisma, principal, dto.coHostUserId);
-    if (dto.batchId && !(await this.prisma.batch.count({ where: { id: dto.batchId, ...ownInstituteOnly(principal) } }))) throw AppError.notFound('Batch not found.');
+    if (dto.batchId && !(await this.prisma.batch.count({ where: { id: dto.batchId, ...ownOrShared(principal) } }))) throw AppError.notFound('Batch not found.');
   }
 
   private async courseScope(courseId: string): Promise<Scope & { orgId?: string }> {
@@ -176,7 +176,7 @@ export class LiveClassesService {
 
     const baseData = {
       courseId: dto.courseId,
-      orgId: scope.orgId ?? principal.orgId ?? null,
+      orgId: scope.orgId ?? null,
       hostUserId: principal.userId,
       coHostUserId: dto.coHostUserId ?? null,
       batchId: dto.batchId ?? null,
@@ -241,13 +241,14 @@ export class LiveClassesService {
     const session = await this.prisma.batchSession.findFirst({
       where: { id: sessionId },
       include: {
-        batch: { select: { id: true, courseId: true, orgId: true, nameHi: true, nameEn: true } },
+        batch: { select: { id: true, courseId: true, nameHi: true, nameEn: true } },
         subject: { select: { nameHi: true, nameEn: true } },
         liveClass: { include: LiveClassesService.VIEW_INCLUDE },
       },
     });
     if (!session) throw AppError.notFound('Session not found.');
-    const scope = await this.batches.assertBatch(principal, session.batch, 'attendance.mark', session.teacherId);
+    const scope = await this.courseScope(session.batch.courseId);
+    this.batches.assertScope(principal, scope, 'attendance.mark');
 
     if (session.liveClass && session.liveClass.status !== 'CANCELLED') {
       return this.toView(session.liveClass);
@@ -256,7 +257,7 @@ export class LiveClassesService {
     const row = await this.prisma.liveClass.create({
       data: {
         courseId: session.batch.courseId,
-        orgId: session.batch.orgId ?? principal.orgId ?? null,
+        orgId: scope.orgId ?? null,
         hostUserId: principal.userId,
         batchId: session.batch.id,
         sessionId: session.id,
@@ -296,22 +297,21 @@ export class LiveClassesService {
     const scope = await this.courseScope(courseId);
     this.assertScope(principal, scope);
     const rows = await this.prisma.liveClass.findMany({
-      where: { courseId, deletedAt: null, ...ownInstituteOnly(principal) },
+      where: { courseId, deletedAt: null },
       orderBy: { startsAt: 'desc' },
       include: LiveClassesService.VIEW_INCLUDE,
     });
     return rows.map((r) => this.toView(r));
   }
 
-  private async loadForStaff(principal: Principal, id: string) {
+  private async loadForStaff(id: string) {
     const lc = await this.prisma.liveClass.findFirst({ where: { id, deletedAt: null } });
     if (!lc) throw AppError.notFound('Live class not found.');
-    notOutsideInstitute(principal, lc.orgId, 'Live class');
     return lc;
   }
 
   async update(principal: Principal, id: string, dto: UpdateLiveClassInput): Promise<LiveClassView> {
-    const lc = await this.loadForStaff(principal, id);
+    const lc = await this.loadForStaff(id);
     const scope = await this.courseScope(lc.courseId);
     this.assertScope(principal, scope);
     await this.checkHostAndBatch(principal, dto);
@@ -349,7 +349,7 @@ export class LiveClassesService {
   }
 
   async cancel(principal: Principal, id: string): Promise<{ id: string }> {
-    const lc = await this.loadForStaff(principal, id);
+    const lc = await this.loadForStaff(id);
     const scope = await this.courseScope(lc.courseId);
     this.assertScope(principal, scope);
     const cancelled = await this.prisma.liveClass.update({
@@ -374,7 +374,7 @@ export class LiveClassesService {
   }
 
   async attendance(principal: Principal, id: string): Promise<LiveClassAttendanceRow[]> {
-    const lc = await this.loadForStaff(principal, id);
+    const lc = await this.loadForStaff(id);
     this.assertScope(principal, await this.courseScope(lc.courseId));
     const rows = await this.prisma.liveClassAttendance.findMany({
       where: { liveClassId: id },
@@ -395,7 +395,7 @@ export class LiveClassesService {
    *  embed-asset shape AssetsService.createEmbedAsset already creates for
    *  recorded-lesson YouTube embeds. No new video pipeline. */
   async publishAsLesson(principal: Principal, id: string, dto: PublishLiveClassAsLessonInput): Promise<{ lessonId: string }> {
-    const lc = await this.loadForStaff(principal, id);
+    const lc = await this.loadForStaff(id);
     const course = await this.courseScope(lc.courseId);
     this.assertScope(principal, course);
     // A shared course's students are everyone's, so RajyaRank reviews it first.

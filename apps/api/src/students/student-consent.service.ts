@@ -60,7 +60,9 @@ export class StudentConsentService {
   /** Who recording a whole batch would cover. Students whose age isn't known
    *  are included, because it may be asked for later. */
   private async sortBatch(orgId: string, batchId: string) {
-    const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null, orgId }, select: { id: true } });
+    // A batch on a RajyaRank course has no institute of its own, so the check
+    // that matters is on each student below.
+    const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null, OR: [{ orgId }, { orgId: null }] }, select: { id: true } });
     if (!batch) throw AppError.notFound('Batch not found.');
     const members = await this.prisma.batchMembership.findMany({
       where: { batchId, status: { in: ['ACTIVE', 'WAITLISTED'] }, student: { deletedAt: null } },

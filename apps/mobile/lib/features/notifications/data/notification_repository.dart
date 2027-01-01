@@ -14,6 +14,13 @@ final notificationsProvider = FutureProvider.autoDispose<List<NotificationItem>>
       .toList();
 });
 
+/// The dot on the bell. Off while loading and on an error.
+final hasUnreadNotificationsProvider = Provider.autoDispose<bool>(
+  (ref) =>
+      ref.watch(notificationsProvider).valueOrNull?.any((n) => !n.read) ??
+      false,
+);
+
 final notificationPreferencesProvider =
     FutureProvider.autoDispose<NotificationPreferences>((ref) async {
       final api = ref.watch(apiClientProvider);

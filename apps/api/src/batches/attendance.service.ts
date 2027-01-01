@@ -21,7 +21,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
-import { notOtherInstitutes, ownInstituteOnly } from '../common/org-scope';
+import { notOtherInstitutes } from '../common/org-scope';
 import { NotificationService } from '../notifications/notification.service';
 import { announcementEmail } from '../notifications/email-templates/engagement';
 import { S3Service } from '../s3/s3.service';
@@ -79,7 +79,7 @@ export class AttendanceService {
     end.setDate(end.getDate() + 1);
 
     const sessions = await this.prisma.batchSession.findMany({
-      where: { startsAt: { gte: start, lt: end }, batch: ownInstituteOnly(principal) },
+      where: { startsAt: { gte: start, lt: end } },
       orderBy: { startsAt: 'asc' },
       include: {
         batch: { select: { id: true, nameHi: true, nameEn: true, courseId: true, course: { select: { orgId: true, stateId: true, examId: true } } } },
@@ -344,7 +344,7 @@ export class AttendanceService {
     windowStart.setDate(windowStart.getDate() - 30);
 
     const sessions = await this.prisma.batchSession.findMany({
-      where: { teacherId: { not: null }, cancelled: false, startsAt: { gte: windowStart }, endsAt: { lt: new Date() }, batch: { orgId } },
+      where: { teacherId: { not: null }, cancelled: false, startsAt: { gte: windowStart }, endsAt: { lt: new Date() }, batch: { course: { orgId } } },
       select: { id: true, teacherId: true },
     });
     if (!sessions.length) return [];
@@ -394,7 +394,7 @@ export class AttendanceService {
 
   async sessionDetail(principal: Principal, sessionId: string): Promise<{ session: BatchSessionView; roster: AttendanceRecordRow[] }> {
     const session = await this.loadSessionForStaff(sessionId);
-    await this.batches.assertBatch(principal, session.batch, 'attendance.view', session.teacherId);
+    this.batches.assertScope(principal, await this.batches.courseScope(session.batch.courseId), 'attendance.view');
     const full = await this.prisma.batchSession.findUniqueOrThrow({ where: { id: sessionId }, include: BatchesService.SESSION_INCLUDE });
     const sessionView = await this.batches.toSessionView(full);
 
@@ -441,7 +441,7 @@ export class AttendanceService {
 
   async mark(principal: Principal, sessionId: string, dto: MarkAttendanceInput): Promise<{ session: BatchSessionView }> {
     const session = await this.loadSessionForStaff(sessionId);
-    await this.batches.assertBatch(principal, session.batch, 'attendance.mark', session.teacherId);
+    this.batches.assertScope(principal, await this.batches.courseScope(session.batch.courseId), 'attendance.mark');
 
     const locked = !session.cancelled && Date.now() > session.endsAt.getTime() + 24 * 3600_000;
     if (locked) {
@@ -513,7 +513,7 @@ export class AttendanceService {
    *  (there's no "remove file" affordance yet). */
   async addNote(principal: Principal, sessionId: string, dto: AddClassNoteInput): Promise<{ session: BatchSessionView }> {
     const session = await this.loadSessionForStaff(sessionId);
-    await this.batches.assertBatch(principal, session.batch, 'attendance.mark', session.teacherId);
+    this.batches.assertScope(principal, await this.batches.courseScope(session.batch.courseId), 'attendance.mark');
 
     if (dto.noteFileId) {
       const asset = await this.prisma.mediaAsset.findUnique({ where: { id: dto.noteFileId } });
@@ -563,7 +563,7 @@ export class AttendanceService {
   async register(principal: Principal, batchId: string, weekStart: string): Promise<BatchSessionView[]> {
     const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
     if (!batch) throw AppError.notFound('Batch not found.');
-    await this.batches.assertBatch(principal, batch, 'attendance.view');
+    this.batches.assertScope(principal, await this.batches.courseScope(batch.courseId), 'attendance.view');
 
     const start = new Date(weekStart);
     start.setHours(0, 0, 0, 0);
@@ -588,7 +588,7 @@ export class AttendanceService {
   async report(principal: Principal, batchId: string): Promise<AttendanceReportRow[]> {
     const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
     if (!batch) throw AppError.notFound('Batch not found.');
-    await this.batches.assertBatch(principal, batch, 'attendance.view');
+    this.batches.assertScope(principal, await this.batches.courseScope(batch.courseId), 'attendance.view');
 
     const pastSessions = await this.prisma.batchSession.findMany({ where: { batchId, cancelled: false, endsAt: { lt: new Date() } }, select: { id: true } });
     const sessionCount = pastSessions.length;
@@ -634,7 +634,7 @@ export class AttendanceService {
   async registerCsv(principal: Principal, batchId: string, weekStart: string): Promise<string> {
     const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
     if (!batch) throw AppError.notFound('Batch not found.');
-    await this.batches.assertBatch(principal, batch, 'attendance.view');
+    this.batches.assertScope(principal, await this.batches.courseScope(batch.courseId), 'attendance.view');
 
     const start = new Date(weekStart);
     start.setHours(0, 0, 0, 0);
@@ -696,7 +696,7 @@ export class AttendanceService {
   async batchTutorInsights(principal: Principal, batchId: string): Promise<BatchTutorInsightsView> {
     const batch = await this.prisma.batch.findFirst({ where: { id: batchId, deletedAt: null } });
     if (!batch) throw AppError.notFound('Batch not found.');
-    await this.batches.assertBatch(principal, batch, 'attendance.view');
+    this.batches.assertScope(principal, await this.batches.courseScope(batch.courseId), 'attendance.view');
 
     const members = await this.prisma.batchMembership.findMany({
       where: { batchId, status: 'ACTIVE' },

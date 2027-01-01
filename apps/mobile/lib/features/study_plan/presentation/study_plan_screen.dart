@@ -6,9 +6,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/page_actions.dart';
 import '../data/study_plan_models.dart';
 import '../data/study_plan_repository.dart';
-import 'custom_topics_screen.dart';
 
 class StudyPlanScreen extends ConsumerStatefulWidget {
   const StudyPlanScreen({super.key});
@@ -41,57 +41,20 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
   Widget build(BuildContext context) {
     final week = ref.watch(studyPlanWeekProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('Study Plan')),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.checklist),
-            tooltip: tr('My topics'),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CustomTopicsScreen()),
-            ),
-          ),
-          // A bare refresh icon read as unfamiliar/unclear to students (no
-          // visible label, only a long-press tooltip) — a labeled pill button
-          // matches the web app's own "↻ Regenerate plan" button text instead.
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: _regenerating
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                      ),
-                    ),
-                  )
-                : OutlinedButton.icon(
-                    onPressed: _regenerate,
-                    icon: const Icon(
-                      Icons.refresh,
-                      size: 16,
-                    ),
-                    label: Text(tr('Regenerate plan')),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: AppText.tab.copyWith(fontSize: 12),
-                    ),
-                  ),
-          ),
-        ],
-      ),
-      body: week.when(
+    return PageWithActions(
+      actions: [
+        (
+          icon: Icons.checklist,
+          label: tr('My topics'),
+          onPressed: () => context.go('/my-subjects'),
+        ),
+        (
+          icon: Icons.refresh,
+          label: tr('Regenerate plan'),
+          onPressed: _regenerating ? null : _regenerate,
+        ),
+      ],
+      child: week.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
           child: Padding(

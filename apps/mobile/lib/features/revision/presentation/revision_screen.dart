@@ -16,106 +16,103 @@ class RevisionScreen extends ConsumerWidget {
     final weakTopics = ref.watch(weakTopicsProvider);
     final revision = ref.watch(revisionDataProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Revision'))),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(weakTopicsProvider);
-          ref.invalidate(revisionDataProvider);
-        },
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(tr('Weak topics'), style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            weakTopics.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (error, _) => Text(
-                apiErrorMessage(error),
-                style: const TextStyle(color: AppColors.danger),
-              ),
-              data: (topics) => topics.isEmpty
-                  ? Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        tr('No weak areas detected yet — keep attempting tests.'),
-                        style: TextStyle(color: AppColors.muted),
-                      ),
-                    )
-                  : Column(
-                      children: [
-                        for (final topic in topics) _WeakTopicRow(topic: topic),
-                      ],
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(weakTopicsProvider);
+        ref.invalidate(revisionDataProvider);
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(tr('Weak topics'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          weakTopics.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (error, _) => Text(
+              apiErrorMessage(error),
+              style: const TextStyle(color: AppColors.danger),
+            ),
+            data: (topics) => topics.isEmpty
+                ? Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      tr('No weak areas detected yet — keep attempting tests.'),
+                      style: TextStyle(color: AppColors.muted),
                     ),
+                  )
+                : Column(
+                    children: [
+                      for (final topic in topics) _WeakTopicRow(topic: topic),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            tr('Continue where you left off'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          revision.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
             ),
-            const SizedBox(height: 24),
-            Text(
-              tr('Continue where you left off'),
-              style: Theme.of(context).textTheme.titleMedium,
+            error: (error, _) => Text(
+              apiErrorMessage(error),
+              style: const TextStyle(color: AppColors.danger),
             ),
-            const SizedBox(height: 8),
-            revision.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (error, _) => Text(
-                apiErrorMessage(error),
-                style: const TextStyle(color: AppColors.danger),
-              ),
-              data: (data) => data.inProgress.isEmpty
-                  ? Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        tr('Nothing in progress right now.'),
-                        style: TextStyle(color: AppColors.muted),
-                      ),
-                    )
-                  : Column(
-                      children: [
-                        for (final lesson in data.inProgress)
-                          _LessonRow(
-                            title: lesson.title,
-                            trailing: lesson.percentComplete != null
-                                ? '${lesson.percentComplete}%'
-                                : null,
-                            onTap: () =>
-                                context.push('/learn/${lesson.lessonId}'),
-                          ),
-                      ],
+            data: (data) => data.inProgress.isEmpty
+                ? Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      tr('Nothing in progress right now.'),
+                      style: TextStyle(color: AppColors.muted),
                     ),
-            ),
-            const SizedBox(height: 24),
-            Text(tr('Saved lessons'), style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            revision.when(
-              loading: () => const SizedBox.shrink(),
-              error: (error, _) => const SizedBox.shrink(),
-              data: (data) => data.bookmarked.isEmpty
-                  ? Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        tr('Bookmark a lesson from its player to save it here.'),
-                        style: TextStyle(color: AppColors.muted),
-                      ),
-                    )
-                  : Column(
-                      children: [
-                        for (final lesson in data.bookmarked)
-                          _LessonRow(
-                            title: lesson.title,
-                            trailing: null,
-                            onTap: () =>
-                                context.push('/learn/${lesson.lessonId}'),
-                          ),
-                      ],
+                  )
+                : Column(
+                    children: [
+                      for (final lesson in data.inProgress)
+                        _LessonRow(
+                          title: lesson.title,
+                          trailing: lesson.percentComplete != null
+                              ? '${lesson.percentComplete}%'
+                              : null,
+                          onTap: () =>
+                              context.push('/learn/${lesson.lessonId}'),
+                        ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 24),
+          Text(tr('Saved lessons'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          revision.when(
+            loading: () => const SizedBox.shrink(),
+            error: (error, _) => const SizedBox.shrink(),
+            data: (data) => data.bookmarked.isEmpty
+                ? Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      tr('Bookmark a lesson from its player to save it here.'),
+                      style: TextStyle(color: AppColors.muted),
                     ),
-            ),
-          ],
-        ),
+                  )
+                : Column(
+                    children: [
+                      for (final lesson in data.bookmarked)
+                        _LessonRow(
+                          title: lesson.title,
+                          trailing: null,
+                          onTap: () =>
+                              context.push('/learn/${lesson.lessonId}'),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
       ),
     );
   }

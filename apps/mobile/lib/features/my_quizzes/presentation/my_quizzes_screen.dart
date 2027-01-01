@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/page_actions.dart';
 import '../../study_plan/data/study_plan_repository.dart';
 import '../data/my_quizzes_repository.dart';
 
@@ -53,18 +54,15 @@ class _MyQuizzesScreenState extends ConsumerState<MyQuizzesScreen> {
     final quizzes = ref.watch(myQuizzesProvider);
     final topics = ref.watch(customTopicsProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('My Practice Tests')),
-        actions: [
-          IconButton(
-            icon: Icon(_creating ? Icons.close : Icons.add),
-            tooltip: _creating ? tr('Cancel') : tr('Create'),
-            onPressed: () => setState(() => _creating = !_creating),
-          ),
-        ],
-      ),
-      body: Column(
+    return PageWithActions(
+      actions: [
+        (
+          icon: _creating ? Icons.close : Icons.add,
+          label: _creating ? tr('Cancel') : tr('New practice test'),
+          onPressed: () => setState(() => _creating = !_creating),
+        ),
+      ],
+      child: Column(
         children: [
           if (_creating)
             Padding(

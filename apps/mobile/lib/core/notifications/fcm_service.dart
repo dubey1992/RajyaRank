@@ -56,6 +56,11 @@ bool _tapHandlingAttached = false;
 /// new one, so the listener below must not hold on to the first.
 GoRouter? _tapRouter;
 
+/// Over Home, so Back goes there and not out of the app.
+void _openNotifications() => _tapRouter
+  ?..go('/dashboard')
+  ..push('/notifications');
+
 /// Tapping a notification (from background or a cold start) lands on the
 /// in-app notifications list — every push already has a matching Notification
 /// row (see NotificationService.emit), so this is never a dead end even
@@ -71,13 +76,13 @@ void setupNotificationTapHandling(GoRouter router) {
   _tapHandlingAttached = true;
   try {
     FirebaseMessaging.onMessageOpenedApp.listen(
-      (message) => _tapRouter?.go('/notifications'),
+      (message) => _openNotifications(),
       onError: (_) {},
     );
     FirebaseMessaging.instance
         .getInitialMessage()
         .then((message) {
-          if (message != null) _tapRouter?.go('/notifications');
+          if (message != null) _openNotifications();
         })
         .catchError((_) {});
   } catch (_) {

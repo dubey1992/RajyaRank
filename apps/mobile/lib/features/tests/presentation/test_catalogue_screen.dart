@@ -46,44 +46,32 @@ class _TestCatalogueScreenState extends ConsumerState<TestCatalogueScreen> {
   Widget build(BuildContext context) {
     final tests = ref.watch(testsCatalogueProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('Tests')),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_note),
-            tooltip: tr('My Practice Tests'),
-            onPressed: () => context.push('/my-quizzes'),
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(testsCatalogueProvider),
+      child: tests.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(apiErrorMessage(error), textAlign: TextAlign.center),
           ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(testsCatalogueProvider),
-        child: tests.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(apiErrorMessage(error), textAlign: TextAlign.center),
-            ),
-          ),
-          data: (list) => list.isEmpty
-              ? Center(
-                  child: Text(
-                    tr('No tests available yet.'),
-                    style: TextStyle(color: AppColors.muted),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: list.length,
-                  itemBuilder: (context, i) => _TestCard(
-                    test: list[i],
-                    starting: _startingId == list[i].testVersionId,
-                    onStart: () => _start(list[i]),
-                  ),
-                ),
         ),
+        data: (list) => list.isEmpty
+            ? Center(
+                child: Text(
+                  tr('No tests available yet.'),
+                  style: TextStyle(color: AppColors.muted),
+                ),
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: list.length,
+                itemBuilder: (context, i) => _TestCard(
+                  test: list[i],
+                  starting: _startingId == list[i].testVersionId,
+                  onStart: () => _start(list[i]),
+                ),
+              ),
       ),
     );
   }

@@ -2,7 +2,35 @@
 /// code. `{0}`, `{1}` are filled in by `tr`. A key ending `|note` applies only
 /// where `tr` is called with that note.
 const hindi = <String, String>{
+  // Top bar, menu and tabs, in the website's words
+  'Learn': 'पढ़ाई',
+  'Practice': 'अभ्यास',
+  'Updates': 'अपडेट',
+  'Me': 'मैं',
+  'My subjects': 'मेरे विषय',
+  'My courses': 'मेरे कोर्स',
+  'Live classes': 'लाइव क्लासेस',
+  'My practice tests': 'मेरे प्रैक्टिस टेस्ट',
+  'Previous year papers': 'पिछले वर्ष के प्रश्न',
+  'RajyaRank AI Tutor': 'RajyaRank AI ट्यूटर',
+  'My doubts': 'मेरे सवाल',
+  'My batch': 'मेरा बैच',
+  'My plan': 'मेरा प्लान',
+  'Profile and settings': 'प्रोफ़ाइल व सेटिंग्स',
+  'Help': 'सहायता',
+  'All features': 'सभी सुविधाएँ',
+  'My tests': 'मेरे टेस्ट',
+  'Past papers': 'पुराने पेपर',
+  'Send': 'भेजें',
+  'Menu': 'मेन्यू',
+  'Close menu': 'मेन्यू बंद करें',
+  'New notifications': 'नई सूचनाएँ',
   'Your menu couldn’t be loaded.': 'आपका मेन्यू लोड नहीं हो पाया।',
+  'The tutor is paused right now': 'ट्यूटर अभी रुका हुआ है',
+  'We’ll switch it back on. Your earlier work is safe.':
+      'हम इसे फिर चालू करेंगे। आपका पुराना काम सुरक्षित है।',
+  'New practice test': 'नया प्रैक्टिस टेस्ट',
+
   // Shared
   'Could not reach RajyaRank. Check your internet connection.':
       'RajyaRank से संपर्क नहीं हो पाया। अपना इंटरनेट कनेक्शन जाँचें।',
@@ -66,7 +94,7 @@ const hindi = <String, String>{
   'Plans & courses': 'प्लान और कोर्स',
   'Previous Year Questions': 'पिछले वर्षों के प्रश्न',
   'Doubts': 'डाउट',
-  'Current Affairs': 'करेंट अफ़ेयर्स',
+  'Current Affairs': 'करंट अफेयर्स',
   'Wishlist': 'विशलिस्ट',
   'Support': 'सहायता',
   'Change password': 'पासवर्ड बदलें',
@@ -384,7 +412,7 @@ const hindi = <String, String>{
   // Explore
   'Daily study plan': 'रोज़ का स्टडी प्लान',
   'What to study each day — lessons, practice, current affairs and revision.':
-      'हर दिन क्या पढ़ना है: पाठ, अभ्यास, करेंट अफ़ेयर्स और रिवीज़न।',
+      'हर दिन क्या पढ़ना है: पाठ, अभ्यास, करंट अफेयर्स और रिवीज़न।',
   'Short concept videos': 'छोटे कॉन्सेप्ट वीडियो',
   'Chapter-wise videos that run on low data, with resume playback.':
       'कम डेटा में चलने वाले अध्याय-वार वीडियो, जहाँ छोड़ा वहीं से शुरू।',
@@ -437,10 +465,10 @@ const hindi = <String, String>{
   'Prep with child development, pedagogy and subject-wise practice sets.':
       'बाल विकास, शिक्षाशास्त्र और विषय-वार अभ्यास सेट के साथ तैयारी।',
   'Popular courses': 'लोकप्रिय कोर्स',
-  'From current affairs': 'करेंट अफ़ेयर्स से',
+  'From current affairs': 'करंट अफेयर्स से',
   'Browse all courses': 'सभी कोर्स देखें',
   'Your rank starts here.': 'आपकी रैंक यहीं से शुरू होती है।',
-  'Live classes, mock tests and daily current affairs — for every state and national exam, in English and Hindi.': 'लाइव क्लास, मॉक टेस्ट और रोज़ के करेंट अफ़ेयर्स। हर राज्य और राष्ट्रीय परीक्षा के लिए, हिंदी और अंग्रेज़ी में।',
+  'Live classes, mock tests and daily current affairs — for every state and national exam, in English and Hindi.': 'लाइव क्लास, मॉक टेस्ट और रोज़ के करंट अफेयर्स। हर राज्य और राष्ट्रीय परीक्षा के लिए, हिंदी और अंग्रेज़ी में।',
   'Search UPSC, SSC, State PCS…': 'UPSC, SSC, राज्य PCS खोजें…',
   'Students': 'छात्र',
   'Institutes': 'संस्थान',
@@ -449,7 +477,7 @@ const hindi = <String, String>{
   'Couldn\'t load courses.': 'कोर्स लोड नहीं हो पाए।',
   'No courses live yet — check back soon.':
       'अभी कोई कोर्स लाइव नहीं है। जल्द ही फिर देखें।',
-  'Couldn\'t load current affairs.': 'करेंट अफ़ेयर्स लोड नहीं हो पाए।',
+  'Couldn\'t load current affairs.': 'करंट अफेयर्स लोड नहीं हो पाए।',
   'Nothing published yet — check back soon.':
       'अभी कुछ प्रकाशित नहीं हुआ है। जल्द ही फिर देखें।',
   '{0}h': '{0} घं',
@@ -627,7 +655,7 @@ const hindi = <String, String>{
   'Exam notices': 'परीक्षा सूचनाएँ',
   'Plan/course expiry': 'प्लान/कोर्स की समाप्ति',
   'Support replies': 'सहायता के उत्तर',
-  'Current affairs': 'करेंट अफ़ेयर्स',
+  'Current affairs': 'करंट अफेयर्स',
   'Announcements': 'घोषणाएँ',
   'New courses': 'नए कोर्स',
   'New content': 'नई सामग्री',
@@ -914,7 +942,7 @@ const hindi = <String, String>{
   'MISTAKE_DRILL': 'गलतियों का अभ्यास',
   'WEAK_TOPIC_DRILL': 'कमज़ोर टॉपिक का अभ्यास',
   'WAITING_ON_STUDENT': 'आपके उत्तर का इंतज़ार',
-  'CURRENT_AFFAIRS': 'करेंट अफ़ेयर्स',
+  'CURRENT_AFFAIRS': 'करंट अफेयर्स',
   'LOGIN_OTP': 'लॉगिन / OTP',
   'PAYMENT': 'भुगतान',
   'ACCESS_ENTITLEMENT': 'कोर्स एक्सेस',

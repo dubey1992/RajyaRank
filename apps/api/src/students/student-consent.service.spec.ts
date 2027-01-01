@@ -93,7 +93,7 @@ describe('recording consent', () => {
   it('another institute’s batch isn’t found', async () => {
     const { service, prisma } = build({ batch: null });
     await expect(service.recordForBatch(head, 'b9')).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    expect(prisma.batch.findFirst.mock.calls[0][0].where).toMatchObject({ orgId: 'org' });
+    expect(prisma.batch.findFirst.mock.calls[0][0].where).toMatchObject({ OR: [{ orgId: 'org' }, { orgId: null }] });
   });
 });
 

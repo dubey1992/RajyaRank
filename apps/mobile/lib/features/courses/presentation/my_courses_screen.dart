@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
+import '../../../core/navigation/student_menu.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/page_actions.dart';
 import '../../payments/data/payment_models.dart';
 import '../../payments/data/payment_repository.dart';
 import '../../payments/presentation/checkout_sheet.dart';
@@ -20,18 +22,21 @@ class MyCoursesScreen extends ConsumerWidget {
     final owned = ref.watch(myCoursesProvider);
     final institute = ref.watch(instituteCoursesProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('My Courses')),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.explore_outlined),
-            tooltip: tr('Explore courses'),
-            onPressed: () => context.push('/courses'),
+    return PageWithActions(
+      actions: [
+        if (ref.watch(studentMenuProvider).shows('live-classes'))
+          (
+            icon: Icons.videocam_outlined,
+            label: tr('Live classes'),
+            onPressed: () => context.push('/live-classes'),
           ),
-        ],
-      ),
-      body: RefreshIndicator(
+        (
+          icon: Icons.explore_outlined,
+          label: tr('Explore courses'),
+          onPressed: () => context.push('/courses'),
+        ),
+      ],
+      child: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(myCoursesProvider);
           ref.invalidate(instituteCoursesProvider);

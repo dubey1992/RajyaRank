@@ -1,74 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/i18n/i18n.dart';
-import '../../../core/navigation/home_shell.dart';
+import '../../../core/navigation/home_place.dart';
 import '../../../core/navigation/student_menu.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// A reference catalogue of every feature in the app — the mobile mirror
-/// of web's authenticated `/explore` page. Unlike web, the bottom nav here
-/// only has 5 slots, so features beyond those tabs (My Practice Tests, My
-/// Papers, Live Classes, PYQ, Current Affairs, Doubts, Support…) have no
-/// permanent nav entry — this screen is the one place a student can see
-/// everything that exists and open it directly.
+/// of web's authenticated `/explore` page, opened from the ☰ menu.
 class AllFeaturesScreen extends ConsumerWidget {
   const AllFeaturesScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    void openTab(int index) {
-      ref.read(homeTabIndexProvider.notifier).state = index;
-      context.go('/dashboard');
-    }
-
     final menu = ref.watch(studentMenuProvider);
+    void open(String path) => openPage(context, path);
 
     final groups = <(String, List<_Feature>)>[
       (
         tr('Plan your prep'),
         [
-          if (menu.shows('study-plan')) _Feature('🗺', tr('Study Plan'), tr('Type your own topics or pick a course for a day-by-day schedule — mark tasks done or reschedule anytime.'), onTap: () => openTab(3)),
-          if (menu.shows('live-classes')) _Feature('📹', tr('Live Classes'), tr('Join the live classes of your courses.'), onTap: () => context.push('/live-classes')),
+          if (menu.shows('study-plan')) _Feature('🗺', tr('Study Plan'), tr('Type your own topics or pick a course for a day-by-day schedule — mark tasks done or reschedule anytime.'), onTap: () => open('/study-plan')),
+          if (menu.shows('live-classes')) _Feature('📹', tr('Live Classes'), tr('Join the live classes of your courses.'), onTap: () => open('/live-classes')),
           if (menu.myBatch)
-            _Feature('🏫', tr('My Batch'), tr('Your enrolled batch, attendance, and join-by-code.'), onTap: () => context.push('/my-batch')),
+            _Feature('🏫', tr('My Batch'), tr('Your enrolled batch, attendance, and join-by-code.'), onTap: () => open('/my-batch')),
         ],
       ),
       (
         tr('Practice & test yourself'),
         [
-          if (menu.shows('my-quizzes')) _Feature('📝', tr('My Practice Tests'), tr('Type questions or bulk-paste many at once, then take your test for an instant score with explanations.'), onTap: () => context.push('/my-quizzes')),
+          if (menu.shows('my-quizzes')) _Feature('📝', tr('My Practice Tests'), tr('Type questions or bulk-paste many at once, then take your test for an instant score with explanations.'), onTap: () => open('/my-quizzes')),
           // The student's own practice, so it goes with My Practice Tests.
-          if (menu.shows('my-quizzes')) _Feature('📄', tr('My Papers'), tr('Upload a PDF paper you already have, answer alongside it, and get auto-scored if you add an answer key.'), onTap: () => context.push('/my-papers')),
-          if (menu.shows('pyq')) _Feature('🕘', tr('Previous Year Questions'), tr("RajyaRank's verified library of real past exam papers."), onTap: () => context.push('/pyq')),
+          if (menu.shows('my-quizzes')) _Feature('📄', tr('My Papers'), tr('Upload a PDF paper you already have, answer alongside it, and get auto-scored if you add an answer key.'), onTap: () => open('/my-papers')),
+          if (menu.shows('pyq')) _Feature('🕘', tr('Previous Year Questions'), tr("RajyaRank's verified library of real past exam papers."), onTap: () => open('/pyq')),
           if (menu.tests)
-            _Feature('✅', tr('Tests & Practice'), tr('Mock tests published by your institute.'), onTap: () => openTab(2)),
+            _Feature('✅', tr('Tests & Practice'), tr('Mock tests published by your institute.'), onTap: () => open('/tests')),
         ],
       ),
       (
         tr('Track progress'),
         [
-          if (menu.shows('revision')) _Feature('🔁', tr('Revision'), tr('Your weak topics, surfaced automatically.'), onTap: () => openTab(4)),
-          _Feature('📊', tr('Dashboard'), tr('Study streak, weekly goal, readiness score.'), onTap: () => openTab(0)),
+          if (menu.shows('revision')) _Feature('🔁', tr('Revision'), tr('Your weak topics, surfaced automatically.'), onTap: () => open('/revision')),
+          _Feature('📊', tr('Dashboard'), tr('Study streak, weekly goal, readiness score.'), onTap: () => open('/dashboard')),
         ],
       ),
       (
         tr('Content'),
         [
-          if (menu.shows('current-affairs')) _Feature('📰', tr('Current Affairs'), tr('Daily updates, written for exam relevance.'), onTap: () => context.push('/current-affairs')),
-          if (menu.shows('my-courses')) _Feature('📚', tr('My Courses'), tr("Courses you've bought or received from your institute."), onTap: () => openTab(1)),
-          _Feature('🛍', tr('Individual Content'), tr("Don't need a whole course? Buy just the lesson, test, or pack you actually need."), onTap: () => context.push('/content')),
-          _Feature('❤️', tr('Wishlist'), tr('Courses you have saved to buy later.'), onTap: () => context.push('/wishlist')),
+          if (menu.shows('current-affairs')) _Feature('📰', tr('Current Affairs'), tr('Daily updates, written for exam relevance.'), onTap: () => open('/current-affairs')),
+          if (menu.shows('my-courses')) _Feature('📚', tr('My Courses'), tr("Courses you've bought or received from your institute."), onTap: () => open('/my-courses')),
+          _Feature('🛍', tr('Individual Content'), tr("Don't need a whole course? Buy just the lesson, test, or pack you actually need."), onTap: () => open('/content')),
+          _Feature('❤️', tr('Wishlist'), tr('Courses you have saved to buy later.'), onTap: () => open('/wishlist')),
         ],
       ),
       (
         tr('Get help'),
         [
           if (!menu.isOff('student_tutor') && menu.shows('tutor'))
-            _Feature('🤖', tr('Tutor'), tr('Ask RajyaRank AI Tutor a question, in Hindi or English.'), onTap: () => context.push('/tutor')),
-          if (menu.shows('doubts')) _Feature('❓', tr('My Doubts'), tr('Ask a question and get it answered.'), onTap: () => context.push('/doubts')),
-          _Feature('🎧', tr('Help & Support'), tr('FAQs and contact options.'), onTap: () => context.push('/support')),
+            _Feature('🤖', tr('Tutor'), tr('Ask RajyaRank AI Tutor a question, in Hindi or English.'), onTap: () => open('/tutor')),
+          if (menu.shows('doubts')) _Feature('❓', tr('My Doubts'), tr('Ask a question and get it answered.'), onTap: () => open('/doubts')),
+          _Feature('🎧', tr('Help & Support'), tr('FAQs and contact options.'), onTap: () => open('/support')),
         ],
       ),
     ];

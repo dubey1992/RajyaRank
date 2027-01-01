@@ -28,257 +28,254 @@ class AccountScreen extends ConsumerWidget {
     final profile = ref.watch(profileProvider);
     final menu = ref.watch(studentMenuProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Account'))),
-      body: profile.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(apiErrorMessage(error), textAlign: TextAlign.center),
-          ),
+    return profile.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(apiErrorMessage(error), textAlign: TextAlign.center),
         ),
-        data: (data) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            AppCard(
-              variant: AppCardVariant.hero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 26,
-                        backgroundColor: Colors.white24,
-                        child: Text(
-                          _initialOf(
-                            data.fullName?.isNotEmpty ?? false
-                                ? data.fullName
-                                : data.displayName,
-                          ),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 20,
-                          ),
+      ),
+      data: (data) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          AppCard(
+            variant: AppCardVariant.hero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: Colors.white24,
+                      child: Text(
+                        _initialOf(
+                          data.fullName?.isNotEmpty ?? false
+                              ? data.fullName
+                              : data.displayName,
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 20,
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              (data.fullName?.isNotEmpty ?? false)
-                                  ? data.fullName!
-                                  : (data.displayName ?? tr('Student')),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
-                              ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (data.fullName?.isNotEmpty ?? false)
+                                ? data.fullName!
+                                : (data.displayName ?? tr('Student')),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
                             ),
-                            if (data.email != null) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                data.email!,
-                                style: const TextStyle(color: Colors.white70),
-                              ),
-                            ],
-                            if (data.phone != null) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                data.phone!,
-                                style: const TextStyle(color: Colors.white70),
-                              ),
-                            ],
+                          ),
+                          if (data.email != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              data.email!,
+                              style: const TextStyle(color: Colors.white70),
+                            ),
                           ],
-                        ),
+                          if (data.phone != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              data.phone!,
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  OutlineBrandButton(
-                    label: tr('Edit profile'),
-                    onPressed: () async {
-                      final saved = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(
-                          builder: (_) => EditProfileScreen(profile: data),
-                        ),
-                      );
-                      if (saved != true) return;
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                OutlineBrandButton(
+                  label: tr('Edit profile'),
+                  onPressed: () async {
+                    final saved = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => EditProfileScreen(profile: data),
+                      ),
+                    );
+                    if (saved != true) return;
                       ref.invalidate(profileProvider);
                       await ref.read(studentMeProvider.notifier).refresh();
-                    },
-                  ),
-                ],
-              ),
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            _InstitutionCard(profile: data),
+          ),
+          const SizedBox(height: 12),
+          _InstitutionCard(profile: data),
+          const SizedBox(height: 12),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              title: Text(tr('Study goals')),
+              subtitle: Text(tr('Target exam, qualification, daily time')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final goals = await ref.read(studyGoalsProvider.future);
+                if (!context.mounted) return;
+                final saved = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => StudyGoalsScreen(goals: goals),
+                  ),
+                );
+                if (saved != true) return;
+                  ref.invalidate(studyGoalsProvider);
+                  // The class decides the age group, and so the menu.
+                  await ref.read(studentMeProvider.notifier).refresh();
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.translate),
+                  title: Text(tr('Language')),
+                  subtitle: Text(isHindi ? 'हिंदी' : 'English'),
+                  trailing: const LanguageSwitchButton(),
+                  onTap: () => switchLanguage(context, ref),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text(tr('Order history')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/account/orders'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.credit_card_outlined),
+                  title: Text(tr('Saved cards')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/account/cards'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.workspace_premium_outlined),
+                  title: Text(tr('Plans & courses')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/pricing'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                if (menu.shows('pyq')) ...[
+                ListTile(
+                  leading: const Icon(Icons.history_edu_outlined),
+                  title: Text(tr('Previous Year Questions')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.go('/pyq'),
+                ),
+                const Divider(height: 1),
+                ],
+                if (menu.shows('doubts')) ...[
+                ListTile(
+                  leading: const Icon(Icons.help_outline),
+                  title: Text(tr('Doubts')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/doubts'),
+                ),
+                const Divider(height: 1),
+                ],
+                if (menu.shows('current-affairs')) ...[
+                ListTile(
+                  leading: const Icon(Icons.newspaper_outlined),
+                  title: Text(tr('Current Affairs')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/current-affairs'),
+                ),
+                const Divider(height: 1),
+                ],
+                ListTile(
+                  leading: const Icon(Icons.favorite_border),
+                  title: Text(tr('Wishlist')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/wishlist'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.support_agent_outlined),
+                  title: Text(tr('Support')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/support'),
+                ),
+              ],
+            ),
+          ),
+          if (data.hasPassword) ...[
             const SizedBox(height: 12),
             AppCard(
               padding: EdgeInsets.zero,
               child: ListTile(
-                title: Text(tr('Study goals')),
-                subtitle: Text(tr('Target exam, qualification, daily time')),
+                leading: const Icon(Icons.lock_outline),
+                title: Text(tr('Change password')),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  final goals = await ref.read(studyGoalsProvider.future);
-                  if (!context.mounted) return;
-                  final saved = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => StudyGoalsScreen(goals: goals),
-                    ),
-                  );
-                  if (saved != true) return;
-                  ref.invalidate(studyGoalsProvider);
-                  // The class decides the age group, and so the menu.
-                  await ref.read(studentMeProvider.notifier).refresh();
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.translate),
-                    title: Text(tr('Language')),
-                    subtitle: Text(isHindi ? 'हिंदी' : 'English'),
-                    trailing: const LanguageSwitchButton(),
-                    onTap: () => switchLanguage(context, ref),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.receipt_long_outlined),
-                    title: Text(tr('Order history')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/account/orders'),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.credit_card_outlined),
-                    title: Text(tr('Saved cards')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/account/cards'),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.workspace_premium_outlined),
-                    title: Text(tr('Plans & courses')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/pricing'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  if (menu.shows('pyq')) ...[
-                  ListTile(
-                    leading: const Icon(Icons.history_edu_outlined),
-                    title: Text(tr('Previous Year Questions')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/pyq'),
-                  ),
-                  const Divider(height: 1),
-                  ],
-                  if (menu.shows('doubts')) ...[
-                  ListTile(
-                    leading: const Icon(Icons.help_outline),
-                    title: Text(tr('Doubts')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/doubts'),
-                  ),
-                  const Divider(height: 1),
-                  ],
-                  if (menu.shows('current-affairs')) ...[
-                  ListTile(
-                    leading: const Icon(Icons.newspaper_outlined),
-                    title: Text(tr('Current Affairs')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/current-affairs'),
-                  ),
-                  const Divider(height: 1),
-                  ],
-                  ListTile(
-                    leading: const Icon(Icons.favorite_border),
-                    title: Text(tr('Wishlist')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/wishlist'),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.support_agent_outlined),
-                    title: Text(tr('Support')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/support'),
-                  ),
-                ],
-              ),
-            ),
-            if (data.hasPassword) ...[
-              const SizedBox(height: 12),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(Icons.lock_outline),
-                  title: Text(tr('Change password')),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const ChangePasswordScreen(),
-                    ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ChangePasswordScreen(),
                   ),
                 ),
               ),
-            ],
-            const SizedBox(height: 20),
-            OutlinedButton(
-              onPressed: () => confirmLogout(context, ref),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.danger,
-              ),
-              child: Text(tr('Sign out')),
-            ),
-            TextButton(
-              onPressed: () => showLicensePage(
-                context: context,
-                applicationName: 'RajyaRank',
-              ),
-              child: Text(tr('Open-source licences')),
-            ),
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 12),
-            Text(
-              tr('Danger zone'),
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: AppColors.danger,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              tr('Deleting your account removes your name, email, and phone number permanently and signs you out everywhere. Order and payment records are kept for legal/accounting reasons.'),
-              style: TextStyle(color: AppColors.muted, fontSize: 12.5),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () => _requestAccountDeletion(context, ref),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.danger,
-              ),
-              child: Text(tr('Delete my account')),
             ),
           ],
-        ),
+          const SizedBox(height: 20),
+          OutlinedButton(
+            onPressed: () => confirmLogout(context, ref),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.danger,
+            ),
+            child: Text(tr('Sign out')),
+          ),
+          TextButton(
+            onPressed: () => showLicensePage(
+              context: context,
+              applicationName: 'RajyaRank',
+            ),
+            child: Text(tr('Open-source licences')),
+          ),
+          const SizedBox(height: 24),
+          const Divider(),
+          const SizedBox(height: 12),
+          Text(
+            tr('Danger zone'),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: AppColors.danger,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tr('Deleting your account removes your name, email, and phone number permanently and signs you out everywhere. Order and payment records are kept for legal/accounting reasons.'),
+            style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: () => _requestAccountDeletion(context, ref),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.danger,
+            ),
+            child: Text(tr('Delete my account')),
+          ),
+        ],
       ),
     );
   }

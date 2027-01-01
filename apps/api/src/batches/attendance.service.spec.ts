@@ -33,7 +33,7 @@ function buildService() {
   const authz = {};
   const audit = {};
   const batches = {
-    assertBatch: jest.fn().mockResolvedValue({}),
+    assertScope: jest.fn(),
     courseScope: jest.fn().mockResolvedValue({}),
   };
   const notifications = {};
@@ -99,7 +99,9 @@ describe('AttendanceService#batchTutorInsights (AT-06)', () => {
   it('checks scope before reading any student data', async () => {
     const { service, prisma, batches } = buildService();
     prisma.batch.findFirst.mockResolvedValue({ id: 'batch-1', courseId: 'course-1', deletedAt: null });
-    batches.assertBatch.mockRejectedValue(new Error('denied'));
+    batches.assertScope.mockImplementation(() => {
+      throw new Error('denied');
+    });
     await expect(service.batchTutorInsights(staffPrincipal(), 'batch-1')).rejects.toThrow('denied');
     expect(prisma.batchMembership.findMany).not.toHaveBeenCalled();
   });
