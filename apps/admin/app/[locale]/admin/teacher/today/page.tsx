@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { AttendanceStatusPill } from '@/components/AttendanceStatusPill';
@@ -75,7 +75,7 @@ export default async function TeacherTodayPage(props: { params: Promise<{ locale
                   </Link>
                 ) : null}
                 {s.derivedStatus !== 'CANCELLED' ? (
-                  <GoLiveButton sessionId={s.sessionId} locale={locale} liveClassPhase={s.liveClassPhase} />
+                  <GoLiveButton sessionId={s.sessionId} locale={locale} liveClassPhase={s.liveClassPhase} defaultAudience={s.goLiveAudience} canChooseAudience={!isPaused(me, 'live_class_audience')} />
                 ) : null}
               </div>
             </div>

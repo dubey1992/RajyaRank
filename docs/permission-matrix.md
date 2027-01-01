@@ -98,3 +98,13 @@ can always reach a session they teach. Smart rules on an institute's batch match
 RajyaRank's staff are held to their course scope, as before. Migration
 `20270121090000_batches_belong_to_institute` fills in older rows from the course, the person who made
 the batch, its teachers, then its students.
+
+**Who a live class is for** (`LiveClass.audience`). Every student needs the course. *Internal*
+(`INSTITUTE`) is also limited to students of the class's own institute and active members of the
+class's batch; while that institute is suspended, its own students can't join. *Internal + External*
+(`PUBLIC`) is for every student with the course. The same people get its reminders and updates, and
+anyone else gets HTTP 404. Unless chosen, an institute's class is Internal on RajyaRank's shared courses
+and Internal + External on its own. With the `live_class_audience` switch on (off by default), institute
+staff choose for each class. RajyaRank's own classes are always for everyone with the course. A
+recording published as a lesson follows the lesson's rules, not the class's. Migration
+`20270122090000_live_class_audience` makes institutes' existing classes on shared courses Internal.

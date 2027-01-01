@@ -56,6 +56,7 @@ export const FEATURE_KEYS = [
   'student_menu_groups',
   'super_admin_oversight',
   'shared_course_changes',
+  'live_class_audience',
   'family_plan',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
@@ -427,6 +428,13 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     nameHi: 'साझा कोर्स में बदलाव के सुझाव', nameEn: 'Suggest changes to shared courses',
     descHi: 'संस्थान RajyaRank के साझा कोर्स में बदलाव का सुझाव नहीं भेज सकेंगे, और "कोर्स के सुझाव" पेज बंद हो जाएगा। चालू होने पर, संस्थान सुझाव भेज सकते हैं और RajyaRank टीम उसे मंज़ूर या अस्वीकार करती है। चालू हो या बंद, संस्थान साझा कोर्स को सीधे नहीं बदल सकते।',
     descEn: 'Institutes can’t suggest changes to RajyaRank’s shared courses, and the “Course Suggestions” page closes. When on, institutes can send a suggestion and the RajyaRank team approves or declines it. On or off, institutes can’t change a shared course directly.',
+    defaultOn: false, orgs: false, percent: false,
+  },
+  // Only the choosing. Whom a saved class is for is always respected.
+  live_class_audience: {
+    nameHi: 'लाइव क्लास किसके लिए है, यह चुनना', nameEn: 'Choose who a live class is for',
+    descHi: 'संस्थान यह नहीं चुन सकेंगे कि लाइव क्लास किसके लिए है। RajyaRank के साझा कोर्स पर उनकी नई क्लास सिर्फ़ उनके अपने छात्रों के लिए होगी, और उनके अपने कोर्स पर कोर्स वाले सभी छात्रों के लिए। चालू होने पर, वे हर क्लास के लिए "आंतरिक" या "आंतरिक + बाहरी" चुन सकते हैं। पहले से सहेजी गई पसंद लागू रहती है।',
+    descEn: 'Institutes can’t choose who a live class is for. Their new classes on RajyaRank’s shared courses are for their own students only, and on their own courses for every student with the course. When on, they can choose “Internal” or “Internal + External” for each class. Choices already saved still apply.',
     defaultOn: false, orgs: false, percent: false,
   },
   // No limits: one parent's children can be anywhere, and all need it.

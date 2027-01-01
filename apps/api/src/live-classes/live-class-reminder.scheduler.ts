@@ -56,7 +56,7 @@ export class LiveClassReminderScheduler implements OnModuleInit, OnModuleDestroy
       // entitlement, or a Pro/Plus subscription covering the course's exam)
       // — a bulk query here rather than looping EntitlementService's
       // single-course check, since we need every entitled user at once.
-      const entitledUserIds = await this.entitlements.entitledUserIdsForCourse(lc.courseId, lc.course.examId);
+      const entitledUserIds = await this.entitlements.entitledUserIdsForLiveClass(lc, lc.course.examId);
 
       let notified = 0;
       for (const userId of entitledUserIds) {

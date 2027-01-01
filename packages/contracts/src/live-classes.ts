@@ -6,6 +6,15 @@ import { z } from 'zod';
  *  host-triggered cancellation is a durable status. */
 export type LiveClassPhase = 'UPCOMING' | 'LIVE_NOW' | 'ENDED';
 
+/** INSTITUTE, shown as "Internal": the institute's own students and the members
+ *  of the class's batch. PUBLIC: every student with the course. */
+export const liveClassAudienceSchema = z.enum(['INSTITUTE', 'PUBLIC']);
+export type LiveClassAudience = z.infer<typeof liveClassAudienceSchema>;
+
+/** On RajyaRank's shared courses an institute's class is its own by default,
+ *  because the course's students come from everywhere. */
+export const defaultLiveClassAudience = (sharedCourse: boolean): LiveClassAudience => (sharedCourse ? 'INSTITUTE' : 'PUBLIC');
+
 export interface LiveClassView {
   id: string;
   courseId: string;
@@ -22,9 +31,10 @@ export interface LiveClassView {
   phase: LiveClassPhase;
   publishedLessonId: string | null;
   attendeeCount: number;
+  audience: LiveClassAudience;
   hostName: string;
-  // Display-only — never consulted for access control (join() stays
-  // course-level). Omitted when not set.
+  // A label: it limits nobody, but its members may always join an INSTITUTE
+  // class. Omitted when not set.
   batchId?: string | null;
   batchNameHi?: string | null;
   batchNameEn?: string | null;
@@ -56,7 +66,9 @@ export const createLiveClassSchema = z.object({
   // Any YouTube URL/ID form staff paste — normalized server-side (see
   // assets.service.ts#toEmbeddableUrl) into the canonical embed URL.
   youtubeUrlOrId: z.string().min(1),
-  // Display-only tag — see LiveClassView.batchId's own comment.
+  // Left out: defaultLiveClassAudience. Needs the live_class_audience switch.
+  audience: liveClassAudienceSchema.optional(),
+  // A tag — see LiveClassView.batchId's own comment.
   batchId: z.guid().optional(),
   // Record-keeping only — see LiveClassView.coHostUserId's own comment.
   coHostUserId: z.guid().optional(),
@@ -75,6 +87,7 @@ export const updateLiveClassSchema = z.object({
   startsAt: z.string().datetime().optional(),
   durationMinutes: z.number().int().min(5).max(360).optional(),
   youtubeUrlOrId: z.string().min(1).optional(),
+  audience: liveClassAudienceSchema.optional(),
   batchId: z.guid().nullable().optional(),
   coHostUserId: z.guid().nullable().optional(),
 });
@@ -104,9 +117,10 @@ export interface JoinLiveClassResponse {
 }
 
 /** The teacher-facing "go live" flow (Teacher Today's "Go live" button) —
- *  the only field a teacher provides; title/duration/startsAt are all
- *  derived server-side from the BatchSession being gone live on. */
+ *  title/duration/startsAt are all derived server-side from the BatchSession
+ *  being gone live on. */
 export const goLiveSchema = z.object({
   youtubeUrlOrId: z.string().min(1),
+  audience: liveClassAudienceSchema.optional(),
 });
 export type GoLiveInput = z.infer<typeof goLiveSchema>;
