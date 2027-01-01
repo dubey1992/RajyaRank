@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { resolveLocale } from '@/lib/i18n';
 import { getMeOrRedirect } from '@/lib/auth';
 import { apiFetchServer } from '@/lib/api';
-import { can } from '@/lib/permissions';
+import { can, isPaused } from '@/lib/permissions';
 import { Shell } from '@/components/Shell';
 import { AccessDenied } from '@/components/AccessDenied';
 import { CourseStudioShell } from '@/components/course-studio/CourseStudioShell';
@@ -38,6 +38,7 @@ export default async function NewCourseStudioPage(props: { params: Promise<{ loc
         mode="create"
         locale={locale}
         isInstitute={!!me.orgId}
+        canChooseAudience={!isPaused(me, 'live_class_audience')}
         states={states ?? []}
         exams={exams ?? []}
         // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — see the comment in

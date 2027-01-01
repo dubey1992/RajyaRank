@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Field, Card, Toast } from '@rajyarank/ui';
 import { apiFetch, type ApiError } from '@/lib/api';
-import type { LiveClassView, LiveClassAttendanceRow, StaffListItem } from '@rajyarank/contracts';
+import { defaultLiveClassAudience, type LiveClassAudience, type LiveClassView, type LiveClassAttendanceRow, type StaffListItem } from '@rajyarank/contracts';
+import { LiveClassAudienceField } from '@/components/LiveClassAudienceField';
 import type { CurriculumSubject } from './CurriculumBuilder';
 
 interface BatchRef { id: string; code: string; nameHi: string; nameEn: string }
@@ -24,6 +25,7 @@ interface FormState {
   youtubeUrlOrId: string;
   batchId: string;
   coHostUserId: string;
+  audience: LiveClassAudience;
   // Create-only convenience — see CreateLiveClassInput's own comment on why
   // this isn't a true recurring-series model.
   repeatEnabled: boolean;
@@ -42,6 +44,7 @@ const EMPTY_FORM: FormState = {
   youtubeUrlOrId: '',
   batchId: '',
   coHostUserId: '',
+  audience: 'PUBLIC',
   repeatEnabled: false,
   repeatFrequency: 'WEEKLY',
   repeatUntilLocal: '',
@@ -51,7 +54,24 @@ const EMPTY_FORM: FormState = {
  *  course, and view per-class attendance. Self-contained like
  *  CoursePricingPanel/CurriculumBuilder: fetches its own data, mounted only
  *  once a courseId exists. */
-export function LiveClassesTab({ courseId, subjects, batches, locale, shared = false }: { courseId: string; subjects: CurriculumSubject[]; batches: BatchRef[]; locale: 'hi' | 'en'; shared?: boolean }) {
+export function LiveClassesTab({
+  courseId,
+  subjects,
+  batches,
+  locale,
+  shared = false,
+  isInstitute = false,
+  canChooseAudience = false,
+}: {
+  courseId: string;
+  subjects: CurriculumSubject[];
+  batches: BatchRef[];
+  locale: 'hi' | 'en';
+  shared?: boolean;
+  isInstitute?: boolean;
+  /** The switch for choosing who a live class is for is on. */
+  canChooseAudience?: boolean;
+}) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const topics = subjects.flatMap((s) => s.chapters.flatMap((c) => c.topics.map((t) => ({ id: t.id, nameHi: `${s.nameHi} / ${c.nameHi} / ${t.nameHi}`, nameEn: `${s.nameEn} / ${c.nameEn} / ${t.nameEn}` }))));
@@ -78,7 +98,7 @@ export function LiveClassesTab({ courseId, subjects, batches, locale, shared = f
   }, []);
 
   function openCreate() {
-    setForm({ ...EMPTY_FORM });
+    setForm({ ...EMPTY_FORM, audience: defaultLiveClassAudience(shared) });
   }
   function openEdit(c: LiveClassView) {
     setForm({
@@ -93,6 +113,7 @@ export function LiveClassesTab({ courseId, subjects, batches, locale, shared = f
       youtubeUrlOrId: c.embedUrl,
       batchId: c.batchId ?? '',
       coHostUserId: c.coHostUserId ?? '',
+      audience: c.audience,
     });
   }
 
@@ -113,6 +134,7 @@ export function LiveClassesTab({ courseId, subjects, batches, locale, shared = f
       // updateLiveClassSchema in packages/contracts/src/live-classes.ts.
       batchId: form.batchId || (form.id ? null : undefined),
       coHostUserId: form.coHostUserId || (form.id ? null : undefined),
+      audience: isInstitute && canChooseAudience ? form.audience : undefined,
     };
     if (!form.id && form.repeatEnabled && form.repeatUntilLocal) {
       body.repeat = { frequency: form.repeatFrequency, until: new Date(form.repeatUntilLocal).toISOString() };
@@ -184,7 +206,7 @@ export function LiveClassesTab({ courseId, subjects, batches, locale, shared = f
             const ended = c.phase === 'ENDED';
             return (
               <Card key={c.id} className={c.status === 'CANCELLED' ? 'opacity-60' : undefined}>
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-ink">{hi ? c.titleHi : c.titleEn}</span>
@@ -200,6 +222,9 @@ export function LiveClassesTab({ courseId, subjects, batches, locale, shared = f
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
                       <span>{L('होस्ट', 'Hosted by')} {c.hostName}{c.coHostName ? ` · ${L('सह-होस्ट', 'co-hosted by')} ${c.coHostName}` : ''}</span>
+                      {isInstitute || c.audience === 'INSTITUTE' ? (
+                        <span className="rounded-full bg-teal-100 px-2 py-0.5 font-bold text-teal-600">{c.audience === 'INSTITUTE' ? L('आंतरिक', 'Internal') : L('आंतरिक + बाहरी', 'Internal + External')}</span>
+                      ) : null}
                       {c.batchNameHi ? (
                         <span className="rounded-full bg-surface-soft px-2 py-0.5 font-bold text-navy-700" title={L('केवल लेबल — एक्सेस प्रतिबंधित नहीं करता', 'Label only — does not restrict access')}>
                           {hi ? c.batchNameHi : c.batchNameEn}
@@ -207,7 +232,7 @@ export function LiveClassesTab({ courseId, subjects, batches, locale, shared = f
                       ) : null}
                     </div>
                   </div>
-                  <div className="flex shrink-0 gap-1.5">
+                  <div className="flex shrink-0 flex-wrap gap-1.5">
                     <button onClick={() => void viewAttendance(c.id)} className="rounded-md border border-line px-2.5 py-1 text-xs font-bold text-navy-900 hover:bg-surface-soft">{L('उपस्थिति', 'Attendance')}</button>
                     {c.status === 'SCHEDULED' ? (
                       <>
@@ -233,7 +258,7 @@ export function LiveClassesTab({ courseId, subjects, batches, locale, shared = f
 
       {form ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/50 p-4" onClick={(e) => e.target === e.currentTarget && setForm(null)}>
-          <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl">
+          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
             <h3 className="mb-3 text-lg font-black text-navy-900">{form.id ? L('लाइव क्लास संपादित करें', 'Edit live class') : L('लाइव क्लास शेड्यूल करें', 'Schedule a live class')}</h3>
             <div className="grid gap-3">
               <div className="grid grid-cols-2 gap-3">
@@ -271,6 +296,8 @@ export function LiveClassesTab({ courseId, subjects, batches, locale, shared = f
                 </label>
               </div>
               <p className="text-[11px] text-muted">{L('बैच व सह-होस्ट केवल रिकॉर्ड के लिए हैं — किसी की पहुंच सीमित नहीं करते।', 'Batch and co-host are record-keeping only — neither restricts who can join.')}</p>
+
+              {isInstitute ? <LiveClassAudienceField value={form.audience} onChange={(audience) => setForm({ ...form, audience })} canChoose={canChooseAudience} locale={locale} /> : null}
 
               {!form.id ? (
                 <div className="rounded-md border border-line p-3">
@@ -333,6 +360,9 @@ export function LiveClassesTab({ courseId, subjects, batches, locale, shared = f
           <div className="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl">
             <h3 className="mb-3 text-lg font-black text-navy-900">{L('पाठ के रूप में प्रकाशित करें', 'Publish as lesson')}</h3>
             <p className="mb-3 text-xs text-muted">{L('चुनें कि यह रिकॉर्डिंग पाठ्यक्रम में कहाँ दिखाई दे।', 'Choose where this recording should appear in the curriculum.')}</p>
+            {classes.find((c) => c.id === publishFor)?.audience === 'INSTITUTE' ? (
+              <p className="mb-3 rounded-md bg-orange-100 p-3 text-xs font-bold text-navy-900">{L('यह क्लास आंतरिक थी, पर पाठ बनने के बाद इसकी रिकॉर्डिंग इस कोर्स वाले सभी छात्र देख सकेंगे।', 'This class was Internal, but once it is a lesson, every student with this course can watch the recording.')}</p>
+            ) : null}
             {topics.length === 0 ? (
               <p className="text-sm text-muted">{L('पहले पाठ्यक्रम चरण में कम से कम एक विषय बनाएं।', 'Create at least one topic in the Curriculum step first.')}</p>
             ) : (

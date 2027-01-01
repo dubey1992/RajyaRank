@@ -65,6 +65,7 @@ export function CourseStudioShell({
   exams = [],
   webPublicUrl,
   canSuggest = false,
+  canChooseAudience = false,
 }: {
   mode: 'create' | 'edit';
   locale: 'hi' | 'en';
@@ -75,6 +76,8 @@ export function CourseStudioShell({
   webPublicUrl: string;
   /** The switch for suggesting changes to a shared course is on. */
   canSuggest?: boolean;
+  /** The switch for choosing who a live class is for is on. */
+  canChooseAudience?: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
@@ -498,7 +501,7 @@ export function CourseStudioShell({
 
         {step === 'liveClasses' ? (
           courseId ? (
-            <LiveClassesTab courseId={courseId} subjects={course?.subjects ?? []} batches={course?.batches ?? []} locale={locale} shared={shared} />
+            <LiveClassesTab courseId={courseId} subjects={course?.subjects ?? []} batches={course?.batches ?? []} locale={locale} shared={shared} isInstitute={isInstitute} canChooseAudience={canChooseAudience} />
           ) : null
         ) : null}
 
