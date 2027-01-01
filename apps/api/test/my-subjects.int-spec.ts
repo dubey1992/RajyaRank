@@ -20,7 +20,8 @@ import { VisitorThrottlerGuard } from '../src/common/guards/visitor-throttler.gu
 import { jpegFixture } from './jpeg-fixture';
 
 const prisma = new PrismaClient();
-const tag = `ol03-${randomUUID().slice(0, 8)}`;
+// Letters only: it goes into topic names, and a long number in one is taken out.
+const tag = `ol03-${randomUUID().slice(0, 8).replace(/\d/g, (d) => 'ghijklmnop'[Number(d)]!)}`;
 const on = { sign_in_options: true, simple_start: true, tutor_parent_consent: true, my_subjects: true };
 const claude = jest.fn();
 let app: INestApplication;

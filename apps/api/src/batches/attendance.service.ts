@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
+import { defaultLiveClassAudience } from '@rajyarank/contracts';
 import type {
   AddClassNoteInput,
   AttendanceRecordRow,
@@ -142,7 +143,7 @@ export class AttendanceService {
       where: { teacherId: principal.userId, startsAt: { gte: start, lt: end } },
       orderBy: { startsAt: 'asc' },
       include: {
-        batch: { select: { nameHi: true, nameEn: true } },
+        batch: { select: { nameHi: true, nameEn: true, orgId: true, course: { select: { orgId: true } } } },
         subject: { select: { nameHi: true, nameEn: true } },
         teacher: { select: { displayName: true, staffProfile: { select: { fullName: true } } } },
         liveClass: { select: { id: true, startsAt: true, durationMinutes: true, status: true } },
@@ -174,6 +175,7 @@ export class AttendanceService {
         derivedStatus: sessionDerivedStatus(s.cancelled, s.endsAt),
         attendanceSummary: summary,
         ...liveClassFields(s.liveClass),
+        goLiveAudience: (s.batch.orgId ?? principal.orgId) ? defaultLiveClassAudience(!s.batch.course.orgId) : null,
       });
     }
     return rows;

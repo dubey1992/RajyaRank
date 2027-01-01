@@ -215,7 +215,7 @@ export class CatalogueController {
       select: {
         id: true, code: true, titleHi: true, titleEn: true, stateId: true, examId: true, orgId: true,
         createdAt: true, updatedAt: true, organization: { select: { name: true } },
-        _count: { select: { liveClasses: { where: { status: 'SCHEDULED', deletedAt: null, startsAt: { gt: new Date() } } } } },
+        _count: { select: { liveClasses: { where: { status: 'SCHEDULED', audience: 'PUBLIC', deletedAt: null, startsAt: { gt: new Date() } } } } },
       },
     });
     const courseIds = rows.map((r) => r.id);

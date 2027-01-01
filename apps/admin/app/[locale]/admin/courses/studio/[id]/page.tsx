@@ -43,6 +43,7 @@ export default async function CourseStudioPage(props: { params: Promise<{ locale
         isInstitute={!!me.orgId}
         courseId={params.id}
         canSuggest={!isPaused(me, 'shared_course_changes')}
+        canChooseAudience={!isPaused(me, 'live_class_audience')}
         states={states ?? []}
         exams={exams ?? []}
         // NEXT_PUBLIC_ deliberately, not WEB_PUBLIC_URL — same fix as

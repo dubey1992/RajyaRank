@@ -2760,15 +2760,17 @@ model LiveClass {
   id                 String          @id @default(uuid())
   courseId           String          @map("course_id")
   orgId              String?         @map("org_id") // the institute that runs it, null only for RajyaRank's own; see Batch.orgId
+  // Who may see and join it. INSTITUTE (shown to staff as Internal) = this
+  // institute's own students and the members of batchId; PUBLIC = every student
+  // with the course.
+  audience           ProductAudience @default(PUBLIC)
   hostUserId         String          @map("host_user_id")
   // Record-keeping only — shown alongside the host in the roster/listing.
   // Never consulted by join()/stream delivery: the actual video is a single
   // YouTube Live broadcast regardless of how many hosts are on record.
   coHostUserId       String?         @map("co_host_user_id")
-  // Display-only label (e.g. "this is the April batch's class") — never
-  // consulted by join()'s entitlement check, which stays course-level. A real
-  // per-batch access restriction would need a BatchMembership model, which
-  // doesn't exist yet and is out of scope here.
+  // A label (e.g. "this is the April batch's class"). It limits nobody, but its
+  // members may join an INSTITUTE class even if they belong to no institute.
   batchId            String?         @map("batch_id")
   // Phase 2: links this class to the exact roster session it's the live
   // delivery of (distinct from batchId above, which stays display-only and

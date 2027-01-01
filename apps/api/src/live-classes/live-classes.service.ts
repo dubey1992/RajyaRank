@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@rajyarank/auth';
+import type { LiveClass } from '@prisma/client';
+import { defaultLiveClassAudience } from '@rajyarank/contracts';
 import type {
   CreateLiveClassInput,
   UpdateLiveClassInput,
   PublishLiveClassAsLessonInput,
+  LiveClassAudience,
   LiveClassView,
   LiveClassPhase,
   LiveClassAttendanceRow,
@@ -19,6 +22,7 @@ import { toEmbeddableUrl } from '../assets/assets.service';
 import { AppError } from '../common/errors/app-error';
 import { checkStaff, notOutsideInstitute, ownInstituteOnly, sharedAndLocked } from '../common/org-scope';
 import { BatchesService } from '../batches/batches.service';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 
 /** Formats a date for the reschedule notification body — short, locale-aware,
  *  no timezone math beyond what Date/Intl already does for the server's own
@@ -65,6 +69,7 @@ export class LiveClassesService {
     private readonly entitlements: EntitlementService,
     private readonly notifications: NotificationService,
     private readonly batches: BatchesService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   /** Fans a notification out to every student entitled to this course — same
@@ -73,10 +78,10 @@ export class LiveClassesService {
    *  than duplicated. Used for reschedule/cancel alerts, which, unlike the
    *  reminder, aren't time-windowed so there's no Redis dedup needed here —
    *  each is a one-off reaction to a single staff action. */
-  private async notifyEntitled(courseId: string, examId: string, titleHi: string, titleEn: string, bodyHi: string, bodyEn: string, liveClassId: string) {
-    const userIds = await this.entitlements.entitledUserIdsForCourse(courseId, examId);
+  private async notifyEntitled(lc: LiveClass, examId: string, titleHi: string, titleEn: string, bodyHi: string, bodyEn: string) {
+    const userIds = await this.entitlements.entitledUserIdsForLiveClass(lc, examId);
     for (const userId of userIds) {
-      await this.notifications.emit({ userId, category: 'LIVE_CLASS', titleHi, titleEn, bodyHi, bodyEn, data: { liveClassId } });
+      await this.notifications.emit({ userId, category: 'LIVE_CLASS', titleHi, titleEn, bodyHi, bodyEn, data: { liveClassId: lc.id } });
     }
   }
 
@@ -94,6 +99,16 @@ export class LiveClassesService {
     const course = await this.prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
     if (!course) throw AppError.notFound('Course not found.');
     return { orgId: course.orgId ?? undefined, stateId: course.stateId, examId: course.examId, courseId: course.id };
+  }
+
+  /** Who a class is for: what was chosen, or the default for its course. */
+  private async audienceFor(orgId: string | null, courseOrgId: string | undefined, chosen?: LiveClassAudience): Promise<LiveClassAudience> {
+    if (!orgId) {
+      if (chosen === 'INSTITUTE') throw AppError.conflict('Only an institute’s live class can be for its own students.');
+      return 'PUBLIC';
+    }
+    if (chosen) await this.features.assertOn('live_class_audience');
+    return chosen ?? defaultLiveClassAudience(!courseOrgId);
   }
 
   private phaseOf(startsAt: Date, durationMinutes: number): LiveClassPhase {
@@ -134,6 +149,7 @@ export class LiveClassesService {
     embedUrl: string;
     status: 'SCHEDULED' | 'CANCELLED';
     publishedLessonId: string | null;
+    audience: LiveClassAudience;
     _count: { attendees: number };
   }): LiveClassView {
     return {
@@ -152,6 +168,7 @@ export class LiveClassesService {
       phase: this.phaseOf(row.startsAt, row.durationMinutes),
       publishedLessonId: row.publishedLessonId,
       attendeeCount: row._count.attendees,
+      audience: row.audience,
       hostName: row.host.displayName ?? '—',
       batchId: row.batchId,
       batchNameHi: row.batch?.nameHi ?? null,
@@ -174,9 +191,11 @@ export class LiveClassesService {
     this.assertScope(principal, scope);
     await this.checkHostAndBatch(principal, dto);
 
+    const orgId = scope.orgId ?? principal.orgId ?? null;
     const baseData = {
       courseId: dto.courseId,
-      orgId: scope.orgId ?? principal.orgId ?? null,
+      orgId,
+      audience: await this.audienceFor(orgId, scope.orgId, dto.audience),
       hostUserId: principal.userId,
       coHostUserId: dto.coHostUserId ?? null,
       batchId: dto.batchId ?? null,
@@ -253,10 +272,12 @@ export class LiveClassesService {
       return this.toView(session.liveClass);
     }
 
+    const orgId = session.batch.orgId ?? principal.orgId ?? null;
     const row = await this.prisma.liveClass.create({
       data: {
         courseId: session.batch.courseId,
-        orgId: session.batch.orgId ?? principal.orgId ?? null,
+        orgId,
+        audience: await this.audienceFor(orgId, scope.orgId, dto.audience),
         hostUserId: principal.userId,
         batchId: session.batch.id,
         sessionId: session.id,
@@ -280,13 +301,12 @@ export class LiveClassesService {
 
     if (scope.examId) {
       await this.notifyEntitled(
-        session.batch.courseId,
+        row,
         scope.examId,
         'आपकी लाइव क्लास अभी शुरू हो रही है',
         'Your live class is starting now',
         `${row.titleHi}`,
         `${row.titleEn}`,
-        row.id,
       );
     }
     return this.toView(row);
@@ -315,6 +335,7 @@ export class LiveClassesService {
     const scope = await this.courseScope(lc.courseId);
     this.assertScope(principal, scope);
     await this.checkHostAndBatch(principal, dto);
+    const audience = dto.audience && dto.audience !== lc.audience ? await this.audienceFor(lc.orgId, scope.orgId, dto.audience) : undefined;
     const newStartsAt = dto.startsAt ? new Date(dto.startsAt) : undefined;
     const rescheduled = newStartsAt && newStartsAt.getTime() !== lc.startsAt.getTime();
     const updated = await this.prisma.liveClass.update({
@@ -327,6 +348,7 @@ export class LiveClassesService {
         startsAt: newStartsAt,
         durationMinutes: dto.durationMinutes,
         embedUrl: dto.youtubeUrlOrId ? normalizeYoutubeInput(dto.youtubeUrlOrId) : undefined,
+        audience,
         batchId: dto.batchId,
         coHostUserId: dto.coHostUserId,
       },
@@ -336,13 +358,12 @@ export class LiveClassesService {
 
     if (rescheduled && scope.examId) {
       await this.notifyEntitled(
-        lc.courseId,
+        updated,
         scope.examId,
         'आपकी लाइव क्लास का समय बदल गया है',
         'Your live class has been rescheduled',
         `${updated.titleHi} अब ${formatClassTime(updated.startsAt, 'hi')} पर होगी — ${updated.course.titleHi}`,
         `${updated.titleEn} is now at ${formatClassTime(updated.startsAt, 'en')} — ${updated.course.titleEn}`,
-        id,
       );
     }
     return this.toView(updated);
@@ -361,13 +382,12 @@ export class LiveClassesService {
 
     if (scope.examId) {
       await this.notifyEntitled(
-        lc.courseId,
+        cancelled,
         scope.examId,
         'आपकी लाइव क्लास रद्द कर दी गई है',
         'Your live class has been cancelled',
         `${cancelled.titleHi} — ${cancelled.course.titleHi}`,
         `${cancelled.titleEn} — ${cancelled.course.titleEn}`,
-        id,
       );
     }
     return { id };
@@ -458,6 +478,13 @@ export class LiveClassesService {
 
   // ── Student ──────────────────────────────────────────────────────────
 
+  /** A class kept to another institute's students answers "not found", so
+   *  nobody is asked to buy a course to see it. */
+  private async assertMayJoin(studentId: string, lc: LiveClass) {
+    if (!(await this.entitlements.isForStudent(studentId, lc))) throw AppError.notFound('Live class not found.');
+    if (!(await this.entitlements.hasCourseAccess(studentId, lc.courseId))) throw AppError.entitlementRequired();
+  }
+
   private studentId(p: Principal): string {
     if (p.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
     return p.userId;
@@ -485,7 +512,9 @@ export class LiveClassesService {
         accessByCourse.set(courseId, await this.entitlements.hasCourseAccess(studentId, courseId));
       }),
     );
-    return notEnded.filter((c) => accessByCourse.get(c.courseId)).map((c) => this.toView(c));
+    const open = notEnded.filter((c) => accessByCourse.get(c.courseId));
+    const forMe = await Promise.all(open.map((c) => this.entitlements.isForStudent(studentId, c)));
+    return open.filter((_, i) => forMe[i]).map((c) => this.toView(c));
   }
 
   /** Re-checks entitlement for this specific class (never trusts that it was
@@ -496,7 +525,7 @@ export class LiveClassesService {
     const studentId = this.studentId(principal);
     const lc = await this.prisma.liveClass.findFirst({ where: { id, deletedAt: null } });
     if (!lc || lc.status === 'CANCELLED') throw AppError.notFound('Live class not found.');
-    if (!(await this.entitlements.hasCourseAccess(studentId, lc.courseId))) throw AppError.entitlementRequired();
+    await this.assertMayJoin(studentId, lc);
 
     const opensAt = lc.startsAt.getTime() - 10 * 60_000;
     const closesAt = lc.startsAt.getTime() + lc.durationMinutes * 60_000;
@@ -526,7 +555,7 @@ export class LiveClassesService {
     const studentId = this.studentId(principal);
     const lc = await this.prisma.liveClass.findFirst({ where: { id, deletedAt: null } });
     if (!lc || lc.status === 'CANCELLED') throw AppError.notFound('Live class not found.');
-    if (!(await this.entitlements.hasCourseAccess(studentId, lc.courseId))) throw AppError.entitlementRequired();
+    await this.assertMayJoin(studentId, lc);
 
     await this.prisma.liveClassAttendance.upsert({
       where: { liveClassId_studentId: { liveClassId: id, studentId } },

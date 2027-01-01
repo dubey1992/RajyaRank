@@ -354,7 +354,7 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
       hi: ['"नया कोर्स" पर क्लिक करें।', 'कोर्स के अंदर पाठ और टेस्ट जोड़ना शुरू करें।'],
       en: ['Click "New course".', 'Start adding lessons and tests inside the course.'],
     },
-    goodToKnow: { hi: 'RajyaRank के अपने कोर्स सभी संस्थानों के साथ साझा हैं। संस्थान उन्हें देख सकते हैं, उन पर बैच और लाइव क्लास चला सकते हैं और समीक्षा के लिए पाठ भेज सकते हैं, पर उन्हें बदल, हटा या उनका मूल्य तय नहीं कर सकते। जो कोर्स छात्रों ने खरीदा है, उसे कोई नहीं हटा सकता।', en: 'RajyaRank’s own courses are shared with every institute. An institute can view them, run batches and live classes on them and send lessons for review, but can’t change, delete or price them. Nobody can delete a course that students have bought.' },
+    goodToKnow: { hi: 'RajyaRank के अपने कोर्स सभी संस्थानों के साथ साझा हैं। संस्थान उन्हें देख सकते हैं, उन पर बैच और लाइव क्लास चला सकते हैं और समीक्षा के लिए पाठ भेज सकते हैं, पर उन्हें बदल, हटा या उनका मूल्य तय नहीं कर सकते। इन कोर्स पर संस्थान की लाइव क्लास उसके अपने छात्रों के लिए होती है, जब तक उसे "आंतरिक + बाहरी" न चुना जाए। जो कोर्स छात्रों ने खरीदा है, उसे कोई नहीं हटा सकता।', en: 'RajyaRank’s own courses are shared with every institute. An institute can view them, run batches and live classes on them and send lessons for review, but can’t change, delete or price them. An institute’s live class on these courses is for its own students, unless it is set to “Internal + External”. Nobody can delete a course that students have bought.' },
     related: ['/admin/manage-content', '/admin/batches'],
   },
   '/admin/course-suggestions': {

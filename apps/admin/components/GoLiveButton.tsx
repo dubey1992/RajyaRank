@@ -2,10 +2,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, Alert } from '@rajyarank/ui';
+import type { LiveClassAudience } from '@rajyarank/contracts';
 import { apiFetch, type ApiError } from '@/lib/api';
+import { LiveClassAudienceField } from '@/components/LiveClassAudienceField';
 
-/** Teacher Today's "Go live" action (Phase 2) — a one-field modal (paste the
- *  YouTube Live URL/ID; title/duration/startsAt are all derived server-side
+/** Teacher Today's "Go live" action (Phase 2) — a short modal (paste the
+ *  YouTube Live URL/ID and say who it is for; title/duration/startsAt are all derived server-side
  *  from the session). Once live, attendance auto-marks itself (source=
  *  LIVE_CLASS) once the class ends via the worker sweep — reviewable/
  *  correctable on the existing, unchanged "Take roll call" screen. */
@@ -13,16 +15,22 @@ export function GoLiveButton({
   sessionId,
   locale,
   liveClassPhase,
+  defaultAudience = null,
+  canChooseAudience = false,
 }: {
   sessionId: string;
   locale: 'hi' | 'en';
   liveClassPhase: 'LIVE_NOW' | 'ENDED' | null;
+  /** Null for RajyaRank's own batch: its classes are for everyone with the course. */
+  defaultAudience?: LiveClassAudience | null;
+  canChooseAudience?: boolean;
 }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [youtubeUrlOrId, setYoutubeUrlOrId] = useState('');
+  const [audience, setAudience] = useState<LiveClassAudience>(defaultAudience ?? 'PUBLIC');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,7 +38,7 @@ export function GoLiveButton({
     setBusy(true);
     setError(null);
     try {
-      await apiFetch(`/teacher/sessions/${sessionId}/go-live`, { method: 'POST', body: JSON.stringify({ youtubeUrlOrId }) });
+      await apiFetch(`/teacher/sessions/${sessionId}/go-live`, { method: 'POST', body: JSON.stringify({ youtubeUrlOrId, audience: defaultAudience && canChooseAudience ? audience : undefined }) });
       setOpen(false);
       setYoutubeUrlOrId('');
       router.refresh();
@@ -70,6 +78,7 @@ export function GoLiveButton({
               onChange={(e) => setYoutubeUrlOrId(e.target.value)}
               placeholder="https://youtube.com/watch?v=... or youtu.be/..."
             />
+            {defaultAudience ? <div className="mt-3"><LiveClassAudienceField value={audience} onChange={setAudience} canChoose={canChooseAudience} locale={locale} /></div> : null}
             <div className="mt-4 flex justify-end gap-2">
               <Button variant="outline" onClick={() => setOpen(false)} className="min-h-[40px] px-4 text-sm">{L('रद्द करें', 'Cancel')}</Button>
               <Button onClick={() => void submit()} loading={busy} disabled={!youtubeUrlOrId.trim()} className="min-h-[40px] px-4 text-sm">{L('लाइव शुरू करें', 'Go live')}</Button>

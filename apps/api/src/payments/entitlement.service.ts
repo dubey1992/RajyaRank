@@ -1,11 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Order, Payment, Prisma, Product } from '@prisma/client';
+import type { LiveClass, Order, Payment, Prisma, Product } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { openExamPlans, opensExam, planExams, planSubject, type PlanExams } from '../billing/student-plan.util';
+
+/** The parts of a live class that decide who it is for. */
+export type LiveClassFor = Pick<LiveClass, 'courseId' | 'orgId' | 'batchId' | 'audience'>;
 
 /**
  * Entitlements are the SINGLE source of course access — never a global isPaid
@@ -323,6 +326,31 @@ export class EntitlementService {
       for (const { userId } of children) if (!examId || opensExam(await this.planExams(userId), examId)) userIds.add(userId);
     }
     return [...userIds];
+  }
+
+  /** Is this live class for this student? An INSTITUTE class is for that
+   *  institute's own students and the members of its batch. They need the
+   *  course too, like everyone: see hasCourseAccess. */
+  async isForStudent(userId: string, lc: LiveClassFor): Promise<boolean> {
+    return (await this.forAudience([userId], lc)).length > 0;
+  }
+
+  /** Everyone to tell about a live class. */
+  async entitledUserIdsForLiveClass(lc: LiveClassFor, examId: string | null): Promise<string[]> {
+    return this.forAudience(await this.entitledUserIdsForCourse(lc.courseId, examId), lc);
+  }
+
+  private async forAudience(userIds: string[], lc: LiveClassFor): Promise<string[]> {
+    if (lc.audience === 'PUBLIC' || !userIds.length) return userIds;
+    const rows = await this.prisma.user.findMany({
+      where: {
+        id: { in: userIds },
+        OR: [...(lc.orgId ? [{ orgId: lc.orgId }] : []), ...(lc.batchId ? [{ batchMemberships: { some: { batchId: lc.batchId, status: 'ACTIVE' as const } } }] : [])],
+      },
+      select: { id: true, orgId: true, org: { select: { status: true } } },
+    });
+    // While an institute is suspended, its own students can't use what is its.
+    return rows.filter((r) => !(r.orgId === lc.orgId && r.org?.status === 'SUSPENDED')).map((r) => r.id);
   }
 
   async listMine(userId: string) {

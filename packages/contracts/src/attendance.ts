@@ -21,6 +21,9 @@ export interface AttendanceTodayRow {
   // Today's "Go live" button) — null means no linked live class yet.
   liveClassId: string | null;
   liveClassPhase: 'LIVE_NOW' | 'ENDED' | null;
+  // GET /teacher/today only: who "Go live" is for unless the teacher chooses.
+  // Null for RajyaRank's own batch, which has no institute to keep it to.
+  goLiveAudience?: 'INSTITUTE' | 'PUBLIC' | null;
 }
 
 export interface AttendanceReportRow {
