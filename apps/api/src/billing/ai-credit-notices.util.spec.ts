@@ -1,4 +1,4 @@
-import { alertThreshold, istMonth, monthBefore, monthRange } from './ai-credit-notices.util';
+import { alertThreshold, istMonth, monthBefore, monthRange, shouldSendLink } from './ai-credit-notices.util';
 
 describe('alertThreshold', () => {
   it.each([
@@ -19,4 +19,20 @@ describe('months in Indian time', () => {
     expect(monthRange('2026-12')).toEqual({ gte: new Date('2026-11-30T18:30:00Z'), lt: new Date('2026-12-31T18:30:00Z') });
   });
   it('goes back over a new year', () => expect(monthBefore('2027-01')).toBe('2026-12'));
+});
+
+describe('shouldSendLink', () => {
+  const sent = (threshold: number, day = '2031-03-10') => ({ threshold, sentAt: new Date(`${day}T06:00:00Z`) });
+  it.each([
+    ['the first one', 80, null, false, true],
+    ['80 again this month', 80, sent(80), false, false],
+    ['0 after 80', 100, sent(80), false, true],
+    ['0 again', 100, sent(100), false, false],
+    ['80 after 0', 80, sent(100), false, false],
+    ['low right after buying', 80, sent(80), true, false],
+    ['out again after buying', 100, sent(100), true, true],
+    ['a new month', 80, sent(100, '2031-02-28'), false, true],
+  ] as const)('%s', (_name, reached, last, bought, send) => {
+    expect(shouldSendLink(reached, '2031-03', last, bought)).toBe(send);
+  });
 });

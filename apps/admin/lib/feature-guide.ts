@@ -168,8 +168,8 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     summary: { hi: 'अपने संस्थान का एआई क्रेडिट बैलेंस देखें, टॉप-अप करें और एआई सहायक को रोकें/चालू करें।', en: "View your institution's AI-credit balance, top up, and pause/resume the AI assistant." },
     whoUses: { hi: 'Academic Head।', en: 'Academic Head.' },
     whatYouCanDo: {
-      hi: ['एआई क्रेडिट बैलेंस और कार्य-वार उपयोग देखें।', 'टॉप-अप पैक खरीदें।', 'एआई सहायक को रोकें या फिर से चालू करें।', 'हर महीने का क्रेडिट विवरण PDF में डाउनलोड करें (जब चालू हो)।'],
-      en: ['See your AI-credit balance and usage by action.', 'Buy a top-up pack.', 'Pause or resume the AI assistant.', 'Download each month’s credit statement as a PDF (when switched on).'],
+      hi: ['एआई क्रेडिट बैलेंस और कार्य-वार उपयोग देखें।', 'टॉप-अप पैक खरीदें।', 'एआई सहायक को रोकें या फिर से चालू करें।', 'हर महीने का क्रेडिट विवरण PDF में डाउनलोड करें (जब चालू हो)।', 'क्रेडिट कम होने पर भुगतान लिंक पाने के लिए ऑटो टॉप-अप चुनें (जब चालू हो)।'],
+      en: ['See your AI-credit balance and usage by action.', 'Buy a top-up pack.', 'Pause or resume the AI assistant.', 'Download each month’s credit statement as a PDF (when switched on).', 'Choose auto top-up to get a payment link when credits are low (when switched on).'],
     },
     firstSteps: {
       hi: ['बैलेंस कार्ड देखें।', 'ज़रूरत पड़ने पर टॉप-अप पैक खरीदें।'],

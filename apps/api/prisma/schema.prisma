@@ -2067,6 +2067,7 @@ model Order {
   payments     Payment[]
   transfer     Transfer?
   planPurchase StudentPlanPurchase?
+  topUpLink    AiCreditTopUpLink?
 
   @@index([userId, status])
   @@map("orders")
@@ -3282,6 +3283,7 @@ model Organization {
   aiCreditLedger       OrgAiCreditLedger?
   aiCreditAlerts       AiCreditAlert[]
   aiCreditStatements   AiCreditStatement[]
+  aiCreditTopUpLinks   AiCreditTopUpLink[]
   courseChangeRequests CourseChangeRequest[]
 
   @@map("organizations")
@@ -3793,6 +3795,8 @@ model AiCreditTransaction {
   topicId    String? @map("topic_id")
   // On a failed_turn_refund: the DEBIT it gives back. Unique, so never twice.
   refundOfId String? @unique @map("refund_of_id")
+  // On a top_up paid from an emailed link: its order. Unique, so never twice.
+  orderId    String? @unique @map("order_id")
 
   ledger   OrgAiCreditLedger    @relation(fields: [ledgerId], references: [id], onDelete: Cascade)
   refundOf AiCreditTransaction? @relation("AiCreditRefund", fields: [refundOfId], references: [id], onDelete: Cascade)
@@ -3841,6 +3845,28 @@ model AiCreditStatement {
 
   @@unique([orgId, month])
   @@map("ai_credit_statements")
+}
+
+// A Razorpay payment link sent to an institute's Academic Head because auto
+// top-up is on and credits are low (UF-06). Paying it pays the order.
+model AiCreditTopUpLink {
+  id             String    @id @default(uuid())
+  orgId          String    @map("org_id")
+  orderId        String    @unique @map("order_id")
+  providerLinkId String    @unique @map("provider_link_id")
+  url            String
+  credits        Int // as promised when the link was made
+  threshold      Int // percent used when last sent: 80 or 100
+  sentAt         DateTime  @map("sent_at")
+  expiresAt      DateTime  @map("expires_at")
+  cancelledAt    DateTime? @map("cancelled_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, sentAt])
+  @@map("ai_credit_top_up_links")
 }
 
 // On/off switches a Super Admin can flip without a deploy (UF-03). The list of

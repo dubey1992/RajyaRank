@@ -36,6 +36,6 @@ A credit given back after a failed question is left out, and so is the use it ga
 
 PDFKit's own fonts have no Hindi, so `apps/api/assets/fonts` holds Noto Sans Devanagari (free licence beside it). `Dockerfile.api` copies the folder into the image.
 
-## Not built yet
+## Topping up
 
-Automatic top-up still only writes a log line. Sending the Head a payment link comes next. A saved card is never charged.
+See [auto top-up links](ai-credit-auto-top-up.md).

@@ -449,6 +449,7 @@ export class PaymentsService {
       account_id?: string;
       payload?: {
         payment?: { entity?: { id?: string; order_id?: string; amount?: number; method?: string } };
+        payment_link?: { entity?: { id?: string; status?: string; amount_paid?: number } };
         subscription?: { entity?: { id?: string; current_end?: number | null } };
         account?: { entity?: { id?: string } };
         settlement?: { entity?: { id?: string; amount?: number; fees?: number; tax?: number; utr?: string; status?: string; created_at?: number } };
@@ -471,6 +472,14 @@ export class PaymentsService {
         else if (order) await this.planPurchases.paid(order.id); // finishes a plan that didn't start
         const method = event.payload?.payment?.entity?.method;
         if (order && paymentId && method) await this.prisma.payment.updateMany({ where: { orderId: order.id, providerPaymentId: paymentId }, data: { rawMetadata: { method } } });
+      }
+    } else if (event.event === 'payment_link.paid') {
+      try {
+        await this.topUpLinkPaid(event.payload?.payment_link?.entity, event.payload?.payment?.entity?.id);
+      } catch (err) {
+        // No browser reports this payment, so let Razorpay send it again.
+        await this.prisma.paymentEvent.deleteMany({ where: { providerEventId: eventId } });
+        throw err;
       }
     } else if (event.event === 'payment.failed') {
       // Nothing changes: the student can try again on the same order. Only kept
@@ -892,6 +901,19 @@ export class PaymentsService {
     }));
   }
 
+  /** An AI-credit link sent by auto top-up was paid (UF-06). A cancelled or
+   *  expired link still counts: the money has been taken. */
+  private async topUpLinkPaid(paid: { id?: string; status?: string; amount_paid?: number } | undefined, paymentId?: string) {
+    const link = paid?.id ? await this.prisma.aiCreditTopUpLink.findUnique({ where: { providerLinkId: paid.id }, include: { order: true } }) : null;
+    if (!link) return;
+    if (paid?.status !== 'paid' || (paid.amount_paid ?? 0) < link.order.amountMinor) {
+      this.logger.warn(`Payment link ${link.id} was reported paid without the full amount. No credits added.`);
+      return;
+    }
+    await this.aiCredits.creditFromTopUp(link.orgId, link.credits, link.orderId);
+    await this.markPaid(link.orderId, paymentId);
+  }
+
   private async markPaid(orderId: string, providerPaymentId?: string, fbMeta?: ClientFbMeta) {
     // Row-lock the order for this check-and-transition. The client's /verify
     // call and Razorpay's payment.captured + order.paid webhooks (sent as two
@@ -909,7 +931,7 @@ export class PaymentsService {
       if (!row) throw AppError.notFound('Order not found.');
       if (row.status === 'PAID') return null; // another concurrent caller already handled this order
 
-      const order = await tx.order.update({ where: { id: orderId }, data: { status: 'PAID' }, include: { product: true, payments: true } });
+      const order = await tx.order.update({ where: { id: orderId }, data: { status: 'PAID' }, include: { product: true, payments: true, topUpLink: { select: { id: true } } } });
       const payment = order.payments[0] ?? null;
       if (payment) {
         await tx.payment.update({
@@ -932,6 +954,8 @@ export class PaymentsService {
     let plan: Awaited<ReturnType<StudentPlanPurchasesService['paid']>> = null;
     if (order.product.kind === 'STUDENT_PLAN') {
       plan = await this.planPurchases.paid(orderId);
+    } else if (order.topUpLink) {
+      // Credited by topUpLinkPaid, to the institute the link was sent to.
     } else if (order.product.kind === 'AI_CREDIT_PACK') {
       const buyerOrg = await this.prisma.user.findUnique({ where: { id: order.userId }, select: { orgId: true } });
       if (buyerOrg?.orgId && order.product.aiCreditAmount) {

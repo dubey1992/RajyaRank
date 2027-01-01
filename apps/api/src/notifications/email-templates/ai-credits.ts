@@ -108,3 +108,45 @@ export function creditStatementEmail(s: CreditStatementFacts, locale: EmailLocal
     }),
   };
 }
+
+export interface TopUpLinkFacts {
+  orgName: string;
+  balance: number;
+  titleHi: string;
+  titleEn: string;
+  credits: number;
+  amountMinor: number;
+  expiresAt: Date;
+}
+
+/** Auto top-up's payment link, in the app and by email. */
+export function topUpLinkText(f: TopUpLinkFacts, locale: EmailLocale) {
+  const price = `₹${num(f.amountMinor / 100)}`;
+  return {
+    title: L(locale, 'AI क्रेडिट टॉप-अप का लिंक तैयार है', 'Your AI credit top-up link is ready'),
+    body: L(
+      locale,
+      `${f.orgName} के पास ${num(f.balance)} AI क्रेडिट बचे हैं। ऑटो टॉप-अप चालू है, इसलिए हमने ${f.titleHi} का भुगतान लिंक बनाया है: ${num(f.credits)} क्रेडिट, ${price}। जब तक आप भुगतान नहीं करते, कोई पैसा नहीं कटेगा।`,
+      `${f.orgName} has ${num(f.balance)} AI credits left. Auto top-up is on, so we made a payment link for ${f.titleEn}: ${num(f.credits)} credits for ${price}. Nothing is charged unless you pay.`,
+    ),
+  };
+}
+
+export function topUpLinkEmail(f: TopUpLinkFacts, locale: EmailLocale, payUrl: string) {
+  const { title, body } = topUpLinkText(f, locale);
+  const until = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(f.expiresAt);
+  return {
+    subject: `RajyaRank: ${title}`,
+    html: renderEmailLayout({
+      locale,
+      heading: title,
+      preheader: title,
+      bodyHtml: `<p style="margin:0 0 12px;">${escapeHtml(body)}</p><p style="margin:0;">${L(
+        locale,
+        `लिंक ${until} तक काम करेगा। Razorpay से भुगतान की पुष्टि होते ही क्रेडिट जुड़ जाएँगे। ऑटो टॉप-अप आप AI क्रेडिट पेज पर कभी भी बंद कर सकते हैं।`,
+        `The link works until ${until}. Credits are added as soon as Razorpay confirms the payment. You can turn auto top-up off at any time on the AI Credits page.`,
+      )}</p>`,
+      cta: { label: L(locale, `₹${num(f.amountMinor / 100)} का भुगतान करें`, `Pay ₹${num(f.amountMinor / 100)}`), href: payUrl },
+    }),
+  };
+}

@@ -11,6 +11,13 @@ export function monthRange(month: string): { gte: Date; lt: Date } {
 
 export const monthBefore = (month: string) => istMonth(new Date(monthRange(month).gte.getTime() - 1));
 
+/** Whether to send a top-up link now. Once a month for each limit, and again
+ *  at 0 if credits were bought since the last one and ran out too. */
+export function shouldSendLink(reached: 80 | 100, month: string, last: { sentAt: Date; threshold: number } | null, boughtSince: boolean): boolean {
+  if (!last || istMonth(last.sentAt) !== month) return true;
+  return boughtSince ? reached === 100 : reached > last.threshold;
+}
+
 /** Which warning fits, as percent used: 100 when nothing is left, 80 when a
  *  fifth or less is. What the institute had this month is what is left plus
  *  what it used. Nothing used this month means nothing ran out this month. */
