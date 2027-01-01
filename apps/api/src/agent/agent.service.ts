@@ -13,6 +13,7 @@ import { ToolRegistryService } from './tools/tool-registry.service';
 import { AgentQuotaService, DAILY_CHECKS, DAILY_LOOKUPS, DEFAULT_DAILY_STUDENT_MESSAGES, nextReset } from './agent-quota.service';
 import { StudentSubscriptionsService, type TutorLimits } from '../billing/student-subscriptions.service';
 import { AiCreditsService } from '../billing/ai-credits.service';
+import { AiCreditLimitsService, type LimitReached } from '../billing/ai-credit-limits.service';
 import { assertPlanOpen } from '../billing/student-plan-access';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { TutorOpsService } from './tutor-ops.service';
@@ -44,7 +45,7 @@ interface TurnCharge {
   limits?: TutorLimits;
 }
 
-type InstituteFallbackReason = 'paused' | 'exhausted' | 'daily_limit';
+type InstituteFallbackReason = 'paused' | 'exhausted' | 'daily_limit' | LimitReached;
 
 function questionsUsedMessage(cap: number, hi: boolean): string {
   return hi
@@ -83,16 +84,31 @@ function instituteFallbackBlockedMessage(reason: InstituteFallbackReason, hi: bo
         paused: 'आपके संस्थान के लिए RajyaRank AI ट्यूटर अभी रोका हुआ है',
         exhausted: 'आपके संस्थान के एआई क्रेडिट खत्म हो गए हैं',
         daily_limit: 'आपने आज अपने संस्थान की सीमा तक प्रश्न पूछ लिए हैं',
+        off: 'आपके संस्थान ने अपने एआई क्रेडिट आपके लिए बंद कर दिए हैं',
+        batch_limit: 'आपके बैच के लिए संस्थान की इस महीने की एआई सीमा पूरी हो गई है',
+        staff_limit: 'आपके संस्थान की इस महीने की एआई सीमा पूरी हो गई है',
       }[reason]
     : {
         paused: 'RajyaRank AI Tutor is currently paused for your institute',
         exhausted: "Your institute's AI credits are used up for now",
         daily_limit: "You've reached your institute's daily tutor limit for today",
+        off: 'Your institute has switched off its AI credits for you',
+        batch_limit: "Your institute's AI limit for your batch is reached for this month",
+        staff_limit: "Your institute's AI limit is reached for this month",
       }[reason];
   return hi
     ? `${institute}, और आपके अपने प्लान के आज के प्रश्न भी खत्म हो गए हैं। कल फिर कोशिश करें।`
     : `${institute}, and you've also used today's questions on your own plan. Try again tomorrow.`;
 }
+
+/** Why a staff member's question wasn't asked. */
+const STAFF_REFUSED: Record<'paused' | 'exhausted' | LimitReached, { hi: string; en: string }> = {
+  paused: { hi: 'आपके संस्थान के लिए एआई सहायक रुका हुआ है। इसे एडमिन पोर्टल के एआई क्रेडिट पेज से फिर चालू करें।', en: 'The AI assistant is paused for your institute. Resume it from AI Credits in the admin portal.' },
+  exhausted: { hi: 'आपके संस्थान के एआई क्रेडिट खत्म हो गए हैं। एडमिन पोर्टल के एआई क्रेडिट पेज से टॉप-अप करें।', en: "Your institute's AI credits are used up for now. Top up from AI Credits in the admin portal." },
+  off: { hi: 'आपके संस्थान ने अपने एआई क्रेडिट आपके लिए बंद कर दिए हैं। अपने संस्थान प्रमुख से बात करें।', en: 'Your institute has switched off its AI credits for you. Speak to your Academic Head.' },
+  staff_limit: { hi: 'आपके लिए संस्थान की इस महीने की एआई सीमा पूरी हो गई है। यह अगले महीने की 1 तारीख़ से फिर शुरू होगी। सीमा बढ़ाने के लिए अपने संस्थान प्रमुख से बात करें।', en: 'You have reached your institute’s AI limit for this month. It starts again on the 1st. To raise it, speak to your Academic Head.' },
+  batch_limit: { hi: 'संस्थान की इस महीने की एआई सीमा पूरी हो गई है।', en: 'Your institute’s AI limit for this month is reached.' },
+};
 
 const COMMON_RULES = `Ground every factual claim in a tool call — never estimate or invent a number.
 Exam facts (dates, vacancies, cut-offs, fees) are not something you know — say you don't know and point to the official notice instead of guessing.
@@ -177,6 +193,7 @@ export class AgentService {
     private readonly ops: TutorOpsService,
     private readonly sites: OfficialSitesService,
     private readonly photos: TutorPhotosService,
+    private readonly creditLimits: AiCreditLimitsService,
   ) {
     // Degrades gracefully when unconfigured — same contract as
     // MetaConversionsApiService/FcmService: no key yet, no crash at boot.
@@ -373,11 +390,7 @@ export class AgentService {
     if (kind === 'STAFF_ASSISTANT' && principal.orgId) {
       const debited = await this.aiCredits.debitOneForTurn(principal.orgId, principal, chatRow.id);
       if (!debited.ok) {
-        throw AppError.conflict(
-          debited.reason === 'paused'
-            ? 'The AI assistant is paused for your institute. Resume it from AI Credits in the admin portal.'
-            : "Your institute's AI credits are used up for now. Top up from AI Credits in the admin portal.",
-        );
+        throw AppError.conflict(STAFF_REFUSED[debited.reason][(await this.wantsHindi(principal, input.message)) ? 'hi' : 'en']);
       }
       charge.creditTxId = debited.transactionId;
     }
@@ -429,6 +442,9 @@ export class AgentService {
             charge.giveBack = () => this.quota.giveBackOrgStudentDaily(orgId, userId, askedAt);
           } else {
             instituteFallbackReason = debited.reason;
+            // No credit was used, so it isn't one of today's institute questions either.
+            await this.quota.giveBackOrgStudentDaily(orgId, userId, askedAt);
+            if (debited.reason === 'off' || debited.reason === 'batch_limit') void this.creditLimits.tellStudent(orgId, userId, debited.reason);
           }
         }
       }

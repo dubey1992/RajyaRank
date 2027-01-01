@@ -161,12 +161,12 @@ export class AiCreditNoticesService implements OnModuleInit, OnModuleDestroy {
     return { opening, granted, toppedUp, otherAdded, used, closing: opening + granted + toppedUp + otherAdded - used, details };
   }
 
-  private pageUrl(locale: 'hi' | 'en') {
+  pageUrl(locale: 'hi' | 'en') {
     return `${this.env.ADMIN_PUBLIC_URL}/${locale}/admin/ai-credits`;
   }
 
   /** PAYMENT can't be muted: an institute must not miss running out. */
-  private async tellHeads(orgId: string, message: Omit<EmitInput, 'userId' | 'category'>) {
+  async tellHeads(orgId: string, message: Omit<EmitInput, 'userId' | 'category'>) {
     const heads = await this.prisma.user.findMany({
       where: { orgId, kind: 'STAFF', status: 'ACTIVE', deletedAt: null, roles: { some: { role: { key: 'ACADEMIC_HEAD' } } } },
       select: { id: true },

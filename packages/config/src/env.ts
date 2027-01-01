@@ -53,6 +53,10 @@ export const apiEnvSchema = z.object({
   OTP_TTL: z.coerce.number().int().positive().default(300),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   // Text messages a day (SEC-05): in all, outside India, and to one number.
+  // An Academic Head is told when one person uses more than this many times
+  // their own daily average, and at least this many credits in a day (CL-03).
+  AI_UNUSUAL_USE_TIMES: z.coerce.number().positive().default(3),
+  AI_UNUSUAL_USE_MIN_CREDITS: z.coerce.number().int().positive().default(30),
   SMS_DAILY_BUDGET: z.coerce.number().int().positive().default(2000),
   SMS_ABROAD_DAILY_BUDGET: z.coerce.number().int().positive().default(200),
   SMS_PER_NUMBER_DAILY: z.coerce.number().int().positive().default(10),

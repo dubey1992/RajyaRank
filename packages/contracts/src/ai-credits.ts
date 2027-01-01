@@ -165,7 +165,25 @@ export interface AiActivitySummary {
   byFeature: { feature: AiCreditFeature; credits: number }[];
   byBatch: { batchId: string; nameHi: string; nameEn: string; credits: number }[];
   /** Set when one person is chosen. dailyLimit is null for staff. */
-  person: { userId: string; userName: string | null; role: AiCreditUserRole; dailyLimit: number | null } | null;
+  person: { userId: string; userName: string | null; role: AiCreditUserRole; dailyLimit: number | null; off: AiCreditsOff | null } | null;
+}
+
+// ── Limits for one person or one batch (CL-03) ──
+
+export const AI_CREDIT_LIMIT_MAX = 100_000;
+/** null: no limit. */
+export const setAiCreditLimitSchema = z.object({ monthlyLimit: z.number().int().min(1).max(AI_CREDIT_LIMIT_MAX).nullable() });
+export type SetAiCreditLimit = z.infer<typeof setAiCreditLimitSchema>;
+export const switchAiCreditsOffSchema = z.object({ reason: z.string().trim().min(5).max(300) });
+export type SwitchAiCreditsOff = z.infer<typeof switchAiCreditsOffSchema>;
+
+/** Since when a person can't use the institute's credits, and why. */
+export interface AiCreditsOff { since: string; reason: string }
+export interface AiCreditLimitsView {
+  /** All staff, then this month's top 10 students and any who are switched off. */
+  people: { userId: string; name: string | null; role: AiCreditUserRole; used: number; monthlyLimit: number | null; off: AiCreditsOff | null }[];
+  /** `used` is this month's credits used by the batch's students. */
+  batches: { batchId: string; nameHi: string; nameEn: string; used: number; monthlyLimit: number | null }[];
 }
 
 const MONTHS = {

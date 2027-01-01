@@ -18,6 +18,7 @@ import { csvCell } from '../common/csv.util';
 import { AppError } from '../common/errors/app-error';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { creditsOff } from './ai-credit-notices.util';
 
 const DAY = 86_400_000;
 const IST = 330 * 60_000;
@@ -187,9 +188,15 @@ export class AiCreditActivityService {
       byFeature: [...byFeature].map(([feature, credits]) => ({ feature, credits })).sort((a, b) => b.credits - a.credits),
       byBatch: batches.map((b) => ({ batchId: b.batchId!, ...(batchNames.get(b.batchId!) ?? { nameHi: b.batchId!, nameEn: b.batchId! }), credits: b._sum.amount ?? 0 })),
       person: latest
-        ? { userId: latest.userId!, userName: names.get(latest.userId!) ?? null, role: latest.role as AiCreditUserRole, dailyLimit: latest.role === 'STUDENT' ? ledger.studentDailyTutorLimit : null }
+        ? { userId: latest.userId!, userName: names.get(latest.userId!) ?? null, role: latest.role as AiCreditUserRole, dailyLimit: latest.role === 'STUDENT' ? ledger.studentDailyTutorLimit : null, off: await this.switchedOff(actor, latest.userId!) }
         : null,
     };
+  }
+
+  /** null too while the limits feature is off. */
+  private async switchedOff(actor: Principal, userId: string) {
+    if (!(await this.features.isOn('ai_credit_person_limits', actor))) return null;
+    return creditsOff(await this.prisma.aiCreditLimit.findUnique({ where: { orgId_userId: { orgId: actor.orgId!, userId } } }));
   }
 
   /** The CSV, in parts. The audit entry is written before the first part. */

@@ -45,6 +45,38 @@ export function creditAlertEmail(facts: CreditAlertFacts, locale: EmailLocale, p
   };
 }
 
+/** One line for each person who used far more than they usually do (CL-03). */
+export type UnusualUse = { name: string | null; credits: number; average: number }[];
+
+const unusualLine = ({ name, credits, average }: UnusualUse[number], locale: EmailLocale) =>
+  L(
+    locale,
+    `${name ?? 'बिना नाम'}: आज ${num(credits)} क्रेडिट। 14 दिन का रोज़ का औसत: ${num(average)}।`,
+    `${name ?? 'No name'}: ${num(credits)} credits today. Daily average over 14 days: ${num(average)}.`,
+  );
+
+export function unusualUseText(people: UnusualUse, locale: EmailLocale) {
+  return {
+    title: L(locale, 'AI क्रेडिट का असामान्य इस्तेमाल', 'Unusual use of AI credits'),
+    body: people.map((p) => unusualLine(p, locale)).join('\n'),
+  };
+}
+
+export function unusualUseEmail(people: UnusualUse, locale: EmailLocale, pageUrl: string) {
+  const { title } = unusualUseText(people, locale);
+  const what = L(locale, 'AI क्रेडिट पेज पर आप किसी की मासिक सीमा तय कर सकते हैं या उनके लिए क्रेडिट बंद कर सकते हैं।', 'On the AI Credits page you can set a monthly limit or switch credits off for one person.');
+  return {
+    subject: `RajyaRank: ${title}`,
+    html: renderEmailLayout({
+      locale,
+      heading: title,
+      preheader: title,
+      bodyHtml: `${people.map((p) => `<p style="margin:0 0 8px;">${escapeHtml(unusualLine(p, locale))}</p>`).join('')}<p style="margin:12px 0 0;">${what}</p>`,
+      cta: { label: L(locale, 'AI क्रेडिट देखें', 'View AI credits'), href: pageUrl },
+    }),
+  };
+}
+
 export interface CreditStatementFacts {
   orgName: string;
   month: string;

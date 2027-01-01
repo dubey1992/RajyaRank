@@ -15,6 +15,7 @@ import {
 } from '@rajyarank/contracts';
 import { apiDownload, apiFetch, type ApiError } from '@/lib/api';
 import { istDateTime } from '@/lib/format-date';
+import { AiPersonSwitch } from './AiCreditLimits';
 import { SearchInput } from './SearchInput';
 
 const DAY = 86_400_000;
@@ -54,7 +55,7 @@ function Totals({ title, rows }: { title: string; rows: { key: string; label: st
 
 /** Academic Head: who used the institute's AI credits, when and for what
  *  (CL-02). Shows no question or answer; the API never sends one. */
-export function AiActivityLog({ locale }: { locale: 'hi' | 'en' }) {
+export function AiActivityLog({ locale, canSwitchOff, myId }: { locale: 'hi' | 'en'; canSwitchOff: boolean; myId: string }) {
   const hi = locale === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
   const [from, setFrom] = useState(() => istDay(29));
@@ -201,6 +202,9 @@ export function AiActivityLog({ locale }: { locale: 'hi' | 'en' }) {
                   ? L('कोई सीमा नहीं', 'No limit')
                   : L(`संस्थान के क्रेडिट से ${person.dailyLimit} सवाल`, `${person.dailyLimit} questions from institute credits`)}
               </p>
+              {canSwitchOff && person.userId !== myId ? (
+                <AiPersonSwitch key={person.userId} userId={person.userId} name={person.userName ?? noName} off={person.off} locale={locale} onChange={(off) => setSummary((s) => (s?.person ? { ...s, person: { ...s.person, off } } : s))} />
+              ) : null}
             </>
           ) : null}
           <button type="button" onClick={() => choosePerson('')} className="ml-auto rounded-md border border-line px-3 py-2 text-xs font-bold text-navy-900 hover:bg-surface-soft">

@@ -26,7 +26,7 @@ If the refund itself can't be saved, the API logs `was not refunded after a fail
 
 A failed question doesn't count towards the student's daily limit either. See [tutor-when-ai-is-off.md](tutor-when-ai-is-off.md).
 
-Alerts and the monthly statement are in [ai-credit-notices.md](ai-credit-notices.md).
+Alerts and the monthly statement are in [ai-credit-notices.md](ai-credit-notices.md). Limits for one person or batch are in [ai-credit-limits.md](ai-credit-limits.md).
 
 ## Where to see it
 
