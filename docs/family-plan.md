@@ -28,7 +28,7 @@ One payment covers up to 2 children. Each has their own account and their own li
 - **A lower number removes nobody.** A family that has paid keeps its places until it next pays.
 - **One family at a time** for each child.
 - **After a child is removed, their place stays taken for 30 days**, even for the same child.
-- **The first child can't be removed.** The plan was bought on their account.
+- **A parent can't remove the first child.** The plan was bought on their account. A Super Admin can: see [below](#removing-the-first-child).
 
 The limit is checked while the family's row is locked, so two children joining together can't pass it.
 
@@ -49,12 +49,23 @@ The limit is checked while the family's row is locked, so two children joining t
 
 Admin portal → Platform → Student Plans shows a family as one row, with all its children's questions and cost added up. Open it to see each child. **Remove** needs a reason, tells the child, and is saved in the log.
 
+### Removing the first child
+
+The plan moves to the child who joined next, and nothing changes for the children who stay: same end date, same limits. Family time already paid for and not started moves too. If the Family plan itself hadn't started, because the first child was still using up a plan of their own, it starts at once.
+
+- A child with a plan of their own, running or paid for, is skipped. So is one who has held another family. If nobody is left to take the plan, the first child can't be removed; refund the payment to end the plan.
+- **Autopay is turned off.** The card may belong to the child who was removed. The plan is then renewed by paying again.
+- A parent keeps running the family from the same email. If the first child was an adult running it themselves, it goes to the new child's parent, or to the new child if they are an adult. Without a confirmed email for them, the move is refused.
+- Unpaid Family payment links for the first child stop working.
+- Payments stay in the first child's history. Refunding one there still shortens the family's plan.
+
 | Audit action | When |
 | --- | --- |
 | `student_plan.family_opened` | "My family" was opened |
 | `student_plan.family_code_made` | The parent made a code |
 | `student_plan.family_joined` | A child joined: `via` is `CODE` or `REQUEST` |
-| `student_plan.family_removed` | The parent or a Super Admin removed a child |
+| `student_plan.family_removed` | The parent or a Super Admin removed a child. `movedTo` is set if the plan moved to another child |
+| `student_plan.family_moved` | The plan moved to this child, because the first child was removed |
 
 ## Where things are
 

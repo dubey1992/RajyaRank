@@ -119,13 +119,15 @@ function FamilyBlock({ family, userId, locale, onOpen, onDone }: { family: PlanS
   const [error, setError] = useState<string | null>(null);
   const total = family.children.reduce((sum, c) => ({ questions: sum.questions + c.tutor.questions, costMinor: sum.costMinor + c.tutor.costMinor }), { questions: 0, costMinor: 0 });
 
-  async function remove(memberId: string) {
+  async function remove({ memberId, holder }: PlanStudentFamily['children'][number]) {
     if (reason.trim().length < 5) return setError(L('कारण लिखें (कम से कम 5 अक्षर)।', 'Write a reason of at least 5 characters.'));
     setBusy(true);
     setError(null);
     try {
       await apiFetch(`/admin/plan-students/${userId}/family/remove`, { method: 'POST', body: JSON.stringify({ memberId, reason: reason.trim() }) });
-      await onDone(L('बच्चा प्लान से हटा दिया गया। उन्हें बता दिया गया है।', 'The child was removed from the plan. They have been told.'));
+      await onDone(holder
+        ? L('बच्चा हटा दिया गया, और प्लान परिवार के दूसरे बच्चे के खाते पर चला गया। दोनों को बता दिया गया है।', 'The child was removed, and the plan moved to another child in the family. Both have been told.')
+        : L('बच्चा प्लान से हटा दिया गया। उन्हें बता दिया गया है।', 'The child was removed from the plan. They have been told.'));
     } catch (e) {
       setError(actionError(e as ApiError, L));
     } finally {
@@ -149,11 +151,12 @@ function FamilyBlock({ family, userId, locale, onOpen, onDone }: { family: PlanS
                   : <button type="button" onClick={() => onOpen(c.userId)} className="break-words text-left text-sm font-bold text-teal-600 underline">{c.name || L('नाम नहीं दिया', 'No name yet')}</button>}
                 <p className="text-xs text-muted">{c.holder ? L('प्लान इनके खाते पर है', 'The plan is on this account') : L(`${formatDate(c.joinedAt)} से`, `Since ${formatDate(c.joinedAt)}`)} · {L(`7 दिन: ${c.tutor.questions}, ${inr(c.tutor.costMinor)}`, `7 days: ${c.tutor.questions}, ${inr(c.tutor.costMinor)}`)}</p>
               </div>
-              {c.holder ? null : <button type="button" aria-expanded={removing === c.memberId} onClick={() => { setRemoving(removing === c.memberId ? null : c.memberId); setError(null); }} className="min-h-[36px] shrink-0 rounded-md border border-line bg-white px-3 text-xs font-bold text-danger hover:bg-surface-soft">{L('हटाएँ', 'Remove')}</button>}
+              {c.holder && family.children.length < 2 ? null : <button type="button" aria-expanded={removing === c.memberId} onClick={() => { setRemoving(removing === c.memberId ? null : c.memberId); setError(null); }} className="min-h-[36px] shrink-0 rounded-md border border-line bg-white px-3 text-xs font-bold text-danger hover:bg-surface-soft">{L('हटाएँ', 'Remove')}</button>}
             </div>
             {removing === c.memberId ? (
-              <form noValidate onSubmit={(e) => { e.preventDefault(); void remove(c.memberId); }} className="mt-2 grid gap-2 rounded-lg bg-surface-soft p-3">
+              <form noValidate onSubmit={(e) => { e.preventDefault(); void remove(c); }} className="mt-2 grid gap-2 rounded-lg bg-surface-soft p-3">
                 <p className="text-xs text-ink">{L(`प्लान इनके लिए आज ही बंद हो जाएगा। इनकी जगह ${FAMILY_PLACE_DAYS} दिन तक किसी और को नहीं मिलेगी।`, `The plan stops for them today. Nobody can take their place for ${FAMILY_PLACE_DAYS} days.`)}</p>
+                {c.holder ? <p className="text-xs text-ink">{L('प्लान इनके खाते पर है, इसलिए यह बचे हुए समय के साथ उस बच्चे के खाते पर जाएगा जो इनके बाद सबसे पहले जुड़ा। जिनका अपना प्लान चल रहा है, उन्हें नहीं मिलेगा। ऑटोपे चालू हो तो बंद हो जाएगा।', 'The plan is on this account, so it moves, with the time left on it, to the child who joined next. A child with a plan of their own is skipped. Autopay is turned off if it is on.')}</p> : null}
                 <label className="block text-xs font-bold text-muted">{L('कारण', 'Reason')}<textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className={input} /></label>
                 {error ? <Alert tone="error">{error}</Alert> : null}
                 <Button type="submit" loading={busy} className="text-sm">{L('प्लान से हटाएँ', 'Remove from the plan')}</Button>

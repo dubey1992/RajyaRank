@@ -445,10 +445,93 @@ it('a Super Admin sees one row for the family, and can remove a child with a rea
   const kid = seen.family!.children[1]!;
   await api('post', `admin/plan-students/${f.holder.userId}/family/remove`, f.holder.cookie).send({ memberId: kid.memberId, reason: 'Wrong child' }).expect(403);
   const actions = get(PlanStudentActionsService);
-  await expect(actions.removeFamilyChild(admin, f.holder.userId, { memberId: seen.family!.children[0]!.memberId, reason: 'Wrong child' })).rejects.toMatchObject({ code: 'CONFLICT' });
   await actions.removeFamilyChild(admin, f.holder.userId, { memberId: kid.memberId, reason: 'Wrong child' });
   expect(await prisma.auditLog.findFirstOrThrow({ where: { action: 'student_plan.family_removed', targetId: child.userId } })).toMatchObject({ actorUserId: 'seed-super-admin', after: { reason: 'Wrong child' } });
   expect(await opens(child)).toMatchObject({ ownA: false });
+  // Nobody is left to take the plan.
+  await expect(actions.removeFamilyChild(admin, f.holder.userId, { memberId: seen.family!.children[0]!.memberId, reason: 'Wrong child' })).rejects.toMatchObject({ code: 'CONFLICT' });
+  expect(await opens(f.holder)).toMatchObject({ ownA: true });
+});
+
+const removeFirst = async (f: { holder: Student }) => {
+  const { id } = await prisma.studentFamilyMember.findFirstOrThrow({ where: { userId: f.holder.userId, removedAt: null } });
+  return get(PlanStudentActionsService).removeFamilyChild(admin, f.holder.userId, { memberId: id, reason: 'Parents separated' });
+};
+it('removing the first child moves the plan, its dates, what is paid ahead and its refunds', async () => {
+  const f = await family('first');
+  const child = await student('firstchild');
+  const code = await f.code();
+  await join(child, code).expect(200);
+  const renewed = await pay(f.holder, 'FAMILY', 3);
+  await prisma.studentSubscription.update({ where: { userId: f.holder.userId }, data: { razorpaySubscriptionId: `sub_first_${tag}` } });
+  // An old plan whose autopay was never turned off at Razorpay.
+  await prisma.studentSubscription.create({ data: { userId: child.userId, planId: plan.CLASS!.id, billingCycle: 'MONTHLY', status: 'PAST_DUE', currentPeriodEnd: new Date(Date.now() - 20 * DAY), razorpaySubscriptionId: `sub_stale_${tag}` } });
+  const { currentPeriodEnd: end } = await row(f.holder);
+  await removeFirst(f);
+
+  for (const id of ['first', 'stale']) expect(razorpay).toHaveBeenCalledWith('POST', `/subscriptions/sub_${id}_${tag}/cancel`, {});
+  expect(await opens(f.holder)).toMatchObject({ ownA: false });
+  expect(await opens(child)).toMatchObject({ ownA: true });
+  expect(await mine(child)).toMatchObject({ planCode: 'FAMILY', currentPeriodEnd: end!.toISOString(), autopay: false, family: { holder: true, children: 1 } });
+  const students = get(PlanStudentsService);
+  expect(await students.row(child.userId)).toMatchObject({ status: 'ACTIVE', plan: { code: 'FAMILY' } });
+  expect(await students.row(f.holder.userId)).toMatchObject({ status: 'ENDED' });
+  // The removed adult no longer runs the family, and the new one does.
+  const p = await parent(child.email);
+  expect(await p.family()).toMatchObject({ placesLeft: 0, children: [{ first: true }] });
+  await f.call('view').expect((r) => expect(r.body.data?.families ?? []).toEqual([]));
+  for (const [action, targetId] of [['student_plan.family_removed', f.holder.userId], ['student_plan.family_moved', child.userId]] as const) expect(await prisma.auditLog.findFirstOrThrow({ where: { action, targetId } })).toMatchObject({ actorUserId: 'seed-super-admin', after: { reason: 'Parents separated' } });
+
+  await payments.refund(admin, { paymentId: (await prisma.payment.findFirstOrThrow({ where: { orderId: renewed.orderId } })).id });
+  near((await row(child)).currentPeriodEnd, addMonths(new Date(), 1));
+  // Both can pay again, each for their own.
+  await pay(f.holder, 'CLASS', 1);
+  await pay(child, 'FAMILY', 1);
+  expect([(await mine(f.holder))!.planCode, (await mine(child))!.planCode]).toEqual(['CLASS', 'FAMILY']);
+}, 30_000);
+
+it('a Family plan that is still waiting moves too, and keeps the first child’s own plan', async () => {
+  const holder = await student('firstwait');
+  await pay(holder, 'CLASS', 1);
+  await pay(holder, 'FAMILY', 1);
+  const child = await student('firstwaitchild');
+  await join(child, await (await parent(holder.email)).code()).expect(200);
+  await removeFirst({ holder });
+  expect(await mine(holder)).toMatchObject({ planCode: 'CLASS', next: null });
+  expect(await mine(child)).toMatchObject({ planCode: 'FAMILY', family: { holder: true } });
+});
+
+it('the plan skips a child with a plan of their own, and stays with the parent who runs it', async () => {
+  const parentEmail = `${tag}-firstmum@example.com`;
+  const holder = await student('firstminor', { ...minor });
+  await consent(holder, parentEmail);
+  await get(PlanStudentActionsService).changePlan(admin, holder.userId, { planId: plan.FAMILY!.id, endsOn: new Date(Date.now() + 20 * DAY).toISOString().slice(0, 10), reason: 'Given for a test' } as never);
+  await prisma.studentFamily.update({ where: { holderId: holder.userId }, data: { maxChildren: 3 } });
+  const [busy, free] = [await student('firstbusy'), await student('firstfree', { ...minor })];
+  await pay(busy, 'CLASS', 1);
+  const p = await parent(parentEmail);
+  await join(busy, await p.code()).expect(200);
+  await expect(removeFirst({ holder })).rejects.toMatchObject({ code: 'CONFLICT' });
+  expect(await mine(holder)).toMatchObject({ planCode: 'FAMILY' });
+  await join(free, await p.code()).expect(200);
+
+  const both = await Promise.allSettled([removeFirst({ holder }), removeFirst({ holder })]); // pressed twice
+  expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+  expect(await prisma.studentFamily.findFirstOrThrow({ where: { managerEmail: parentEmail } })).toMatchObject({ holderId: free.userId });
+  expect(await mine(busy)).toMatchObject({ planCode: 'CLASS', family: { holder: false, afterOwn: true } });
+  expect((await p.family()).children).toHaveLength(2);
+  // The parent still can't do this themselves.
+  const first = (await p.family()).children.find((c) => c.first)!;
+  await p.call('remove', { memberId: first.memberId }).expect(409);
+});
+
+it('an adult’s plan isn’t moved to a child nobody could run it for', async () => {
+  const f = await family('firstnoemail');
+  const child = await student('firstnoemailchild', { ...minor });
+  await join(child, await f.code()).expect(200);
+  await expect(removeFirst(f)).rejects.toMatchObject({ code: 'CONFLICT' });
+  expect(await opens(f.holder)).toMatchObject({ ownA: true });
+  expect(await opens(child)).toMatchObject({ ownA: true });
 });
 
 it('the admin list agrees with the app for children on a family', async () => {

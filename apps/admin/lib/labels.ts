@@ -122,6 +122,7 @@ const AUDIT_LABELS: Record<string, Bi> = {
   'student_plan.family_code_made': { hi: 'परिवार के लिए कोड बनाया', en: 'Family code made' },
   'student_plan.family_joined': { hi: 'परिवार प्लान से जुड़े', en: 'Joined a Family plan' },
   'student_plan.family_removed': { hi: 'परिवार प्लान से हटाए गए', en: 'Removed from a Family plan' },
+  'student_plan.family_moved': { hi: 'परिवार प्लान इनके खाते पर आया', en: 'Family plan moved to this account' },
   'student_plan.family_opened': { hi: '"मेरा परिवार" पेज खोला', en: 'My family page opened' },
   'student_plan.list_exported': { hi: 'छात्र प्लान CSV डाउनलोड', en: 'Student plans exported' },
   'student_plan.launch_prices': { hi: 'लॉन्च की कीमतें लागू', en: 'Launch prices applied' },

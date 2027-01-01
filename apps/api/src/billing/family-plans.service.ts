@@ -10,9 +10,9 @@ import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { FamilyMailService } from './family-mail.service';
-import { familyPlaces, familyStanding, type FamilyStanding } from './family-plan.util';
+import { familyPlaces, familyStanding, isFamily, managerEmailOf, type FamilyStanding } from './family-plan.util';
 import { istDate } from './plan-reminder.util';
-import { hasTimeLeft, lockStudent, readOwnPlan, refreshStudyPlan } from './student-plan.util';
+import { hasTimeLeft, lockStudent, readOwnPlan, refreshStudyPlan, startPurchase } from './student-plan.util';
 import { StudentSubscriptionsService } from './student-subscriptions.service';
 
 const DAY_MS = 86_400_000;
@@ -135,20 +135,99 @@ export class FamilyPlansService {
     await this.prisma.studentFamilyRequest.updateMany({ where: { id: requestId, parentEmail, answeredAt: null }, data: { answeredAt: new Date() } });
   }
 
-  /** Takes a child off the plan. Their place stays taken for 30 days. The child
-   *  the plan was bought for can't be removed: the plan is on their account. */
+  /** Takes a child off the plan. Their place stays taken for 30 days. The plan
+   *  is on the first child's account, so only a Super Admin can remove them:
+   *  see removeFirst. */
   async remove(familyId: string, memberId: string, by: { as: RemovedBy; actor?: Principal; reason?: string }, lang: Lang): Promise<void> {
     const t = say(lang);
     const member = await this.prisma.studentFamilyMember.findFirst({ where: { id: memberId, familyId, removedAt: null }, select: { userId: true, family: { select: { holderId: true } } } });
     if (!member) throw AppError.notFound(t('यह बच्चा अब इस प्लान पर नहीं है।', 'This child is no longer on the plan.'));
+    if (member.userId === member.family.holderId && by.as === 'STAFF') return this.removeFirst(familyId, memberId, member.userId, by, t);
     if (member.userId === member.family.holderId) throw AppError.conflict(t('प्लान इसी बच्चे के खाते पर लिया गया है, इसलिए इन्हें हटाया नहीं जा सकता।', 'The plan was bought on this child’s account, so they can’t be removed.'));
     const removed = await this.prisma.studentFamilyMember.updateMany({ where: { id: memberId, removedAt: null }, data: { removedAt: new Date(), removedBy: by.as } });
     if (!removed.count) return;
     await this.record(by.actor ?? null, 'student_plan.family_removed', member.userId, { familyId, ...(by.as === 'PARENT' ? { byParent: true } : {}), ...(by.reason ? { reason: by.reason } : {}) });
-    await this.tell(member.userId, {
+    await this.tellRemoved(member.userId);
+  }
+
+  private tellRemoved(userId: string) {
+    return this.tell(userId, {
       titleHi: 'आप अब परिवार प्लान पर नहीं हैं', titleEn: 'You’re no longer on the Family plan',
       bodyHi: 'आपका स्टडी प्लान और पुराना काम सुरक्षित है। आगे पढ़ने के लिए आप अपना प्लान ले सकते हैं।', bodyEn: 'Your study plan and earlier work are safe. To carry on, you can choose a plan of your own.',
     });
+  }
+
+  /** Takes the first child off by moving the plan, with its end date and any
+   *  Family time already paid for, to the child who joined next. Autopay stops:
+   *  it may be the removed student's own card. Orders stay where they were
+   *  paid, and refunding one still shortens the plan it bought. */
+  private async removeFirst(familyId: string, memberId: string, oldId: string, by: { actor?: Principal; reason?: string }, t: ReturnType<typeof say>): Promise<void> {
+    const others = await this.prisma.studentFamilyMember.findMany({ where: { familyId, removedAt: null, userId: { not: oldId } }, orderBy: { joinedAt: 'asc' }, select: { userId: true } });
+    for (const id of [oldId, ...others.map((o) => o.userId)]) await readOwnPlan(this.prisma, id); // plans that were waiting start first
+    let nextId: string | undefined;
+    for (const o of others) if (!nextId && (await this.canHold(this.prisma, familyId, o.userId))) nextId = o.userId;
+    if (!nextId) {
+      throw AppError.conflict(t('इस प्लान को लेने के लिए परिवार में कोई और बच्चा नहीं है, या उनका अपना प्लान चल रहा है। प्लान खत्म करने के लिए भुगतान वापस करें।', 'No other child on this plan can take it over: there is none, or they have a plan of their own. To end the plan, refund its payment.'));
+    }
+    const newId = nextId;
+    const moved = await this.prisma.$transaction(async (tx) => {
+      for (const id of [oldId, newId].sort()) await lockStudent(tx, id);
+      await tx.$queryRaw`SELECT id FROM student_families WHERE id = ${familyId} FOR UPDATE`;
+      const family = await tx.studentFamily.findUniqueOrThrow({ where: { id: familyId }, include: { holder: { select: { email: true } } } });
+      const now = new Date();
+      if (family.holderId !== oldId || !(await this.canHold(tx, familyId, newId))) throw AppError.conflict(t('परिवार अभी-अभी बदला है। पेज को फिर से लोड करें।', 'The family has just changed. Reload the page.'));
+      const removed = await tx.studentFamilyMember.updateMany({ where: { id: memberId, removedAt: null }, data: { removedAt: now, removedBy: 'STAFF' } });
+      if (!removed.count) throw AppError.conflict(t('परिवार अभी-अभी बदला है। पेज को फिर से लोड करें।', 'The family has just changed. Reload the page.'));
+
+      // An adult student ran their own family. They no longer may.
+      const ownFamily = !family.managerEmail || family.managerEmail === family.holder.email?.trim().toLowerCase();
+      const managerEmail = ownFamily ? await managerEmailOf(tx, newId) : family.managerEmail;
+      if (!managerEmail) throw AppError.conflict(t('जिस बच्चे को प्लान मिलेगा, पहले उनके अभिभावक का ईमेल पक्का होना चाहिए, या बालिग होने पर उनका अपना।', 'The child who would get the plan needs a parent’s confirmed email first, or their own if they are an adult.'));
+      await tx.studentFamily.update({ where: { id: familyId }, data: { holderId: newId, managerEmail } });
+      if (ownFamily) await tx.studentFamilyInvite.updateMany({ where: { familyId, usedAt: null, cancelledAt: null }, data: { cancelledAt: now } });
+
+      const sub = await tx.studentSubscription.findUnique({ where: { userId: oldId }, include: { plan: true } });
+      const stale = await tx.studentSubscription.findUnique({ where: { userId: newId } }); // ended, or it couldn't hold the plan
+      const autopay: Array<{ userId: string; id: string }> = [];
+      if (sub && isFamily(sub.plan)) {
+        const { planId, billingCycle, months, examAccess, examId, subject, trialEndsAt, currentPeriodStart, currentPeriodEnd } = sub;
+        const data = { planId, billingCycle, months, examAccess, examId, subject, trialEndsAt, currentPeriodStart, currentPeriodEnd, status: sub.status === 'PAST_DUE' ? ('ACTIVE' as const) : sub.status, razorpaySubscriptionId: null };
+        await tx.studentSubscription.update({ where: { userId: oldId }, data: { status: 'CANCELED', razorpaySubscriptionId: null, currentPeriodEnd: currentPeriodEnd && currentPeriodEnd < now ? currentPeriodEnd : now } });
+        await tx.studentSubscription.upsert({ where: { userId: newId }, update: data, create: { userId: newId, ...data } });
+        for (const s of [sub, stale]) if (s?.razorpaySubscriptionId && s.status !== 'CANCELED') autopay.push({ userId: s.userId, id: s.razorpaySubscriptionId });
+      }
+      const ofFamily = { userId: oldId, plan: { maxChildren: { not: null } } };
+      await tx.studentPlanPurchase.updateMany({ where: { ...ofFamily, refundedAt: null, OR: [{ appliedAt: { not: null } }, { queuedAt: { not: null } }] }, data: { userId: newId } });
+      if (!sub || !isFamily(sub.plan)) {
+        // Still waiting for the first child's own plan to end. There is nothing to wait for now.
+        const next = await tx.studentPlanPurchase.findFirst({ where: { userId: newId, queuedAt: { not: null }, appliedAt: null, refundedAt: null }, orderBy: { queuedAt: 'asc' } });
+        if (next) await startPurchase(tx, next, now).then(() => refreshStudyPlan(tx, next));
+      }
+      await tx.parentPaymentLink.updateMany({ where: { ...ofFamily, cancelledAt: null }, data: { cancelledAt: now } });
+      return { autopay, newManager: ownFamily };
+    });
+    await this.record(by.actor ?? null, 'student_plan.family_removed', oldId, { familyId, movedTo: newId, reason: by.reason });
+    await this.record(by.actor ?? null, 'student_plan.family_moved', newId, { familyId, movedFrom: oldId, reason: by.reason });
+    for (const a of moved.autopay) await this.subscriptions.cancelAtRazorpay(a.userId, a.id);
+    await this.tellRemoved(oldId);
+    await this.tell(newId, {
+      titleHi: 'परिवार प्लान अब आपके खाते पर है', titleEn: 'The Family plan is now on your account',
+      bodyHi: `आपकी सीमाएँ वही हैं। आखिरी तारीख़ मेरा प्लान में देखें।${moved.autopay.length ? ' ऑटोपे बंद कर दिया गया है।' : ''}`, bodyEn: `Your limits are the same. See the end date in My plan.${moved.autopay.length ? ' Autopay is off.' : ''}`,
+    });
+    if (moved.newManager) await this.tellManager(newId);
+  }
+
+  /** Can this child's account take a plan over? Not if that would lose a plan
+   *  of their own, or another family's. */
+  private async canHold(db: Pick<Prisma.TransactionClient, 'studentFamilyMember' | 'studentPlanPurchase' | 'studentSubscription' | 'studentFamily'>, familyId: string, userId: string): Promise<boolean> {
+    const [place, waiting, sub, holds] = await Promise.all([
+      db.studentFamilyMember.count({ where: { familyId, userId, removedAt: null, user: { status: 'ACTIVE', deletedAt: null } } }),
+      db.studentPlanPurchase.count({ where: { userId, queuedAt: { not: null }, appliedAt: null, refundedAt: null } }),
+      db.studentSubscription.findUnique({ where: { userId }, include: { plan: true } }),
+      db.studentFamily.count({ where: { holderId: userId } }),
+    ]);
+    const ownPlan = sub && sub.plan.priceMonthlyMinor > 0 && hasTimeLeft(sub);
+    return place > 0 && !waiting && !ownPlan && !holds;
   }
 
   /** The parent gets the link to their page. */

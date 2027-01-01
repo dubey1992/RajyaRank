@@ -113,9 +113,9 @@ for (const locale of ['en', 'hi'] as const) {
     await expect(block.getByText(t.total)).toBeVisible();
     await look(page, `admin-family-${locale}`);
 
-    // Only the child who joined can be removed, and only with a reason.
-    await expect(block.getByRole('button', { name: t.remove, exact: true })).toHaveCount(1);
-    await block.getByRole('button', { name: t.remove, exact: true }).click();
+    // Each child can be removed, and only with a reason.
+    await expect(block.getByRole('button', { name: t.remove, exact: true })).toHaveCount(2);
+    await block.getByRole('listitem').filter({ hasText: second.displayName }).getByRole('button', { name: t.remove, exact: true }).click();
     await block.getByRole('button', { name: t.confirm }).click();
     await expect(block.getByText(t.needs)).toBeVisible();
     await block.getByLabel(t.reason).fill(t.why);
@@ -123,10 +123,36 @@ for (const locale of ['en', 'hi'] as const) {
     await block.getByRole('button', { name: t.confirm }).click();
     await expect(panel.getByText(t.done)).toBeVisible();
     await expect(block.getByText(t.left)).toBeVisible();
+    await expect(block.getByRole('button', { name: t.remove, exact: true })).toHaveCount(0); // nobody could take the plan
     const log = await prisma.auditLog.findFirstOrThrow({ where: { action: 'student_plan.family_removed', targetId: second.id } });
     expect(log.after.reason).toBe(t.why);
     expect(log.actorUserId).toBeTruthy();
     await page.goto(`/${locale}/admin/activities`);
     await expect(page.getByText(t.log).first()).toBeVisible();
+  });
+}
+
+for (const locale of ['en', 'hi'] as const) {
+  test(`removing the first child moves the plan to the other (${locale})`, async ({ page, context }) => {
+    const t = W[locale];
+    const moved = locale === 'hi' ? 'बच्चा हटा दिया गया, और प्लान परिवार के दूसरे बच्चे के खाते पर चला गया। दोनों को बता दिया गया है।' : 'The child was removed, and the plan moved to another child in the family. Both have been told.';
+    const run = Date.now().toString().slice(-8);
+    const { first, second } = await family(run);
+    await prisma.user.update({ where: { id: second.id }, data: { studentProfile: { update: { isMinor: false } } } });
+    await context.addCookies((await admin.storageState()).cookies);
+    await page.goto(`/${locale}/admin/student-plans`);
+    await page.getByPlaceholder(t.search).fill(run);
+    await page.getByRole('button', { name: t.view(first.displayName) }).click();
+    const panel = page.getByRole('complementary', { name: first.displayName });
+    const mine = panel.getByRole('region', { name: t.box }).getByRole('listitem').filter({ hasText: first.displayName });
+    await mine.getByRole('button', { name: t.remove, exact: true }).click();
+    await expect(mine.getByText(locale === 'hi' ? /बचे हुए समय के साथ/ : /it moves, with the time left on it/)).toBeVisible();
+    await mine.getByLabel(t.reason).fill(t.why);
+    await look(page, `admin-remove-first-${locale}`);
+    await mine.getByRole('button', { name: t.confirm }).click();
+    await expect(panel.getByText(moved)).toBeVisible();
+    await look(page, `admin-moved-${locale}`);
+    expect(await prisma.studentFamily.findUnique({ where: { holderId: second.id } })).toBeTruthy();
+    expect((await prisma.studentSubscription.findUniqueOrThrow({ where: { userId: second.id } })).currentPeriodEnd.getTime()).toBeGreaterThan(Date.now() + 19 * DAY);
   });
 }
