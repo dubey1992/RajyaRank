@@ -21,6 +21,7 @@ class AppField extends StatelessWidget {
     this.suffix,
     this.style,
     this.textInputAction,
+    this.textCapitalization = TextCapitalization.none,
     this.validator,
     this.onSubmitted,
   });
@@ -37,6 +38,7 @@ class AppField extends StatelessWidget {
   final Widget? suffix;
   final TextStyle? style;
   final TextInputAction? textInputAction;
+  final TextCapitalization textCapitalization;
   final FormFieldValidator<String>? validator;
   final VoidCallback? onSubmitted;
 
@@ -58,6 +60,7 @@ class AppField extends StatelessWidget {
           autofocus: autofocus,
           style: style ?? AppText.body,
           textInputAction: textInputAction,
+          textCapitalization: textCapitalization,
           decoration: InputDecoration(
             hintText: hint,
             suffixIcon: suffix,
