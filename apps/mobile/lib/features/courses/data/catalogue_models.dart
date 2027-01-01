@@ -70,16 +70,18 @@ class FilterableCourse {
 }
 
 class ExamRef {
-  ExamRef({required this.id, required this.name});
+  ExamRef({required this.id, required this.code, required this.name});
 
   factory ExamRef.fromJson(Map<String, dynamic> json) {
     return ExamRef(
       id: json['id'] as String,
+      code: json['code'] as String? ?? '',
       name: localized(json, 'name') ?? '',
     );
   }
 
   final String id;
+  final String code;
   final String name;
 }
 
@@ -266,17 +268,23 @@ class CourseRatings {
 /// codebase), backing the Explore screen's trust strip the same way it
 /// backs web's marketing page.
 class PlatformStats {
-  PlatformStats({required this.students, required this.institutes});
+  PlatformStats({
+    required this.students,
+    required this.institutes,
+    required this.exams,
+  });
 
   factory PlatformStats.fromJson(Map<String, dynamic> json) {
     return PlatformStats(
       students: (json['students'] as num?)?.toInt() ?? 0,
       institutes: (json['institutes'] as num?)?.toInt() ?? 0,
+      exams: (json['exams'] as num?)?.toInt() ?? 0,
     );
   }
 
   final int students;
   final int institutes;
+  final int exams;
 }
 
 class VerifyInstituteCodeResult {

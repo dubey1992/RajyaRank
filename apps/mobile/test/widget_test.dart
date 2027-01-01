@@ -101,7 +101,7 @@ void main() {
       reason: 'dark on the white app bar',
     );
 
-    await tester.tap(find.text('Log in').last);
+    await tester.tap(find.text('Sign in').last);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(SignInScreen), findsOneWidget);

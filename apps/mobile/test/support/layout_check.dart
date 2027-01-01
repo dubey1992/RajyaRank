@@ -30,9 +30,8 @@ Widget appFrame(
     supportedLocales: const [Locale('en'), Locale('hi')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(textScale)),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
       child: child!,
     ),
     home: screen,
@@ -159,7 +158,7 @@ Future<Set<String>> _problems(
       if (!result.passed) found.add('${result.reason}'.trim());
     }
 
-    await check(iOSTapTargetGuideline);
+    found.addAll(await _smallControls(tester, page));
     await check(labeledTapTargetGuideline);
     await draw(_contrastZoom);
     final here = page?.pixels ?? 0;
@@ -182,6 +181,47 @@ Future<Set<String>> _problems(
     );
     await tester.pump();
   }
+}
+
+/// Controls under 44 by 44. Flutter's check leaves out one that touches the
+/// edge of the phone, as it may be half scrolled away; this does the same at
+/// the edge of [page], under a top bar or over a bottom bar. The next scroll
+/// shows all of it.
+Future<Set<String>> _smallControls(
+  WidgetTester tester,
+  ScrollPosition? page,
+) async {
+  final reason = (await iOSTapTargetGuideline.evaluate(tester)).reason ?? '';
+  if (reason.isEmpty) return const {};
+  final box = page?.context.notificationContext?.findRenderObject();
+  final edge = box is RenderBox
+      ? box.localToGlobal(Offset.zero) & box.size
+      : Rect.largest;
+  final cut = <int>{};
+  void look(SemanticsNode node, Matrix4 above) {
+    final place = above.multiplied(node.transform ?? Matrix4.identity());
+    final rect = MatrixUtils.transformRect(place, node.rect);
+    if ((rect.top - edge.top).abs() < 0.01 ||
+        (rect.bottom - edge.bottom).abs() < 0.01) {
+      cut.add(node.id);
+    }
+    node.visitChildren((child) {
+      look(child, place);
+      return true;
+    });
+  }
+
+  for (final view in tester.binding.renderViews) {
+    final root = view.owner?.semanticsOwner?.rootSemanticsNode;
+    if (root != null) look(root, Matrix4.identity());
+  }
+  return {
+    for (final one in RegExp(
+      r'SemanticsNode#(\d+).*?found Size\([^)]*\)',
+      dotAll: true,
+    ).allMatches(reason))
+      if (!cut.contains(int.parse(one[1]!))) one[0]!,
+  };
 }
 
 /// The longest up-and-down scroll of the screen on top.

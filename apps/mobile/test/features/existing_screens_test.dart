@@ -4,7 +4,6 @@ import 'package:rajyarank_student/core/i18n/i18n.dart';
 import 'package:rajyarank_student/features/all_features/presentation/all_features_screen.dart';
 import 'package:rajyarank_student/features/courses/presentation/course_catalogue_screen.dart';
 import 'package:rajyarank_student/features/doubts/presentation/doubts_screen.dart';
-import 'package:rajyarank_student/features/explore/presentation/explore_screen.dart';
 
 import '../support/layout_check.dart';
 import '../support/pictures.dart';
@@ -21,7 +20,6 @@ void main() {
 
   for (final (name, screen) in <(String, Widget Function())>[
     ('home', () => const StudentApp()),
-    ('explore', () => const ExploreScreen()),
     ('all-features', () => const AllFeaturesScreen()),
     ('courses', () => const CourseCatalogueScreen()),
     ('doubts', () => const DoubtsScreen()),
