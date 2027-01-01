@@ -5,14 +5,24 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/auth_repository.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/navigation/student_me.dart';
-import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_buttons.dart';
+import '../../../core/widgets/app_field.dart';
+import '../../../core/widgets/app_logo.dart';
+import '../../../core/widgets/app_progress_bar.dart';
+import '../../../core/widgets/choice_pill.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../auth/presentation/auth_page.dart';
 import '../../dashboard/data/dashboard_repository.dart';
 import '../data/onboarding_models.dart';
 import '../data/onboarding_repository.dart';
 
+const _steps = 5;
+
+/// `/onboarding`: five short questions after sign-up. AP-09 replaces them.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -21,448 +31,328 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final _pageController = PageController();
-  final _accessCodeController = TextEditingController();
+  final _instituteCode = TextEditingController();
   int _step = 0;
-  static const _totalSteps = 5;
 
   String? _stateId;
   String? _examId;
   Qualification? _qualification;
   int _dailyMinutes = 60;
-  bool _submitting = false;
+  bool _busy = false;
   String? _error;
+
+  /// Why the institute's code didn't work. The answers are saved by then.
+  String? _codeProblem;
 
   @override
   void dispose() {
-    _pageController.dispose();
-    _accessCodeController.dispose();
+    _instituteCode.dispose();
     super.dispose();
   }
 
-  bool get _canAdvance => switch (_step) {
+  bool get _answered => switch (_step) {
     0 => _stateId != null,
     1 => _examId != null,
     2 => _qualification != null,
-    3 => true,
     _ => true,
   };
 
-  Future<void> _goTo(int step) async {
+  void _goTo(int step) {
     HapticFeedback.selectionClick();
-    setState(() => _step = step);
-    await _pageController.animateToPage(
-      step,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  Future<void> _next() async {
-    if (!_canAdvance) return;
-    if (_step == _totalSteps - 1) {
-      await _finish();
-      return;
-    }
-    await _goTo(_step + 1);
-  }
-
-  Future<void> _finish({String? accessCode}) async {
     setState(() {
-      _submitting = true;
+      _step = step;
+      _error = null;
+    });
+  }
+
+  Future<void> _send(Future<void> Function(OnboardingRepository) action) async {
+    setState(() {
+      _busy = true;
       _error = null;
     });
     try {
-      await ref
-          .read(onboardingRepositoryProvider)
-          .submit(
-            stateId: _stateId!,
-            targetExamId: _examId!,
-            qualification: _qualification!,
-            dailyStudyMinutes: _dailyMinutes,
-          );
-      final code = accessCode ?? _accessCodeController.text.trim();
-      if (code.isNotEmpty) {
-        try {
-          await ref.read(onboardingRepositoryProvider).joinInstitution(code);
-        } catch (_) {
-          // Invalid/expired institute code shouldn't block onboarding
-          // completion — the student can join later from Account.
-        }
-      }
-      if (mounted) {
-        ref.invalidate(dashboardProvider);
-        unawaited(ref.read(studentMeProvider.notifier).refresh());
-        context.go('/dashboard');
-      }
+      await action(ref.read(onboardingRepositoryProvider));
     } catch (error) {
-      setState(() => _error = apiErrorMessage(error));
+      if (mounted) setState(() => _error = apiErrorMessage(error));
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _skip() async {
-    setState(() => _submitting = true);
-    try {
-      await ref.read(onboardingRepositoryProvider).skip();
-      if (mounted) context.go('/dashboard');
-    } catch (error) {
-      setState(() {
-        _submitting = false;
-        _error = apiErrorMessage(error);
-      });
+  void _skip() => _send((api) async {
+    await api.skip();
+    _openHome();
+  });
+
+  void _finish() => _send((api) async {
+    await api.submit(
+      stateId: _stateId!,
+      targetExamId: _examId!,
+      qualification: _qualification!,
+      dailyStudyMinutes: _dailyMinutes,
+    );
+    final code = _instituteCode.text.trim();
+    if (code.isNotEmpty) {
+      try {
+        await api.joinInstitution(code);
+      } catch (error) {
+        // A wrong code never holds the student back, but they are told.
+        if (mounted) setState(() => _codeProblem = apiErrorMessage(error));
+        return;
+      }
     }
+    _openHome();
+  });
+
+  void _openHome() {
+    if (!mounted) return;
+    ref.invalidate(dashboardProvider);
+    unawaited(ref.read(studentMeProvider.notifier).refresh());
+    context.go('/dashboard');
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-              child: Row(
+    if (_codeProblem != null) {
+      return AuthPage(
+        children: [
+          const Align(alignment: Alignment.centerLeft, child: LogoMark()),
+          const SizedBox(height: 18),
+          AuthTitle(
+            tr("Let's set you up"),
+            tr(
+              'The rest of your profile was saved. You can join an institution later from Profile & Settings.',
+            ),
+          ),
+          FormError(_codeProblem!),
+          MainButton(label: tr('Continue'), onPressed: _openHome),
+        ],
+      );
+    }
+    final last = _step == _steps - 1;
+    // The phone's Back goes to the question before this one.
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && !_busy) _goTo(_step - 1);
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _Header(step: _step, onSkip: _busy ? null : _skip),
                   Expanded(
-                    child: Row(
-                      children: List.generate(_totalSteps, (i) {
-                        final active = i <= _step;
-                        return Expanded(
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            margin: EdgeInsets.only(
-                              right: i == _totalSteps - 1 ? 0 : 6,
-                            ),
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? AppColors.navy900
-                                  : AppColors.line,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                        );
-                      }),
+                    child: SingleChildScrollView(
+                      key: ValueKey(_step),
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _question(),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  TextButton(
-                    onPressed: _submitting ? null : _skip,
-                    child: Text(tr('Skip')),
-                  ),
-                ],
-              ),
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.danger.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    _error!,
-                    style: const TextStyle(color: AppColors.danger),
-                  ),
-                ),
-              ),
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _StateStep(
-                    selected: _stateId,
-                    onSelect: (id) => setState(() => _stateId = id),
-                  ),
-                  _ExamStep(
-                    selected: _examId,
-                    onSelect: (id) => setState(() => _examId = id),
-                  ),
-                  _QualificationStep(
-                    selected: _qualification,
-                    onSelect: (q) => setState(() => _qualification = q),
-                  ),
-                  _StudyTimeStep(
-                    minutes: _dailyMinutes,
-                    onChanged: (m) => setState(() => _dailyMinutes = m),
-                  ),
-                  _InstituteCodeStep(controller: _accessCodeController),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-              child: Row(
-                children: [
-                  if (_step > 0)
-                    OutlinedButton(
-                      onPressed: _submitting ? null : () => _goTo(_step - 1),
-                      child: Text(tr('Back')),
-                    ),
-                  if (_step > 0) const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: (!_canAdvance || _submitting) ? null : _next,
-                      child: _submitting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                color: Colors.white,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_error != null) FormError(_error!),
+                        Row(
+                          children: [
+                            if (_step > 0) ...[
+                              OutlineBrandButton(
+                                label: tr('Back'),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _goTo(_step - 1),
                               ),
-                            )
-                          : Text(
-                              _step == _totalSteps - 1 ? tr('Finish') : tr('Continue'),
+                              const SizedBox(width: 12),
+                            ],
+                            Expanded(
+                              child: MainButton(
+                                label: last ? tr('Finish') : tr('Continue'),
+                                busy: _busy,
+                                onPressed: !_answered
+                                    ? null
+                                    : last
+                                    ? _finish
+                                    : () => _goTo(_step + 1),
+                              ),
                             ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _question() => switch (_step) {
+    0 => [
+      AuthTitle(
+        tr('Where are you preparing from?'),
+        tr('This helps us surface the right state-level exams for you.'),
+      ),
+      _ServerChoices(
+        value: ref.watch(statesProvider),
+        option: (state) => (value: state.id, label: state.name),
+        selected: _stateId,
+        onSelected: (id) => setState(() => _stateId = id),
+        onRetry: () => ref.invalidate(statesProvider),
+      ),
+    ],
+    1 => [
+      AuthTitle(
+        tr('Which exam are you targeting?'),
+        tr('Your dashboard and study plan build around this exam.'),
+      ),
+      _ServerChoices(
+        value: ref.watch(examsProvider),
+        option: (exam) => (value: exam.id, label: exam.name),
+        selected: _examId,
+        onSelected: (id) => setState(() => _examId = id),
+        onRetry: () => ref.invalidate(examsProvider),
+      ),
+    ],
+    2 => [
+      AuthTitle(
+        tr("What's your current qualification?"),
+        tr('We use this to recommend the right starting difficulty.'),
+      ),
+      ChoicePills(
+        options: [
+          for (final q in Qualification.values) (value: q, label: q.label),
+        ],
+        selected: _qualification,
+        onSelected: (q) => setState(() => _qualification = q),
+      ),
+    ],
+    3 => [
+      AuthTitle(
+        tr('How much can you study daily?'),
+        tr(
+          "We'll fit your study plan into this budget — you can change it later.",
+        ),
+      ),
+      Text(
+        switch ((_dailyMinutes ~/ 60, _dailyMinutes % 60)) {
+          (0, final minutes) => tr('{0}m / day', args: [minutes]),
+          (final hours, 0) => tr('{0}h / day', args: [hours]),
+          (final hours, final minutes) => tr(
+            '{0}h {1}m / day',
+            args: [hours, minutes],
+          ),
+        },
+        textAlign: TextAlign.center,
+        style: AppText.bigTitle,
+      ),
+      Slider(
+        value: _dailyMinutes.toDouble(),
+        min: 15,
+        max: 480,
+        divisions: 31,
+        label: tr('{0} min', args: [_dailyMinutes]),
+        semanticFormatterCallback: (v) => tr('{0} min', args: [v.round()]),
+        onChanged: (v) => setState(() => _dailyMinutes = v.round()),
+      ),
+    ],
+    _ => [
+      AuthTitle(
+        tr('Joining through an institute?'),
+        tr(
+          'If your coaching institute gave you an access code, enter it here. Otherwise, just tap Finish.',
+        ),
+      ),
+      AppField(
+        label: tr('Institute access code (optional)'),
+        controller: _instituteCode,
+        textCapitalization: TextCapitalization.characters,
+      ),
+    ],
+  };
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.step, required this.onSkip});
+
+  final int step;
+  final VoidCallback? onSkip;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+    child: Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const LogoMark(),
+            TextButton(
+              onPressed: onSkip,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.only(left: 12),
+              ),
+              child: Text(tr('Skip for now')),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _StepScaffold extends StatelessWidget {
-  const _StepScaffold({
-    required this.title,
-    required this.subtitle,
-    required this.child,
-  });
-
-  final String title;
-  final String subtitle;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 6),
-          Text(subtitle, style: const TextStyle(color: AppColors.muted)),
-          const SizedBox(height: 24),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _StateStep extends ConsumerWidget {
-  const _StateStep({required this.selected, required this.onSelect});
-  final String? selected;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final states = ref.watch(statesProvider);
-    return _StepScaffold(
-      title: tr('Where are you preparing from?'),
-      subtitle: tr('This helps us surface the right state-level exams for you.'),
-      child: states.when(
-        loading: () => const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: CircularProgressIndicator(),
-          ),
+        const SizedBox(height: 10),
+        AppProgressBar(
+          value: (step + 1) / _steps,
+          label: tr('Step {0} of {1}', args: [step + 1, _steps]),
         ),
-        error: (e, _) => Text(
-          apiErrorMessage(e),
-          style: const TextStyle(color: AppColors.danger),
-        ),
-        data: (list) => _OptionList(
-          items: [for (final s in list) (id: s.id, label: s.name)],
-          selected: selected,
-          onSelect: onSelect,
-        ),
-      ),
-    );
-  }
-}
-
-class _ExamStep extends ConsumerWidget {
-  const _ExamStep({required this.selected, required this.onSelect});
-  final String? selected;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final exams = ref.watch(examsProvider);
-    return _StepScaffold(
-      title: tr('Which exam are you targeting?'),
-      subtitle: tr('Your dashboard and study plan build around this exam.'),
-      child: exams.when(
-        loading: () => const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: CircularProgressIndicator(),
-          ),
-        ),
-        error: (e, _) => Text(
-          apiErrorMessage(e),
-          style: const TextStyle(color: AppColors.danger),
-        ),
-        data: (list) => _OptionList(
-          items: [for (final e in list) (id: e.id, label: e.name)],
-          selected: selected,
-          onSelect: onSelect,
-        ),
-      ),
-    );
-  }
-}
-
-class _QualificationStep extends StatelessWidget {
-  const _QualificationStep({required this.selected, required this.onSelect});
-  final Qualification? selected;
-  final ValueChanged<Qualification> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return _StepScaffold(
-      title: tr("What's your current qualification?"),
-      subtitle: tr('We use this to recommend the right starting difficulty.'),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          for (final q in Qualification.values)
-            ChoiceChip(
-              label: Text(q.label),
-              selected: selected == q,
-              onSelected: (_) {
-                HapticFeedback.selectionClick();
-                onSelect(q);
-              },
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StudyTimeStep extends StatelessWidget {
-  const _StudyTimeStep({required this.minutes, required this.onChanged});
-  final int minutes;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final hours = minutes ~/ 60;
-    final mins = minutes % 60;
-    return _StepScaffold(
-      title: tr('How much can you study daily?'),
-      subtitle: tr("We'll fit your study plan into this budget — you can change it later."),
-      child: Column(
-        children: [
-          Text(
-            hours > 0 ? tr('{0}h {1}m / day', args: [hours, mins]) : tr('{0}m / day', args: [mins]),
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(color: AppColors.navy900),
-          ),
-          Slider(
-            value: minutes.toDouble(),
-            min: 15,
-            max: 480,
-            divisions: 31,
-            label: tr('{0} min', args: [minutes]),
-            onChanged: (v) => onChanged(v.round()),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InstituteCodeStep extends StatelessWidget {
-  const _InstituteCodeStep({required this.controller});
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return _StepScaffold(
-      title: tr('Joining through an institute?'),
-      subtitle: tr('If your coaching institute gave you an access code, enter it here. Otherwise, just tap Finish.'),
-      child: TextField(
-        controller: controller,
-        textCapitalization: TextCapitalization.characters,
-        decoration: InputDecoration(
-          labelText: tr('Institute access code (optional)'),
-        ),
-      ),
-    );
-  }
-}
-
-class _OptionList extends StatelessWidget {
-  const _OptionList({
-    required this.items,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final List<({String id, String label})> items;
-  final String? selected;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final item in items)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onSelect(item.id);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: selected == item.id ? AppColors.navy100 : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: selected == item.id
-                        ? AppColors.navy900
-                        : AppColors.line,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(item.label)),
-                    if (selected == item.id)
-                      const Icon(
-                        Icons.check_circle,
-                        color: AppColors.navy900,
-                        size: 20,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
       ],
-    );
-  }
+    ),
+  );
+}
+
+/// Choices that come from the API.
+class _ServerChoices<T> extends StatelessWidget {
+  const _ServerChoices({
+    required this.value,
+    required this.option,
+    required this.selected,
+    required this.onSelected,
+    required this.onRetry,
+  });
+
+  final AsyncValue<List<T>> value;
+  final ({String value, String label}) Function(T item) option;
+  final String? selected;
+  final ValueChanged<String> onSelected;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => value.when(
+    // After "Try again" the circle shows, not the old error.
+    skipLoadingOnRefresh: false,
+    loading: () => const Padding(
+      padding: EdgeInsets.all(32),
+      child: Center(child: CircularProgressIndicator()),
+    ),
+    error: (error, _) =>
+        ErrorState(message: apiErrorMessage(error), onRetry: onRetry),
+    data: (items) => items.isEmpty
+        ? EmptyState(
+            icon: Icons.list_alt,
+            title: tr('Nothing to choose from yet. You can skip this for now.'),
+          )
+        : ChoicePills(
+            options: [for (final item in items) option(item)],
+            selected: selected,
+            onSelected: onSelected,
+          ),
+  );
 }

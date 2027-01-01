@@ -134,7 +134,7 @@ const hindi = <String, String>{
   'Qualification': 'योग्यता',
   'Daily study time': 'रोज़ पढ़ाई का समय',
   '{0}h {1}m / day': '{0} घंटे {1} मिनट / दिन',
-  '{0}h / day': '{0} घंटे / दिन',
+  '{0}h / day': '{0} घं / दिन',
   '{0}m / day': '{0} मिनट / दिन',
   '{0} min': '{0} मिनट',
   'No target date set': 'कोई लक्ष्य तारीख तय नहीं',
