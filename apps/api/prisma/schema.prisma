@@ -3280,6 +3280,8 @@ model Organization {
   performanceSnapshots StudentPerformanceSnapshot[]
   subjectPerformance   StudentSubjectPerformance[]
   aiCreditLedger       OrgAiCreditLedger?
+  aiCreditAlerts       AiCreditAlert[]
+  aiCreditStatements   AiCreditStatement[]
   courseChangeRequests CourseChangeRequest[]
 
   @@map("organizations")
@@ -3801,6 +3803,44 @@ model AiCreditTransaction {
   @@index([ledgerId, action])
   @@index([ledgerId, batchId])
   @@map("ai_credit_transactions")
+}
+
+// One row per warning sent to an institute's Academic Head (UF-06). Unique, so
+// each threshold is sent once a month however many API copies are running.
+model AiCreditAlert {
+  id        String   @id @default(uuid())
+  orgId     String   @map("org_id")
+  month     String // YYYY-MM, Indian time
+  threshold Int // percent used: 80 or 100
+  createdAt DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, month, threshold])
+  @@map("ai_credit_alerts")
+}
+
+// One month of an institute's credits, worked out once from
+// AiCreditTransaction after the month ends. A used credit that came back after
+// a failed question is left out, and so is its refund, so
+// opening + granted + toppedUp + otherAdded - used = closing.
+model AiCreditStatement {
+  id         String   @id @default(uuid())
+  orgId      String   @map("org_id")
+  month      String // YYYY-MM, Indian time
+  opening    Int
+  granted    Int
+  toppedUp   Int      @map("topped_up")
+  otherAdded Int      @map("other_added")
+  used       Int
+  closing    Int
+  details    Json // { byFeature, byBatch }, with batch names as they were
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, month])
+  @@map("ai_credit_statements")
 }
 
 // On/off switches a Super Admin can flip without a deploy (UF-03). The list of

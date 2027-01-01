@@ -12,14 +12,16 @@ import { PlanRemindersService } from './plan-reminders.service';
 import { AiCreditsService } from './ai-credits.service';
 import { AiCreditActivityService } from './ai-credit-activity.service';
 import { AiCreditActivityController } from './ai-credit-activity.controller';
+import { AiCreditNoticesController } from './ai-credit-notices.controller';
+import { AiCreditNoticesService } from './ai-credit-notices.service';
 import { AiCreditsController } from './ai-credits.controller';
 import { AdminAiCreditsController } from './admin-ai-credits.controller';
 import { RazorpayModule } from '../payments/razorpay.module';
 
 @Module({
   imports: [RazorpayModule],
-  controllers: [BillingController, InstitutePricingController, AcademicBillingController, SelfLearningPlansController, AiCreditsController, AiCreditActivityController, AdminAiCreditsController],
-  providers: [BillingService, StudentSubscriptionsService, StudentPlanPurchasesService, FamilyMailService, FamilyPlansService, PlanRemindersService, AiCreditsService, AiCreditActivityService],
+  controllers: [BillingController, InstitutePricingController, AcademicBillingController, SelfLearningPlansController, AiCreditsController, AiCreditActivityController, AiCreditNoticesController, AdminAiCreditsController],
+  providers: [BillingService, StudentSubscriptionsService, StudentPlanPurchasesService, FamilyMailService, FamilyPlansService, PlanRemindersService, AiCreditsService, AiCreditActivityService, AiCreditNoticesService],
   exports: [BillingService, StudentSubscriptionsService, StudentPlanPurchasesService, FamilyPlansService, PlanRemindersService, AiCreditsService],
 })
 export class BillingModule {}

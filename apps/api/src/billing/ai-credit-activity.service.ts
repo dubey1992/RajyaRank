@@ -31,7 +31,7 @@ const FEATURE_OF: Record<string, AiCreditFeature> = {
 };
 const KNOWN_ACTIONS = Object.keys(FEATURE_OF);
 const actionOf = (feature: AiCreditFeature) => KNOWN_ACTIONS.find((a) => FEATURE_OF[a] === feature)!;
-const featureOf = (action: string | null): AiCreditFeature => FEATURE_OF[action ?? ''] ?? 'STAFF_CHAT';
+export const featureOf = (action: string | null): AiCreditFeature => FEATURE_OF[action ?? ''] ?? 'STAFF_CHAT';
 
 type Row = Prisma.AiCreditTransactionGetPayload<object>;
 interface Filters extends Pick<AiActivityQuery, 'role' | 'batchId' | 'feature'> {

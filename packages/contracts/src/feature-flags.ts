@@ -58,6 +58,7 @@ export const FEATURE_KEYS = [
   'shared_course_changes',
   'live_class_audience',
   'family_plan',
+  'ai_credit_notices',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -443,6 +444,12 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: 'परिवार प्लान न दिखेगा, न बिकेगा। जिस परिवार ने भुगतान कर दिया है, उसका प्लान आखिरी दिन तक चलता रहेगा और उसका "मेरा परिवार" पेज खुला रहेगा। चालू होने पर, एक भुगतान से कई बच्चे पढ़ते हैं, और हर बच्चे का अपना खाता और अपनी सीमा होती है। "एक ही छात्र प्लान" चालू होना चाहिए।',
     descEn: 'The Family plan isn’t shown or sold. A family that has already paid keeps its plan to the last day, and its “My family” page stays open. When on, one payment covers several children, each with their own account and limits. Needs “One student plan”.',
     defaultOn: false, orgs: false, percent: false,
+  },
+  ai_credit_notices: {
+    nameHi: 'AI क्रेडिट की चेतावनी और मासिक विवरण', nameEn: 'AI credit alerts and monthly statement',
+    descHi: 'संस्थान प्रमुख को न तो क्रेडिट कम होने या खत्म होने की सूचना मिलेगी, न मासिक विवरण, और AI क्रेडिट पेज पर यह हिस्सा नहीं दिखेगा। चालू होने पर, 80% क्रेडिट इस्तेमाल होने पर और क्रेडिट खत्म होने पर महीने में एक-एक बार सूचना और ईमेल जाता है, और हर महीने की 1 तारीख़ को पिछले महीने का विवरण बनता है।',
+    descEn: 'Academic Heads aren’t told when credits are low or used up, get no monthly statement, and don’t see this part of the AI Credits page. When on, a notice and an email go out once a month each, at 80% used and when credits run out, and last month’s statement is made on the 1st of every month.',
+    defaultOn: false, orgs: true, percent: false,
   },
 };
 
