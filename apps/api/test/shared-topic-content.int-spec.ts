@@ -27,7 +27,8 @@ import { VisitorThrottlerGuard } from '../src/common/guards/visitor-throttler.gu
 import { institute, signInStaff } from './staff-fixture';
 
 const prisma = new PrismaClient();
-const tag = `ol-shared-${randomUUID().slice(0, 8)}`;
+// Letters only: it goes into topic names, and a name with six digits in a row is refused.
+const tag = `ol-shared-${randomUUID().slice(0, 8).replace(/\d/g, (d) => 'ghijklmnop'[Number(d)]!)}`;
 const on: Record<string, boolean> = {};
 const claude = jest.fn();
 const checkerClaude = jest.fn();
