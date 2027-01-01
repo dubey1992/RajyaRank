@@ -46,7 +46,7 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
         title: Text(tr('Study Plan')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.checklist, color: Colors.white),
+            icon: const Icon(Icons.checklist),
             tooltip: tr('My topics'),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const CustomTopicsScreen()),
@@ -65,7 +65,6 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
                       ),
                     ),
                   )
@@ -74,12 +73,9 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
                     icon: const Icon(
                       Icons.refresh,
                       size: 16,
-                      color: Colors.white,
                     ),
                     label: Text(tr('Regenerate plan')),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white70),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 6,

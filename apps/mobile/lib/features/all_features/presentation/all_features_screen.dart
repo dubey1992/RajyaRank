@@ -2,23 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/auth/auth_repository.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/navigation/home_shell.dart';
 import '../../../core/navigation/student_menu.dart';
 import '../../../core/theme/app_theme.dart';
-
-/// Features a Super Admin has switched off for this student. Empty on any
-/// error or an older API, so nothing is hidden by mistake.
-final pausedFeaturesProvider = FutureProvider.autoDispose<Set<String>>((ref) async {
-  try {
-    final response = await ref.watch(apiClientProvider).dio.get('/auth/me');
-    final paused = (response.data['data'] as Map<String, dynamic>)['pausedFeatures'];
-    return paused is List ? paused.whereType<String>().toSet() : <String>{};
-  } catch (_) {
-    return <String>{};
-  }
-});
 
 /// A reference catalogue of every feature in the app — the mobile mirror
 /// of web's authenticated `/explore` page. Unlike web, the bottom nav here
@@ -36,8 +23,7 @@ class AllFeaturesScreen extends ConsumerWidget {
       context.go('/dashboard');
     }
 
-    final paused = ref.watch(pausedFeaturesProvider).valueOrNull ?? const <String>{};
-    final menu = ref.watch(studentMenuProvider).valueOrNull;
+    final menu = ref.watch(studentMenuProvider);
 
     final groups = <(String, List<_Feature>)>[
       (
@@ -45,7 +31,7 @@ class AllFeaturesScreen extends ConsumerWidget {
         [
           if (menu.shows('study-plan')) _Feature('🗺', tr('Study Plan'), tr('Type your own topics or pick a course for a day-by-day schedule — mark tasks done or reschedule anytime.'), onTap: () => openTab(3)),
           if (menu.shows('live-classes')) _Feature('📹', tr('Live Classes'), tr('Join the live classes of your courses.'), onTap: () => context.push('/live-classes')),
-          if ((menu?.myBatch ?? false) && menu.shows('my-batch'))
+          if (menu.myBatch)
             _Feature('🏫', tr('My Batch'), tr('Your enrolled batch, attendance, and join-by-code.'), onTap: () => context.push('/my-batch')),
         ],
       ),
@@ -56,7 +42,7 @@ class AllFeaturesScreen extends ConsumerWidget {
           // The student's own practice, so it goes with My Practice Tests.
           if (menu.shows('my-quizzes')) _Feature('📄', tr('My Papers'), tr('Upload a PDF paper you already have, answer alongside it, and get auto-scored if you add an answer key.'), onTap: () => context.push('/my-papers')),
           if (menu.shows('pyq')) _Feature('🕘', tr('Previous Year Questions'), tr("RajyaRank's verified library of real past exam papers."), onTap: () => context.push('/pyq')),
-          if ((menu?.tests ?? false) && menu.shows('tests'))
+          if (menu.tests)
             _Feature('✅', tr('Tests & Practice'), tr('Mock tests published by your institute.'), onTap: () => openTab(2)),
         ],
       ),
@@ -79,7 +65,7 @@ class AllFeaturesScreen extends ConsumerWidget {
       (
         tr('Get help'),
         [
-          if (!paused.contains('student_tutor') && menu.shows('tutor'))
+          if (!menu.isOff('student_tutor') && menu.shows('tutor'))
             _Feature('🤖', tr('Tutor'), tr('Ask RajyaRank AI Tutor a question, in Hindi or English.'), onTap: () => context.push('/tutor')),
           if (menu.shows('doubts')) _Feature('❓', tr('My Doubts'), tr('Ask a question and get it answered.'), onTap: () => context.push('/doubts')),
           _Feature('🎧', tr('Help & Support'), tr('FAQs and contact options.'), onTap: () => context.push('/support')),

@@ -1,30 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../auth/auth_repository.dart';
+import 'student_me.dart';
 
-/// Which menu items only an institute's student sees, and the items the
-/// student's age group sees. [visible] is null when every item shows.
-typedef StudentMenu = ({bool tests, bool myBatch, Set<String>? visible});
+/// What this student's menu shows. It decides what is shown, never what the
+/// API allows.
+class StudentMenu {
+  const StudentMenu(this._me);
+  final StudentMe? _me;
 
-/// Null while the answer is on its way: everything shows until then.
-extension StudentMenuShows on StudentMenu? {
-  /// [key] is a StudentMenuItemKey from packages/contracts.
-  bool shows(String key) => this?.visible?.contains(key) ?? true;
+  /// For an institute's students only, so hidden until we know.
+  bool get tests => (_me?.tests ?? false) && shows('tests');
+  bool get myBatch => (_me?.myBatch ?? false) && shows('my-batch');
+
+  /// Whether the student's age group sees [key], a StudentMenuItemKey from
+  /// packages/contracts.
+  bool shows(String key) => _me?.visibleKeys?.contains(key) ?? true;
+
+  bool isOff(String feature) => _me?.isOff(feature) ?? false;
 }
 
-/// The rule itself is studentMenu() in packages/contracts; the API sends its
-/// answer with the profile. An older API doesn't, and a failed request can't:
-/// everything is then shown, as before.
-final studentMenuProvider = FutureProvider<StudentMenu>((ref) async {
-  // Asked again when another student signs in.
-  ref.watch(authControllerProvider);
-  try {
-    final response = await ref.watch(apiClientProvider).dio.get('/auth/me');
-    final me = response.data['data'] as Map<String, dynamic>;
-    final menu = me['studentMenu'];
-    final keys = me['studentMenuVisibleKeys'];
-    final visible = keys is List ? keys.whereType<String>().toSet() : null;
-    if (menu is Map) return (tests: menu['tests'] != false, myBatch: menu['myBatch'] != false, visible: visible);
-  } catch (_) {}
-  return (tests: true, myBatch: true, visible: null);
-});
+final studentMenuProvider = Provider<StudentMenu>(
+  (ref) => StudentMenu(ref.watch(studentMeProvider.select((s) => s.me))),
+);

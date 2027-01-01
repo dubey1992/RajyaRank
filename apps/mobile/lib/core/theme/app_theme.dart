@@ -66,12 +66,39 @@ class AppTheme {
       textTheme: textTheme,
       dividerTheme: const DividerThemeData(color: AppColors.rule),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.ink,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.card,
+        foregroundColor: AppColors.ink,
+        // Stays white when the page scrolls under it.
+        surfaceTintColor: Colors.transparent,
         centerTitle: false,
         elevation: 0,
-        titleTextStyle: AppText.cardTitle.copyWith(color: Colors.white),
-        systemOverlayStyle: statusBar,
+        scrolledUnderElevation: 0,
+        shape: const Border(bottom: BorderSide(color: AppColors.rule)),
+        titleTextStyle: AppText.cardTitle,
+        systemOverlayStyle: lightPageStatusBar,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 68,
+        elevation: 0,
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: AppColors.cream,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 24,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.amber
+                : AppColors.body,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => AppText.label.copyWith(
+            letterSpacing: 0,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.amber
+                : AppColors.body,
+          ),
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -124,14 +151,14 @@ class AppTheme {
     );
   }
 
-  /// Light icons on ink behind the clock and battery.
+  /// Light icons, for a page with a dark top bar such as a live class.
   static const statusBar = SystemUiOverlayStyle(
     statusBarColor: AppColors.ink,
     statusBarIconBrightness: Brightness.light,
     statusBarBrightness: Brightness.dark,
   );
 
-  /// Dark icons, for a page with no app bar: the light page shows behind them.
+  /// Dark icons, for every other page.
   static const lightPageStatusBar = SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,

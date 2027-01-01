@@ -16,6 +16,12 @@ class AppColors {
   /// Text on [ink] that isn't the title.
   static const inkSoft = Color(0xFFC8D1EA);
 
+  /// The ☰ menu, on [ink].
+  static const inkText = Color(0xFFE3E8F5);
+  static const inkLabel = Color(0xFF9FADD6);
+  static const inkChosen = Color(0xFF1B2C66);
+  static const inkLine = Color(0xFF22336B);
+
   /// Chosen item in the bottom bar, small headings and warnings.
   static const amber = Color(0xFFA84A06);
   static const cream = Color(0xFFFFF1E3);

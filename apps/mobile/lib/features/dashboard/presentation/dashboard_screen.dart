@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/i18n/i18n.dart';
+import '../../../core/navigation/student_me.dart';
 import '../../../core/navigation/student_menu.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
@@ -79,7 +80,7 @@ class DashboardScreen extends ConsumerWidget {
             data: data,
             onRefresh: () async {
               ref.invalidate(dashboardProvider);
-              ref.invalidate(studentMenuProvider);
+              await ref.read(studentMeProvider.notifier).refresh();
             },
           ),
         ),
@@ -127,7 +128,7 @@ class _DashboardBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final name = data.greetingName;
-    final menu = ref.watch(studentMenuProvider).valueOrNull;
+    final menu = ref.watch(studentMenuProvider);
     final weakTopicCount = ref
         .watch(weakTopicsProvider)
         .maybeWhen(data: (list) => list.length, orElse: () => 0);
@@ -189,7 +190,7 @@ class _DashboardBody extends ConsumerWidget {
               ],
             ),
             // With no Tests tab, the student's own tests need a way in.
-            if (!((menu?.tests ?? true) && menu.shows('tests')) && menu.shows('my-quizzes')) ...[
+            if (!menu.tests && menu.shows('my-quizzes')) ...[
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,

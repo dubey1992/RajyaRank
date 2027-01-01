@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rajyarank_student/core/i18n/i18n.dart';
 import 'package:rajyarank_student/core/navigation/home_shell.dart';
@@ -17,12 +16,13 @@ import 'package:rajyarank_student/features/tutor/presentation/tutor_screen.dart'
 import '../support/api_stand_in.dart';
 import '../support/layout_check.dart';
 import '../support/pictures.dart';
+import '../support/student_app.dart';
 
 /// The screens that haven't been redone yet still have to hold together with
 /// the new fonts. Each later task replaces a line here with the full
 /// `expectGoodLayout`.
 void main() {
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(rememberStudent);
   tearDown(() => currentLanguage = AppLanguage.en);
 
   final api = ApiStandIn({
