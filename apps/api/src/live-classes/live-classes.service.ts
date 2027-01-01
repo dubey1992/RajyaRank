@@ -490,31 +490,27 @@ export class LiveClassesService {
     return p.userId;
   }
 
-  /** Every non-cancelled class that hasn't ended yet, filtered down to the
-   *  courses this student actually has access to. The live-class dataset is
-   *  small by design (a handful per institution per day), so filtering by
-   *  calling the existing per-course entitlement check for each distinct
-   *  course here is simpler and plenty fast — no new bulk-entitlement query
-   *  needed for v1. */
+  /** Every class this student may join that isn't cancelled and hasn't ended,
+   *  soonest first. The database picks them, so the number of queries doesn't
+   *  grow with the number of courses. */
   async upcoming(principal: Principal): Promise<LiveClassView[]> {
     const studentId = this.studentId(principal);
-    const now = new Date();
+    const now = Date.now();
     const candidates = await this.prisma.liveClass.findMany({
-      where: { status: 'SCHEDULED', deletedAt: null },
+      where: {
+        status: 'SCHEDULED',
+        deletedAt: null,
+        AND: [
+          // Leaves out old classes. The exact end is checked below: Prisma can't
+          // add a class's length to its start.
+          { OR: [{ startsAt: { gt: new Date(now - 86_400_000) } }, { durationMinutes: { gt: 24 * 60 } }] },
+          await this.entitlements.liveClassesFor(studentId),
+        ],
+      },
       orderBy: { startsAt: 'asc' },
       include: LiveClassesService.VIEW_INCLUDE,
     });
-    const notEnded = candidates.filter((c) => c.startsAt.getTime() + c.durationMinutes * 60_000 > now.getTime());
-    const courseIds = Array.from(new Set(notEnded.map((c) => c.courseId)));
-    const accessByCourse = new Map<string, boolean>();
-    await Promise.all(
-      courseIds.map(async (courseId) => {
-        accessByCourse.set(courseId, await this.entitlements.hasCourseAccess(studentId, courseId));
-      }),
-    );
-    const open = notEnded.filter((c) => accessByCourse.get(c.courseId));
-    const forMe = await Promise.all(open.map((c) => this.entitlements.isForStudent(studentId, c)));
-    return open.filter((_, i) => forMe[i]).map((c) => this.toView(c));
+    return candidates.filter((c) => c.startsAt.getTime() + c.durationMinutes * 60_000 > now).map((c) => this.toView(c));
   }
 
   /** Re-checks entitlement for this specific class (never trusts that it was
