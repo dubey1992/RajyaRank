@@ -28,11 +28,16 @@ import '../../features/search/presentation/search_screen.dart';
 import '../../features/support/presentation/support_tickets_screen.dart';
 import '../../features/tests/presentation/test_review_screen.dart';
 import '../../features/tests/presentation/test_runner_screen.dart';
+import '../../features/waiting/presentation/waiting_screen.dart';
 import '../../features/wishlist/presentation/wishlist_screen.dart';
 import '../auth/auth_repository.dart';
 import '../i18n/language_scope.dart';
 import '../navigation/home_place.dart';
 import '../navigation/home_shell.dart';
+import '../navigation/student_me.dart';
+
+/// The only page of a student whose account isn't open yet.
+const waitingRoute = '/waiting';
 
 const _publicRoutes = {
   '/',
@@ -58,7 +63,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   pageToReopen = null;
   return GoRouter(
     initialLocation: reopen ?? '/dashboard',
-    refreshListenable: _AuthListenable(ref),
+    refreshListenable: _StudentListenable(ref),
     redirect: (context, state) {
       final status = ref.read(authControllerProvider).status;
       final loc = state.matchedLocation;
@@ -70,6 +75,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           !onPublicRoute &&
           !browsingCourses) {
         return '/';
+      }
+      if (status == AuthStatus.signedIn) {
+        final me = ref.read(studentMeProvider).me;
+        if (me?.approval != null) {
+          return loc == waitingRoute ? null : waitingRoute;
+        }
+        // Before the first answer the page stays: the app starts again here
+        // after a language change.
+        if (me != null && loc == waitingRoute) return '/dashboard';
       }
       if (status == AuthStatus.signedIn &&
           const {'/', '/login', '/signup'}.contains(loc)) {
@@ -105,6 +119,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ForgotPasswordScreen(),
           ),
         ],
+      ),
+      GoRoute(
+        path: waitingRoute,
+        builder: (context, state) => const WaitingScreen(),
       ),
       GoRoute(
         path: '/onboarding',
@@ -221,10 +239,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
 });
 
-/// Bridges Riverpod's [AuthController] state changes into go_router's
-/// Listenable-based refresh mechanism so a login/logout re-evaluates [redirect].
-class _AuthListenable extends ChangeNotifier {
-  _AuthListenable(Ref ref) {
+/// Bridges Riverpod's state changes into go_router's Listenable-based refresh
+/// mechanism, so a login, a logout or an approval re-evaluates [redirect].
+class _StudentListenable extends ChangeNotifier {
+  _StudentListenable(Ref ref) {
     ref.listen(authControllerProvider, (_, _) => notifyListeners());
+    ref.listen(
+      studentMeProvider.select(
+        (state) => (state.me != null, state.me?.approval != null),
+      ),
+      (_, _) => notifyListeners(),
+    );
   }
 }

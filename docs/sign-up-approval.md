@@ -46,6 +46,14 @@ The 30 free days start at approval. Until then the student isn't on the Student 
 
 While the switch is on, creating an account says that we approve it first, and the home page says "Start free" instead of "Start today, free". The website keeps the switch's answer for a minute. With an API from before part 1 nothing changes: `/features` there doesn't list the switch under `known`.
 
+## In the Android app
+
+`WaitingScreen` (`apps/mobile/lib/features/waiting/`) has the same words and buttons as the website's page, and takes the place of the whole app. The router opens it when `StudentMe.approval` isn't null, from any page or link, and leaves it for Home once `/auth/me` says the account is open. Nobody else can reach it.
+
+The app asks `/auth/me` when it is opened, each time it comes back from the background while the student waits, every 30 seconds while the screen is open, and after any request that is refused with `ACCOUNT_WAITING_APPROVAL` or `ACCOUNT_NOT_APPROVED` (`ApiClient.onAccountNotOpen`). Right after sign-up, Home can show for a moment before that answer comes.
+
+**Students get this screen only with a new app release.** Until then the app shows the API's message with our number as text. `apps/mobile/test/features/waiting/waiting_screen_test.dart` covers the screen.
+
 ## Deciding
 
 Super Admins only. Approving and rejecting need two-step sign-in.

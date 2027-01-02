@@ -51,6 +51,7 @@ Map<String, Object?> studentMe({
   List<String>? visible,
   List<String> paused = const [],
   List<String>? known,
+  Map<String, Object?>? approval,
 }) => {
   'displayName': 'Ankit',
   'orgId': institute ? 'org-1' : null,
@@ -59,6 +60,7 @@ Map<String, Object?> studentMe({
   'studentMenuVisibleKeys': visible,
   'pausedFeatures': paused,
   'knownFeatures': known,
+  'approval': approval,
 };
 
 /// Every answer the tabs need, with [me] for `/auth/me`.

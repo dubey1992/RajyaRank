@@ -6,12 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rajyarank_student/core/api/api_client.dart';
 import 'package:rajyarank_student/core/auth/auth_repository.dart';
 
-/// What the server says no with: `{ error: { message } }`.
+/// What the server says no with: `{ error: { message, code } }`.
 class ApiRefusal {
-  const ApiRefusal(this.status, this.message);
+  const ApiRefusal(this.status, this.message, {this.code});
 
   final int status;
   final String message;
+  final String? code;
 }
 
 /// Answers each path in [answers], and any other path with an empty list. A
@@ -46,10 +47,10 @@ class ApiStandIn implements HttpClientAdapter {
         : <Object>[];
     final data = answer is Future ? await answer : answer;
     final (status, body) = switch (data) {
-      ApiRefusal(:final status, :final message) => (
+      ApiRefusal(:final status, :final message, :final code) => (
         status,
         {
-          'error': {'message': message},
+          'error': {'message': message, 'code': ?code},
         },
       ),
       _ when identical(data, fails) => (500, null),
