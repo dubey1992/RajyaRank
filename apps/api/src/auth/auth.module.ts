@@ -9,9 +9,10 @@ import { MfaService } from './mfa.service';
 import { SessionService } from './session.service';
 import { TrustedDeviceService } from './trusted-device.service';
 import { TokenService } from './token.service';
+import { SignUpApprovalModule } from '../sign-up-approval/sign-up-approval.module';
 
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtModule.register({}), SignUpApprovalModule],
   controllers: [AuthController],
   providers: [AuthService, StudentSignInService, OtpService, SmsLimitsService, MfaService, SessionService, TrustedDeviceService, TokenService],
   exports: [AuthService, OtpService, MfaService, SessionService, TrustedDeviceService, TokenService],

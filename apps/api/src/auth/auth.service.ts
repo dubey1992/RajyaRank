@@ -24,6 +24,8 @@ import { StudentMenuGridService } from '../student-menu/student-menu.service';
 import { ageGroupOf } from '../student-menu/age-group';
 import { AppError } from '../common/errors/app-error';
 import { lacksParentConsent } from '../student/parent-consent.util';
+import { SignUpApprovalService } from '../sign-up-approval/sign-up-approval.service';
+import { newApproval, type LinkInstitute } from '../sign-up-approval/sign-up-approval.util';
 import { PROGRESS_SELECT, parentSees } from '../student/parent-progress.util';
 
 /** Priority order used to pick the landing route for multi-role staff. */
@@ -54,6 +56,7 @@ export class AuthService {
     private readonly notifications: NotificationService,
     private readonly features: FeatureFlagsService,
     private readonly studentMenuGrid: StudentMenuGridService,
+    private readonly approvals: SignUpApprovalService,
   ) {}
 
   // ── Student ────────────────────────────────────────────────────────────────
@@ -69,17 +72,16 @@ export class AuthService {
   }
 
   /** First-touch institute referral — resolves a ?ref= code (an
-   *  Organization.accessCode) to an org id, or null if it's missing,
+   *  Organization.accessCode) to an institute, or null if it's missing,
    *  suspended, or matches nothing. Never throws: a bad/stale referral code
    *  must never block signup. The resolved org is used for BOTH attribution
    *  (referredByOrgId, for the Head's dashboard) and membership (orgId,
    *  same effect as the student typing this same code into "Join
    *  institution" themselves) — the student already proved intent by
    *  signing up through the link, so this skips the separate manual step. */
-  private async resolveReferralOrgId(code?: string | null): Promise<string | null> {
+  private async resolveReferralOrg(code?: string | null): Promise<LinkInstitute | null> {
     if (!code) return null;
-    const org = await this.prisma.organization.findFirst({ where: { accessCode: code, status: 'ACTIVE' }, select: { id: true } });
-    return org?.id ?? null;
+    return this.prisma.organization.findFirst({ where: { accessCode: code, status: 'ACTIVE' }, select: { id: true, status: true, isDemo: true } });
   }
 
   /** Mirrors the membership-event side of StudentService.joinInstitution so
@@ -89,14 +91,19 @@ export class AuthService {
     await this.prisma.orgMembershipEvent.create({ data: { userId, orgId, action: 'JOINED', method: 'ACCESS_CODE' } });
   }
 
-  /** A new student account, joined to the institute whose link they used. */
+  /** A new student account, joined to the institute whose link they used. Every
+   *  way to sign up comes through here, so none can skip the approval. */
   async createStudent(
-    data: Pick<Prisma.UserUncheckedCreateInput, 'email' | 'emailVerified' | 'phone' | 'phoneVerified' | 'displayName' | 'locale' | 'identities'>,
+    data: Pick<Prisma.UserUncheckedCreateInput, 'email' | 'emailVerified' | 'phone' | 'phoneVerified' | 'passwordHash' | 'displayName' | 'locale' | 'identities'>,
     referralCode?: string,
     profile: Prisma.StudentProfileUncheckedCreateWithoutUserInput = {},
+    /** The number to call, when it isn't the student's own. */
+    contactPhone: string | null = data.phone ?? null,
   ): Promise<User> {
     const studentRole = await this.prisma.role.findUniqueOrThrow({ where: { key: 'STUDENT' } });
-    const referredByOrgId = await this.resolveReferralOrgId(referralCode);
+    const institute = await this.resolveReferralOrg(referralCode);
+    const referredByOrgId = institute?.id ?? null;
+    const approval = (await this.features.isOn('student_sign_up_approval')) ? newApproval(institute, contactPhone) : undefined;
     const user = await this.prisma.user.create({
       data: {
         ...data,
@@ -106,9 +113,11 @@ export class AuthService {
         orgId: referredByOrgId,
         studentProfile: { create: profile },
         roles: { create: { roleId: studentRole.id } },
+        ...(approval ? { signUpApproval: { create: approval } } : {}),
       },
     });
     await this.recordReferralJoin(user.id, referredByOrgId);
+    if (approval?.status === 'WAITING') this.approvals.signedUp(user);
     return user;
   }
 
@@ -188,23 +197,7 @@ export class AuthService {
     if (existing) throw AppError.conflict('An account with this email already exists. Try logging in instead.');
 
     const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-    const studentRole = await this.prisma.role.findUniqueOrThrow({ where: { key: 'STUDENT' } });
-    const referredByOrgId = await this.resolveReferralOrgId(referralCode);
-    const user = await this.prisma.user.create({
-      data: {
-        kind: 'STUDENT',
-        status: 'ACTIVE',
-        email: normalized,
-        emailVerified: true,
-        passwordHash,
-        displayName: name?.trim() || null,
-        referredByOrgId,
-        orgId: referredByOrgId,
-        studentProfile: { create: {} },
-        roles: { create: { roleId: studentRole.id } },
-      },
-    });
-    await this.recordReferralJoin(user.id, referredByOrgId);
+    const user = await this.createStudent({ email: normalized, emailVerified: true, passwordHash, displayName: name?.trim() || null }, referralCode);
 
     const tokens = await this.issue(res, user.id, 'STUDENT', 'AAL1', ip, userAgent);
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
@@ -683,6 +676,7 @@ export class AuthService {
           : undefined,
       parentSees: isMinor && parentCanLook && !pausedFeatures.includes('parent_link') ? parentSees(student!) : undefined,
       planAccess: await studentPlanAccess(this.prisma, this.features, user.id),
+      approval: user.kind === 'STUDENT' ? await this.approvals.mine(user.id) : null,
     };
   }
 
@@ -864,23 +858,10 @@ export class AuthService {
     if (user && !identity && !info.email_verified) throw AppError.invalidCredentials();
 
     if (!user) {
-      const studentRole = await this.prisma.role.findUniqueOrThrow({ where: { key: 'STUDENT' } });
-      const referredByOrgId = await this.resolveReferralOrgId(referralCode);
-      user = await this.prisma.user.create({
-        data: {
-          kind: 'STUDENT',
-          status: 'ACTIVE',
-          email,
-          emailVerified: !!info.email_verified,
-          displayName: info.name ?? null,
-          referredByOrgId,
-          orgId: referredByOrgId,
-          identities: { create: { provider: 'GOOGLE', providerUid: info.sub } },
-          studentProfile: { create: {} },
-          roles: { create: { roleId: studentRole.id } },
-        },
-      });
-      await this.recordReferralJoin(user.id, referredByOrgId);
+      user = await this.createStudent(
+        { email, emailVerified: !!info.email_verified, displayName: info.name ?? null, identities: { create: { provider: 'GOOGLE', providerUid: info.sub } } },
+        referralCode,
+      );
     } else if (!identity) {
       await this.prisma.userIdentity.create({ data: { userId: user.id, provider: 'GOOGLE', providerUid: info.sub } });
     }

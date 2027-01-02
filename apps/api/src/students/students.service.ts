@@ -14,6 +14,7 @@ import { studentAccountStatusChangedEmail, studentForcedPasswordResetEmail } fro
 import { institutionJoinedEmail } from '../notifications/email-templates/engagement';
 import { AppError } from '../common/errors/app-error';
 import { consentState } from '../student/parent-consent.util';
+import { SignUpApprovalService } from '../sign-up-approval/sign-up-approval.service';
 import { assertCanAddStudent } from '../common/assert-student-seat.util';
 
 /**
@@ -31,6 +32,7 @@ export class StudentsService {
     private readonly sessions: SessionService,
     private readonly notifier: NotifierService,
     private readonly notifications: NotificationService,
+    private readonly approvals: SignUpApprovalService,
   ) {}
 
   private orgScoped(actor: Principal): boolean {
@@ -143,6 +145,7 @@ export class StudentsService {
       this.prisma.user.update({ where: { id: studentId }, data: { orgId: org.id } }),
       this.prisma.orgMembershipEvent.create({ data: { userId: studentId, orgId: org.id, action: 'JOINED', method: 'ACCESS_CODE' } }),
     ]);
+    await this.approvals.settle(actor, studentId, 'ADMIN');
     await this.authz.invalidate(studentId);
     await this.audit.record({
       actorUserId: actor.userId,
@@ -245,6 +248,12 @@ export class StudentsService {
           },
           include: { studentProfile: true },
         });
+
+    // The institute vouches for a student who was waiting for approval. Not the
+    // demo institute: anyone trying the demo could let students in.
+    if (existing && (actor.isSuperAdmin || !(await this.prisma.organization.count({ where: { id: orgId!, isDemo: true } })))) {
+      await this.approvals.settle(actor, user.id, actor.isSuperAdmin ? 'ADMIN' : 'INSTITUTE');
+    }
 
     // Every other path that changes User.orgId (joinInstitution/
     // leaveInstitution, patchStatus) invalidates the cached Principal
@@ -376,6 +385,7 @@ export class StudentsService {
       },
     });
     await this.prisma.studentProfile.updateMany({ where: { userId: id }, data: { signInEmail: null } });
+    await this.prisma.studentSignUpApproval.updateMany({ where: { userId: id }, data: { contactPhone: null, note: null } });
     await this.prisma.studentFamilyMember.updateMany({ where: { userId: id, removedAt: null }, data: { removedAt: new Date(), removedBy: 'ACCOUNT_DELETED' } });
     await this.authz.invalidate(id);
     await this.audit.record({

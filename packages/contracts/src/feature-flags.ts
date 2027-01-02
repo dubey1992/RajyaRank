@@ -61,6 +61,7 @@ export const FEATURE_KEYS = [
   'ai_credit_notices',
   'ai_credit_auto_top_up',
   'ai_credit_person_limits',
+  'student_sign_up_approval',
 ] as const;
 export const featureKeySchema = z.enum(FEATURE_KEYS);
 export type FeatureKey = z.infer<typeof featureKeySchema>;
@@ -464,6 +465,13 @@ export const FEATURES: Record<FeatureKey, FeatureDefinition> = {
     descHi: 'AI क्रेडिट पेज पर स्टाफ़ और बैच की मासिक सीमा नहीं दिखेगी। पहले से लगी सीमाएँ काम नहीं करेंगी, और जिनके लिए क्रेडिट बंद किए गए थे वे फिर से इस्तेमाल कर सकेंगे। किसी के असामान्य इस्तेमाल की सूचना भी नहीं जाएगी।',
     descEn: 'The AI Credits page doesn’t show monthly limits for staff and batches. Limits already set don’t apply, and people whose credits were switched off can use them again. Academic Heads aren’t told about unusual use either.',
     defaultOn: false, orgs: true, percent: false,
+  },
+  // No limits: who waits must not depend on an institute or on luck.
+  student_sign_up_approval: {
+    nameHi: 'नए छात्रों को मंज़ूरी', nameEn: 'Approve new students',
+    descHi: 'नया छात्र साइन अप करते ही पढ़ाई शुरू कर सकेगा। बंद करते ही इंतज़ार कर रहे सभी छात्र अंदर आ जाएँगे; जिन्हें मना किया गया है वे बाहर ही रहेंगे। चालू होने पर, खुद साइन अप करने वाले नए छात्र आपकी मंज़ूरी का इंतज़ार करते हैं। पुराने छात्रों, संस्थान के जोड़े छात्रों और संस्थान के लिंक से आए छात्रों को इंतज़ार नहीं करना पड़ता।',
+    descEn: 'New students can start as soon as they sign up. Turning it off lets in everyone who is waiting; students you rejected stay out. When on, new students who sign up on their own wait for your approval. Existing students, students an institute adds and students who come by an institute’s link never wait.',
+    defaultOn: false, orgs: false, percent: false,
   },
 };
 

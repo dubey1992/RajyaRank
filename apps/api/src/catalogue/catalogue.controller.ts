@@ -18,6 +18,7 @@ import {
 } from '@rajyarank/contracts';
 import { Public } from '../common/decorators/public.decorator';
 import { PublicPage } from '../common/decorators/public-page.decorator';
+import { NOT_APPROVED } from '../sign-up-approval/sign-up-approval.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -289,7 +290,7 @@ export class CatalogueController {
       // A demo org's own (likely test) student accounts must not inflate the
       // real "active students" count shown on the public marketing page —
       // independent students (orgId null) are unaffected, same as elsewhere.
-      this.prisma.user.count({ where: { kind: 'STUDENT', status: 'ACTIVE', deletedAt: null, OR: [{ orgId: null }, { org: { isDemo: false } }] } }),
+      this.prisma.user.count({ where: { kind: 'STUDENT', status: 'ACTIVE', deletedAt: null, OR: [{ orgId: null }, { org: { isDemo: false } }], NOT: NOT_APPROVED } }),
       this.prisma.organization.findMany({
         where: { status: 'ACTIVE', isDemo: false, id: { notIn: rejectedOrgIds } },
         select: { courses: { where: { deletedAt: null, status: 'ACTIVE' }, select: { id: true } } },

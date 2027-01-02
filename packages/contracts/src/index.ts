@@ -56,3 +56,5 @@ export * from './parent-payments';
 export * from './student-plan-admin';
 export * from './oversight';
 export * from './family-plan';
+export * from './support-contact';
+export * from './sign-up-approval';

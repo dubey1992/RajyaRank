@@ -4,6 +4,7 @@ import { createTicketSchema, ticketReplySchema, ticketStatusSchema, type CreateT
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RequirePermission } from '../authz/decorators';
+import { AllowWaitingApproval } from '../common/decorators/allow-waiting-approval.decorator';
 import { AllowSuspendedOrg } from '../common/decorators/allow-suspended-org.decorator';
 import { SupportService } from './support.service';
 
@@ -18,6 +19,15 @@ export class SupportController {
   @Post('student/support-tickets')
   create(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(createTicketSchema)) body: CreateTicket) {
     return this.support.create(p, body);
+  }
+
+  // The only ticket a student waiting for approval can send: an app where
+  // people sign up must let them ask for their account to be deleted.
+  @AllowSuspendedOrg()
+  @AllowWaitingApproval()
+  @Post('student/account-deletion-request')
+  requestDeletion(@CurrentPrincipal() p: Principal) {
+    return this.support.requestDeletion(p);
   }
 
   @AllowSuspendedOrg()

@@ -43,6 +43,19 @@ export class SupportService {
     return this.view(ticket.id, false);
   }
 
+  /** Asking twice doesn't make a second ticket. */
+  async requestDeletion(p: Principal): Promise<{ requested: true }> {
+    if (p.kind !== 'STUDENT') throw AppError.permissionDenied('Student account required.');
+    const open = await this.prisma.supportTicket.count({ where: { studentId: p.userId, category: 'ACCOUNT_DELETION', status: { notIn: ['RESOLVED', 'CLOSED'] } } });
+    if (!open) {
+      await this.create(p, {
+        category: 'ACCOUNT_DELETION', subject: 'Account deletion request',
+        bodyText: 'I would like to permanently delete my RajyaRank account and all associated personal data.',
+      });
+    }
+    return { requested: true };
+  }
+
   async listMine(p: Principal) {
     const ownerId = this.ownerUserId(p);
     const tickets = await this.prisma.supportTicket.findMany({

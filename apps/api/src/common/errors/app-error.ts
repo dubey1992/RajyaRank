@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
-import type { ErrorCode } from '@rajyarank/contracts';
+import { NOT_APPROVED_MESSAGE, WAITING_APPROVAL_MESSAGE, type ErrorCode } from '@rajyarank/contracts';
 
 /**
  * Domain error carrying a stable machine-readable code. The exception filter
@@ -27,6 +27,13 @@ export class AppError extends HttpException {
   }
   static accountDisabled() {
     return new AppError('ACCOUNT_DISABLED', HttpStatus.FORBIDDEN, 'This account is not active.');
+  }
+  /** 403, never 401: a 401 would sign the app out. */
+  static waitingApproval() {
+    return new AppError('ACCOUNT_WAITING_APPROVAL', HttpStatus.FORBIDDEN, WAITING_APPROVAL_MESSAGE);
+  }
+  static notApproved() {
+    return new AppError('ACCOUNT_NOT_APPROVED', HttpStatus.FORBIDDEN, NOT_APPROVED_MESSAGE);
   }
   static institutionSuspended() {
     return new AppError(
