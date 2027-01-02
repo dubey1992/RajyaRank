@@ -353,7 +353,6 @@ const hindi = <String, String>{
   'Study time': 'पढ़ाई का समय',
   '{0}m': '{0} मि',
   'Avg score': 'औसत स्कोर',
-  'Streak': 'स्ट्रीक',
   '{0}d': '{0} दिन',
   'Today\'s plan': 'आज का प्लान',
   'Nothing scheduled yet. Pick a course.':
@@ -414,7 +413,6 @@ const hindi = <String, String>{
       'तैयारी का स्कोर देखने के लिए लक्ष्य परीक्षा चुनें।',
   'Not yet available for your exam.': 'आपकी परीक्षा के लिए अभी उपलब्ध नहीं है।',
   'Set target exam': 'लक्ष्य परीक्षा चुनें',
-  'READY': 'तैयार',
   'Not a rank or selection predictor — a study-behaviour signal.':
       'यह रैंक या चयन का अनुमान नहीं है, सिर्फ़ आपकी पढ़ाई का संकेत है।',
   'How is this calculated?': 'यह कैसे निकाला जाता है?',
@@ -424,6 +422,11 @@ const hindi = <String, String>{
   'Exam readiness': 'परीक्षा की तैयारी',
   '{0}-day streak': '{0} दिन की स्ट्रीक',
   'Weekly goal': 'साप्ताहिक लक्ष्य',
+  '{0} of {1} min': '{1} में से {0} मिनट',
+  'Studied on {0} of the last 7 days': 'पिछले 7 में से {0} दिन पढ़ाई की',
+  'Your progress': 'आपकी प्रगति',
+  'To revise': 'रिवीज़न बाकी',
+  'Am I ready?': 'क्या मैं तैयार हूँ?',
   'Lessons': 'पाठ',
   '{0} · {1} min{2}': '{0} · {1} मिनट{2}',
   // Doubts

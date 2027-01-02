@@ -6,13 +6,13 @@ import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/pill_badge.dart';
-import '../../../live_classes/data/live_class_repository.dart';
+import '../../data/live_class_repository.dart';
 
-/// Surfaces the single next upcoming/live class on the dashboard — the
+/// Surfaces the single next upcoming/live class on Home and Courses — the
 /// actual Join action lives on the full /live-classes list (where the join
 /// call + webview can run), this is purely a "something's coming up, go
 /// look" nudge. Renders nothing while loading, on error, or when there's
-/// nothing scheduled, so it never pushes other dashboard content down with
+/// nothing scheduled, so it never pushes the page's own content down with
 /// an empty-state box.
 class LiveClassBanner extends ConsumerWidget {
   const LiveClassBanner({super.key});
@@ -41,8 +41,8 @@ class LiveClassBanner extends ConsumerWidget {
                     const SizedBox(height: 6),
                     Text(
                       next.title,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                      maxLines: 1,
+                      style: AppText.rowTitle,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],

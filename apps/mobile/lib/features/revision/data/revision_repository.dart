@@ -21,3 +21,23 @@ final revisionDataProvider = FutureProvider.autoDispose<RevisionData>((
   final response = await api.dio.get('/student/revision');
   return RevisionData.fromJson(response.data['data'] as Map<String, dynamic>);
 });
+
+/// GET student/readiness — Exam Readiness gauge.
+final readinessProvider = FutureProvider.autoDispose<ReadinessData>((
+  ref,
+) async {
+  final api = ref.watch(apiClientProvider);
+  final response = await api.dio.get('/student/readiness');
+  return ReadinessData.fromJson(response.data['data'] as Map<String, dynamic>);
+});
+
+/// GET student/mistake-dna — Mistake DNA breakdown.
+final mistakeDnaProvider = FutureProvider.autoDispose<MistakeDnaData>((
+  ref,
+) async {
+  final api = ref.watch(apiClientProvider);
+  final response = await api.dio.get('/student/mistake-dna');
+  return MistakeDnaData.fromJson(
+    response.data['data'] as Map<String, dynamic>,
+  );
+});

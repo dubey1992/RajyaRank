@@ -8,6 +8,9 @@ import '../../../core/navigation/student_menu.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/page_actions.dart';
+import '../../../core/widgets/pill_badge.dart';
+import '../../live_classes/data/live_class_repository.dart';
+import '../../live_classes/presentation/widgets/live_class_banner.dart';
 import '../../payments/data/payment_models.dart';
 import '../../payments/data/payment_repository.dart';
 import '../../payments/presentation/checkout_sheet.dart';
@@ -21,10 +24,11 @@ class MyCoursesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final owned = ref.watch(myCoursesProvider);
     final institute = ref.watch(instituteCoursesProvider);
+    final liveClasses = ref.watch(studentMenuProvider).shows('live-classes');
 
     return PageWithActions(
       actions: [
-        if (ref.watch(studentMenuProvider).shows('live-classes'))
+        if (liveClasses)
           (
             icon: Icons.videocam_outlined,
             label: tr('Live classes'),
@@ -40,29 +44,42 @@ class MyCoursesScreen extends ConsumerWidget {
         onRefresh: () async {
           ref.invalidate(myCoursesProvider);
           ref.invalidate(instituteCoursesProvider);
+          ref.invalidate(upcomingLiveClassesProvider);
         },
-        child: owned.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => _ErrorState(
-            message: apiErrorMessage(error),
-            onRetry: () => ref.invalidate(myCoursesProvider),
-          ),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (liveClasses) ...[
+              const LiveClassBanner(),
+              const SizedBox(height: 12),
+            ],
+            ...owned.when(
+          loading: () => const [
+            Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ],
+          error: (error, _) => [
+            ErrorState(
+              message: apiErrorMessage(error),
+              onRetry: () => ref.invalidate(myCoursesProvider),
+            ),
+          ],
           data: (courses) {
             final instituteOnly = institute.maybeWhen(
               data: (list) => list.where((c) => !c.entitled).toList(),
               orElse: () => const <InstituteCourseSummary>[],
             );
             if (courses.isEmpty && instituteOnly.isEmpty) {
-              return Center(
-                child: EmptyState(
+              return [
+                EmptyState(
                   icon: Icons.menu_book_outlined,
                   title: tr("You haven't enrolled in any courses yet"),
                 ),
-              );
+              ];
             }
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
+            return [
                 for (final course in courses)
                   _OwnedCourseCard(
                     course: course,
@@ -83,9 +100,10 @@ class MyCoursesScreen extends ConsumerWidget {
                   for (final course in instituteOnly)
                     _InstituteCourseCard(course: course),
                 ],
-              ],
-            );
+            ];
           },
+        ),
+          ],
         ),
       ),
     );
@@ -175,23 +193,9 @@ class _InstituteCourseCard extends ConsumerWidget {
                   ),
                 ),
                 if (!course.isPubliclyLinkable)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.orange100,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      tr('Institute only'),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.orange600,
-                      ),
-                    ),
+                  PillBadge(
+                    label: tr('Institute only'),
+                    tone: PillTone.warning,
                   ),
               ],
             ),
@@ -292,30 +296,6 @@ class _InstituteCourseCard extends ConsumerWidget {
                 );
               },
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            ElevatedButton(onPressed: onRetry, child: Text(tr('Retry'))),
           ],
         ),
       ),

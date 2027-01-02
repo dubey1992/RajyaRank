@@ -8,17 +8,13 @@ import '../../../core/navigation/student_menu.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/updates/app_update_banner.dart';
+import '../../live_classes/presentation/widgets/live_class_banner.dart';
 import '../data/dashboard_models.dart';
 import '../data/dashboard_repository.dart';
 import 'widgets/continue_learning_section.dart';
 import 'widgets/getting_started_checklist.dart';
 import 'widgets/hero_panel.dart';
-import 'widgets/live_class_banner.dart';
-import 'widgets/mistake_dna_card.dart';
 import 'widgets/needs_attention_card.dart';
-import 'widgets/readiness_gauge_card.dart';
-import 'widgets/streak_card.dart';
-import 'widgets/weekly_goal_card.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -94,9 +90,6 @@ class _DashboardBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final name = data.greetingName;
     final menu = ref.watch(studentMenuProvider);
-    final weakTopicCount = ref
-        .watch(weakTopicsProvider)
-        .maybeWhen(data: (list) => list.length, orElse: () => 0);
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -174,43 +167,6 @@ class _DashboardBody extends ConsumerWidget {
               const SizedBox(height: 20),
             ],
             const GettingStartedChecklist(),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.6,
-              children: [
-                _StatCard(
-                  icon: Icons.schedule_rounded,
-                  label: tr('Study time'),
-                  value: tr('{0}m', args: [data.studyTimeMinutes]),
-                  accent: AppColors.teal500,
-                ),
-                _StatCard(
-                  icon: Icons.menu_book_rounded,
-                  label: tr('Course'),
-                  value: '${data.coursePercent}%',
-                  accent: AppColors.navy800,
-                ),
-                _StatCard(
-                  icon: Icons.fact_check_rounded,
-                  label: tr('Avg score'),
-                  value: data.avgTestScorePercent == null
-                      ? '—'
-                      : '${data.avgTestScorePercent}%',
-                  accent: AppColors.navy800,
-                ),
-                _StatCard(
-                  icon: Icons.local_fire_department_rounded,
-                  label: tr('Streak'),
-                  value: tr('{0}d', args: [data.studyStreakDays]),
-                  accent: AppColors.orange500,
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
             ContinueLearningSection(items: data.continueWatching),
             if (data.continueWatching.isNotEmpty) const SizedBox(height: 8),
             if (menu.shows('study-plan')) ...[
@@ -265,81 +221,11 @@ class _DashboardBody extends ConsumerWidget {
               ),
             const SizedBox(height: 24),
             ],
-            const ReadinessGaugeCard(),
-            const SizedBox(height: 16),
-            const MistakeDnaCard(),
-            const SizedBox(height: 16),
-            WeeklyGoalCard(data: data, weakTopicCount: weakTopicCount),
-            const SizedBox(height: 16),
-            StreakCard(
-              studyStreakDays: data.studyStreakDays,
-              streakWeek: data.streakWeek,
-            ),
             if (menu.shows('revision')) ...[
-              const SizedBox(height: 16),
               const NeedsAttentionCard(),
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.accent,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: accent, size: 19),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  label,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

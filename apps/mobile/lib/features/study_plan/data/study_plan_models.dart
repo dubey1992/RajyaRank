@@ -36,6 +36,7 @@ class PlanItemView {
     required this.resourceLabel,
     required this.estimatedMinutes,
     required this.freePreview,
+    this.triggerMistakeType,
   });
 
   factory PlanItemView.fromJson(Map<String, dynamic> json) {
@@ -51,6 +52,7 @@ class PlanItemView {
       resourceLabel: json['resourceLabel'] as String?,
       estimatedMinutes: (json['estimatedMinutes'] as num?)?.toInt() ?? 0,
       freePreview: json['freePreview'] as bool? ?? false,
+      triggerMistakeType: json['triggerMistakeType'] as String?,
     );
   }
 
@@ -65,6 +67,9 @@ class PlanItemView {
   final String? resourceLabel;
   final int estimatedMinutes;
   final bool freePreview;
+
+  /// Why a mistake drill is in the plan, such as `GUESSING`.
+  final String? triggerMistakeType;
 }
 
 /// Hand-ported from `CustomTopicView` in packages/contracts/src/student.ts.
