@@ -9,7 +9,7 @@ A student who signs up on their own can't use RajyaRank until a Super Admin appr
 | 1 | The API: who waits, what is closed, messages, the Super Admin's endpoints | Done |
 | 2 | The waiting page on the website | Done |
 | 3 | The "New sign-ups" page in the admin portal, and notifications on a phone | This release |
-| 4 | The waiting screen in the Android app | Not built yet |
+| 4 | The waiting screen in the Android app | Done, reaches students with the next app release |
 
 ## Who waits
 

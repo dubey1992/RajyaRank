@@ -10,6 +10,17 @@ import { test, expect } from '@playwright/test';
 const ADMIN = process.env.ADMIN_URL ?? 'http://localhost:3001';
 
 test.describe('staff', () => {
+  test('the sign-in page has the RajyaRank icon in the browser tab', async ({ page }) => {
+    await page.goto(`${ADMIN}/en/admin/login`);
+    const icon = await page.locator('link[rel="icon"]').first().getAttribute('href', { timeout: 5_000 });
+    // Browsers also ask for /favicon.ico by themselves, for bookmarks and pages with no link.
+    for (const path of [icon!, '/favicon.ico']) {
+      const res = await page.request.get(new URL(path, ADMIN).href);
+      expect(res.status(), path).toBe(200);
+      expect(res.headers()['content-type'], path).toContain('image/');
+    }
+  });
+
   test('staff login reaches an authenticated dashboard (seeded Super Admin)', async ({ page }) => {
     await page.goto(`${ADMIN}/en/admin/login`);
     await page.getByLabel(/Work email/).fill('super-admin@rajyarank.dev');

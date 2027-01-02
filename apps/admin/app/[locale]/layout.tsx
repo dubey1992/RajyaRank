@@ -8,7 +8,8 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'RajyaRank Admin',
   manifest: '/manifest.webmanifest', // iPhone shows notifications only for a site on the Home Screen
-  icons: { apple: '/icon-180.png' },
+  // Set here, because naming any icon makes Next.js leave out app/icon.svg.
+  icons: { icon: '/icon.svg', apple: '/icon-180.png' },
   robots: { index: false, follow: false }, // staff portal is never indexed
 };
 
