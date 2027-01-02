@@ -15,6 +15,14 @@ typedef PlanAccess = ({
   DateTime? freeUntil,
 });
 
+/// A new sign-up our team hasn't opened yet, `MyApproval` in packages/contracts.
+typedef Approval = ({
+  bool rejected,
+
+  /// The number the student left for a call.
+  String? contactPhone,
+});
+
 /// The signed-in student, as `GET /auth/me` describes them.
 class StudentMe {
   StudentMe.fromJson(Map<String, dynamic> json)
@@ -26,6 +34,7 @@ class StudentMe {
       myBatch = _flag(json['studentMenu'], 'myBatch') ?? json['orgId'] != null,
       visibleKeys = _strings(json['studentMenuVisibleKeys']),
       planAccess = _plan(json['planAccess']),
+      approval = _approval(json['approval']),
       parentConsentNeeded = json['parentConsentNeeded'] == true,
       ageUnknown = json['ageUnknown'] == true,
       _paused = _strings(json['pausedFeatures']) ?? const {},
@@ -39,6 +48,9 @@ class StudentMe {
   /// The menu items of the student's age group. Null shows every item.
   final Set<String>? visibleKeys;
   final PlanAccess? planAccess;
+
+  /// Null for everyone whose account is open, and from an older API.
+  final Approval? approval;
   final bool parentConsentNeeded;
   final bool ageUnknown;
   final Set<String> _paused;
@@ -56,6 +68,13 @@ class StudentMe {
 
   static Set<String>? _strings(Object? list) =>
       list is List ? list.whereType<String>().toSet() : null;
+
+  static Approval? _approval(Object? approval) => approval is Map
+      ? (
+          rejected: approval['status'] == 'REJECTED',
+          contactPhone: approval['contactPhone'] as String?,
+        )
+      : null;
 
   static PlanAccess? _plan(Object? plan) {
     if (plan is! Map) return null;
@@ -91,6 +110,9 @@ class StudentMeController extends Notifier<StudentMeState> {
   /// Goes up with every request and every sign in or out. An answer that
   /// arrives after that is for an older question, maybe another student's.
   int _asked = 0;
+
+  /// The newest request that is over. Behind [_asked] while one is on its way.
+  int _answered = 0;
   DateTime? _lastAsked;
 
   @override
@@ -101,17 +123,31 @@ class StudentMeController extends Notifier<StudentMeState> {
       final listener = AppLifecycleListener(
         onResume: () {
           final last = _lastAsked;
-          if (last == null || clock().difference(last) >= _staleAfter) {
+          if (state.me?.approval != null ||
+              last == null ||
+              clock().difference(last) >= _staleAfter) {
             unawaited(refresh());
           }
         },
       );
       ref.onDispose(listener.dispose);
+      // Any page can be the first to hear that the account isn't open.
+      final api = ref.watch(apiClientProvider);
+      api.onAccountNotOpen = () {
+        if (state.me?.approval == null) unawaited(refreshIfIdle());
+      };
+      ref.onDispose(() => api.onAccountNotOpen = null);
       scheduleMicrotask(() {
         if (_asked == asked) unawaited(refresh());
       });
     }
     return (me: null, failed: false);
+  }
+
+  /// For a check nobody pressed a button for: it never replaces a request that
+  /// is still on its way.
+  Future<void> refreshIfIdle() async {
+    if (_asked == _answered) await refresh();
   }
 
   Future<void> refresh() async {
@@ -125,6 +161,7 @@ class StudentMeController extends Notifier<StudentMeState> {
       // The last answer stays.
     }
     if (_asked != asked) return;
+    _answered = asked;
     state = (me: me ?? state.me, failed: me == null);
   }
 }

@@ -1,9 +1,11 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/notifications/data/notification_repository.dart';
+import '../router/app_router.dart';
 
 /// Required by firebase_messaging even when the notification-payload half of
 /// a message is all we send today (see notification.service.ts's emit()) —
@@ -56,10 +58,23 @@ bool _tapHandlingAttached = false;
 /// new one, so the listener below must not hold on to the first.
 GoRouter? _tapRouter;
 
-/// Over Home, so Back goes there and not out of the app.
-void _openNotifications() => _tapRouter
-  ?..go('/dashboard')
-  ..push('/notifications');
+void _openNotifications() {
+  final router = _tapRouter;
+  if (router != null) openNotifications(router);
+}
+
+/// Over Home, so Back goes there and not out of the app. A student waiting for
+/// approval stays where they are: the app checks again by itself when opened,
+/// and a push would put a second waiting page on top.
+@visibleForTesting
+void openNotifications(GoRouter router) {
+  if (router.routerDelegate.currentConfiguration.uri.path == waitingRoute) {
+    return;
+  }
+  router
+    ..go('/dashboard')
+    ..push('/notifications');
+}
 
 /// Tapping a notification (from background or a cold start) lands on the
 /// in-app notifications list — every push already has a matching Notification

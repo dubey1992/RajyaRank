@@ -10,6 +10,7 @@ import '../../../core/navigation/student_menu.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/confirm_account_deletion.dart';
 import '../../../core/widgets/confirm_logout.dart';
 import '../../onboarding/data/onboarding_repository.dart';
 import '../../support/data/support_models.dart';
@@ -295,29 +296,7 @@ Future<void> _requestAccountDeletion(
   BuildContext context,
   WidgetRef ref,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(tr('Delete your account?')),
-      content: Text(
-        tr("This permanently removes your name, email, and phone number, and signs you out of every device. It can't be undone. We'll process the request within a few business days."),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(tr('Cancel')),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(
-            tr('Delete my account'),
-            style: TextStyle(color: AppColors.danger),
-          ),
-        ),
-      ],
-    ),
-  );
-  if (confirmed != true) return;
+  if (!await confirmAccountDeletion(context)) return;
 
   try {
     await ref

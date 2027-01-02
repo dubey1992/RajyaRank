@@ -82,6 +82,30 @@ const hindi = <String, String>{
   'Sign out': 'साइन आउट',
   'Are you sure want to logout?': 'क्या आप वाकई साइन आउट करना चाहते हैं?',
   'Okay': 'ठीक है',
+  // Waiting for approval, in the website's words
+  'Hello, {0}': 'नमस्ते, {0}',
+  'Your account is waiting for approval': 'आपका खाता अप्रूवल में है',
+  'Your account hasn’t been opened': 'आपका खाता अभी चालू नहीं हुआ है',
+  'We’ll talk to you, open your account and show you what to do next.':
+      'हम आपसे बात करके खाता चालू करेंगे और बताएँगे कि आगे क्या करना है।',
+  'Call {0}': 'कॉल करें {0}',
+  'Write on WhatsApp': 'WhatsApp पर लिखें',
+  'Hello RajyaRank! I have made an account on RajyaRank.':
+      'नमस्ते RajyaRank! मैंने RajyaRank पर खाता बनाया है।',
+  'My name is {0}.': 'मेरा नाम {0} है।',
+  'This didn’t open. Our number is {0}.': 'यह नहीं खुल पाया। हमारा नंबर {0} है।',
+  'Leave your mobile number and we’ll call you':
+      'अपना मोबाइल नंबर दें, हम कॉल करेंगे',
+  'Enter a 10-digit mobile number, or + and the country code for a number outside India.':
+      '10 अंकों का मोबाइल नंबर डालें। भारत से बाहर का नंबर हो, तो + और देश का कोड भी डालें।',
+  'Save number': 'नंबर सेव करें',
+  'Number saved. We’ll call you on it.': 'नंबर सेव है। हम इसी पर कॉल करेंगे।',
+  'The number wasn’t saved. Try again in a minute.':
+      'नंबर सेव नहीं हुआ। एक मिनट बाद फिर कोशिश करें।',
+  'Check again': 'फिर से देखें',
+  'Still waiting for approval.': 'अभी अप्रूवल बाकी है।',
+  'We couldn’t check. Look at your internet connection and try again.':
+      'अभी देख नहीं पाए। अपना इंटरनेट जाँचें और फिर कोशिश करें।',
   // Account
   'Account': 'खाता',
   'Language': 'भाषा',

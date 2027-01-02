@@ -38,6 +38,9 @@ class AppColors {
 
   static const error = Color(0xFFA3341F);
 
+  /// The WhatsApp button. Text on it is [ink]: white is too faint to read.
+  static const whatsApp = Color(0xFF25D366);
+
   static const page = Color(0xFFF6F7FB);
   static const card = Color(0xFFFFFFFF);
   static const rule = Color(0xFFE6E9F1);

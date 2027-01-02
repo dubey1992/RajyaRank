@@ -43,6 +43,14 @@ class ApiClient {
           handler.next(options);
         },
         onError: (error, handler) async {
+          final code = switch (error.response?.data) {
+            {'error': {'code': final String code}} => code,
+            _ => null,
+          };
+          if (code == 'ACCOUNT_WAITING_APPROVAL' ||
+              code == 'ACCOUNT_NOT_APPROVED') {
+            onAccountNotOpen?.call();
+          }
           final isUnauthorized = error.response?.statusCode == 401;
           final alreadyRetried = error.requestOptions.extra['retried'] == true;
           if (!isUnauthorized || alreadyRetried) return handler.next(error);
@@ -71,6 +79,9 @@ class ApiClient {
   Future<bool>? _refreshInFlight;
 
   Dio get dio => _dio;
+
+  /// Called when the API says no because our team hasn't opened the account.
+  void Function()? onAccountNotOpen;
 
   /// Coalesces concurrent 401s into a single POST auth/refresh call — several
   /// requests failing at once shouldn't each try to rotate the refresh token.
