@@ -23,6 +23,9 @@ function buildCsp(nonce: string): string {
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     scriptSrc,
+    // For the notifications worker (public/sw.js). Without this line it falls
+    // back to script-src, where 'strict-dynamic' blocks it.
+    "worker-src 'self'",
     `connect-src 'self' ${api} ${storage} https://api.razorpay.com https://lumberjack.razorpay.com`,
     // The "How it works?" onboarding video plays directly from a presigned
     // storage URL (same origin as the upload path above) — without this,

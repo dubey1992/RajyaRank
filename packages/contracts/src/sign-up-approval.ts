@@ -34,6 +34,8 @@ export const SIGN_UP_APPROVALS_PAGE = 50;
 export const signUpApprovalsQuerySchema = z.object({
   status: z.enum(SIGN_UP_APPROVAL_STATUSES).default('WAITING'),
   how: z.enum(SIGN_UP_APPROVAL_HOWS).optional(),
+  /** Only students who came by this institute's link. */
+  link: z.string().trim().max(64).optional(),
   q: z.string().trim().max(120).optional(),
   skip: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });
@@ -41,6 +43,9 @@ export type SignUpApprovalsQuery = z.infer<typeof signUpApprovalsQuerySchema>;
 
 export const rejectSignUpSchema = z.object({ note: z.string().trim().max(500).optional() });
 export type RejectSignUp = z.infer<typeof rejectSignUpSchema>;
+
+export const testNotificationSchema = z.object({ endpoint: z.string().url().max(2000) });
+export type TestNotification = z.infer<typeof testNotificationSchema>;
 
 export interface SignUpApprovalRow {
   userId: string;
@@ -50,6 +55,7 @@ export interface SignUpApprovalRow {
   /** For a child's account, the parent's address. */
   email: string | null;
   signedUpWith: 'PHONE' | 'GOOGLE' | 'PARENT_EMAIL' | 'PASSWORD' | 'EMAIL_CODE';
+  /** Whose link they came by, or the institute they are in now. */
   instituteName: string | null;
   status: SignUpApprovalStatus;
   requestedAt: string;
@@ -61,6 +67,13 @@ export interface SignUpApprovalRow {
 export interface SignUpApprovalsPage {
   rows: SignUpApprovalRow[];
   total: number;
+}
+/** How many students each institute's link let in. */
+export interface SignUpApprovalLink {
+  instituteId: string;
+  name: string;
+  total: number;
+  lastSevenDays: number;
 }
 export interface SignUpApprovalCounts {
   switchedOn: boolean;

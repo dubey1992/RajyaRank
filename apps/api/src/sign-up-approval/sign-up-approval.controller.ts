@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Principal } from '@rajyarank/auth';
-import { approvalContactSchema, rejectSignUpSchema, signUpApprovalsQuerySchema, type ApprovalContact, type RejectSignUp, type SignUpApprovalsQuery } from '@rajyarank/contracts';
+import { approvalContactSchema, rejectSignUpSchema, signUpApprovalsQuerySchema, testNotificationSchema, type ApprovalContact, type RejectSignUp, type SignUpApprovalsQuery, type TestNotification } from '@rajyarank/contracts';
 import { RequirePermission } from '../authz/decorators';
 import { AllowWaitingApproval } from '../common/decorators/allow-waiting-approval.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
@@ -33,6 +33,21 @@ export class SignUpApprovalController {
   @RequirePermission('org.manage', SUPER_ADMIN)
   counts() {
     return this.approvals.counts();
+  }
+
+  @Get('admin/sign-up-approvals/links')
+  @RequirePermission('org.manage', SUPER_ADMIN)
+  links() {
+    return this.approvals.links();
+  }
+
+  /** Goes to the signed-in Super Admin's own phone and nobody else's. */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('admin/sign-up-approvals/test-notification')
+  @HttpCode(200)
+  @RequirePermission('org.manage', SUPER_ADMIN)
+  test(@CurrentPrincipal() p: Principal, @Body(new ZodValidationPipe(testNotificationSchema)) body: TestNotification) {
+    return this.approvals.sendTest(p.userId, body.endpoint);
   }
 
   @Post('admin/sign-up-approvals/:userId/approve')

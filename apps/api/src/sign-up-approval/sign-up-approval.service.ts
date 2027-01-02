@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 import type { Prisma } from '@prisma/client';
 import type { Principal } from '@rajyarank/auth';
 import type { ApiEnv } from '@rajyarank/config/env';
-import { SIGN_UP_APPROVALS_PAGE, type MyApproval, type SignUpApprovalCounts, type SignUpApprovalRow, type SignUpApprovalsPage, type SignUpApprovalsQuery } from '@rajyarank/contracts';
+import { SIGN_UP_APPROVALS_PAGE, type MyApproval, type SignUpApprovalCounts, type SignUpApprovalLink, type SignUpApprovalRow, type SignUpApprovalsPage, type SignUpApprovalsQuery } from '@rajyarank/contracts';
 import { AuditService } from '../audit/audit.service';
 import { startFreeDays } from '../billing/student-plan-access';
 import { AppError } from '../common/errors/app-error';
@@ -10,6 +10,7 @@ import { ENV } from '../config/config.module';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { newSignUpEmail, signUpApprovedEmail, waitingSignUpsEmail, waitingSignUpsTitle } from '../notifications/email-templates/sign-up-approval';
 import { NotificationService } from '../notifications/notification.service';
+import { PushService } from '../notifications/push.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { openEveryoneWaiting } from './sign-up-approval.util';
@@ -34,6 +35,7 @@ export class SignUpApprovalService implements OnModuleInit, OnModuleDestroy {
     private readonly audit: AuditService,
     private readonly features: FeatureFlagsService,
     private readonly notifications: NotificationService,
+    private readonly push: PushService,
   ) {}
 
   onModuleInit() {
@@ -99,13 +101,13 @@ export class SignUpApprovalService implements OnModuleInit, OnModuleDestroy {
     return { switchedOn, waiting, rejected };
   }
 
-  async list({ status, how, q, skip }: SignUpApprovalsQuery): Promise<SignUpApprovalsPage> {
+  async list({ status, how, link, q, skip }: SignUpApprovalsQuery): Promise<SignUpApprovalsPage> {
     const text = { contains: q, mode: 'insensitive' as const };
     const digits = q?.replace(/[\s\-()]/g, '').replace(/^\+91/, '');
     const where: Prisma.StudentSignUpApprovalWhereInput = {
       status,
-      ...(how ? { decidedHow: how } : {}),
-      user: { deletedAt: null },
+      ...(link ? { decidedHow: 'INSTITUTE_LINK' } : how ? { decidedHow: how } : {}),
+      user: { deletedAt: null, ...(link ? { referredByOrgId: link } : {}) },
       ...(q
         ? { OR: [{ user: { displayName: text } }, { user: { email: text } }, { user: { studentProfile: { signInEmail: text } } }, ...(digits ? [{ contactPhone: { contains: digits } }, { user: { phone: { contains: digits } } }] : [])] }
         : {}),
@@ -119,7 +121,7 @@ export class SignUpApprovalService implements OnModuleInit, OnModuleDestroy {
         include: {
           user: {
             select: {
-              displayName: true, email: true, phone: true, phoneVerified: true, passwordHash: true, org: { select: { name: true } },
+              displayName: true, email: true, phone: true, phoneVerified: true, passwordHash: true, org: { select: { name: true } }, referredByOrg: { select: { name: true } },
               identities: { select: { provider: true } }, studentProfile: { select: { signInEmail: true } },
             },
           },
@@ -145,7 +147,7 @@ export class SignUpApprovalService implements OnModuleInit, OnModuleDestroy {
               : user.passwordHash
                 ? 'PASSWORD'
                 : 'EMAIL_CODE',
-        instituteName: user.org?.name ?? null,
+        instituteName: user.referredByOrg?.name ?? user.org?.name ?? null,
         status: r.status,
         requestedAt: r.requestedAt.toISOString(),
         decidedAt: r.decidedAt?.toISOString() ?? null,
@@ -154,6 +156,31 @@ export class SignUpApprovalService implements OnModuleInit, OnModuleDestroy {
         note: r.note,
       })),
     };
+  }
+
+  /** The busiest link of the last week first: one that is being passed around
+   *  shows up at the top. */
+  async links(now = new Date()): Promise<SignUpApprovalLink[]> {
+    const count = (since?: Date) =>
+      this.prisma.user.groupBy({
+        by: ['referredByOrgId'],
+        where: { deletedAt: null, referredByOrgId: { not: null }, signUpApproval: { status: 'APPROVED', decidedHow: 'INSTITUTE_LINK', ...(since ? { requestedAt: { gte: since } } : {}) } },
+        _count: { _all: true },
+      });
+    const [all, week] = await Promise.all([count(), count(new Date(now.getTime() - 7 * 86_400_000))]);
+    const names = new Map((await this.prisma.organization.findMany({ where: { id: { in: all.flatMap((r) => r.referredByOrgId ?? []) } }, select: { id: true, name: true } })).map((o) => [o.id, o.name]));
+    const recent = new Map(week.map((r) => [r.referredByOrgId, r._count._all]));
+    return all
+      .map((r) => ({ instituteId: r.referredByOrgId!, name: names.get(r.referredByOrgId!) ?? '', total: r._count._all, lastSevenDays: recent.get(r.referredByOrgId) ?? 0 }))
+      .sort((a, b) => b.lastSevenDays - a.lastSevenDays || b.total - a.total || a.name.localeCompare(b.name));
+  }
+
+  async sendTest(userId: string, endpoint: string): Promise<{ sent: boolean }> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { locale: true } });
+    const payload = user.locale === 'hi'
+      ? { title: 'टेस्ट सूचना', body: 'नए साइन अप की सूचनाएँ इस फ़ोन पर ऐसे ही आएँगी।' }
+      : { title: 'Test notification', body: 'Notices about new sign-ups will look like this on this phone.' };
+    return { sent: (await this.push.sendToUser(userId, { ...payload, url: this.listUrl() }, endpoint)) > 0 };
   }
 
   async approve(actor: Principal, userId: string): Promise<{ status: 'APPROVED' }> {

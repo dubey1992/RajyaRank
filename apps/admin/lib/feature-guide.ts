@@ -581,6 +581,17 @@ export const FEATURE_GUIDES: Record<NavHref, FeatureGuide> = {
     whatYouCanDo: { hi: ['बिना संस्थान वाले छात्रों की सूची देखें।'], en: ['Browse the list of students with no institute affiliation.'] },
     firstSteps: { hi: ['सूची स्क्रॉल करें या खोजें।'], en: ['Scroll or search the list.'] },
   },
+  '/admin/sign-up-approvals': {
+    summary: { hi: 'जिन नए छात्रों ने खुद साइन अप किया है, उन्हें मंज़ूर या अस्वीकार करें।', en: 'Approve or reject new students who signed up on their own.' },
+    whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },
+    whatYouCanDo: {
+      hi: ['इंतज़ार कर रहे छात्र को कॉल या WhatsApp करें, फिर मंज़ूर या अस्वीकार करें।', 'अस्वीकार किए छात्र को बाद में मंज़ूर करें।', 'देखें कि किस संस्थान के लिंक से कितने छात्र आए।', 'अपने फ़ोन पर नए साइन अप की सूचना चालू करें।'],
+      en: ['Call or WhatsApp a waiting student, then approve or reject them.', 'Approve a rejected student later.', 'See how many students came by each institute’s link.', 'Turn on notifications about new sign-ups on your phone.'],
+    },
+    firstSteps: { hi: ['इस फ़ोन पर सूचना चालू करें।', 'सबसे ऊपर वाले छात्र से शुरू करें, वह सबसे लंबे समय से इंतज़ार में है।'], en: ['Turn on notifications on this phone.', 'Start with the student at the top, who has waited longest.'] },
+    goodToKnow: { hi: '“नए छात्रों को मंज़ूरी” स्विच बंद करते ही इंतज़ार कर रहे सभी छात्र अंदर आ जाते हैं। अस्वीकार करने पर छात्र को संदेश नहीं जाता।', en: 'Turning off the “Approve new students” switch lets in everyone who is waiting. A rejected student is not sent a message.' },
+    related: ['/admin/independent-students', '/admin/feature-switches', '/admin/activities'],
+  },
   '/admin/all-students': {
     summary: { hi: 'हर संस्थान के सभी छात्र एक सूची में, सिर्फ़ देखने के लिए।', en: 'Every institute’s students in one list, view only.' },
     whoUses: { hi: 'केवल Super Admin।', en: 'Super Admin only.' },

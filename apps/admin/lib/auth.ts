@@ -1,8 +1,9 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { KycSubmissionView, MeResponse } from '@rajyarank/contracts';
+import type { KycSubmissionView, MeResponse, SignUpApprovalCounts } from '@rajyarank/contracts';
 import { apiFetchServer } from './api';
 import type { Locale } from './i18n';
+import type { AdminMe } from './nav';
 
 /** Server-side gate for admin pages: returns the staff principal or redirects.
  *  Also funnels an Academic Head to the KYC submission screen (/admin/earnings)
@@ -22,7 +23,7 @@ import type { Locale } from './i18n';
 export async function getMeOrRedirect(
   locale: Locale,
   opts?: { skipKycGate?: boolean; skipSubscriptionGate?: boolean },
-): Promise<MeResponse> {
+): Promise<AdminMe> {
   const cookieHeader = (await cookies()).toString();
   const me = await apiFetchServer<MeResponse>('/auth/me', cookieHeader);
   if (!me || me.kind !== 'STAFF') redirect(`/${locale}/admin/login`);
@@ -38,6 +39,10 @@ export async function getMeOrRedirect(
   }
   if (!opts?.skipSubscriptionGate && me.orgId && me.orgSubscriptionActive === false) {
     redirect(`/${locale}/admin/profile?subscriptionRequired=1`);
+  }
+  if (me.roleKeys.includes('SUPER_ADMIN')) {
+    // Only for the menu, so a failure here must not take the page down.
+    return { ...me, signUps: await apiFetchServer<SignUpApprovalCounts>('/admin/sign-up-approvals/count', cookieHeader).catch(() => null) };
   }
   return me;
 }
