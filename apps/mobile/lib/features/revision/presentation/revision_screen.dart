@@ -7,6 +7,8 @@ import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/revision_models.dart';
 import '../data/revision_repository.dart';
+import 'widgets/mistakes_card.dart';
+import 'widgets/readiness_card.dart';
 
 class RevisionScreen extends ConsumerWidget {
   const RevisionScreen({super.key});
@@ -20,6 +22,8 @@ class RevisionScreen extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(weakTopicsProvider);
         ref.invalidate(revisionDataProvider);
+        ref.invalidate(readinessProvider);
+        ref.invalidate(mistakeDnaProvider);
       },
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -112,6 +116,12 @@ class RevisionScreen extends ConsumerWidget {
                     ],
                   ),
           ),
+          const SizedBox(height: 24),
+          Text(tr('Am I ready?'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          const ReadinessCard(),
+          const SizedBox(height: 12),
+          const MistakesCard(),
         ],
       ),
     );
@@ -125,7 +135,7 @@ class _WeakTopicRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final percent = (topic.accuracy * 100).round();
+    final percent = topic.accuracy;
     final color = percent < 50
         ? AppColors.danger
         : (percent < 75 ? AppColors.warning : AppColors.success);

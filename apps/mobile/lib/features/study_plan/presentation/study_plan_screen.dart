@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,9 +8,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/auth/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/page_actions.dart';
+import '../../../core/widgets/pill_badge.dart';
+import '../../dashboard/data/dashboard_repository.dart';
+import '../../revision/data/revision_repository.dart';
 import '../data/study_plan_models.dart';
 import '../data/study_plan_repository.dart';
+import 'widgets/study_numbers.dart';
 
 class StudyPlanScreen extends ConsumerStatefulWidget {
   const StudyPlanScreen({super.key});
@@ -54,118 +61,157 @@ class _StudyPlanScreenState extends ConsumerState<StudyPlanScreen> {
           onPressed: _regenerating ? null : _regenerate,
         ),
       ],
-      child: week.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(apiErrorMessage(error), textAlign: TextAlign.center),
-          ),
-        ),
-        data: (days) {
-          if (days.isEmpty) return const SizedBox.shrink();
-          final index = _selectedDay.clamp(0, days.length - 1);
-          final day = days[index];
-          return Column(
-            children: [
-              SizedBox(
-                height: 76,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  itemCount: days.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) {
-                    final date = DateTime.tryParse(days[i].date);
-                    final selected = i == index;
-                    final dayLabel = i == 0
-                        ? tr('Today')
-                        : (date != null ? _weekdayLabel(date) : tr('Day {0}', args: [i + 1]));
-                    return Semantics(
-                      button: true,
-                      selected: selected,
-                      label: date != null ? '$dayLabel, ${date.day}' : dayLabel,
-                      child: GestureDetector(
-                        onTap: () => setState(() => _selectedDay = i),
-                        child: Container(
-                          width: 56,
-                          decoration: BoxDecoration(
-                            color: selected ? AppColors.navy900 : Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: selected
-                                  ? AppColors.navy900
-                                  : AppColors.line,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                i == 0
-                                    ? tr('Today')
-                                    : (date != null ? _weekdayLabel(date) : ''),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: selected
-                                      ? Colors.white70
-                                      : AppColors.muted,
-                                ),
-                              ),
-                              Text(
-                                date != null ? '${date.day}' : '-',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: selected
-                                      ? Colors.white
-                                      : AppColors.ink,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const Divider(height: 1, color: AppColors.line),
-              Expanded(
-                child: day.items.isEmpty
-                    ? Center(
-                        child: Text(
-                          tr('Nothing planned for this day.'),
-                          style: TextStyle(color: AppColors.muted),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: day.items.length,
-                        itemBuilder: (context, i) => _PlanItemCard(
-                          item: day.items[i],
-                          dayDate: day.date,
-                        ),
-                      ),
-              ),
-            ],
-          );
+      child: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(studyPlanWeekProvider);
+          ref.invalidate(dashboardProvider);
+          ref.invalidate(weakTopicsProvider);
         },
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          children: [
+            ...week.when(
+              loading: () => const [
+                Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ],
+              error: (error, _) => [
+                ErrorState(
+                  message: apiErrorMessage(error),
+                  onRetry: () => ref.invalidate(studyPlanWeekProvider),
+                ),
+              ],
+              data: _plan,
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: StudyNumbers(),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  String _weekdayLabel(DateTime date) {
+  List<Widget> _plan(List<StudyPlanDay> days) {
+    final day = days.isEmpty
+        ? null
+        : days[_selectedDay.clamp(0, days.length - 1)];
+    return [
+      if (day != null) ...[
+        // The week fits the width; with large text it scrolls sideways.
+        LayoutBuilder(
+          builder: (context, size) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              spacing: 5,
+              children: [
+                for (final (i, one) in days.indexed)
+                  _DayButton(
+                    width: max(44, (size.maxWidth - 32 - 6 * 5) / 7),
+                    label: i == 0 ? tr('Today') : _weekdayLabel(one.date),
+                    number: DateTime.tryParse(one.date)?.day,
+                    selected: one == day,
+                    onTap: () => setState(() => _selectedDay = i),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
+      if (day == null || day.items.isEmpty)
+        EmptyState(
+          icon: Icons.event_available_outlined,
+          title: tr('Nothing planned for this day.'),
+        )
+      else
+        for (final item in day.items)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _PlanItemCard(
+              key: ValueKey(item.id),
+              item: item,
+              dayDate: day.date,
+            ),
+          ),
+    ];
+  }
+
+  String _weekdayLabel(String day) {
+    final date = DateTime.tryParse(day);
+    if (date == null) return '';
     const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return tr(labels[date.weekday - 1]);
   }
 }
 
+/// One day of the week above the plan.
+class _DayButton extends StatelessWidget {
+  const _DayButton({
+    required this.width,
+    required this.label,
+    required this.number,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final double width;
+  final String label;
+  final int? number;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? Colors.white : AppColors.ink;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? AppColors.ink : AppColors.card,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: selected ? AppColors.ink : AppColors.rule),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: width, minHeight: 60),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: AppText.label.copyWith(
+                        color: color,
+                        letterSpacing: 0,
+                      ),
+                    ),
+                    Text(
+                      '${number ?? '-'}',
+                      style: AppText.rowTitle.copyWith(color: color),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PlanItemCard extends ConsumerStatefulWidget {
-  const _PlanItemCard({required this.item, required this.dayDate});
+  const _PlanItemCard({super.key, required this.item, required this.dayDate});
 
   final PlanItemView item;
   final String dayDate;
@@ -177,6 +223,13 @@ class _PlanItemCard extends ConsumerStatefulWidget {
 class _PlanItemCardState extends ConsumerState<_PlanItemCard> {
   PlanItemStatus? _optimisticStatus;
   bool _busy = false;
+
+  @override
+  void didUpdateWidget(_PlanItemCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The server's own answer is here.
+    if (!_busy && widget.item != oldWidget.item) _optimisticStatus = null;
+  }
 
   PlanItemStatus get _status => _optimisticStatus ?? widget.item.status;
 
@@ -191,6 +244,9 @@ class _PlanItemCardState extends ConsumerState<_PlanItemCard> {
       await ref
           .read(studyPlanRepositoryProvider)
           .markStatus(widget.item.id, status);
+      // Home and the numbers below the plan use the same answers.
+      ref.invalidate(studyPlanWeekProvider);
+      ref.invalidate(dashboardProvider);
     } catch (error) {
       if (mounted) {
         setState(() => _optimisticStatus = null);
@@ -294,17 +350,7 @@ class _PlanItemCardState extends ConsumerState<_PlanItemCard> {
                 ),
                 if (item.kind == PlanItemKind.custom) ...[
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.teal500.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      tr('My topic'),
-                      style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: AppColors.teal500),
-                    ),
-                  ),
+                  Flexible(child: PillBadge(label: tr('My topic'))),
                 ],
               ],
             ),
@@ -385,27 +431,13 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (status) {
-      PlanItemStatus.done => (tr('Done'), AppColors.success),
-      PlanItemStatus.skipped => (tr('Skipped'), AppColors.muted),
-      PlanItemStatus.missed => (tr('Missed'), AppColors.danger),
-      PlanItemStatus.rescheduled => (tr('Rescheduled'), AppColors.warning),
-      PlanItemStatus.pending => (tr('Pending'), AppColors.navy800),
+    final (label, tone) = switch (status) {
+      PlanItemStatus.done => (tr('Done'), PillTone.done),
+      PlanItemStatus.skipped => (tr('Skipped'), PillTone.quiet),
+      PlanItemStatus.missed => (tr('Missed'), PillTone.warning),
+      PlanItemStatus.rescheduled => (tr('Rescheduled'), PillTone.warning),
+      PlanItemStatus.pending => (tr('Pending'), PillTone.info),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
+    return PillBadge(label: label, tone: tone);
   }
 }

@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/i18n/i18n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
-import '../../data/dashboard_repository.dart';
+import '../../../revision/data/revision_repository.dart';
 
 /// Top-3 weak topics — mirrors dashboard/page.tsx:251-274 on web. Hidden
 /// entirely when there are none, same as web.
