@@ -20,6 +20,9 @@ export function WhatsAppButton({ locale }: { locale: string }) {
   const website = /^\/(hi|en)(\/(ai-tutor|request-demo))?\/?$/.test(pathname ?? '');
   const forInstitute = pathname?.includes('/request-demo') ?? false;
 
+  // The waiting page has its own WhatsApp button, with its own message.
+  if (/^\/(hi|en)\/waiting\/?$/.test(pathname ?? '')) return null;
+
   const message = forInstitute
     ? hi
       ? 'नमस्ते RajyaRank! मैं एक कोचिंग संस्थान चलाता/चलाती हूं और अपने छात्रों को एक असली ऑनलाइन बढ़त देने के लिए तैयार हूं — मुझे अपने प्लेटफ़ॉर्म का लाइव डेमो दिखाइए। 🚀'

@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { MeResponse, RevisionSheetSummary, WeakTopic } from '@rajyarank/contracts';
+import type { RevisionSheetSummary, WeakTopic } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
+import { getMe } from '@/lib/student';
 import { isPaused } from '@/lib/student';
 import { topicHref } from '@/lib/topic-session';
 import { StudentShell } from '@/components/StudentShell';
@@ -55,7 +56,7 @@ export default async function RevisionPage(props: { params: Promise<{ locale: st
   const L = (h: string, e: string) => (hi ? h : e);
   const cookie = (await cookies()).toString();
 
-  const me = await apiFetchServer<MeResponse>('/auth/me', cookie);
+  const me = await getMe(cookie);
   if (!me) redirect(`/${locale}/login`);
 
   const [weak, revision, sheets] = await Promise.all([

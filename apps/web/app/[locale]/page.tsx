@@ -336,7 +336,7 @@ export default async function LandingPage(props: { params: Promise<{ locale: str
 
         <section id="students">
           <div className={`${WRAP} grid gap-6 pb-16 pt-2 md:pb-20 lg:grid-cols-2`}>
-            <PathCard tone="cream" icon="cap" kicker={L('छात्रों के लिए', 'For students')} title={L('संस्थान की ज़रूरत नहीं। आज ही मुफ़्त शुरू करें।', 'No institute needed. Start today, free.')} href={`/${locale}/signup`} cta={L('मुफ़्त शुरू करें', 'Start free')}>
+            <PathCard tone="cream" icon="cap" kicker={L('छात्रों के लिए', 'For students')} title={facts.newStudentsWait ? L('संस्थान की ज़रूरत नहीं। मुफ़्त शुरू करें।', 'No institute needed. Start free.') : L('संस्थान की ज़रूरत नहीं। आज ही मुफ़्त शुरू करें।', 'No institute needed. Start today, free.')} href={`/${locale}/signup`} cta={L('मुफ़्त शुरू करें', 'Start free')}>
               {facts.schoolClasses
                 ? L(
                     `सरकारी नौकरी के अभ्यर्थी और नर्सरी से कक्षा 12 तक के छात्र दैनिक प्लान से सीखते हैं${facts.aiTestsLive ? ', और अपने सिलेबस से खुद के AI टेस्ट बनाकर अभ्यास करते हैं' : ''}।`,

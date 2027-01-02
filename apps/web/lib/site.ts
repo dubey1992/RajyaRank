@@ -36,6 +36,8 @@ export interface SiteFacts {
    *  from their syllabus with the AI test maker (AU-01). Only mention
    *  AI-made tests while this is on. */
   aiTestsLive: boolean;
+  /** A new student can't start until RajyaRank approves the account. */
+  newStudentsWait: boolean;
   plans: StudentSubscriptionPlanView[];
   institute: InstitutePricingView | null;
 }
@@ -48,7 +50,7 @@ const ask = <T>(path: string) => apiFetchServer<T>(path, '').catch(() => null);
 export async function getSiteFacts(): Promise<SiteFacts> {
   const [tutor, features, plans, institute] = await Promise.all([
     ask<TutorAvailabilityView>('/tutor-availability'),
-    ask<{ paused: string[] }>('/features'),
+    ask<{ paused: string[]; known?: string[] }>('/features'),
     ask<StudentSubscriptionPlanView[]>('/self-learning/plans'),
     ask<InstitutePricingView>('/institute-pricing'),
   ]);
@@ -72,6 +74,8 @@ export async function getSiteFacts(): Promise<SiteFacts> {
     onePlanList: on('one_student_plan') && !!plans?.every((p) => p.examAccess),
     selfLearning: on('self_learning'),
     aiTestsLive: on('ai_tests'),
+    // An older API doesn't know this switch, so nobody waits there.
+    newStudentsWait: !!features?.known?.includes('student_sign_up_approval') && on('student_sign_up_approval'),
     plans: (plans ?? []).filter((p) => p.active),
     institute,
   };

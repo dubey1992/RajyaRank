@@ -6,8 +6,8 @@ A student who signs up on their own can't use RajyaRank until a Super Admin appr
 
 | Part | What it adds | State |
 | --- | --- | --- |
-| 1 | The API: who waits, what is closed, messages, the Super Admin's endpoints | This release |
-| 2 | The waiting page on the website | Not built yet |
+| 1 | The API: who waits, what is closed, messages, the Super Admin's endpoints | Done |
+| 2 | The waiting page on the website | This release |
 | 3 | The "New sign-ups" page in the admin portal, and notifications on a phone | Not built yet |
 | 4 | The waiting screen in the Android app | Not built yet |
 
@@ -37,6 +37,14 @@ Open to them, through `@AllowWaitingApproval()`:
 - Language, registering for notifications, and signing out.
 
 The 30 free days start at approval. Until then the student isn't on the Student Plans page or in the public student count.
+
+## On the website
+
+`/hi/waiting` and `/en/waiting` show the student's name, Call, WhatsApp, a box for a number to call, Check again, Sign out and Delete my account. The page asks `/auth/me` every 30 seconds, and again when the student comes back to it. Once approved, it opens the dashboard by itself. A rejected student sees that the account hasn't been opened, with Call and WhatsApp.
+
+`getMe` in `apps/web/lib/student.ts` sends a waiting or rejected student here from every signed-in page. **A page must never ask `/auth/me` in another way.** The pages they can still read (home, courses, exams, blog, pricing, FAQ, contact, legal, the parents' pages, sign-in) are listed in `apps/web/lib/approval.ts`. Any page not listed is closed, and `approval.spec.ts` fails until a new page is put on one side or the other. Public pages that signed-in students see inside the app show the public header instead of the app's menu.
+
+While the switch is on, creating an account says that we approve it first, and the home page says "Start free" instead of "Start today, free". The website keeps the switch's answer for a minute. With an API from before part 1 nothing changes: `/features` there doesn't list the switch under `known`.
 
 ## Deciding
 
@@ -75,8 +83,9 @@ None of them can be muted, and none holds a mobile number. A message that fails 
 
 - An institute can't add a waiting student who signed up by email: it gets "email already exists". Approve the student or link them to the institute.
 - Each API copy reads the switch every 15 seconds. A student who signs up in those seconds may not wait. One left waiting after the switch goes off is let in within about six minutes.
+- Someone who comes by an institute's link also reads that we approve accounts first, and then comes straight in.
 - Recent Activities shows `sign_up_approval.approved` and `sign_up_approval.rejected`. Students let in by the switch are a number in its `feature_flag.updated` row.
 
 ## Test it
 
-`apps/api/test/sign-up-approval.int-spec.ts` covers all of this, for each way to sign up.
+`apps/api/test/sign-up-approval.int-spec.ts` covers the API, for each way to sign up. `e2e/tests/student-sign-up-approval.spec.ts` covers the website in Hindi and English at phone size.

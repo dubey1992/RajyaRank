@@ -1,5 +1,6 @@
 'use client';
 import { usePathname } from 'next/navigation';
+import { API_BASE, csrfHeader } from '@/lib/api';
 
 /** Explicit language switch — sets NEXT_LOCALE and (if logged in) persists via API. */
 export function LanguageSwitch({ locale, tone = 'light' }: { locale: 'hi' | 'en'; /** 'ink' suits the public website's navy header. */ tone?: 'light' | 'ink' }) {
@@ -10,10 +11,11 @@ export function LanguageSwitch({ locale, tone = 'light' }: { locale: 'hi' | 'en'
     if (next === locale) return;
     document.cookie = `NEXT_LOCALE=${next}; path=/; max-age=31536000; samesite=lax`;
     // Persist to profile when authenticated (ignored if not).
-    void fetch(`${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'}/api/v1/auth/locale`, {
+    void fetch(`${API_BASE}/api/v1/auth/locale`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'content-type': 'application/json' },
+      keepalive: true, // the page is left on the next line
+      headers: { 'content-type': 'application/json', ...csrfHeader() },
       body: JSON.stringify({ locale: next }),
     }).catch(() => undefined);
     // Swap the leading locale segment and do a full navigation so the server

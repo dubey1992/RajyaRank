@@ -21,6 +21,7 @@ const BASE: SiteFacts = {
   onePlanList: false,
   selfLearning: false,
   aiTestsLive: false,
+  newStudentsWait: false,
   plans: [],
   institute: null,
 };
