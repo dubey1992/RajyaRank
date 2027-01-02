@@ -20,7 +20,7 @@ const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
  *  restyled and reordered for RV-02: Google first, then a code, mobile or
  *  email). The password way lives outside this component now — LoginClient
  *  renders its own password form when that bottom link is chosen instead. */
-export function StudentWaysIn({ hi, locale, methods, mode, start, onSignedIn }: {
+export function StudentWaysIn({ hi, locale, methods, mode, start, newStudentsWait, onSignedIn }: {
   hi: boolean;
   locale: 'hi' | 'en';
   methods: SignInMethods;
@@ -28,7 +28,8 @@ export function StudentWaysIn({ hi, locale, methods, mode, start, onSignedIn }: 
    *  child, who is named via the child fields below). */
   mode: 'sign-in' | 'create-account';
   start: WayIn;
-  onSignedIn: (homeRoute: string) => void;
+  newStudentsWait: boolean;
+  onSignedIn: (homeRoute: string) => void | Promise<void>;
 }) {
   const L = (h: string, e: string) => (hi ? h : e);
   const [way, setWay] = useState<WayIn>(start);
@@ -156,9 +157,9 @@ export function StudentWaysIn({ hi, locale, methods, mode, start, onSignedIn }: 
     );
   }
 
-  function finish(res: EmailCodeResult) {
+  async function finish(res: EmailCodeResult) {
     if (res.status === 'CHOOSE') setChoice(res);
-    else onSignedIn(res.homeRoute);
+    else return onSignedIn(res.homeRoute);
   }
 
   function verify() {
@@ -168,9 +169,9 @@ export function StudentWaysIn({ hi, locale, methods, mode, start, onSignedIn }: 
     // account — the API never uses it to rename an existing one.
     const newName = mode === 'create-account' ? name.trim() : undefined;
     void run(async () => {
-      if (way === 'phone') onSignedIn((await post<{ homeRoute: string }>('otp/verify', { phone: fullPhone(), code, referralCode, name: newName })).homeRoute);
-      else if (way === 'child') finish(await post('child/verify', { ...childBody(), code, referralCode }));
-      else finish(await post('email-code/verify', { email: email.trim(), code, locale, referralCode, name: newName }));
+      if (way === 'phone') await onSignedIn((await post<{ homeRoute: string }>('otp/verify', { phone: fullPhone(), code, referralCode, name: newName })).homeRoute);
+      else if (way === 'child') await finish(await post('child/verify', { ...childBody(), code, referralCode }));
+      else await finish(await post('email-code/verify', { email: email.trim(), code, locale, referralCode, name: newName }));
     }, () => setCode(''));
   }
 
@@ -325,7 +326,7 @@ export function StudentWaysIn({ hi, locale, methods, mode, start, onSignedIn }: 
         <form noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
           {fields()}
           <Button type="submit" loading={busy} className="w-full">{L('कोड भेजें', 'Send code')}</Button>
-          {way === 'email' && mode === 'sign-in' ? <p className="mt-3 text-center text-xs text-site-body">{L('नए हैं? इसी से आपका खाता भी बन जाएगा।', 'New here? This creates your account too.')}</p> : null}
+          {way === 'email' && mode === 'sign-in' ? <p className="mt-3 text-center text-xs text-site-body">{L('नए हैं? इसी से आपका खाता भी बन जाएगा।', 'New here? This creates your account too.')}{newStudentsWait ? L(' उसे हम मंज़ूर करेंगे, फिर आप शुरू कर सकते हैं।', ' We approve it, and then you can start.') : ''}</p> : null}
         </form>
       )}
 

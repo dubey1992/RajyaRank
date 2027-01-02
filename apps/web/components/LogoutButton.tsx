@@ -5,7 +5,7 @@ import { clearAllTutorDrafts } from '@/lib/tutor';
 
 /** Revokes the current session server-side (clears auth cookies) then returns
  *  to the login page. Navigates regardless of the API outcome. */
-export function LogoutButton({ locale }: { locale: 'hi' | 'en' }) {
+export function LogoutButton({ locale, label, className = 'font-extrabold text-navy-900 hover:text-orange-600 disabled:opacity-60' }: { locale: 'hi' | 'en'; label?: string; className?: string }) {
   const hi = locale === 'hi';
   const [busy, setBusy] = useState(false);
 
@@ -28,9 +28,9 @@ export function LogoutButton({ locale }: { locale: 'hi' | 'en' }) {
       type="button"
       onClick={() => void logout()}
       disabled={busy}
-      className="font-extrabold text-navy-900 hover:text-orange-600 disabled:opacity-60"
+      className={className}
     >
-      {busy ? (hi ? 'लॉगआउट…' : 'Logging out…') : hi ? 'लॉगआउट' : 'Logout'}
+      {busy ? (hi ? 'लॉगआउट…' : 'Logging out…') : label ?? (hi ? 'लॉगआउट' : 'Logout')}
     </button>
   );
 }

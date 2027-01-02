@@ -9,7 +9,7 @@ import { serverFieldErrors, validate } from '@/lib/form';
 import { getReferralCode } from '@/lib/referral';
 import { reportClientMetric } from '@/lib/metrics';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
-import { PASSWORD_RULES, studentLoginSchema, studentSignupVerifySchema, type SignInMethods } from '@rajyarank/contracts';
+import { PASSWORD_RULES, studentLoginSchema, studentSignupVerifySchema, type MeResponse, type SignInMethods } from '@rajyarank/contracts';
 import { StudentWaysIn, type WayIn } from './StudentWaysIn';
 
 type Screen = 'sign-in' | 'create-account';
@@ -28,7 +28,7 @@ const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001';
  *  than this page — the only way in is then email + password, both tabs.
  *  `freeDays` comes from the FREE plan's admin-configured setting, never a
  *  typed-in number; it's left out of the hero copy entirely when unknown. */
-export default function LoginClient({ methods, freeDays, askByPhoto, askByVoice, initialScreen = 'sign-in' }: { methods: SignInMethods | null; freeDays: number | null; askByPhoto: boolean; askByVoice: boolean; initialScreen?: Screen }) {
+export default function LoginClient({ methods, freeDays, askByPhoto, askByVoice, newStudentsWait, initialScreen = 'sign-in' }: { methods: SignInMethods | null; freeDays: number | null; askByPhoto: boolean; askByVoice: boolean; /** New accounts need RajyaRank's approval. */ newStudentsWait: boolean; initialScreen?: Screen }) {
   const params = useParams<{ locale: string }>();
   const locale = resolveLocale(params.locale);
   const hi = locale === 'hi';
@@ -47,9 +47,16 @@ export default function LoginClient({ methods, freeDays, askByPhoto, askByVoice,
   // payload from moments earlier (e.g. the pricing page the student was just
   // on). A full navigation guarantees a fresh, cookie-aware server render;
   // homeRoute doesn't need this since it's a route the client hasn't cached yet.
-  function goAfterLogin(homeRoute: string) {
-    if (nextPath) window.location.assign(nextPath);
+  async function goAfterLogin(homeRoute: string) {
+    if (nextPath) window.location.assign(await afterLogin(nextPath));
     else router.push(`/${locale}${homeRoute}`);
+  }
+
+  /** `next` can be a public page, which doesn't send a waiting student to the
+   *  waiting page. Right after signing in they must see it all the same. */
+  async function afterLogin(path: string): Promise<string> {
+    const me = await apiFetch<MeResponse>('/auth/me').catch(() => null);
+    return me?.approval ? `/${locale}/waiting` : path;
   }
 
   // Old bookmarks/links to the staff tab still work — they just land
@@ -98,7 +105,7 @@ export default function LoginClient({ methods, freeDays, askByPhoto, askByVoice,
     setBusy(true);
     try {
       const res = await apiFetch<{ homeRoute: string }>('/auth/student/login', { method: 'POST', body: JSON.stringify(payload) });
-      goAfterLogin(res.homeRoute);
+      await goAfterLogin(res.homeRoute);
     } catch (e) {
       setErrors(serverFieldErrors(e as ApiError));
     } finally {
@@ -140,7 +147,7 @@ export default function LoginClient({ methods, freeDays, askByPhoto, askByVoice,
       // Same full-navigation rationale as goAfterLogin: homeRoute is a route
       // the client hasn't cached yet this session, so a hard navigation
       // sidesteps the Router Cache race a plain push/refresh can hit.
-      window.location.assign(nextPath ?? `/${locale}${res.homeRoute}`);
+      window.location.assign(nextPath ? await afterLogin(nextPath) : `/${locale}${res.homeRoute}`);
     } catch (e) {
       setErrors(serverFieldErrors(e as ApiError));
     } finally {
@@ -249,8 +256,8 @@ export default function LoginClient({ methods, freeDays, askByPhoto, askByVoice,
           <h3 className="font-display mt-2 text-2xl font-black text-site-ink md:mt-0">
             {screen === 'sign-in' ? L('वापसी पर स्वागत है', 'Welcome back') : L('खाता बनाएँ', 'Create your account')}
           </h3>
-          <p className="mb-6 mt-1 text-sm text-site-body">
-            {screen === 'sign-in' ? L('अपनी पढ़ाई जारी रखने के लिए साइन इन करें।', 'Sign in to continue your learning.') : L('शुरू करने के लिए मुफ़्त खाता बनाएँ।', 'Create a free account to get started.')}
+          <p className={`mb-6 mt-1 text-sm ${newStudentsWait && screen === 'create-account' ? 'font-bold leading-[1.5] text-site-ink' : 'text-site-body'}`}>
+            {newStudentsWait && screen === 'create-account' ? L('खाता बनाने के बाद हम उसे मंज़ूर करेंगे, फिर आप शुरू कर सकते हैं।', 'After you sign up, we approve your account and then you can start.') : screen === 'sign-in' ? L('अपनी पढ़ाई जारी रखने के लिए साइन इन करें।', 'Sign in to continue your learning.') : L('शुरू करने के लिए मुफ़्त खाता बनाएँ।', 'Create a free account to get started.')}
           </p>
 
           {/* Tabs — role="tab", not a plain button, so its label never
@@ -283,12 +290,12 @@ export default function LoginClient({ methods, freeDays, askByPhoto, askByVoice,
 
           {screen === 'sign-in' ? (
             authMode === 'ways-in' && methods ? (
-              <StudentWaysIn hi={hi} locale={locale} methods={methods} mode="sign-in" start={waysInStart} onSignedIn={goAfterLogin} />
+              <StudentWaysIn hi={hi} locale={locale} methods={methods} mode="sign-in" start={waysInStart} newStudentsWait={newStudentsWait} onSignedIn={goAfterLogin} />
             ) : (
               signInPasswordForm
             )
           ) : authMode === 'ways-in' && methods ? (
-            <StudentWaysIn hi={hi} locale={locale} methods={methods} mode="create-account" start={waysInStart} onSignedIn={goAfterLogin} />
+            <StudentWaysIn hi={hi} locale={locale} methods={methods} mode="create-account" start={waysInStart} newStudentsWait={newStudentsWait} onSignedIn={goAfterLogin} />
           ) : (
             createAccountPasswordForm
           )}

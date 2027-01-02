@@ -15,15 +15,20 @@ function readCsrfCookie(): string | null {
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
-function rawFetch(path: string, init?: RequestInit): Promise<Response> {
+/** For a request that can't go through apiFetch. */
+export function csrfHeader(): Record<string, string> {
   const csrf = readCsrfCookie();
+  return csrf ? { 'x-csrf-token': csrf } : {};
+}
+
+function rawFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${API_URL}/api/v1${path}`, {
     ...init,
     credentials: 'include',
     headers: {
       // For a file the browser sets this itself, with the part boundary.
       ...(init?.body instanceof FormData ? {} : { 'content-type': 'application/json' }),
-      ...(csrf ? { 'x-csrf-token': csrf } : {}),
+      ...csrfHeader(),
       ...(init?.headers ?? {}),
     },
   });

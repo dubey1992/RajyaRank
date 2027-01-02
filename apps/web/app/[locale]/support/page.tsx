@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { MeResponse, ProfileResponse, TicketView } from '@rajyarank/contracts';
+import type { ProfileResponse, TicketView } from '@rajyarank/contracts';
 import { resolveLocale } from '@/lib/i18n';
 import { apiFetchServer } from '@/lib/api';
+import { getMe } from '@/lib/student';
 import { StudentShell } from '@/components/StudentShell';
 import { SiteCard, EmptyState } from '@rajyarank/ui';
 import { SupportTicketComposer } from './composer';
@@ -32,7 +33,7 @@ export default async function SupportPage(props: { params: Promise<{ locale: str
   const L = (h: string, e: string) => (hi ? h : e);
   const cookie = (await cookies()).toString();
   const [me, profile, tickets] = await Promise.all([
-    apiFetchServer<MeResponse>('/auth/me', cookie),
+    getMe(cookie),
     apiFetchServer<ProfileResponse>('/auth/me/profile', cookie),
     apiFetchServer<TicketView[]>('/student/support-tickets', cookie),
   ]);

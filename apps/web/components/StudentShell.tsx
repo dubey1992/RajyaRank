@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { cookies } from 'next/headers';
 import { offFeatures, studentMenu } from '@rajyarank/contracts';
 import { getMe } from '@/lib/student';
+import { PublicHeader } from './PublicHeader';
 import { PlanNotice } from './PlanPaused';
 import { StudentShellClient } from './StudentShellClient';
 
@@ -12,6 +13,16 @@ export async function StudentShell({ planNotice = true, ...props }: Omit<Compone
   planNotice?: boolean;
 }) {
   const me = await getMe((await cookies()).toString());
+  // Waiting for approval, and reading a public page that signed-in students see
+  // inside the app. Its menu would only lead back to the waiting page.
+  if (me?.approval) {
+    return (
+      <div className="min-h-screen bg-site-mist">
+        <PublicHeader locale={props.locale} me={me} />
+        <main id="main-content" className="mx-auto max-w-[1200px] px-4 py-6 pb-24 sm:px-7 md:pb-8">{props.children}</main>
+      </div>
+    );
+  }
   // Only reaches a page while suspended_student_access is on.
   const notice = me?.orgSuspended && !me.orgId ? (
     <p role="status" className="mb-5 rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-navy-900">

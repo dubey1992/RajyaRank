@@ -40,5 +40,5 @@ export default async function LoginPage() {
     getSiteFacts(),
   ]);
   const freeDays = plans?.find((p) => p.code === 'FREE')?.freeDays ?? null;
-  return <LoginClient methods={methods} freeDays={freeDays} askByPhoto={facts.askByPhoto} askByVoice={facts.askByVoice} />;
+  return <LoginClient methods={methods} freeDays={freeDays} askByPhoto={facts.askByPhoto} askByVoice={facts.askByVoice} newStudentsWait={facts.newStudentsWait} />;
 }
