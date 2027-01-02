@@ -15,6 +15,7 @@ import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors/app-error';
 import { holdFreeDays } from '../billing/student-plan-access';
 import { applyLaunchPrices } from '../billing/student-plan-launch';
+import { openEveryoneWaiting } from '../sign-up-approval/sign-up-approval.util';
 
 /** Each API copy re-reads the switches this often, so a change reaches every
  *  copy within 15 seconds without a query on every request. */
@@ -106,7 +107,13 @@ export class FeatureFlagsService {
 
     const before = (await this.list()).find((f) => f.key === key)!;
     const data = { enabled: dto.enabled, orgIds, percent: dto.percent, updatedByUserId: actor.userId };
+    // Turning it off is a safe way out: everyone waiting gets in, and turning it
+    // on again can't lock them out. Before it goes on, this clears anyone left
+    // from an API copy that saw the last change a few seconds late.
+    const approvals = key === 'student_sign_up_approval' && dto.enabled !== before.enabled;
+    let letIn = approvals && dto.enabled ? await openEveryoneWaiting(this.prisma, actor.userId) : 0;
     await this.prisma.featureFlag.upsert({ where: { key }, create: { key, ...data }, update: data });
+    if (approvals && !dto.enabled) letIn = await openEveryoneWaiting(this.prisma, actor.userId);
     if (key === 'one_student_plan' && dto.enabled !== before.enabled) {
       if (dto.enabled) await applyLaunchPrices(this.prisma, this.audit, actor);
       await holdFreeDays(this.prisma, dto.enabled);
@@ -118,7 +125,7 @@ export class FeatureFlagsService {
       targetId: key,
       result: 'SUCCESS',
       before: { enabled: before.enabled, orgIds: before.orgIds, percent: before.percent },
-      after: { enabled: dto.enabled, orgIds, percent: dto.percent },
+      after: { enabled: dto.enabled, orgIds, percent: dto.percent, ...(letIn ? { studentsLetIn: letIn } : {}) },
     });
     this.loadedAt = 0;
     return (await this.list()).find((f) => f.key === key)!;

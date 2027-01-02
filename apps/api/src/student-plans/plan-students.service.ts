@@ -39,7 +39,7 @@ interface Row {
   fam_children: number | null; fam_names: string[] | null;
 }
 
-/** Every student without an institute, with the same state that
+/** Every approved student without an institute, with the same state that
  *  studentPlanAccess gives one student. Change both together: an integration
  *  test compares them. */
 export function planStudentsSql(): Prisma.Sql {
@@ -107,6 +107,7 @@ export function planStudentsSql(): Prisma.Sql {
       FROM tutor_usage_days d WHERE d.user_id = u.id AND d.day >= ${usageDayAgo(31)}
     ) t ON true
     WHERE u.kind = 'STUDENT' AND u.org_id IS NULL AND u.deleted_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM student_sign_up_approvals a WHERE a.user_id = u.id AND a.status <> 'APPROVED')
   ), known AS (
     SELECT *, COALESCE(paid AND plan_end > ${now} AND (sub_status IN ('ACTIVE', 'TRIALING') OR (months IS NOT NULL AND sub_status = 'PAST_DUE')), false) AS live FROM base
   ), stated AS (

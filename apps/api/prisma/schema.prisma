@@ -853,6 +853,7 @@ model User {
   studentSubscription     StudentSubscription?
   studentPlanCheckouts    StudentPlanCheckout[]
   studentFreeDays         StudentFreeDays?
+  signUpApproval          StudentSignUpApproval?
   studentFamily           StudentFamily?
   familyMemberships       StudentFamilyMember[]
   familyRequests          StudentFamilyRequest[]
@@ -3607,6 +3608,43 @@ model StudentFamilyRequest {
   @@index([parentEmail])
   @@index([userId])
   @@map("student_family_requests")
+}
+
+enum SignUpApprovalStatus {
+  WAITING
+  APPROVED
+  REJECTED
+}
+
+enum SignUpApprovalHow {
+  /// A Super Admin decided, or linked the student to an institute.
+  ADMIN
+  /// An institute added the waiting student itself.
+  INSTITUTE
+  /// They signed up through a real institute's own link.
+  INSTITUTE_LINK
+  /// The switch was turned off while they waited.
+  SWITCH_OFF
+}
+
+/// A student who signed up while `student_sign_up_approval` was on. No row
+/// means the student doesn't need approval.
+model StudentSignUpApproval {
+  userId       String               @id @map("user_id")
+  status       SignUpApprovalStatus @default(WAITING)
+  requestedAt  DateTime             @default(now()) @map("requested_at")
+  /// Typed by the student and never checked, so it can't be used to sign in.
+  contactPhone String?              @map("contact_phone")
+  decidedAt    DateTime?            @map("decided_at")
+  decidedBy    String?              @map("decided_by")
+  decidedHow   SignUpApprovalHow?   @map("decided_how")
+  /// For Super Admins only.
+  note         String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, requestedAt])
+  @@map("student_sign_up_approvals")
 }
 
 /// A student's free days ("one student plan"). Made at sign-up, or when the

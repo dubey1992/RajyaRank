@@ -5,6 +5,7 @@ import type { Principal } from '@rajyarank/auth';
 import type { ApiEnv } from '@rajyarank/config/env';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator';
 import { ALLOW_SUSPENDED_ORG_KEY } from '../common/decorators/allow-suspended-org.decorator';
+import { ALLOW_WAITING_APPROVAL_KEY } from '../common/decorators/allow-waiting-approval.decorator';
 import { TokenService, type AccessClaims } from './token.service';
 import { AuthorizationService } from '../authz/authorization.service';
 import { ENV } from '../config/config.module';
@@ -50,6 +51,13 @@ export class AccessGuard implements CanActivate {
 
     let principal = await this.authz.resolvePrincipal(claims.sub, claims.assurance);
     if (!principal || principal.status !== 'ACTIVE') throw new UnauthorizedException();
+
+    // A new student the owner hasn't approved. Off, the switch lets the waiting
+    // ones in; a rejected one stays out either way.
+    if (principal.signUpApproval && !this.reflector.getAllAndOverride<boolean>(ALLOW_WAITING_APPROVAL_KEY, [ctx.getHandler(), ctx.getClass()])) {
+      if (principal.signUpApproval === 'REJECTED') throw AppError.notApproved();
+      if (await this.features.isOn('student_sign_up_approval')) throw AppError.waitingApproval();
+    }
 
     // A suspended institution detaches every one of its members — staff AND
     // students alike, not just permission-gated staff actions — from the

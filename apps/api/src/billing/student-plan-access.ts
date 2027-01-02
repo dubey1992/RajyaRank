@@ -31,11 +31,12 @@ export async function holdFreeDays(prisma: Pick<PrismaClient, 'studentFreeDays' 
 }
 
 /** What the student can use now. Null while the switch is off, for staff and
- *  for students with an institute, who are never paused. */
+ *  for students with an institute, who are never paused. Also null for a new
+ *  student who isn't approved: their free days start with the approval. */
 export async function studentPlanAccess(prisma: Db, features: Pick<FeatureFlagsService, 'isOn'>, userId: string): Promise<PlanAccessView | null> {
   if (!(await features.isOn('one_student_plan'))) return null;
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { kind: true, orgId: true, studentFreeDays: true } });
-  if (user?.kind !== 'STUDENT' || user.orgId) return null;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { kind: true, orgId: true, studentFreeDays: true, signUpApproval: { select: { status: true } } } });
+  if (user?.kind !== 'STUDENT' || user.orgId || (user.signUpApproval && user.signUpApproval.status !== 'APPROVED')) return null;
 
   const sub = await readPlan(prisma, userId);
   const free = user.studentFreeDays ?? (await startFreeDays(prisma, [userId]))[0] ?? (await prisma.studentFreeDays.findUnique({ where: { userId } }));

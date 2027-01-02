@@ -17,6 +17,10 @@ export interface EmitInput {
    *  locale — lets callers use the bilingual email-template functions without
    *  needing to look up the user's locale themselves. */
   email?: { subject: string; html: string } | ((locale: 'hi' | 'en') => { subject: string; html: string });
+  /** For an account with no email of its own, such as a child's. */
+  emailWithoutOwn?: string;
+  /** What a tap on the browser notification opens. */
+  url?: string;
   sms?: { text: string };
   /** Passed to the worker with the email, to record whether it arrived. */
   track?: EmailJob['track'];
@@ -69,12 +73,13 @@ export class NotificationService {
     const user = await this.prisma.user.findUnique({ where: { id: input.userId } });
     const inApp = essential || !muted;
     if (!user) return { inApp, email: null };
-    let email: EmitResult['email'] = !input.email ? null : user.email ? 'TURNED_OFF' : 'NO_ADDRESS';
+    const address = user.email ?? input.emailWithoutOwn;
+    let email: EmitResult['email'] = !input.email ? null : address ? 'TURNED_OFF' : 'NO_ADDRESS';
     const locale: 'hi' | 'en' = user.locale === 'hi' ? 'hi' : 'en';
 
-    if (input.email && user.email && (essential || pref?.emailEnabled !== false) && (essential || !muted)) {
+    if (input.email && address && (essential || pref?.emailEnabled !== false) && (essential || !muted)) {
       const built = typeof input.email === 'function' ? input.email(locale) : input.email;
-      await this.notifier.sendEmail({ to: user.email, subject: built.subject, html: built.html, locale, ...(input.track ? { track: input.track } : {}) });
+      await this.notifier.sendEmail({ to: address, subject: built.subject, html: built.html, locale, ...(input.track ? { track: input.track } : {}) });
       email = 'QUEUED';
     }
     if (input.sms && user.phone && (essential || pref?.smsEnabled) && (essential || !muted)) {
@@ -85,7 +90,7 @@ export class NotificationService {
       const title = locale === 'hi' ? input.titleHi : input.titleEn;
       const body = (locale === 'hi' ? input.bodyHi : input.bodyEn) ?? '';
       await Promise.all([
-        this.push.sendToUser(input.userId, { title, body }),
+        this.push.sendToUser(input.userId, { title, body, ...(input.url ? { url: input.url } : {}) }),
         this.fcm.sendToUser(input.userId, { title, body }),
       ]);
     }

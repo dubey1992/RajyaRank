@@ -25,7 +25,7 @@ One list of plans for school subjects, exams and the AI tutor. It replaces choos
 
 ## Free days
 
-- **Every student without an institute gets 30 free days.** New students start when they sign up. Students already here start when the switch is turned on.
+- **Every student without an institute gets 30 free days.** New students start when they sign up, or when they are approved if they had to wait ([sign-up-approval.md](sign-up-approval.md)). Students already here start when the switch is turned on.
 - **The number is a setting:** Admin portal → Manage Plans → Student Plans → Free → Free days. A change reaches students who start later. Left empty, free days never end.
 - **Turning the switch off holds free days.** They carry on from the same point when it is turned on again.
 - **Paying early loses nothing.** The plan opens at once, and its time is counted from the end of the free days.

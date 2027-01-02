@@ -132,7 +132,7 @@ export class StudentSignInService {
       isMinor: true,
       signInEmail: dto.parentEmail,
       parentConsent: { create: { parentEmail: dto.parentEmail, parentPhone: dto.parentPhone, otpSentAt: now, otpVerifiedAt: now, verifiedBy: 'EMAIL' } },
-    });
+    }, dto.parentPhone);
     await this.audit.record({ actorUserId: user.id, action: 'parent_consent.verified', targetType: 'User', targetId: user.id, result: 'SUCCESS', after: { verifiedBy: 'EMAIL', at: 'sign_up' } });
     return this.signIn(user.id, at, 'auth.signup');
   }

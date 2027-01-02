@@ -9,6 +9,7 @@ import { NotificationService, type EmitResult } from '../notifications/notificat
 import { PrismaService } from '../prisma/prisma.service';
 import { FamilyMailService } from './family-mail.service';
 import { daysUntil, freeReminder, planReminder, reminderEmail, reminderText, type ReminderKind } from './plan-reminder.util';
+import { NOT_APPROVED } from '../sign-up-approval/sign-up-approval.util';
 import { DAY_MS, startFreeDays, studentPlanAccess } from './student-plan-access';
 import { PLAN_GRACE_MS, readPlan, startWaitingPlan } from './student-plan.util';
 
@@ -57,7 +58,7 @@ export class PlanRemindersService implements OnModuleInit, OnModuleDestroy {
    *  opened a page yet. */
   private async startEveryonesFreeDays() {
     for (;;) {
-      const users = await this.prisma.user.findMany({ where: { kind: 'STUDENT', orgId: null, deletedAt: null, studentFreeDays: null }, select: { id: true }, take: BATCH });
+      const users = await this.prisma.user.findMany({ where: { kind: 'STUDENT', orgId: null, deletedAt: null, studentFreeDays: null, NOT: NOT_APPROVED }, select: { id: true }, take: BATCH });
       const started = await startFreeDays(this.prisma, users.map((u) => u.id));
       if (users.length < BATCH || !started.length) return;
     }

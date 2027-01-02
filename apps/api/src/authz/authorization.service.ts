@@ -37,6 +37,7 @@ export class AuthorizationService {
       include: {
         roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
         assignments: { where: { deletedAt: null } },
+        signUpApproval: { select: { status: true } },
         // Only staff ever reach a permission-gated route (see policy.engine's
         // subscription check), but this join is cheap either way — one extra
         // hop off a row we already fetched, not a separate query. `status`
@@ -81,6 +82,7 @@ export class AuthorizationService {
         ? isSubscriptionUsable(user.org.subscription.status, user.org.subscription.currentPeriodEnd)
         : false,
       orgActive: user.org ? user.org.status === 'ACTIVE' : undefined,
+      signUpApproval: user.signUpApproval && user.signUpApproval.status !== 'APPROVED' ? user.signUpApproval.status : undefined,
     });
 
     await this.redis.client.set(cacheKey, serialize(principal), 'EX', 300);

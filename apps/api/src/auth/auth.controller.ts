@@ -38,6 +38,7 @@ import { ENV } from '../config/config.module';
 import { Public } from '../common/decorators/public.decorator';
 import { PublicPage } from '../common/decorators/public-page.decorator';
 import { AllowSuspendedOrg } from '../common/decorators/allow-suspended-org.decorator';
+import { AllowWaitingApproval } from '../common/decorators/allow-waiting-approval.decorator';
 import { CurrentPrincipal } from '../common/decorators/current-principal.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AuthService } from './auth.service';
@@ -349,12 +350,14 @@ export class AuthController {
   }
 
   @AllowSuspendedOrg()
+  @AllowWaitingApproval()
   @Post('logout')
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.auth.logout(req as Request & { auth?: AccessClaims }, res);
   }
 
   @AllowSuspendedOrg()
+  @AllowWaitingApproval()
   @Post('logout-all')
   async logoutAll(
     @CurrentPrincipal() principal: Principal,
@@ -364,6 +367,7 @@ export class AuthController {
   }
 
   @AllowSuspendedOrg()
+  @AllowWaitingApproval()
   @PublicPage()
   @Get('me')
   async me(@CurrentPrincipal() principal: Principal, @Req() req: Request & { auth?: AccessClaims }) {
@@ -401,6 +405,7 @@ export class AuthController {
     return { revoked: true };
   }
 
+  @AllowWaitingApproval()
   @Post('locale')
   async setLocale(
     @CurrentPrincipal() principal: Principal,

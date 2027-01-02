@@ -14,6 +14,8 @@ export interface BuildPrincipalInput {
   orgSubscriptionActive?: boolean;
   /** See Principal.orgActive — only relevant when orgId is set. */
   orgActive?: boolean;
+  /** See Principal.signUpApproval. */
+  signUpApproval?: 'WAITING' | 'REJECTED';
   /** Optional override of the permission set; defaults to union of role perms. */
   permissionCodes?: Iterable<string>;
 }
@@ -43,5 +45,6 @@ export function buildPrincipal(input: BuildPrincipalInput): Principal {
     orgId: input.orgId,
     orgSubscriptionActive: input.orgSubscriptionActive,
     orgActive: input.orgActive,
+    signUpApproval: input.signUpApproval,
   };
 }

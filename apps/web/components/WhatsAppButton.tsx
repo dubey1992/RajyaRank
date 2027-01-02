@@ -1,11 +1,11 @@
 'use client';
 import { usePathname } from 'next/navigation';
+import { supportWhatsAppUrl } from '@rajyarank/contracts';
 
 /** Site-wide floating WhatsApp contact — fixed bottom-left (the homepage's
  *  BackToTopButton already owns bottom-right) so visitors on any page can
- *  reach support/demo requests directly. +91 92053 13831, fixed number per
- *  product request — not sourced from env since it's a single support line,
- *  not environment-specific config.
+ *  reach support/demo requests directly. The number is SUPPORT_PHONE in
+ *  packages/contracts.
  *
  *  The prefilled message is audience-specific: the one public page clearly
  *  aimed at institutions (/request-demo) gets the institute-pitch quote;
@@ -27,7 +27,7 @@ export function WhatsAppButton({ locale }: { locale: string }) {
     : hi
       ? 'नमस्ते RajyaRank! मैं अपनी सरकारी परीक्षा पास करने के लिए तैयार हूं — मुझे दिखाइए कि आपका प्लेटफ़ॉर्म मेरी तैयारी को कैसे बेहतर और तेज़ बना सकता है। 🚀'
       : "Hi RajyaRank! I'm ready to crack my government exam — show me how your platform can help me prepare smarter and faster. 🚀";
-  const href = `https://wa.me/919205313831?text=${encodeURIComponent(message)}`;
+  const href = supportWhatsAppUrl(message);
 
   return (
     <a

@@ -109,6 +109,8 @@ const AUDIT_LABELS: Record<string, Bi> = {
   'entitlement.granted': { hi: 'एक्सेस दिया', en: 'Access granted' },
   'signed_up': { hi: 'साइन अप किया', en: 'Signed up' },
   'order.paid': { hi: 'भुगतान किया', en: 'Paid' },
+  'sign_up_approval.approved': { hi: 'नया साइन अप मंज़ूर', en: 'New sign-up approved' },
+  'sign_up_approval.rejected': { hi: 'नया साइन अप नामंज़ूर', en: 'New sign-up rejected' },
   'student_plan.free_days_started': { hi: 'मुफ़्त दिन शुरू', en: 'Free days started' },
   'student_plan.free_days_ended': { hi: 'मुफ़्त दिन पूरे', en: 'Free days ended' },
   'student_plan.grace_started': { hi: 'प्लान खत्म, 3 अतिरिक्त दिन शुरू', en: 'Plan ended, 3 extra days started' },

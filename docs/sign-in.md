@@ -1,5 +1,7 @@
 # Student sign-in
 
+With the `student_sign_up_approval` switch on, a new student who signs up on their own waits for approval: see [sign-up-approval.md](sign-up-approval.md).
+
 Every student should be able to get in, even when SMS isn't working. Three switches control this, under admin portal → Platform → Feature Switches.
 
 | Switch | Key | Starts | What it does |

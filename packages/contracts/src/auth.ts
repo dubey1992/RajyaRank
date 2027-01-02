@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { PlanAccessView } from './self-learning-plans';
 import { emailSchema, localeSchema, passwordSchema, phoneSchema } from './common';
 import { worldPhoneSchema } from './phone';
+import type { MyApproval } from './sign-up-approval';
 
 // ── Student OTP ─────────────────────────────────────────────────────────────
 export const studentOtpRequestSchema = z.object({ phone: worldPhoneSchema });
@@ -201,6 +202,10 @@ export const meResponseSchema = z.object({
   planAccess: z.custom<PlanAccessView | null>().optional(),
   /** What a parent who agreed can see, so the child is told (OL-08). */
   parentSees: z.enum(['PROGRESS', 'CHATS']).optional(),
+  /** Set while a new student waits for approval, or was rejected. Null for
+   *  everyone who can use RajyaRank. Optional: the website is deployed before
+   *  the API. */
+  approval: z.custom<MyApproval | null>().optional(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

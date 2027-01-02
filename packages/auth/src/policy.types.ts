@@ -50,6 +50,9 @@ export interface Principal {
    *  may still use their own learning (see AccessGuard). Everything then treats
    *  them as having no institution; content of this one must stay hidden. */
   suspendedOrgId?: string;
+  /** Set for a student who signed up and isn't approved: AccessGuard keeps
+   *  them out. Undefined for everyone else. */
+  signUpApproval?: 'WAITING' | 'REJECTED';
 }
 
 /** The resource an action targets (optional for global endpoints). */
