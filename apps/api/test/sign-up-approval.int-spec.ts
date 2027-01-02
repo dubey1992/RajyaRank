@@ -215,6 +215,15 @@ it('never stops a student from before, or one an institute adds', async () => {
   await as(cookiesOf(await post('login', { email, password: 'Test@12345' })))('get', 'student/dashboard').expect(200);
 });
 
+it('tells a signed-out visitor’s page whether the switch is on, and that this API knows it', async () => {
+  const features = async () => (await request(app.getHttpServer()).get('/api/v1/features').expect(200)).body.data as { paused: string[]; known: string[] };
+  expect((await features()).known).toContain('student_sign_up_approval');
+  expect((await features()).paused).not.toContain('student_sign_up_approval');
+  await setSwitch(false);
+  expect((await features()).paused).toContain('student_sign_up_approval');
+  await setSwitch(true);
+});
+
 describe('while waiting', () => {
   it('can leave a number that never becomes a way to sign in, and the owner hears once more without email', async () => {
     const p = await enter('password');
