@@ -49,15 +49,17 @@ export class PushService {
     await this.prisma.pushSubscription.deleteMany({ where: { userId, endpoint } });
   }
 
-  /** Fan-out a push to every subscription a user holds. Safe no-op when disabled. */
-  async sendToUser(userId: string, payload: { title: string; body: string; url?: string }): Promise<void> {
-    if (!this.enabled) return;
-    const subs = await this.prisma.pushSubscription.findMany({ where: { userId } });
+  /** Fan-out a push to every subscription a user holds, or to one of them.
+   *  Safe no-op when disabled. Answers how many the push services accepted. */
+  async sendToUser(userId: string, payload: { title: string; body: string; url?: string }, endpoint?: string): Promise<number> {
+    if (!this.enabled) return 0;
+    const subs = await this.prisma.pushSubscription.findMany({ where: { userId, ...(endpoint ? { endpoint } : {}) } });
     const body = JSON.stringify(payload);
-    await Promise.all(
+    const sent = await Promise.all(
       subs.map(async (s) => {
         try {
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body);
+          return true;
         } catch (err) {
           const status = (err as { statusCode?: number }).statusCode;
           if (status === 404 || status === 410) {
@@ -65,8 +67,10 @@ export class PushService {
           } else {
             this.logger.warn(`push send failed (${status ?? 'unknown'})`);
           }
+          return false;
         }
       }),
     );
+    return sent.filter(Boolean).length;
   }
 }

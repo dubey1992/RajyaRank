@@ -1,5 +1,6 @@
 'use client';
 import { usePathname } from 'next/navigation';
+import { apiFetch } from '@/lib/api';
 
 /** In-app EN/हिं toggle for the staff portal. Writes the NEXT_LOCALE cookie the
  *  middleware reads, persists the choice to the user's account (same endpoint
@@ -12,9 +13,7 @@ export function AdminLangSwitch({ locale }: { locale: 'hi' | 'en' }) {
 
   function switchTo() {
     document.cookie = `NEXT_LOCALE=${next}; path=/; max-age=31536000; samesite=lax`;
-    void fetch(`${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'}/api/v1/auth/locale`, {
-      method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ locale: next }),
-    }).catch(() => undefined);
+    void apiFetch('/auth/locale', { method: 'POST', keepalive: true, body: JSON.stringify({ locale: next }) }).catch(() => undefined);
     const rest = pathname.replace(/^\/(hi|en)(?=\/|$)/, '');
     window.location.assign(`/${next}${rest || ''}`);
   }

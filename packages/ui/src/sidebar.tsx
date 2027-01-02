@@ -46,7 +46,7 @@ export function SidebarItem({ href, label, icon, count, active, onClick, as, ton
       {icon ? <span className="grid h-[19px] w-[19px] flex-none place-items-center">{icon}</span> : null}
       <span className="flex-1 truncate">{label}</span>
       {typeof count === 'number' && count > 0 ? (
-        <span className="flex-none rounded-full bg-white/15 px-2 py-0.5 text-[10px]">{count}</span>
+        <span className={`flex-none rounded-full px-2 py-0.5 text-[10px] ${active && tone === 'white' ? 'bg-navy-950/10' : 'bg-white/15'}`}>{count}</span>
       ) : null}
     </Comp>
   );

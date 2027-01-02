@@ -2,9 +2,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { MeResponse } from '@rajyarank/contracts';
 import type { Locale } from '@/lib/i18n';
-import { groupedNavSections } from '@/lib/nav';
+import { groupedNavSections, type AdminMe } from '@/lib/nav';
 import { AdminLangSwitch } from './AdminLangSwitch';
 import { ProfileMenu } from './ProfileMenu';
 import { SideNav } from './SideNav';
@@ -68,7 +67,7 @@ export function Shell({
   title,
   children,
 }: {
-  me: MeResponse;
+  me: AdminMe;
   locale: Locale;
   title: string;
   children: ReactNode;

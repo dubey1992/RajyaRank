@@ -7,6 +7,7 @@ import { LogoMark, SidebarItem } from '@rajyarank/ui';
 export interface NavLink {
   href: string;
   label: string;
+  badge?: number;
 }
 
 export interface NavSection {
@@ -22,6 +23,10 @@ export interface NavSection {
 function ItemDot({ active }: { active?: boolean }) {
   return <span className={`block h-1.5 w-1.5 rounded-full ${active ? 'bg-orange-500' : 'bg-current opacity-60'}`} />;
 }
+
+/** What waits in a category, on its rail button: only one category is open at a
+ *  time. */
+const waitingIn = (s: NavSection) => s.items.reduce((sum, i) => sum + (i.badge ?? 0), 0);
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950';
 
@@ -124,7 +129,10 @@ export function SideNav({
                   s.key === selectedKey ? 'bg-white text-navy-950' : 'text-white/60 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <span className="grid h-[19px] w-[19px] place-items-center">{s.icon}</span>
+                <span className="relative grid h-[19px] w-[19px] place-items-center">
+                  {s.icon}
+                  {waitingIn(s) ? <span className="absolute -right-3 -top-1.5 rounded-full bg-danger px-1.5 text-[10px] leading-4 text-white">{waitingIn(s)}</span> : null}
+                </span>
                 <span>{s.label}</span>
               </button>
               {collapsed ? (
@@ -135,7 +143,7 @@ export function SideNav({
                   <div className="px-2 pb-1.5 pt-1 text-[10px] font-black uppercase tracking-[0.14em] text-white/40">{s.label}</div>
                   <nav aria-label={s.label} className="grid gap-1">
                     {s.items.map((n) => (
-                      <SidebarItem key={n.href} as={Link} href={`/${locale}${n.href}`} label={n.label} icon={<ItemDot active={isActive(n.href)} />} active={isActive(n.href)} tone="white" />
+                      <SidebarItem key={n.href} as={Link} href={`/${locale}${n.href}`} label={n.label} count={n.badge} icon={<ItemDot active={isActive(n.href)} />} active={isActive(n.href)} tone="white" />
                     ))}
                   </nav>
                 </div>
@@ -176,6 +184,7 @@ export function SideNav({
                 as={Link}
                 href={`/${locale}${n.href}`}
                 label={n.label}
+                count={n.badge}
                 icon={<ItemDot active={isActive(n.href)} />}
                 active={isActive(n.href)}
                 tone="white"

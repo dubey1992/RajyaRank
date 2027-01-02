@@ -9,8 +9,9 @@
 import { randomUUID } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
 import { PrismaClient, type User } from '@prisma/client';
-import { WAITING_APPROVAL_MESSAGE, type SignUpApprovalsPage } from '@rajyarank/contracts';
+import { WAITING_APPROVAL_MESSAGE, type SignUpApprovalLink, type SignUpApprovalsPage } from '@rajyarank/contracts';
 import request from 'supertest';
+import webpush from 'web-push';
 import { PlanRemindersService } from '../src/billing/plan-reminders.service';
 import { studentPlanAccess } from '../src/billing/student-plan-access';
 import { ENV } from '../src/config/config.module';
@@ -368,7 +369,7 @@ describe('the list', () => {
     const teacher = await signInStaff(app, prisma, `${tag}-teacher@example.com`, 'TEACHER', orgs.real.id);
     const head = await signInStaff(app, prisma, `${tag}-head2@example.com`, 'ACADEMIC_HEAD', orgs.real.id);
     for (const { call } of [student, teacher, head, waiting]) {
-      for (const [method, path] of [['get', ''], ['get', '/count'], ['post', `/${waiting.user.id}/approve`], ['post', `/${waiting.user.id}/reject`]] as const) {
+      for (const [method, path] of [['get', ''], ['get', '/count'], ['get', '/links'], ['post', '/test-notification'], ['post', `/${waiting.user.id}/approve`], ['post', `/${waiting.user.id}/reject`]] as const) {
         await call(method, `admin/sign-up-approvals${path}`, method === 'post' ? {} : undefined).expect(403);
       }
     }
@@ -383,9 +384,51 @@ describe('the list', () => {
     expect((await list(`q=${child.email}&skip=1`))).toMatchObject({ total: 1, rows: [] });
     expect((await list(`status=APPROVED&how=INSTITUTE_LINK&q=${link.phone}`)).rows).toMatchObject([{ instituteName: `${tag}-real`, how: 'INSTITUTE_LINK', signedUpWith: 'PHONE' }]);
     expect((await list(`status=APPROVED&how=ADMIN&q=${link.phone}`)).total).toBe(0);
+    expect((await list(`status=APPROVED&link=${orgs.real.id}&q=${link.phone}`)).total).toBe(1);
+    expect((await list(`status=APPROVED&link=${orgs.demo.id}&q=${link.phone}`)).total).toBe(0);
     const times = (await list('')).rows.map((r) => r.requestedAt);
     expect(times).toEqual([...times].sort());
   });
+});
+
+it('counts who each institute’s link let in, and how many in the last seven days', async () => {
+  const of = async () => ((await owner.call('get', 'admin/sign-up-approvals/links').expect(200)).body.data as SignUpApprovalLink[]).find((l) => l.instituteId === orgs.real.id) ?? { total: 0, lastSevenDays: 0 };
+  const before = await of();
+  const [old] = [await enter('email code', orgs.real.accessCode), await enter('phone', orgs.real.accessCode)];
+  await prisma.studentSignUpApproval.update({ where: { userId: old.user.id }, data: { requestedAt: new Date(Date.now() - 8 * DAY) } });
+  // Someone we approved ourselves isn't the link's doing.
+  await approve(await enter('email code')).expect(200);
+  expect(await of()).toEqual({ instituteId: orgs.real.id, name: `${tag}-real`, total: before.total + 2, lastSevenDays: before.lastSevenDays + 1 });
+});
+
+it('sends a test notification to this Super Admin’s own phone only, and says when it didn’t go', async () => {
+  const push = app.get(PushService);
+  const send = jest.spyOn(webpush, 'sendNotification').mockResolvedValue({} as never);
+  pushes.mockImplementation((...args: Parameters<PushService['sendToUser']>) => PushService.prototype.sendToUser.apply(push, args));
+  const phones = [1, 2, 3].map((i) => `https://push.example.com/${tag}-${i}`);
+  const keys = { p256dh: 'p', auth: 'a' };
+  for (const endpoint of phones.slice(0, 2)) await owner.call('post', 'student/notifications/push/subscribe', { endpoint, keys }).expect(201);
+  const other = await signInStaff(app, prisma, `${tag}-owner2@example.com`, 'SUPER_ADMIN', null);
+  superAdmins++;
+  await other.call('post', 'student/notifications/push/subscribe', { endpoint: phones[2], keys }).expect(201);
+  const test = async (endpoint: string) => (await owner.call('post', 'admin/sign-up-approvals/test-notification', { endpoint }).expect(200)).body.data.sent;
+
+  expect(await test(phones[0]!)).toBe(false); // no keys on the server
+  Object.assign(push, { enabled: true });
+  try {
+    expect(await test(phones[0]!)).toBe(true);
+    expect(send.mock.calls.map(([to]) => to.endpoint)).toEqual([phones[0]]);
+    expect(JSON.parse(send.mock.calls[0]![1] as string).url).toMatch(/\/admin\/sign-up-approvals$/);
+    expect(await test(phones[2]!)).toBe(false); // someone else's phone
+    expect(send).toHaveBeenCalledTimes(1);
+    send.mockRejectedValue(Object.assign(new Error('gone'), { statusCode: 410 }));
+    expect(await test(phones[1]!)).toBe(false);
+    expect(await prisma.pushSubscription.count({ where: { endpoint: { in: phones } } })).toBe(2);
+    await owner.call('post', 'admin/sign-up-approvals/test-notification', { endpoint: 'x' }).expect(422);
+  } finally {
+    Object.assign(push, { enabled: false });
+    await prisma.pushSubscription.deleteMany({ where: { endpoint: { in: phones } } });
+  }
 });
 
 it('a failed email or push never fails a sign-up or an approval', async () => {

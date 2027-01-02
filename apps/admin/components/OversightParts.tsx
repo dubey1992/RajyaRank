@@ -69,9 +69,9 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
   );
 }
 
-export function Pager({ path, values, page, count, locale }: { path: string; values: Record<string, string>; page: number; count: number; locale: Locale }) {
+export function Pager({ path, values, page, count, locale, size = OVERSIGHT_PAGE }: { path: string; values: Record<string, string>; page: number; count: number; locale: Locale; size?: number }) {
   const hi = locale === 'hi';
-  const last = Math.max(1, Math.ceil(count / OVERSIGHT_PAGE));
+  const last = Math.max(1, Math.ceil(count / size));
   if (last === 1 && page === 1) return null;
   const to = (n: number) => `${path}${queryText({ ...values, page: n > 1 ? String(n) : '' })}`;
   const link = 'inline-flex min-h-[44px] items-center rounded-md border border-line bg-white px-4 text-xs font-bold text-navy-900 hover:bg-surface-soft';
